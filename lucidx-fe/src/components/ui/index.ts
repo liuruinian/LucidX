@@ -4,5 +4,7 @@ export { default as LxDialog } from './LxDialog.vue';
 export { default as LxDrawer } from './LxDrawer.vue';
 export { default as LxInput } from './LxInput.vue';
 export { default as LxInputNumber } from './LxInputNumber.vue';
+export { default as LxIcon } from './LxIcon.vue';
 export { default as LxSelect, type LxSelectOption } from './LxSelect.vue';
+export { default as LxStatusTag } from './LxStatusTag.vue';
 export { default as LxSwitch } from './LxSwitch.vue';

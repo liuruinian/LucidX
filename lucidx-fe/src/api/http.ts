@@ -36,7 +36,7 @@ export class ApiError extends Error {
   }
 }
 
-const baseURL = import.meta.env.VITE_API_BASE_URL ?? '';
+const baseURL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? '/api' : '');
 let refreshPromise: Promise<void> | null = null;
 let authAdapter: HttpAuthAdapter | null = null;
 let handlers: HttpHandlers = {};

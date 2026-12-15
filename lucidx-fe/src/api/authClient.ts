@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const baseURL = import.meta.env.VITE_API_BASE_URL ?? '';
+const baseURL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? '/api' : '');
 const clientId = import.meta.env.VITE_AUTH_CLIENT_ID || 'lucidx-web';
 const clientSecret = import.meta.env.VITE_AUTH_CLIENT_SECRET ?? '';
 

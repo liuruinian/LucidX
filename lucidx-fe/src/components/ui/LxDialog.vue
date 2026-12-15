@@ -48,7 +48,7 @@ defineOptions({ name: 'LxDialog' });
       <DialogContent
         v-if="open"
         class="lx-dialog"
-        :class="`lx-dialog--${placement}`"
+        :class="`lx-dialog--${props.placement}`"
         :style="{ width }"
         @escape-key-down="guardDismiss"
         @interact-outside="guardOutside"
@@ -120,7 +120,7 @@ defineOptions({ name: 'LxDialog' });
 
   &__header {
     display: flex;
-    padding: var(--c-s6);
+    padding: var(--c-s5) var(--c-s6);
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--c-s4);
@@ -129,8 +129,10 @@ defineOptions({ name: 'LxDialog' });
   &__title {
     margin: 0;
     color: var(--c-ink-900);
-    font-size: var(--c-text-xl);
+    font-size: 18px;
+    line-height: 1.3;
     font-weight: 600;
+    letter-spacing: -0.02em;
   }
 
   &__description {
@@ -178,7 +180,7 @@ defineOptions({ name: 'LxDialog' });
     min-height: 0;
     padding: var(--c-s6);
     overflow-y: auto;
-    border-block: 1px solid var(--c-line);
+    border-top: 1px solid var(--c-line);
     color: var(--c-ink-700);
     overscroll-behavior: contain;
   }
@@ -188,6 +190,8 @@ defineOptions({ name: 'LxDialog' });
     padding: var(--c-s4) var(--c-s6);
     justify-content: flex-end;
     gap: var(--c-s2);
+    border-top: 1px solid var(--c-line);
+    background: var(--c-sunken);
   }
 }
 

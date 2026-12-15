@@ -12,6 +12,7 @@ import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxInputNumber from '@/components/ui/LxInputNumber.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
+import LxStatusTag from '@/components/ui/LxStatusTag.vue';
 import { LxDataTable, type LxColumn } from '@/components/data';
 import LxFilterBar from '@/components/data/LxFilterBar.vue';
 import LxPagination from '@/components/data/LxPagination.vue';
@@ -48,9 +49,9 @@ const form = reactive(emptyForm());
 const columns: LxColumn<Tenant>[] = [
   { id: 'tenantCode', header: '租户编码', key: 'tenantCode', width: 'medium' },
   { id: 'tenantName', header: '租户名称', key: 'tenantName', width: 'medium' },
-  { id: 'tenantType', header: '类型', key: 'tenantType', width: 'short' },
+  { id: 'tenantType', header: '类型', key: 'tenantType', width: 'short', slot: 'tenantType' },
   { id: 'isolationMode', header: '隔离模式', key: 'isolationMode', width: 'short' },
-  { id: 'status', header: '状态', key: 'status', width: 'short' },
+  { id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status' },
   { id: 'maxUsers', header: '人数上限', key: 'maxUsers', width: 'short', align: 'right' },
   {
     id: 'sessionVersion',
@@ -164,6 +165,12 @@ onMounted(load);
       label="租户列表"
       @sort-change="changeSort"
     >
+      <template #tenantType="{ row }">
+        <span class="type-tag">{{ row.tenantType === 'PLATFORM' ? '平台' : '企业' }}</span>
+      </template>
+      <template #status="{ row }">
+        <LxStatusTag :status="row.status" />
+      </template>
       <template #actions="{ row }">
         <div class="table-actions">
           <LxButton v-perm="'system:tenant:update'" size="sm" variant="ghost" @click="openEdit(row)"
@@ -229,6 +236,17 @@ onMounted(load);
 .tenant-page {
   display: grid;
   gap: var(--c-s4);
+}
+
+.type-tag {
+  display: inline-flex;
+  height: 22px;
+  padding: 0 7px;
+  align-items: center;
+  border-radius: 4px;
+  background: var(--c-sunken);
+  color: var(--c-ink-600);
+  font-size: var(--c-text-sm);
 }
 
 .table-actions {

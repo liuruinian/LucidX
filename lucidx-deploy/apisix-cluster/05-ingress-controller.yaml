@@ -1,0 +1,339 @@
+# APISIX Ingress Controller 2.2.0：把 K8s Ingress / ApisixRoute / Gateway API 翻译成 APISIX 配置
+#
+# 结构（对齐官方 chart 2.2.0 的渲染结果，但改写成可直接 apply 的静态清单）：
+#   manager 容器  —— 监听 CRD/Ingress，通过 ADC 生成声明式配置，再写到 Admin API
+#   adc 边车      —— api7/adc 以 server 模式跑在 unix socket 上，manager 通过 /sockets/adc.sock 调它
+#   2 副本 + leader election —— 任一副本接管，数据面不依赖 IC 存活
+#
+# 未启用 admission webhook（本地环境无 cert-manager，webhook 只会增加排障面）。
+# 依赖：先执行 install-crds.ps1 安装 Gateway API 1.6 + apisix.apache.org CRD。
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: apisix-ingress-controller
+  namespace: apisix
+---
+# 权限集合取自 apisix-ingress-controller v2.2.0 的 config/rbac/role.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: apisix-ingress-manager-role
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "namespaces", "pods", "secrets", "services"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+  - apiGroups: ["apisix.apache.org"]
+    resources:
+      - apisixconsumers
+      - apisixglobalrules
+      - apisixpluginconfigs
+      - apisixroutes
+      - apisixtlses
+      - apisixupstreams
+      - backendtrafficpolicies
+      - consumers
+      - gatewayproxies
+      - httproutepolicies
+      - l4routepolicies
+      - pluginconfigs
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apisix.apache.org"]
+    resources:
+      - apisixconsumers/status
+      - apisixglobalrules/status
+      - apisixpluginconfigs/status
+      - apisixroutes/status
+      - apisixtlses/status
+      - apisixupstreams/status
+      - backendtrafficpolicies/status
+      - consumers/status
+      - httproutepolicies/status
+      - l4routepolicies/status
+    verbs: ["get", "update"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gatewayclasses"]
+    verbs: ["get", "list", "update", "watch"]
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources:
+      - gatewayclasses/status
+      - gateways/status
+      - grpcroutes/status
+      - httproutes/status
+      - referencegrants/status
+      - tcproutes/status
+      - tlsroutes/status
+      - udproutes/status
+    verbs: ["get", "update"]
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources:
+      - gateways
+      - grpcroutes
+      - httproutes
+      - referencegrants
+      - tcproutes
+      - tlsroutes
+      - udproutes
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingressclasses", "ingresses"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses/status"]
+    verbs: ["get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: apisix-ingress-manager-rolebinding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: apisix-ingress-manager-role
+subjects:
+  - kind: ServiceAccount
+    name: apisix-ingress-controller
+    namespace: apisix
+---
+# leader election 只需要命名空间内的 leases/configmaps
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: apisix-ingress-leader-election-role
+  namespace: apisix
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: apisix-ingress-leader-election-rolebinding
+  namespace: apisix
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: apisix-ingress-leader-election-role
+subjects:
+  - kind: ServiceAccount
+    name: apisix-ingress-controller
+    namespace: apisix
+---
+# 控制器自身配置（挂载到 /app/conf/config.yaml）
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: apisix-ingress-config
+  namespace: apisix
+data:
+  config.yaml: |
+    log_level: info
+    controller_name: apisix.apache.org/apisix-ingress-controller
+    leader_election_id: apisix-ingress-controller-leader
+    leader_election:
+      leaseDuration: 15s
+      renewDeadline: 10s
+      retryPeriod: 2s
+      disable: false
+    metrics_addr: ":8080"
+    enable_http2: false
+    probe_addr: ":8081"
+    secure_metrics: false
+    exec_adc_timeout: 15s
+    # 保留 Gateway API 支持；只要先装好 Gateway API CRD 就不会阻塞启动
+    disable_gateway_api: false
+    listener_port_match_mode: auto
+    provider:
+      # apisix 模式：通过 Admin API 把配置写到 etcd（传统部署）
+      type: apisix
+      sync_period: 1m
+      # 首次同步前的等待时间：chart 默认 20m（等集群稳定），本地改成 10s 才有演示体验
+      init_sync_delay: 10s
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: apisix-ingress-controller
+  namespace: apisix
+  labels:
+    app: apisix-ingress-controller
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: apisix-ingress-controller
+  template:
+    metadata:
+      labels:
+        app: apisix-ingress-controller
+    spec:
+      serviceAccountName: apisix-ingress-controller
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        fsGroup: 2000
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: apisix-ingress-controller
+      containers:
+        - name: manager
+          image: apache/apisix-ingress-controller:2.2.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: ADC_SERVER_URL
+              value: "unix:/sockets/adc.sock"
+            - name: TZ
+              value: Asia/Shanghai
+          ports:
+            - name: metrics
+              containerPort: 8080
+            - name: health
+              containerPort: 8081
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: config
+              mountPath: /app/conf/config.yaml
+              subPath: config.yaml
+            - name: sockets
+              mountPath: /sockets
+        # ADC：manager 通过 unix socket 调它生成声明式配置
+        - name: adc-server
+          image: ghcr.io/api7/adc:0.27.1
+          imagePullPolicy: IfNotPresent
+          args:
+            - server
+            - --listen
+            - unix:/sockets/adc.sock
+            - --listen-status
+            - "3001"
+          env:
+            - name: ADC_RUNNING_MODE
+              value: "ingress"
+            - name: ADC_EXPERIMENTAL_FEATURE_FLAGS
+              value: "remote-state-file,parallel-backend-request"
+            - name: ADC_INGRESS_LOG_LEVEL
+              value: info
+          ports:
+            - name: http-status
+              containerPort: 3001
+          readinessProbe:
+            httpGet:
+              path: /healthz/ready
+              port: 3001
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz/ready
+              port: 3001
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          volumeMounts:
+            - name: sockets
+              mountPath: /sockets
+      volumes:
+        - name: config
+          configMap:
+            name: apisix-ingress-config
+        - name: sockets
+          emptyDir: {}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: apisix-ingress-controller
+  namespace: apisix
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: apisix-ingress-controller
+---
+# 控制器连哪个 APISIX：指向 Admin API Service，key 从 Secret 取（不落明文）
+apiVersion: apisix.apache.org/v1alpha1
+kind: GatewayProxy
+metadata:
+  name: apisix-config
+  namespace: apisix
+spec:
+  provider:
+    type: ControlPlane
+    controlPlane:
+      service:
+        name: apisix-admin
+        port: 9180
+      auth:
+        type: AdminKey
+        adminKey:
+          valueFrom:
+            secretKeyRef:
+              name: apisix-admin
+              key: admin-key
+---
+# IngressClass 把 ingressClassName: apisix 的 Ingress/Route 路由给本控制器
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: apisix
+spec:
+  controller: apisix.apache.org/apisix-ingress-controller
+  parameters:
+    apiGroup: apisix.apache.org
+    kind: GatewayProxy
+    name: apisix-config
+    namespace: apisix
+    scope: Namespace

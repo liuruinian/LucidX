@@ -1,0 +1,156 @@
+# etcd 3 节点集群：APISIX / Dashboard / Ingress Controller 的唯一配置存储
+# 高可用：3 节点 quorum，容忍 1 个节点宕机；每节点 1Gi PVC 持久化（local-path）
+#
+# 说明：
+# - 镜像用 bitnamilegacy/etcd:3.5.21（官方 quay.io/coreos/etcd 已停更且镜像站拉不到），
+#   但我们绕过 bitnami 的入口脚本，直接 command 调 etcd 二进制，参数全部自己掌握。
+# - headless Service 必须 publishNotReadyAddresses，否则首次组集群时彼此 DNS 解析不到。
+apiVersion: v1
+kind: Service
+metadata:
+  name: etcd-headless
+  namespace: apisix
+  labels:
+    app: etcd
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: etcd
+  ports:
+    - name: client
+      port: 2379
+      targetPort: 2379
+    - name: peer
+      port: 2380
+      targetPort: 2380
+---
+# 客户端入口：APISIX / Dashboard 只认这个名字，换节点后不受影响
+apiVersion: v1
+kind: Service
+metadata:
+  name: etcd-client
+  namespace: apisix
+  labels:
+    app: etcd
+spec:
+  type: ClusterIP
+  selector:
+    app: etcd
+  ports:
+    - name: client
+      port: 2379
+      targetPort: 2379
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: etcd
+  namespace: apisix
+  labels:
+    app: etcd
+spec:
+  serviceName: etcd-headless
+  replicas: 3
+  # 三节点同时启动，各自用固定 initial-cluster 组网，不需要按序等待
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: etcd
+  template:
+    metadata:
+      labels:
+        app: etcd
+    spec:
+      terminationGracePeriodSeconds: 30
+      affinity:
+        podAntiAffinity:
+          # 只有 2 个可调度节点，用 preferred 避免第 3 个副本 Pending
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: etcd
+      containers:
+        - name: etcd
+          image: bitnamilegacy/etcd:3.5.21
+          imagePullPolicy: IfNotPresent
+          # 跳过 bitnami 的 setup 脚本，直接起 etcd
+          command: ["/opt/bitnami/etcd/bin/etcd"]
+          args:
+            - --name=$(POD_NAME)
+            - --data-dir=/opt/bitnami/etcd/data
+            - --listen-client-urls=http://0.0.0.0:2379
+            - --advertise-client-urls=http://$(POD_NAME).etcd-headless.apisix.svc.cluster.local:2379
+            - --listen-peer-urls=http://0.0.0.0:2380
+            - --initial-advertise-peer-urls=http://$(POD_NAME).etcd-headless.apisix.svc.cluster.local:2380
+            # 成员列表写死 FQDN，三副本完全一致
+            - --initial-cluster=etcd-0=http://etcd-0.etcd-headless.apisix.svc.cluster.local:2380,etcd-1=http://etcd-1.etcd-headless.apisix.svc.cluster.local:2380,etcd-2=http://etcd-2.etcd-headless.apisix.svc.cluster.local:2380
+            - --initial-cluster-token=apisix-etcd-cluster
+            - --initial-cluster-state=new
+            # APISIX 会持续产生 revision，开自动压缩免得 PVC 撑满
+            - --auto-compaction-retention=1h
+            - --quota-backend-bytes=536870912
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: TZ
+              value: Asia/Shanghai
+          ports:
+            - name: client
+              containerPort: 2379
+            - name: peer
+              containerPort: 2380
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 2379
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 2379
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 2379
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /opt/bitnami/etcd/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: standard
+        resources:
+          requests:
+            storage: 1Gi
+---
+# 任意时刻至少保留 2 个节点可写（quorum 下限），滚动维护不会打成只读
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: etcd
+  namespace: apisix
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: etcd

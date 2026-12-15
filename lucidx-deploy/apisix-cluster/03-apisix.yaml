@@ -1,0 +1,351 @@
+# APISIX 3.21.0 数据面：3 副本 Deployment（无状态，配置全在 etcd）
+# 高可用：3 副本 + PDB(minAvailable=2) + 滚动更新 maxUnavailable=1 + 软反亲和/拓扑分布
+#
+# 为什么是 Deployment 而不是 DaemonSet：
+#   本机只有 2 个可调度节点（control-plane 带 NoSchedule 污点），DaemonSet 只能出 2 个实例
+#   且实例数被节点数绑死；Deployment 可以稳定有 3 个数据面实例，也能随时 scale 做演练。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: apisix-config
+  namespace: apisix
+  labels:
+    app: apisix
+data:
+  # 只声明与默认值不同的部分；未声明的键由镜像内的 config-default.yaml 兜底
+  config.yaml: |
+    apisix:
+      node_listen: 9080
+      enable_reuseport: true
+      # 3.9 起 enable_http2 已上提到 apisix 层，ssl.listen 里写 enable_http2 会直接报错
+      enable_http2: true
+      ssl:
+        enable: true
+        listen:
+          - port: 9443
+
+    nginx_config:
+      error_log_level: warn
+      worker_processes: auto
+      worker_rlimit_nofile: 20480
+
+    # 注意：一旦在 config.yaml 里写了 plugins，就会整体覆盖镜像内的默认插件列表，
+    # 所以这里把 3.21 的默认列表原样抄下来，只在末尾追加 server-info。
+    # server-info：周期性把节点信息（id/版本/主机名/启动时间）写进 etcd，
+    # Dashboard 的「系统信息 → APISIX 节点」下拉就是从 etcd 读这份报告。
+    # 该插件自 3.x 起已标记 deprecated（未来版本会移除），本地演示用可接受。
+    plugins:
+      - real-ip
+      - ai
+      - client-control
+      - proxy-buffering
+      - proxy-control
+      - request-id
+      - zipkin
+      - ext-plugin-pre-req
+      - fault-injection
+      - mocking
+      - serverless-pre-function
+      - cors
+      - ip-restriction
+      - ua-restriction
+      - referer-restriction
+      - csrf
+      - uri-blocker
+      - request-decompress
+      - request-validation
+      - chaitin-waf
+      - multi-auth
+      - openid-connect
+      - saml-auth
+      - cas-auth
+      - authz-casbin
+      - authz-casdoor
+      - wolf-rbac
+      - ldap-auth-advanced
+      - ldap-auth
+      - hmac-auth
+      - basic-auth
+      - jwt-auth
+      - jwe-decrypt
+      - key-auth
+      - dingtalk-auth
+      - feishu-auth
+      - acl
+      - consumer-restriction
+      - attach-consumer-label
+      - forward-auth
+      - opa
+      - authz-keycloak
+      - data-mask
+      - proxy-cache
+      - body-transformer
+      - ai-prompt-template
+      - ai-prompt-decorator
+      - ai-prompt-guard
+      - ai-rag
+      - ai-rate-limiting
+      - ai-proxy-multi
+      - ai-proxy
+      - ai-cache
+      - ai-aws-content-moderation
+      - ai-aliyun-content-moderation
+      - ai-lakera-guard
+      - proxy-mirror
+      - graphql-proxy-cache
+      - proxy-rewrite
+      - workflow
+      - api-breaker
+      - graphql-limit-count
+      - limit-conn
+      - limit-count
+      - limit-req
+      - gzip
+      - server-info
+      - traffic-label
+      - traffic-split
+      - redirect
+      - response-rewrite
+      - openapi-to-mcp
+      - oas-validator
+      - degraphql
+      - kafka-proxy
+      - websocket-proxy
+      - grpc-transcode
+      - grpc-web
+      - http-dubbo
+      - public-api
+      - prometheus
+      - datadog
+      - lago
+      - loki-logger
+      - elasticsearch-logger
+      - echo
+      - loggly
+      - http-logger
+      - splunk-hec-logging
+      - skywalking-logger
+      - google-cloud-logging
+      - sls-logger
+      - tcp-logger
+      - kafka-logger
+      - rocketmq-logger
+      - syslog
+      - udp-logger
+      - file-logger
+      - clickhouse-logger
+      - tencent-cloud-cls
+      - inspect
+      - example-plugin
+      - aws-lambda
+      - azure-functions
+      - openwhisk
+      - openfunction
+      - serverless-post-function
+      - ext-plugin-post-req
+      - ext-plugin-post-resp
+      - ai-request-rewrite
+
+    deployment:
+      role: traditional
+      role_traditional:
+        config_provider: etcd
+      admin:
+        admin_listen:
+          ip: 0.0.0.0
+          port: 9180
+        # 3.21.0 起每个条目必须是对象且显式带 role，key 必须是字符串
+        # 该值与 01-secret.yaml 的 admin-key 必须一致（deploy.ps1 会校验）
+        admin_key:
+          - name: admin
+            key: "3f8a1c9e27bd45f6a0c3e5d7b9f12a4c"
+            role: admin
+        # 允许集群内任意 Pod 调 Admin API（Ingress Controller 需要），本地环境可收紧为 Pod CIDR
+        allow_admin:
+          - 0.0.0.0/0
+      etcd:
+        host:
+          - "http://etcd-client.apisix.svc.cluster.local:2379"
+        prefix: /apisix
+        timeout: 30
+        # etcd 尚未 Ready 时多试几次，避免数据面比 etcd 先起来导致 CrashLoop
+        startup_retry: 10
+        watch_timeout: 50
+
+    # 打开 Prometheus 指标导出端口（插件默认已启用，这里只加导出地址）
+    plugin_attr:
+      prometheus:
+        export_addr:
+          ip: 0.0.0.0
+          port: 9091
+      # server-info 报告在 etcd 里的存活时间（秒）；默认 36，调大一点让 Dashboard
+      # 节点下拉框更稳（每隔半个 TTL 自动续期一次）
+      server-info:
+        report_ttl: 60
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: apisix
+  namespace: apisix
+  labels:
+    app: apisix
+spec:
+  replicas: 3
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # 滚动更新时先起新的再停旧的，任何时刻至少 3 个实例在跑
+      maxUnavailable: 1
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: apisix
+  template:
+    metadata:
+      labels:
+        app: apisix
+    spec:
+      terminationGracePeriodSeconds: 30
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: apisix
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          # 2 个可调度节点放 3 副本必然有偏斜，用 ScheduleAnyway 只做倾向不阻塞调度
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: apisix
+      containers:
+        - name: apisix
+          image: apache/apisix:3.21.0-debian
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 9080
+            - name: https
+              containerPort: 9443
+            - name: admin
+              containerPort: 9180
+            - name: metrics
+              containerPort: 9091
+          env:
+            - name: TZ
+              value: Asia/Shanghai
+          # 探针只探数据面端口：etcd 模式没有 /status 端点，官方 chart 同样用 TCP 探针
+          startupProbe:
+            tcpSocket:
+              port: 9080
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            tcpSocket:
+              port: 9080
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: 9080
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          lifecycle:
+            preStop:
+              # 关键：Pod 被删除时先变 NotReady 从 endpoints 摘除，但已建立的连接仍在发请求。
+              # 这里先等 10s 让 Service 停止转发，再让进程退出，避免出现 502/连接拒绝。
+              exec:
+                command: ["sh", "-c", "sleep 10"]
+          volumeMounts:
+            # 只覆盖 config.yaml，不动镜像里的其他 conf（nginx 模板等）
+            - name: config
+              mountPath: /usr/local/apisix/conf/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            - name: logs
+              mountPath: /usr/local/apisix/logs
+      volumes:
+        - name: config
+          configMap:
+            name: apisix-config
+        - name: logs
+          emptyDir:
+            sizeLimit: 1Gi
+---
+# 网关入口（集群内）
+apiVersion: v1
+kind: Service
+metadata:
+  name: apisix-gateway
+  namespace: apisix
+  labels:
+    app: apisix
+spec:
+  type: ClusterIP
+  selector:
+    app: apisix
+  ports:
+    - name: http
+      port: 9080
+      targetPort: 9080
+    - name: https
+      port: 9443
+      targetPort: 9443
+---
+# Admin API（默认只在集群内可达，宿主机走 port-forward / 可选 NodePort）
+apiVersion: v1
+kind: Service
+metadata:
+  name: apisix-admin
+  namespace: apisix
+  labels:
+    app: apisix
+spec:
+  type: ClusterIP
+  selector:
+    app: apisix
+  ports:
+    - name: admin
+      port: 9180
+      targetPort: 9180
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: apisix-metrics
+  namespace: apisix
+  labels:
+    app: apisix
+spec:
+  type: ClusterIP
+  selector:
+    app: apisix
+  ports:
+    - name: metrics
+      port: 9091
+      targetPort: 9091
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: apisix
+  namespace: apisix
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: apisix

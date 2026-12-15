@@ -135,12 +135,65 @@ export type ResourceUpdateInput = Pick<
   status: string;
 };
 
-export interface DictEntry {
+export interface DictType {
   id: string;
-  type: string;
+  typeCode: string;
+  typeName: string;
+  description?: string;
+  systemFlag: boolean;
+  status: 'ACTIVE' | 'DISABLED';
+  itemCount: number | string;
+}
+
+export interface DictItem {
+  id: string;
+  typeCode: string;
   label: string;
   value: string;
   sortNo: number;
   status: 'ACTIVE' | 'DISABLED';
   remark?: string;
+  systemFlag: boolean;
+}
+
+/** 兼容旧页面与测试的命名。 */
+export type DictEntry = DictItem;
+
+export interface DictTypeCreateInput {
+  typeCode: string;
+  typeName: string;
+  description?: string;
+}
+
+export type DictTypeUpdateInput = Pick<DictTypeCreateInput, 'typeName' | 'description'> & {
+  id: string;
+  status: DictType['status'];
+};
+
+export interface DictItemCreateInput {
+  typeCode: string;
+  label: string;
+  value: string;
+  sortNo: number;
+  remark?: string;
+}
+
+export type DictItemUpdateInput = Pick<
+  DictItemCreateInput,
+  'label' | 'value' | 'sortNo' | 'remark'
+> & {
+  id: string;
+  status: DictItem['status'];
+};
+
+export interface DictImportResult {
+  totalRows: number;
+  successCount: number;
+  updateCount: number;
+  failureCount: number;
+  errors: Array<{ rowNumber: number; message: string }>;
+}
+
+export interface DictPageQuery extends SystemPageQuery {
+  typeCode?: string;
 }

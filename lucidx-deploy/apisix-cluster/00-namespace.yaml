@@ -1,0 +1,9 @@
+# APISIX 3.21 高可用集群命名空间
+# 数据面(apisix) / 控制面存储(etcd) / 控制台(dashboard) / Ingress 控制器 全在同一命名空间，
+# 便于本地演示与一键清理（kubectl delete ns apisix 即全部回收，PVC 随命名空间删除）。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: apisix
+  labels:
+    name: apisix

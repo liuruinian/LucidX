@@ -89,12 +89,12 @@ defineExpose({ focus: () => input.value?.focus() });
   width: 100%;
   height: var(--c-h-control);
   padding: 0 var(--c-s3);
-  border: 1px solid var(--c-line-strong);
+  border: 1px solid var(--c-control-border);
   border-radius: var(--c-r-sm);
   outline: none;
   background: var(--c-paper);
   color: var(--c-ink-900);
-  font-size: var(--c-text-md);
+  font-size: var(--c-text-lg);
   transition:
     border-color var(--c-dur-fast) var(--c-ease),
     box-shadow var(--c-dur-fast) var(--c-ease);
@@ -106,6 +106,10 @@ defineExpose({ focus: () => input.value?.focus() });
   &:focus {
     border-color: var(--c-brand-500);
     box-shadow: var(--c-focus-ring);
+  }
+
+  &:hover:not(:disabled):not(:focus) {
+    border-color: var(--c-ink-400);
   }
 
   &:disabled {

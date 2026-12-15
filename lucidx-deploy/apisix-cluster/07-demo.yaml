@@ -1,0 +1,106 @@
+# 演示用后端与两条路由：
+#   - Ingress（K8s 原生）     host: demo.local
+#   - ApisixRoute（APISIX CRD）host: route.local
+# 两者都由 Ingress Controller 翻译成 etcd 里的 APISIX 配置，用来验证「声明式路由」链路。
+#
+# 关于 prometheus 指标：APISIX 3.x 的 per-route 指标（apisix_http_status / bandwidth / http_latency）
+# 只在**路由或服务上启用了 prometheus 插件**时才采集；挂在 global_rule 上不会产生指标。
+# 这里只在 ApisixRoute 上内联启用。特意**不用** ApisixPluginConfig + Ingress 注解：
+# IC 2.2.0 同步该 CR 时会把插件名当成 global_rule 的 id 去增删，能写出带 hmac-auth 的
+# 全局规则，把所有请求拦成 401（本机实测过，详见 README 踩坑 21）。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-app
+  namespace: apisix
+  labels:
+    app: demo-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: demo-app
+  template:
+    metadata:
+      labels:
+        app: demo-app
+    spec:
+      containers:
+        - name: http-echo
+          image: hashicorp/http-echo:1.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - -listen=:5678
+            - -text=hello from apisix demo backend
+          ports:
+            - name: http
+              containerPort: 5678
+          readinessProbe:
+            tcpSocket:
+              port: 5678
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-app
+  namespace: apisix
+  labels:
+    app: demo-app
+spec:
+  type: ClusterIP
+  selector:
+    app: demo-app
+  ports:
+    - name: http
+      port: 5678
+      targetPort: 5678
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: demo-ingress
+  namespace: apisix
+spec:
+  ingressClassName: apisix
+  rules:
+    - host: demo.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: demo-app
+                port:
+                  number: 5678
+---
+apiVersion: apisix.apache.org/v2
+kind: ApisixRoute
+metadata:
+  name: demo-route
+  namespace: apisix
+spec:
+  ingressClassName: apisix
+  http:
+    - name: demo
+      match:
+        hosts:
+          - route.local
+        paths:
+          - /*
+      # 单独给这条路由开 prometheus，才有 apisix_http_status/bandwidth 指标
+      plugins:
+        - name: prometheus
+          enable: true
+          config: {}
+      backends:
+        - serviceName: demo-app
+          servicePort: 5678

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import LxIcon from './LxIcon.vue';
 import {
   SelectContent,
   SelectIcon,
@@ -111,7 +112,9 @@ defineOptions({ name: 'LxSelect', inheritAttrs: false });
             class="lx-select__option"
           >
             <SelectItemText>{{ option.label }}</SelectItemText>
-            <SelectItemIndicator class="lx-select__check">✓</SelectItemIndicator>
+            <SelectItemIndicator class="lx-select__check">
+              <LxIcon name="check" :size="14" />
+            </SelectItemIndicator>
           </SelectItem>
           <div v-if="filterable && filteredItems.length === 0" class="lx-select__empty">
             无匹配选项
@@ -131,18 +134,22 @@ defineOptions({ name: 'LxSelect', inheritAttrs: false });
   align-items: center;
   justify-content: space-between;
   gap: var(--c-s3);
-  border: 1px solid var(--c-line-strong);
+  border: 1px solid var(--c-control-border);
   border-radius: var(--c-r-sm);
   outline: none;
   background: var(--c-paper);
   color: var(--c-ink-900);
-  font-size: var(--c-text-md);
+  font-size: var(--c-text-lg);
   text-align: left;
   cursor: pointer;
 
   &:focus-visible {
     border-color: var(--c-brand-500);
     box-shadow: var(--c-focus-ring);
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--c-ink-400);
   }
 
   &:disabled {
@@ -184,7 +191,7 @@ defineOptions({ name: 'LxSelect', inheritAttrs: false });
   border: 1px solid var(--c-line);
   border-radius: var(--c-r-md);
   background: var(--c-paper);
-  box-shadow: var(--c-e3);
+  box-shadow: var(--c-e2);
 }
 
 .lx-select__search {
@@ -211,7 +218,8 @@ defineOptions({ name: 'LxSelect', inheritAttrs: false });
 
   &[data-highlighted] {
     outline: none;
-    background: var(--c-brand-50);
+    background: var(--c-hover);
+    color: var(--c-ink-900);
   }
 
   &[data-disabled] {

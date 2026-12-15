@@ -1,0 +1,294 @@
+# 可观测性：Prometheus（抓 APISIX 指标）+ Grafana（APISIX 官方大盘）
+#
+# 数据链路：
+#   APISIX :9091/apisix/prometheus/metrics  ← prometheus 插件导出
+#        ↑ DNS SD 按 Pod 抓取（每个实例一条 target，才能看到 3 个实例）
+#   Prometheus :9090
+#        ↑
+#   Grafana :3000（datasource + 大盘全部用 ConfigMap provision，重建即恢复）
+#        ↑ iframe
+#   APISIX Dashboard「仪表板」页（地址写在 system_config/grafana，由 deploy.ps1 写入）
+#
+# 说明：Prometheus / Grafana 都是单副本，监控本身不参与数据面，挂了不影响网关；
+# 这里不做高可用，避免本地跑 3 份 TSDB 浪费资源。
+# ---
+# 按 Pod 抓取的入口：headless Service 的 A 记录就是所有 APISIX Pod IP，
+# Prometheus 用 dns_sd_configs 就能拿到 3 个实例（ClusterIP Service 会被负载均衡成 1 个）。
+apiVersion: v1
+kind: Service
+metadata:
+  name: apisix-metrics-headless
+  namespace: apisix
+  labels:
+    app: apisix
+spec:
+  clusterIP: None
+  selector:
+    app: apisix
+  ports:
+    - name: metrics
+      port: 9091
+      targetPort: 9091
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: apisix
+  labels:
+    app: prometheus
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+      external_labels:
+        cluster: apisix-kind
+
+    scrape_configs:
+      - job_name: apisix
+        metrics_path: /apisix/prometheus/metrics
+        dns_sd_configs:
+          - names:
+              - apisix-metrics-headless.apisix.svc.cluster.local
+            type: A
+            port: 9091
+        relabel_configs:
+          # instance 用 Pod IP，方便和 kubectl get pod -o wide 对上
+          - source_labels: [__address__]
+            target_label: instance
+
+      - job_name: prometheus
+        static_configs:
+          - targets: ["127.0.0.1:9090"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: apisix
+  labels:
+    app: prometheus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus
+  template:
+    metadata:
+      labels:
+        app: prometheus
+    spec:
+      securityContext:
+        # prom/prometheus 默认以 nobody 运行，emptyDir 需要同组可写
+        fsGroup: 65534
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.5.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            # 本地演示只留 6 小时，避免把 Docker 磁盘吃满
+            - --storage.tsdb.retention.time=6h
+            - --web.enable-lifecycle
+          ports:
+            - name: http
+              containerPort: 9090
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: 9090
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: 9090
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+              readOnly: true
+            - name: data
+              mountPath: /prometheus
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus-config
+        - name: data
+          emptyDir:
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: apisix
+  labels:
+    app: prometheus
+spec:
+  type: ClusterIP
+  selector:
+    app: prometheus
+  ports:
+    - name: http
+      port: 9090
+      targetPort: 9090
+---
+# Grafana 数据源：指向集群内 Prometheus；uid 固定为 prometheus，
+# 官方大盘 JSON 里的 ${DS_PROMETHEUS} 已替换成这个 uid（文件 provisioning 不会做输入变量替换）
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasources
+  namespace: apisix
+  labels:
+    app: grafana
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus.apisix.svc.cluster.local:9090
+        isDefault: true
+        jsonData:
+          timeInterval: 15s
+---
+# 大盘提供者：扫描 /var/lib/grafana/dashboards 下的 JSON
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-providers
+  namespace: apisix
+  labels:
+    app: grafana
+data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: apisix
+        orgId: 1
+        folder: APISIX
+        type: file
+        disableDeletion: false
+        allowUiUpdates: true
+        updateIntervalSeconds: 30
+        options:
+          path: /var/lib/grafana/dashboards
+          foldersFromFilesStructure: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: apisix
+  labels:
+    app: grafana
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      securityContext:
+        fsGroup: 472
+      containers:
+        - name: grafana
+          image: grafana/grafana:12.1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: GF_SECURITY_ADMIN_USER
+              value: admin
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              value: admin
+            - name: GF_USERS_ALLOW_SIGN_UP
+              value: "false"
+            # 允许被 APISIX Dashboard 用 iframe 嵌入
+            - name: GF_SECURITY_ALLOW_EMBEDDING
+              value: "true"
+            # 匿名只读：Dashboard 内嵌 iframe 时不用再登录一次
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "true"
+            - name: GF_AUTH_ANONYMOUS_ORG_ROLE
+              value: Viewer
+            - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
+              value: /var/lib/grafana/dashboards/apisix-grafana-dashboard.json
+            - name: TZ
+              value: Asia/Shanghai
+          ports:
+            - name: http
+              containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: datasources
+              mountPath: /etc/grafana/provisioning/datasources
+              readOnly: true
+            - name: dashboard-providers
+              mountPath: /etc/grafana/provisioning/dashboards
+              readOnly: true
+            # 大盘 JSON 由 deploy.ps1 用 kubectl create configmap 生成
+            - name: dashboards
+              mountPath: /var/lib/grafana/dashboards
+              readOnly: true
+            - name: storage
+              mountPath: /var/lib/grafana
+      volumes:
+        - name: datasources
+          configMap:
+            name: grafana-datasources
+        - name: dashboard-providers
+          configMap:
+            name: grafana-dashboard-providers
+        - name: dashboards
+          configMap:
+            name: grafana-dashboard-apisix
+        - name: storage
+          emptyDir:
+            sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: apisix
+  labels:
+    app: grafana
+spec:
+  type: ClusterIP
+  selector:
+    app: grafana
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000

@@ -14,6 +14,7 @@ import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
+import LxStatusTag from '@/components/ui/LxStatusTag.vue';
 import { LxDataTable, type LxColumn } from '@/components/data';
 import LxFilterBar from '@/components/data/LxFilterBar.vue';
 import LxPagination from '@/components/data/LxPagination.vue';
@@ -55,7 +56,7 @@ const columns: LxColumn<User>[] = [
   { id: 'nickname', header: '昵称', key: 'nickname', width: 'medium' },
   { id: 'email', header: '邮箱', key: 'email', width: 'long' },
   { id: 'mobile', header: '手机号', key: 'mobile', width: 'medium' },
-  { id: 'status', header: '状态', key: 'status', width: 'short' },
+  { id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status' },
   { id: 'actions', header: '操作', width: 'wide', slot: 'actions' },
 ];
 
@@ -181,6 +182,9 @@ onMounted(load);
       label="用户列表"
       @sort-change="changeSort"
     >
+      <template #status="{ row }">
+        <LxStatusTag :status="row.status" />
+      </template>
       <template #actions="{ row }">
         <div class="table-actions">
           <LxButton v-perm="'system:user:update'" size="sm" variant="ghost" @click="openEdit(row)"

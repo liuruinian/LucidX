@@ -14,6 +14,7 @@ import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
+import LxStatusTag from '@/components/ui/LxStatusTag.vue';
 import { LxDataTable, type LxColumn } from '@/components/data';
 import LxFilterBar from '@/components/data/LxFilterBar.vue';
 import LxPagination from '@/components/data/LxPagination.vue';
@@ -53,7 +54,7 @@ const form = reactive(emptyForm());
 const columns: LxColumn<Role>[] = [
   { id: 'roleCode', header: '角色编码', key: 'roleCode', width: 'medium' },
   { id: 'roleName', header: '角色名称', key: 'roleName', width: 'medium' },
-  { id: 'dataScope', header: '数据范围', key: 'dataScope', width: 'short' },
+  { id: 'dataScope', header: '数据范围', key: 'dataScope', width: 'short', slot: 'dataScope' },
   {
     id: 'protectedRole',
     header: '受保护',
@@ -61,7 +62,7 @@ const columns: LxColumn<Role>[] = [
     width: 'short',
     value: (row) => (row.protectedRole ? '是' : '否'),
   },
-  { id: 'status', header: '状态', key: 'status', width: 'short' },
+  { id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status' },
   { id: 'actions', header: '操作', width: 'wide', slot: 'actions' },
 ];
 
@@ -190,6 +191,14 @@ onMounted(load);
       label="角色列表"
       @sort-change="changeSort"
     >
+      <template #dataScope="{ row }">
+        <span class="scope-tag">
+          {{ row.dataScope === 'SELF' ? '本人' : row.dataScope === 'TENANT' ? '本租户' : '全部' }}
+        </span>
+      </template>
+      <template #status="{ row }">
+        <LxStatusTag :status="row.status" />
+      </template>
       <template #actions="{ row }">
         <div class="table-actions">
           <LxButton v-perm="'system:role:update'" size="sm" variant="ghost" @click="openEdit(row)"
@@ -265,6 +274,17 @@ onMounted(load);
 .role-page {
   display: grid;
   gap: var(--c-s4);
+}
+
+.scope-tag {
+  display: inline-flex;
+  height: 22px;
+  padding: 0 7px;
+  align-items: center;
+  border-radius: 4px;
+  background: var(--c-sunken);
+  color: var(--c-ink-600);
+  font-size: var(--c-text-sm);
 }
 
 .table-actions {

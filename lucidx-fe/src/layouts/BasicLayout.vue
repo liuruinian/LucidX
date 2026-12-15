@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
+import LxIcon from '@/components/ui/LxIcon.vue';
 import SidebarMenu from './components/SidebarMenu.vue';
 import { useAppearanceStore } from '@/stores/appearance';
 import { useAuthStore } from '@/stores/auth';
@@ -11,11 +12,33 @@ const router = useRouter();
 const menuStore = useMenuStore();
 const appearance = useAppearanceStore();
 const authStore = useAuthStore();
-const pageTitle = computed(() => String(route.meta.title ?? 'LucidX'));
+const mobileOpen = ref(false);
 const themeLabel = computed(() => (appearance.theme === 'light' ? '浅色' : '深色'));
 const identity = computed(() =>
   authStore.profile ? `${authStore.profile.tenantCode} / ${authStore.profile.username}` : '未登录',
 );
+const tenantCode = computed(() => authStore.profile?.tenantCode ?? 'workspace');
+const username = computed(() => authStore.profile?.username ?? 'user');
+const breadcrumb = computed(() => {
+  const parts = route.matched
+    .map((record) => record.meta.title)
+    .filter((title): title is string => typeof title === 'string' && title.length > 0);
+  return parts.length > 1 ? parts.slice(0, -1).join(' / ') : 'LucidX';
+});
+
+watch(
+  () => route.fullPath,
+  () => {
+    mobileOpen.value = false;
+  },
+);
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') mobileOpen.value = false;
+}
+
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
+window.addEventListener('keydown', onKeydown);
 
 async function logout() {
   try {
@@ -31,22 +54,81 @@ async function logout() {
 
 <template>
   <div class="basic-layout">
-    <aside class="basic-layout__sidebar">
+    <button
+      v-if="mobileOpen"
+      type="button"
+      class="basic-layout__scrim"
+      aria-label="关闭导航"
+      @click="mobileOpen = false"
+    />
+
+    <aside class="basic-layout__sidebar" :data-open="mobileOpen || undefined">
       <div class="basic-layout__brand">
-        <span class="basic-layout__brand-mark">L</span>
-        <span>LucidX</span>
+        <span class="basic-layout__brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none">
+            <path d="M14 3.5a10.5 10.5 0 1 0 10.5 10.5H14V3.5Z" fill="currentColor" />
+            <path
+              d="M17.5 3.8A10.5 10.5 0 0 1 24.2 10.5H17.5V3.8Z"
+              fill="currentColor"
+              opacity=".58"
+            />
+          </svg>
+        </span>
+        <span class="basic-layout__brand-name">LucidX</span>
+        <button
+          type="button"
+          class="basic-layout__mobile-close"
+          aria-label="关闭导航"
+          @click="mobileOpen = false"
+        >
+          <LxIcon name="close" :size="18" />
+        </button>
       </div>
+
+      <div class="basic-layout__workspace">
+        <span class="basic-layout__workspace-label">当前工作空间</span>
+        <div class="basic-layout__workspace-value">
+          <LxIcon name="building" :size="16" />
+          <span class="basic-layout__workspace-code">{{ tenantCode }}</span>
+          <span class="basic-layout__workspace-tag">Platform</span>
+        </div>
+      </div>
+
       <div class="basic-layout__navigation">
         <SidebarMenu v-if="menuStore.navTree.length" :items="menuStore.navTree" />
         <p v-else class="basic-layout__empty">暂无可见菜单</p>
+      </div>
+
+      <div class="basic-layout__user">
+        <span class="basic-layout__avatar">{{ username.slice(0, 1).toUpperCase() }}</span>
+        <span class="basic-layout__user-text">
+          <strong>{{ username }}</strong>
+          <small>{{ tenantCode }}</small>
+        </span>
+        <button
+          type="button"
+          class="basic-layout__icon-button"
+          aria-label="退出登录"
+          @click="logout"
+        >
+          <LxIcon name="logout" :size="17" />
+        </button>
       </div>
     </aside>
 
     <div class="basic-layout__body">
       <header class="basic-layout__topbar">
-        <div>
-          <p class="basic-layout__crumb">LucidX / {{ pageTitle }}</p>
-          <h1 class="basic-layout__title">{{ pageTitle }}</h1>
+        <div class="basic-layout__topbar-left">
+          <button
+            type="button"
+            class="basic-layout__icon-button basic-layout__menu-button"
+            aria-label="打开导航"
+            :aria-expanded="mobileOpen"
+            @click="mobileOpen = true"
+          >
+            <LxIcon name="menu" :size="19" />
+          </button>
+          <span class="basic-layout__crumb">{{ breadcrumb }}</span>
         </div>
         <div class="basic-layout__actions">
           <span class="basic-layout__identity">{{ identity }}</span>
@@ -54,15 +136,27 @@ async function logout() {
             type="button"
             class="basic-layout__theme"
             data-testid="theme-toggle"
+            :aria-label="`切换到${themeLabel === '浅色' ? '深色' : '浅色'}主题`"
             @click="appearance.toggleTheme"
           >
-            当前主题：<span data-testid="theme-label">{{ themeLabel }}</span>
+            <LxIcon :name="appearance.theme === 'light' ? 'moon' : 'sun'" :size="16" />
+            <span data-testid="theme-label">{{ themeLabel }}</span>
           </button>
-          <button type="button" class="basic-layout__theme" @click="logout">退出</button>
+          <button
+            type="button"
+            class="basic-layout__icon-button"
+            aria-label="退出登录"
+            @click="logout"
+          >
+            <LxIcon name="logout" :size="17" />
+          </button>
         </div>
       </header>
+
       <main class="basic-layout__content">
-        <RouterView />
+        <div class="basic-layout__sheet">
+          <RouterView />
+        </div>
       </main>
     </div>
   </div>
@@ -71,17 +165,23 @@ async function logout() {
 <style scoped lang="scss">
 .basic-layout {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   background: var(--c-canvas);
   color: var(--c-ink-900);
 
+  &__scrim {
+    display: none;
+  }
+
   &__sidebar {
-    position: sticky;
-    top: 0;
+    position: relative;
+    z-index: var(--c-z-drawer);
     display: flex;
     width: var(--c-w-sidebar);
     height: 100vh;
-    padding: var(--c-s4) var(--c-s3);
+    padding: var(--c-s5) var(--c-s3) var(--c-s3);
+    flex: 0 0 var(--c-w-sidebar);
     flex-direction: column;
     background: var(--c-sidebar-bg);
     color: var(--c-sidebar-text);
@@ -89,13 +189,11 @@ async function logout() {
 
   &__brand {
     display: flex;
-    padding: 0 var(--c-s2) var(--c-s5);
+    min-height: 36px;
+    padding: 0 var(--c-s2);
     align-items: center;
-    gap: var(--c-s2);
-    border-bottom: 1px solid var(--c-sidebar-line);
+    gap: 10px;
     color: var(--c-sidebar-text-strong);
-    font-size: var(--c-text-xl);
-    font-weight: 600;
   }
 
   &__brand-mark {
@@ -103,23 +201,158 @@ async function logout() {
     width: 28px;
     height: 28px;
     place-items: center;
-    border-radius: var(--c-r-sm);
-    background: var(--c-brand-500);
+    border-radius: 8px;
+    background: var(--c-brand-600);
     color: var(--c-on-brand);
-    font-size: var(--c-text-md);
+  }
+
+  &__brand-mark svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  &__brand-name {
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -0.035em;
+  }
+
+  &__mobile-close {
+    display: none;
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: var(--c-r-sm);
+    background: transparent;
+    color: var(--c-sidebar-text);
+    cursor: pointer;
+  }
+
+  &__workspace {
+    display: grid;
+    margin: var(--c-s5) var(--c-s1) var(--c-s4);
+    padding: var(--c-s3);
+    gap: 6px;
+    border: 1px solid var(--c-sidebar-line);
+    border-radius: var(--c-r-md);
+    background: color-mix(in srgb, var(--c-paper) 54%, transparent);
+  }
+
+  &__workspace-label {
+    color: var(--c-ink-500);
+    font-size: var(--c-text-sm);
+  }
+
+  &__workspace-value {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--c-s2);
+    color: var(--c-sidebar-text-strong);
+    font-size: var(--c-text-lg);
+    font-weight: 500;
+  }
+
+  &__workspace-code {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__workspace-tag {
+    margin-left: auto;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--c-brand-50);
+    color: var(--c-brand-700);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
   }
 
   &__navigation {
     min-height: 0;
-    padding-top: var(--c-s4);
     overflow-y: auto;
     flex: 1;
+    overscroll-behavior: contain;
   }
 
   &__empty {
+    margin: 0;
     padding: var(--c-s4) var(--c-s2);
     color: var(--c-sidebar-text);
-    font-size: var(--c-text-sm);
+    font-size: var(--c-text-md);
+  }
+
+  &__user {
+    display: flex;
+    margin-top: var(--c-s3);
+    padding: var(--c-s3) var(--c-s2) 0;
+    align-items: center;
+    gap: 10px;
+    border-top: 1px solid var(--c-sidebar-line);
+  }
+
+  &__avatar {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--c-brand-50);
+    color: var(--c-brand-700);
+    font-size: var(--c-text-md);
+    font-weight: 600;
+  }
+
+  &__user-text {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    line-height: 1.25;
+
+    strong {
+      overflow: hidden;
+      color: var(--c-sidebar-text-strong);
+      font-size: var(--c-text-md);
+      font-weight: 500;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    small {
+      overflow: hidden;
+      margin-top: 3px;
+      color: var(--c-ink-500);
+      font-size: var(--c-text-sm);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  &__icon-button {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: var(--c-r-sm);
+    background: transparent;
+    color: var(--c-ink-500);
+    cursor: pointer;
+    transition:
+      background-color var(--c-dur-fast) var(--c-ease),
+      color var(--c-dur-fast) var(--c-ease);
+
+    &:hover {
+      background: var(--c-hover);
+      color: var(--c-ink-900);
+    }
   }
 
   &__body {
@@ -128,80 +361,152 @@ async function logout() {
   }
 
   &__topbar {
-    position: sticky;
-    top: 0;
-    z-index: 2;
     display: flex;
-    min-height: var(--c-h-topbar);
-    padding: var(--c-s3) var(--c-s6);
+    height: var(--c-h-topbar);
+    padding: 0 var(--c-s5);
     align-items: center;
     justify-content: space-between;
     gap: var(--c-s4);
-    border-bottom: 1px solid var(--c-line);
-    background: var(--c-paper);
+    background: var(--c-topbar-bg);
   }
 
-  &__crumb {
-    margin: 0;
-    color: var(--c-ink-500);
-    font-size: var(--c-text-xs);
-  }
-
-  &__title {
-    margin: var(--c-s1) 0 0;
-    font-size: var(--c-text-lg);
-    line-height: var(--c-lh-tight);
-  }
-
-  &__theme {
-    min-width: 132px;
-    height: var(--c-h-control);
-    padding: 0 var(--c-s3);
-    border: 1px solid var(--c-line-strong);
-    border-radius: var(--c-r-md);
-    background: var(--c-paper);
-    color: var(--c-ink-700);
-    cursor: pointer;
-
-    &:hover {
-      background: var(--c-hover);
-    }
-  }
-
+  &__topbar-left,
   &__actions {
     display: flex;
+    min-width: 0;
     align-items: center;
     gap: var(--c-s2);
   }
 
+  &__menu-button {
+    display: none;
+  }
+
+  &__crumb {
+    overflow: hidden;
+    color: var(--c-ink-500);
+    font-size: var(--c-text-md);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   &__identity {
+    margin-right: var(--c-s1);
     color: var(--c-ink-500);
     font-size: var(--c-text-sm);
   }
 
+  &__theme {
+    display: inline-flex;
+    height: 32px;
+    padding: 0 10px;
+    align-items: center;
+    gap: 7px;
+    border: 1px solid var(--c-line-strong);
+    border-radius: var(--c-r-sm);
+    background: color-mix(in srgb, var(--c-paper) 70%, transparent);
+    color: var(--c-ink-600);
+    font-size: var(--c-text-sm);
+    cursor: pointer;
+    transition:
+      background-color var(--c-dur-fast) var(--c-ease),
+      border-color var(--c-dur-fast) var(--c-ease);
+
+    &:hover {
+      border-color: var(--c-control-border);
+      background: var(--c-paper);
+      color: var(--c-ink-900);
+    }
+  }
+
   &__content {
-    padding: var(--c-s6);
+    height: calc(100vh - var(--c-h-topbar));
+    padding: 0 var(--c-sheet-inset) var(--c-sheet-inset) 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  &__sheet {
+    min-height: 100%;
+    padding: var(--c-content-pad);
+    border: 1px solid var(--c-sheet-border);
+    border-radius: 0 var(--c-sheet-radius) var(--c-sheet-radius) 0;
+    background: var(--c-paper);
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 900px) {
   .basic-layout {
-    flex-direction: column;
-  }
+    &__scrim {
+      position: fixed;
+      inset: 0;
+      z-index: calc(var(--c-z-drawer) - 1);
+      display: block;
+      border: 0;
+      background: var(--c-scrim);
+    }
 
-  .basic-layout__sidebar {
-    position: static;
-    width: 100%;
-    height: auto;
-  }
+    &__sidebar {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: min(292px, calc(100vw - 48px));
+      height: 100dvh;
+      flex-basis: auto;
+      box-shadow: var(--c-e3);
+      transform: translateX(-102%);
+      transition: transform var(--c-dur-base) var(--c-ease);
 
-  .basic-layout__navigation {
-    max-height: 240px;
-  }
+      &[data-open] {
+        transform: translateX(0);
+      }
+    }
 
-  .basic-layout__topbar,
-  .basic-layout__content {
-    padding: var(--c-s4);
+    &__mobile-close,
+    &__menu-button {
+      display: grid;
+    }
+
+    &__topbar {
+      padding: 0 var(--c-s3);
+    }
+
+    &__identity {
+      display: none;
+    }
+
+    &__content {
+      height: calc(100dvh - var(--c-h-topbar));
+      padding: 0;
+    }
+
+    &__sheet {
+      min-height: calc(100dvh - var(--c-h-topbar));
+      padding: var(--c-s4);
+      border-right: 0;
+      border-bottom: 0;
+      border-left: 0;
+      border-radius: 0;
+    }
+  }
+}
+
+@media (max-width: 520px) {
+  .basic-layout {
+    &__theme span {
+      display: none;
+    }
+
+    &__theme {
+      width: 32px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    &__sheet {
+      padding: var(--c-s4) var(--c-s3);
+    }
   }
 }
 </style>

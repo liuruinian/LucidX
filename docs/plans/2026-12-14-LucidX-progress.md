@@ -783,4 +783,53 @@ HTTP 状态码映射（约定死不各处解释）：业务异常默认 `200` + 
 
 E2E 凭据只从环境变量读取：`E2E_PASSWORD` 必填，`E2E_TENANT_CODE` / `E2E_USERNAME` 默认 `platform` / `admin`；前端开发服务器需要 `VITE_AUTH_CLIENT_SECRET`。
 
+### UI 视觉重构（完成）
+
+按用户要求综合运用 `meoo-design-kungfu`、`impeccable`、`frontend-design`、`meoo-ui-ux-design` 与 `taste-skill`，将原先只有功能骨架的后台重构为 **Framed Sheet Workspace**。
+
+- 视觉系统：浅色框架 + 白色工作页、24px 网格、IBM Plex Sans/Mono、近黑主操作、青蓝只用于关键状态与数据。
+- Shell：228px 侧栏、48px 顶栏、自定义 LucidX 品牌标记、工作空间与账号区、移动端抽屉导航。
+- 组件：统一按钮、输入框、选择器、弹窗、表格、分页、页面标题；新增 `LxIcon` 与 `LxStatusTag`。
+- 页面：重构登录页与工作台；资源页增加实时筛选、树形缩进、中文类型/范围/状态标签；租户/用户/角色页统一状态标签。
+- 工程：开发态 API 统一走 `/api` 代理，修复 `/system/*` 前端路由与后端代理冲突导致的硬刷新 401。
+
+真实浏览器复查发现并修复：表格数据区缺少 `v-if="selectable"` 导致列错位、字体子集请求解码警告、次级文字对比度不足、顶栏标题重复、移动遮罩过弱。复查结果：列对齐 0 偏差、控制台 0 warning/0 error、`/system/resource` 硬刷新返回 SPA、次级文字对比度 5.34:1。
+
+验收证据：
+
+| 项 | 结果 |
+|---|---|
+| `npm run test:unit` | 19 个测试文件 / 55 个用例通过 |
+| `npm run lint` | 0 warnings / 0 errors |
+| `npm run type-check` | 通过 |
+| `npm run build` | 792 modules transformed，IBM Plex 拉丁子集正常产出 |
+| `impeccable detect` | 0 findings |
+| `taste-skill lint --app` | 0 FAIL；剩余警告仅为浮层/焦点阴影和 ID/编码等宽字体 |
+| 浏览器复查 | 登录、工作台、资源浅色/深色、390px 移动导航均通过 |
+
+### 字典域完整落地（完成）
+
+按 `docs/plans/2026-12-15-LucidX-dict-design.md` 将 localStorage 演示升级为真实字典域。
+
+- 数据库：新增 `V3__dict_tables.sql` 与 `R__dict_seed.sql`，全局表加入租户忽略清单；内置 `tenant_status`、`data_scope` 受保护。
+- 后端：COLA 四层实现类型/字典项 CRUD、分页筛选、批量启停/删除、CSV 原子导入与 UTF-8 BOM 导出。
+- 前端：类型树 + 字典项工作区、抽屉表单、实时筛选、批量操作、导入结果报告、`useDict` 5 分钟缓存与写后失效。
+- 权限：复用 `system:dict:*`，导入要求 create + update；资源树补齐类型、批量、导入导出 API 行。
+
+验收证据：
+
+| 项 | 结果 |
+|---|---|
+| `mvn verify -Dlucidx.testcontainers=true` | 16 模块 BUILD SUCCESS |
+| 字典 PG 集成测试 | 6 个用例通过 |
+| 字典迁移测试 | 3 个用例通过 |
+| 领域/CSV 单测 | 10 个用例通过 |
+| `npm run test:unit` | 21 个测试文件 / 62 个用例通过 |
+| `npm run lint` | 0 warnings / 0 errors |
+| `npm run type-check` | 通过 |
+| `npm run format:check` | 通过 |
+| `npm run build` | 793 modules transformed |
+| Playwright 字典 E2E | 通过；全部 3 条 E2E 全绿 |
+| 浏览器视觉复查 | 1440px 表格无横向溢出、右侧抽屉生效、390px 类型树提示可见 |
+
 下一步：S5 代码生成器（core 元数据层与类型映射）。

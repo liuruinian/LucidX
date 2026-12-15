@@ -112,8 +112,16 @@ VALUES
 -- API：字典
 -- ---------------------------------------------------------------------------
 (1840, 1500, 'API', 'T', 'system:dict:api:page', '字典分页', 'system:dict:list', NULL, NULL, NULL, 10, TRUE, 'GET', '/system/dict/page'),
-(1841, 1500, 'API', 'T', 'system:dict:api:items', '字典项列表', 'system:dict:list', NULL, NULL, NULL, 20, TRUE, 'GET', '/system/dict/{type}/items'),
+(1841, 1500, 'API', 'T', 'system:dict:api:items', '字典项列表', 'system:dict:list', NULL, NULL, NULL, 20, TRUE, 'GET', '/system/dict/{typeCode}/items'),
 (1842, 1500, 'API', 'T', 'system:dict:api:create', '新建字典接口', 'system:dict:create', NULL, NULL, NULL, 30, TRUE, 'POST', '/system/dict'),
 (1843, 1500, 'API', 'T', 'system:dict:api:update', '编辑字典接口', 'system:dict:update', NULL, NULL, NULL, 40, TRUE, 'PUT', '/system/dict'),
-(1844, 1500, 'API', 'T', 'system:dict:api:delete', '删除字典接口', 'system:dict:delete', NULL, NULL, NULL, 50, TRUE, 'DELETE', '/system/dict/{id}')
+(1844, 1500, 'API', 'T', 'system:dict:api:delete', '删除字典接口', 'system:dict:delete', NULL, NULL, NULL, 50, TRUE, 'DELETE', '/system/dict/{id}'),
+(1845, 1500, 'API', 'T', 'system:dict:api:type-tree', '字典类型树', 'system:dict:list', NULL, NULL, NULL, 60, TRUE, 'GET', '/system/dict/type/tree'),
+(1846, 1500, 'API', 'T', 'system:dict:api:type-create', '新建字典类型接口', 'system:dict:create', NULL, NULL, NULL, 70, TRUE, 'POST', '/system/dict/type'),
+(1847, 1500, 'API', 'T', 'system:dict:api:type-update', '编辑字典类型接口', 'system:dict:update', NULL, NULL, NULL, 80, TRUE, 'PUT', '/system/dict/type'),
+(1848, 1500, 'API', 'T', 'system:dict:api:type-delete', '删除字典类型接口', 'system:dict:delete', NULL, NULL, NULL, 90, TRUE, 'DELETE', '/system/dict/type/{id}'),
+(1849, 1500, 'API', 'T', 'system:dict:api:batch-status', '批量启停字典接口', 'system:dict:update', NULL, NULL, NULL, 100, TRUE, 'PUT', '/system/dict/batch/status'),
+(1850, 1500, 'API', 'T', 'system:dict:api:batch-delete', '批量删除字典接口', 'system:dict:delete', NULL, NULL, NULL, 110, TRUE, 'POST', '/system/dict/batch/delete'),
+(1851, 1500, 'API', 'T', 'system:dict:api:import', '导入字典接口', 'system:dict:create', NULL, NULL, NULL, 120, TRUE, 'POST', '/system/dict/import'),
+(1852, 1500, 'API', 'T', 'system:dict:api:export', '导出字典接口', 'system:dict:list', NULL, NULL, NULL, 130, TRUE, 'GET', '/system/dict/export')
 ON CONFLICT DO NOTHING;

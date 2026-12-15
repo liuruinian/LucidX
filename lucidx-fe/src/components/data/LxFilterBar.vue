@@ -37,20 +37,18 @@ defineOptions({ name: 'LxFilterBar' });
 <style scoped lang="scss">
 .lx-filter-bar {
   display: flex;
-  padding: var(--c-s4) var(--c-s5);
+  padding: 0;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--c-s3) var(--c-s4);
-  border: 1px solid var(--c-line);
-  border-radius: var(--c-r-md);
-  background: var(--c-paper);
+  background: transparent;
 
   &__fields {
     display: grid;
     min-width: 0;
     flex: 1;
-    grid-template-columns: repeat(4, minmax(160px, 1fr));
-    gap: var(--c-s3) var(--c-s4);
+    grid-template-columns: repeat(4, minmax(150px, 1fr));
+    gap: var(--c-s3);
   }
 
   &__actions {
@@ -76,7 +74,6 @@ defineOptions({ name: 'LxFilterBar' });
 @media (max-width: 767px) {
   .lx-filter-bar {
     align-items: stretch;
-    padding: var(--c-s4);
   }
 
   .lx-filter-bar__fields {

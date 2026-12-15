@@ -46,7 +46,7 @@ class SystemBootstrapConfigTest {
     void ignoreTablesShouldCoverTenantlessTables() {
         assertThat(list("lucidx.tenant.ignore-tables"))
                 .containsExactlyInAnyOrder("lx_sys_tenant", "lx_sys_resource", "lx_sys_role_resource",
-                        "lx_sys_user_role", "lx_sys_tenant_resource");
+                        "lx_sys_user_role", "lx_sys_tenant_resource", "lx_sys_dict_type", "lx_sys_dict_item");
     }
 
     @Test

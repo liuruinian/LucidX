@@ -121,9 +121,15 @@ defineOptions({ name: 'LxButton' });
   }
 
   &--primary {
-    background: var(--c-brand-600);
-    border-color: var(--c-brand-600);
-    color: var(--c-on-brand);
+    background: var(--c-primary-bg);
+    border-color: var(--c-primary-bg);
+    color: var(--c-on-primary);
+  }
+
+  &--secondary {
+    background: var(--c-paper);
+    border-color: var(--c-control-border);
+    color: var(--c-ink-700);
   }
 
   &--ghost {
@@ -133,8 +139,8 @@ defineOptions({ name: 'LxButton' });
   }
 
   &--danger {
-    background: var(--c-danger-bg);
-    border-color: color-mix(in srgb, var(--c-danger-fg) 18%, var(--c-danger-bg));
+    background: transparent;
+    border-color: transparent;
     color: var(--c-danger-fg);
   }
 
@@ -159,8 +165,13 @@ defineOptions({ name: 'LxButton' });
   }
 
   .lx-button--primary:hover:not(:disabled) {
-    background: var(--c-brand-700);
-    border-color: var(--c-brand-700);
+    background: var(--c-primary-hover);
+    border-color: var(--c-primary-hover);
+  }
+
+  .lx-button--secondary:hover:not(:disabled) {
+    border-color: var(--c-ink-400);
+    background: var(--c-hover);
   }
 
   .lx-button--ghost:hover:not(:disabled) {
@@ -169,7 +180,7 @@ defineOptions({ name: 'LxButton' });
   }
 
   .lx-button--danger:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--c-danger-fg) 12%, var(--c-paper));
+    background: var(--c-danger-bg);
   }
 }
 

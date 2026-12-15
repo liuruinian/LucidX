@@ -54,7 +54,8 @@ class BaselineMigrationTest {
         assertThat(result.migrationsExecuted).isGreaterThanOrEqualTo(1);
         assertThat(tableNames())
                 .contains("lx_sys_tenant", "lx_sys_user", "lx_sys_resource", "lx_sys_role",
-                        "lx_sys_role_resource", "lx_sys_user_role", "lx_sys_tenant_resource");
+                        "lx_sys_role_resource", "lx_sys_user_role", "lx_sys_tenant_resource",
+                        "lx_sys_dict_type", "lx_sys_dict_item");
     }
 
     @Test

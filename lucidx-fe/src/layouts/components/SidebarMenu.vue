@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
+import LxIcon from '@/components/ui/LxIcon.vue';
 import type { NavNode } from '@/types/navigation';
 
 const props = withDefaults(
@@ -36,12 +37,13 @@ function isActive(item: NavNode) {
           :aria-expanded="openKeys.has(item.resourceCode)"
           @click="toggle(item)"
         >
-          <span class="sidebar-menu__icon">{{ item.icon || '·' }}</span>
+          <LxIcon :name="item.icon || 'grid'" :size="17" />
           <span class="sidebar-menu__label">{{ item.resourceName }}</span>
-          <span
+          <LxIcon
             class="sidebar-menu__chevron"
-            :data-open="openKeys.has(item.resourceCode) || undefined"
-            aria-hidden="true"
+            :class="{ 'is-open': openKeys.has(item.resourceCode) }"
+            name="chevronDown"
+            :size="14"
           />
         </button>
         <div v-show="openKeys.has(item.resourceCode)" class="sidebar-menu__children">
@@ -55,7 +57,7 @@ function isActive(item: NavNode) {
         :class="{ 'is-active': isActive(item) }"
         :aria-current="isActive(item) ? 'page' : undefined"
       >
-        <span class="sidebar-menu__icon">{{ item.icon || '·' }}</span>
+        <LxIcon :name="item.icon || 'grid'" :size="17" />
         <span class="sidebar-menu__label">{{ item.resourceName }}</span>
       </RouterLink>
     </template>
@@ -65,24 +67,27 @@ function isActive(item: NavNode) {
 <style scoped lang="scss">
 .sidebar-menu {
   display: grid;
-  gap: var(--c-s1);
+  gap: 2px;
 
   &__trigger,
   &__link {
     display: flex;
     width: 100%;
-    min-height: var(--c-h-control);
-    padding: 0 var(--c-s3);
+    min-height: 36px;
+    padding: 0 10px;
     align-items: center;
-    gap: var(--c-s2);
+    gap: 10px;
     border: 0;
     border-radius: var(--c-r-sm);
     background: transparent;
     color: var(--c-sidebar-text);
-    font-size: var(--c-text-md);
+    font-size: var(--c-text-lg);
     text-align: left;
     text-decoration: none;
     cursor: pointer;
+    transition:
+      background-color var(--c-dur-fast) var(--c-ease),
+      color var(--c-dur-fast) var(--c-ease);
   }
 
   &__trigger:hover,
@@ -94,17 +99,7 @@ function isActive(item: NavNode) {
   &__link.is-active {
     background: var(--c-sidebar-active);
     color: var(--c-sidebar-text-strong);
-  }
-
-  &__icon {
-    display: grid;
-    width: 20px;
-    height: 20px;
-    flex-shrink: 0;
-    place-items: center;
-    border: 1px solid var(--c-sidebar-line);
-    border-radius: var(--c-r-xs);
-    font-size: var(--c-text-xs);
+    font-weight: 500;
   }
 
   &__label {
@@ -115,24 +110,27 @@ function isActive(item: NavNode) {
   }
 
   &__chevron {
-    width: 6px;
-    height: 6px;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
-    transform: rotate(45deg);
+    color: var(--c-ink-400);
     transition: transform var(--c-dur-fast) var(--c-ease);
 
-    &[data-open] {
-      transform: rotate(225deg);
+    &.is-open {
+      transform: rotate(180deg);
     }
   }
 
   &__children {
     display: grid;
-    margin-left: var(--c-s3);
+    margin: 2px 0 6px 18px;
     padding-left: var(--c-s2);
-    gap: var(--c-s1);
+    gap: 2px;
     border-left: 1px solid var(--c-sidebar-line);
+  }
+
+  &[data-depth='1'] &__trigger,
+  &[data-depth='1'] &__link {
+    min-height: 32px;
+    padding-left: var(--c-s2);
+    font-size: var(--c-text-md);
   }
 }
 </style>

@@ -46,12 +46,12 @@ class ResourceSeedTest {
     }
 
     @Test
-    @DisplayName("一棵树：1 DIR + 5 MENU + 17 BUTTON + 32 API")
+    @DisplayName("一棵树：1 DIR + 5 MENU + 17 BUTTON + 40 API")
     void shouldSeedWholeTree() {
         assertThat(countByType("DIR")).isEqualTo(1L);
         assertThat(countByType("MENU")).isEqualTo(5L);
         assertThat(countByType("BUTTON")).isEqualTo(17L);
-        assertThat(countByType("API")).isEqualTo(32L);
+        assertThat(countByType("API")).isEqualTo(40L);
     }
 
     @Test

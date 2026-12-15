@@ -202,12 +202,12 @@ defineOptions({ name: 'LxDataTable' });
         </thead>
         <tbody ref="body">
           <tr
-            v-for="row in tableRows"
+            v-for="row in loading ? [] : tableRows"
             :key="row.id"
             :data-selected="row.getIsSelected() || undefined"
             @click="clickRow(row.original, $event)"
           >
-            <td class="lx-data-table__selection">
+            <td v-if="selectable" class="lx-data-table__selection">
               <input
                 type="checkbox"
                 :checked="row.getIsSelected()"
@@ -229,15 +229,27 @@ defineOptions({ name: 'LxDataTable' });
                 :row="row.original"
                 :value="valueOf(row.original, column)"
               />
-              <span v-else>{{ valueOf(row.original, column) }}</span>
+              <span v-else :title="String(valueOf(row.original, column))">{{
+                valueOf(row.original, column)
+              }}</span>
             </td>
           </tr>
-          <tr v-if="loading">
-            <td class="lx-data-table__state" :colspan="columns.length + (selectable ? 1 : 0)">
-              加载中…
+          <tr
+            v-for="rowIndex in loading ? 6 : []"
+            :key="`skeleton-${rowIndex}`"
+            class="lx-data-table__skeleton-row"
+          >
+            <td v-if="selectable" class="lx-data-table__selection">
+              <span class="lx-data-table__skeleton lx-data-table__skeleton--check" />
+            </td>
+            <td v-for="(column, columnIndex) in columns" :key="column.id">
+              <span
+                class="lx-data-table__skeleton"
+                :style="{ width: `${54 + ((columnIndex * 13 + rowIndex * 7) % 34)}%` }"
+              />
             </td>
           </tr>
-          <tr v-else-if="tableRows.length === 0">
+          <tr v-if="!loading && tableRows.length === 0">
             <td class="lx-data-table__state" :colspan="columns.length + (selectable ? 1 : 0)">
               {{ emptyText }}
             </td>
@@ -251,9 +263,8 @@ defineOptions({ name: 'LxDataTable' });
 <style scoped lang="scss">
 .lx-data-table {
   overflow: hidden;
-  border: 1px solid var(--c-line);
-  border-radius: var(--c-r-md);
-  background: var(--c-paper);
+  border-top: 1px solid var(--c-line);
+  background: transparent;
 
   &[data-density='compact'] {
     --lx-row-height: var(--c-h-row-compact);
@@ -268,20 +279,21 @@ defineOptions({ name: 'LxDataTable' });
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    font-size: var(--c-text-md);
+    font-size: var(--c-text-lg);
+    font-variant-numeric: tabular-nums;
   }
 
   thead {
     position: sticky;
     top: 0;
     z-index: 1;
-    background: var(--c-sunken);
+    background: var(--c-paper);
   }
 
   th,
   td {
     height: var(--lx-row-height, var(--c-h-row));
-    padding: var(--c-s2) var(--c-s3);
+    padding: var(--c-s3);
     border-bottom: 1px solid var(--c-line);
     color: var(--c-ink-700);
     text-align: left;
@@ -289,17 +301,18 @@ defineOptions({ name: 'LxDataTable' });
   }
 
   th {
-    color: var(--c-ink-600);
+    height: 40px;
+    color: var(--c-ink-500);
     font-size: var(--c-text-sm);
-    font-weight: 600;
+    font-weight: 400;
   }
 
   tbody tr:last-child td {
     border-bottom: 0;
   }
 
-  tbody tr:hover:not(:has(td.lx-data-table__state)) {
-    background: var(--c-hover);
+  tbody tr:hover:not(:has(td.lx-data-table__state)):not(.lx-data-table__skeleton-row) {
+    background: color-mix(in srgb, var(--c-brand-50) 42%, transparent);
   }
 
   tbody tr[data-selected] {
@@ -359,9 +372,34 @@ defineOptions({ name: 'LxDataTable' });
   }
 
   &__state {
-    height: 120px;
+    height: 168px;
     color: var(--c-ink-500);
+    font-size: var(--c-text-lg);
     text-align: center;
+  }
+
+  &__skeleton {
+    display: block;
+    width: 72%;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--c-line-strong);
+    animation: lx-data-table-pulse 1.2s ease-in-out infinite alternate;
+
+    &--check {
+      width: 15px;
+      height: 15px;
+      margin: auto;
+    }
+  }
+}
+
+@keyframes lx-data-table-pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
   }
 }
 </style>

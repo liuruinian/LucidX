@@ -12,10 +12,12 @@ export default defineConfig({
   server: {
     port: 3000,
     proxy: {
-      // 开发态只连唯一入口网关；不要直接代理到 system/auth，否则绕开鉴权与限流
-      '/api': { target: 'http://127.0.0.1:8080', changeOrigin: true },
-      '/oauth2': { target: 'http://127.0.0.1:8080', changeOrigin: true },
-      '/system': { target: 'http://127.0.0.1:8080', changeOrigin: true },
+      // 开发态只连唯一入口网关；/api 前缀避免与前端 /system/* 路由冲突。
+      '/api': {
+        target: 'http://127.0.0.1:8080',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
     },
   },
   test: {

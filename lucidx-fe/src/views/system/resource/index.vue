@@ -4,6 +4,7 @@ import { createResource, deleteResource, getResourceTree, updateResource } from 
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
+import LxIcon from '@/components/ui/LxIcon.vue';
 import LxInputNumber from '@/components/ui/LxInputNumber.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxSwitch from '@/components/ui/LxSwitch.vue';
@@ -20,6 +21,9 @@ interface ResourceRow extends Resource {
 
 const resourceTree = ref<Resource[]>([]);
 const loading = ref(false);
+const keyword = ref('');
+const typeFilter = ref('');
+const statusFilter = ref('');
 const dialogOpen = ref(false);
 const saving = ref(false);
 const editingId = ref<string | null>(null);
@@ -52,22 +56,46 @@ function flatten(nodes: Resource[], depth = 0): ResourceRow[] {
   ]);
 }
 
-const tableRows = computed(() => flatten(resourceTree.value));
+const tableRows = computed(() => {
+  const query = keyword.value.trim().toLowerCase();
+  return flatten(resourceTree.value).filter((row) => {
+    const matchesKeyword =
+      !query ||
+      row.resourceName.toLowerCase().includes(query) ||
+      row.resourceCode.toLowerCase().includes(query) ||
+      (row.perms ?? '').toLowerCase().includes(query);
+    const matchesType = !typeFilter.value || row.resourceType === typeFilter.value;
+    const matchesStatus = !statusFilter.value || row.status === statusFilter.value;
+    return matchesKeyword && matchesType && matchesStatus;
+  });
+});
 const parentOptions = computed(() => [
   { value: '0', label: '根节点' },
   ...flatten(resourceTree.value).map((row) => ({ value: row.id, label: row.displayName })),
 ]);
 
 const columns: LxColumn<ResourceRow>[] = [
-  { id: 'resourceName', header: '资源名称', key: 'displayName', width: 'long' },
+  { id: 'resourceName', header: '资源名称', key: 'displayName', width: 'long', slot: 'name' },
   { id: 'resourceCode', header: '资源编码', key: 'resourceCode', width: 'long', mono: true },
-  { id: 'resourceType', header: '类型', key: 'resourceType', width: 'short' },
-  { id: 'scope', header: '范围', key: 'scope', width: 'short' },
+  { id: 'resourceType', header: '类型', key: 'resourceType', width: 'short', slot: 'type' },
+  { id: 'scope', header: '范围', key: 'scope', width: 'short', slot: 'scope' },
   { id: 'perms', header: '权限标识', key: 'perms', width: 'long', mono: true },
   { id: 'routePath', header: '路由', key: 'routePath', width: 'medium', mono: true },
-  { id: 'status', header: '状态', key: 'status', width: 'short' },
+  { id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status' },
   { id: 'actions', header: '操作', width: 'medium', slot: 'actions' },
 ];
+
+const typeLabels: Record<Resource['resourceType'], string> = {
+  DIR: '目录',
+  MENU: '菜单',
+  BUTTON: '按钮',
+  API: '接口',
+};
+
+const scopeLabels: Record<Resource['scope'], string> = {
+  T: '租户',
+  P: '平台',
+};
 
 async function load() {
   loading.value = true;
@@ -165,6 +193,36 @@ onMounted(load);
       </template>
     </LxPageHeader>
 
+    <div class="resource-toolbar">
+      <LxInput
+        v-model="keyword"
+        placeholder="搜索资源名称、编码或权限标识"
+        aria-label="搜索资源"
+        clearable
+      />
+      <LxSelect
+        v-model="typeFilter"
+        label="资源类型"
+        :options="[
+          { value: '', label: '全部类型' },
+          { value: 'DIR', label: '目录' },
+          { value: 'MENU', label: '菜单' },
+          { value: 'BUTTON', label: '按钮' },
+          { value: 'API', label: '接口' },
+        ]"
+      />
+      <LxSelect
+        v-model="statusFilter"
+        label="资源状态"
+        :options="[
+          { value: '', label: '全部状态' },
+          { value: 'ACTIVE', label: '启用' },
+          { value: 'DISABLED', label: '停用' },
+        ]"
+      />
+      <span class="resource-toolbar__count">共 {{ tableRows.length }} 条资源</span>
+    </div>
+
     <LxDataTable
       :rows="tableRows"
       :columns="columns"
@@ -172,6 +230,35 @@ onMounted(load);
       :loading="loading"
       label="资源树"
     >
+      <template #name="{ row }">
+        <span class="resource-name" :style="{ paddingLeft: `${row.depth * 20}px` }">
+          <LxIcon
+            :name="
+              row.resourceType === 'DIR'
+                ? 'layers'
+                : row.resourceType === 'MENU'
+                  ? 'grid'
+                  : row.resourceType === 'BUTTON'
+                    ? 'key'
+                    : 'link'
+            "
+            :size="15"
+          />
+          <span>{{ row.resourceName }}</span>
+        </span>
+      </template>
+      <template #type="{ row }">
+        <span class="type-tag">{{ typeLabels[row.resourceType] }}</span>
+      </template>
+      <template #scope="{ row }">
+        <span class="scope-text">{{ scopeLabels[row.scope] }}</span>
+      </template>
+      <template #status="{ row }">
+        <span class="status-tag" :data-status="row.status">
+          <i aria-hidden="true" />
+          {{ row.status === 'ACTIVE' ? '启用' : '停用' }}
+        </span>
+      </template>
       <template #actions="{ row }">
         <div class="table-actions">
           <LxButton
@@ -270,9 +357,84 @@ onMounted(load);
   gap: var(--c-s4);
 }
 
+.resource-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--c-s3);
+
+  :deep(.lx-input) {
+    width: min(360px, 100%);
+  }
+
+  :deep(.lx-select-trigger) {
+    width: 148px;
+  }
+
+  &__count {
+    margin-left: auto;
+    color: var(--c-ink-500);
+    font-size: var(--c-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.resource-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--c-s2);
+  color: var(--c-ink-900);
+  font-weight: 500;
+
+  svg {
+    color: var(--c-ink-400);
+  }
+}
+
+.type-tag {
+  display: inline-flex;
+  height: 22px;
+  padding: 0 7px;
+  align-items: center;
+  border-radius: 4px;
+  background: var(--c-sunken);
+  color: var(--c-ink-600);
+  font-size: var(--c-text-sm);
+}
+
+.scope-text {
+  color: var(--c-ink-600);
+  font-size: var(--c-text-md);
+}
+
+.status-tag {
+  display: inline-flex;
+  height: 22px;
+  padding: 0 7px;
+  align-items: center;
+  gap: 5px;
+  border-radius: 4px;
+  background: var(--c-success-bg);
+  color: var(--c-success-fg);
+  font-size: var(--c-text-sm);
+  font-weight: 500;
+
+  i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &[data-status='DISABLED'] {
+    background: var(--c-sunken);
+    color: var(--c-ink-500);
+  }
+}
+
 .table-actions {
   display: flex;
-  gap: var(--c-s1);
+  gap: 2px;
 }
 
 .form-grid {

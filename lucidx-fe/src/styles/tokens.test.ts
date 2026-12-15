@@ -46,8 +46,8 @@ describe('design token architecture', () => {
   it('defines both light and dark semantic themes', () => {
     const semantic = read(join(tokenRoot, 'semantic.scss'));
 
-    expect(semantic).toContain('--c-canvas: var(--p-gray-25)');
+    expect(semantic).toContain('--c-canvas: #eef2f4');
     expect(semantic).toContain(":root[data-theme='dark']");
-    expect(semantic).toContain('--c-canvas: #0e1420');
+    expect(semantic).toContain('--c-canvas: #0b0f11');
   });
 });

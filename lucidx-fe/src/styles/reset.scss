@@ -18,11 +18,12 @@ body {
   background: var(--c-canvas);
   color: var(--c-ink-900);
   font-family: var(--c-font-ui);
-  font-size: var(--c-text-md);
+  font-size: var(--c-text-lg);
   line-height: var(--c-lh-normal);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv11', 'ss01';
 }
 
 *,
@@ -53,7 +54,18 @@ a:hover {
 
 ::selection {
   background: var(--c-brand-50);
-  color: var(--c-brand-700);
+  color: var(--c-brand-800);
+}
+
+.num,
+.lx-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono,
+.lx-mono {
+  font-family: var(--c-font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 :focus-visible {

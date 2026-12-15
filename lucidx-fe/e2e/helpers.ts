@@ -27,7 +27,7 @@ export async function login(page: Page, credentials: Credentials) {
 }
 
 export async function logout(page: Page) {
-  await page.getByRole('button', { name: '退出', exact: true }).click();
+  await page.getByRole('button', { name: '退出登录', exact: true }).first().click();
   await page.waitForURL('**/login');
 }
 

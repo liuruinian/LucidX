@@ -45,17 +45,17 @@ defineOptions({ name: 'LxPageHeader' });
 <style scoped lang="scss">
 .lx-page-header {
   display: flex;
-  min-height: 64px;
-  padding-bottom: var(--c-s4);
+  min-height: 0;
+  padding-bottom: 0;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--c-s4);
 
   &__main {
     display: flex;
     min-width: 0;
-    align-items: flex-start;
+    align-items: center;
     gap: var(--c-s3);
   }
 
@@ -83,16 +83,17 @@ defineOptions({ name: 'LxPageHeader' });
     margin: 0;
     color: var(--c-ink-900);
     font-size: var(--c-text-2xl);
-    line-height: var(--c-lh-tight);
+    line-height: 1.25;
     font-weight: 600;
+    letter-spacing: -0.025em;
   }
 
   &__subtitle {
     display: -webkit-box;
-    margin: var(--c-s1) 0 0;
+    margin: 6px 0 0;
     overflow: hidden;
-    color: var(--c-ink-500);
-    font-size: var(--c-text-md);
+    color: var(--c-ink-600);
+    font-size: var(--c-text-lg);
     line-height: var(--c-lh-snug);
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;

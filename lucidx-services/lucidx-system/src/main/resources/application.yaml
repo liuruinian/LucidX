@@ -65,6 +65,8 @@ lucidx:
       - lx_sys_role_resource
       - lx_sys_user_role
       - lx_sys_tenant_resource
+      - lx_sys_dict_type
+      - lx_sys_dict_item
   system:
     internal:
       # 服务间内部令牌：留空即拒绝一切内部调用（失败关闭），部署时必须注入

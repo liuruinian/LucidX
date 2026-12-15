@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  只做两件事：引入 LucidX 的日志片段，并按 profile 选择输出格式。
+  其余（级别、异步、滚动）交给默认或部署侧覆盖，避免服务里散落一份"看起来很重要"的日志配置。
+
+  include 必须放进对应 profile 里：如果无条件 include，logback 会对未被
+  root 引用的 appender 报 "Appender named [LX_JSON] not referenced"，启动日志每次都多一条噪音。
+-->
+<configuration>
+    <!-- 容器/K8s：-Dspring.profiles.active=json 输出单行 JSON，便于采集 -->
+    <springProfile name="json">
+        <include resource="lucidx-logback-json.xml"/>
+        <root level="INFO">
+            <appender-ref ref="LX_JSON"/>
+        </root>
+    </springProfile>
+
+    <springProfile name="!json">
+        <include resource="lucidx-logback-include.xml"/>
+        <root level="INFO">
+            <appender-ref ref="LX_CONSOLE"/>
+        </root>
+    </springProfile>
+</configuration>

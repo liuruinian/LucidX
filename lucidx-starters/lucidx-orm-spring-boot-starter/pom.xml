@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.lucidx</groupId>
+        <artifactId>lucidx-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../../lucidx-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>lucidx-orm-spring-boot-starter</artifactId>
+    <name>LucidX :: Starter :: ORM</name>
+    <description>
+        MyBatis-Plus 能力：租户行级拦截（租户 → 分页顺序固定）、审计字段自动填充、
+        默认行级隔离策略、ignore-tables 白名单。自动装配类固定在 com.lucidx.common.orm.autoconfigure。
+    </description>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-dependencies</artifactId>
+                <version>${lucidx.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-tenant-spi</artifactId>
+        </dependency>
+
+        <!-- ORM 是这个 starter 的本体能力，不设 optional -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+        </dependency>
+        <!-- MP 3.5.9+ 把 JSQLParser 拆成独立坐标，租户/分页拦截器都依赖它 -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-jsqlparser</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-test-support</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>enforce-starter-isolation</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <!-- R2：starter 之间禁止相互依赖；R4：starter 不得依赖服务模块 -->
+                                <bannedDependencies>
+                                    <message>
+                                        R2 违规：starter 之间不允许相互依赖。ORM 需要的租户模型请下沉到
+                                        lucidx-tenant-spi，不要依赖其他 starter。
+                                    </message>
+                                    <!-- 注意：bannedDependencies 的 excludes 是「禁用清单」，不是白名单 -->
+                                    <excludes>
+                                        <exclude>com.lucidx:lucidx-*-spring-boot-starter:*</exclude>
+                                        <exclude>com.lucidx:lucidx-gateway</exclude>
+                                        <exclude>com.lucidx:lucidx-auth</exclude>
+                                        <exclude>com.lucidx:lucidx-system</exclude>
+                                        <exclude>com.lucidx:lucidx-module-*</exclude>
+                                    </excludes>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

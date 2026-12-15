@@ -1,0 +1,367 @@
+<script setup lang="ts" generic="T extends object">
+import { computed, ref } from 'vue';
+import {
+  type ColumnDef,
+  getCoreRowModel,
+  getSortedRowModel,
+  type RowSelectionState,
+  type SortingState,
+  useVueTable,
+} from '@tanstack/vue-table';
+import type { LxSort } from '@/types/table';
+import type { LxColumn } from './tableTypes';
+
+const props = withDefaults(
+  defineProps<{
+    rows: T[];
+    columns: LxColumn<T>[];
+    rowKey: (row: T) => string;
+    label?: string;
+    loading?: boolean;
+    selectable?: boolean;
+    density?: 'standard' | 'compact';
+    maxHeight?: string;
+    emptyText?: string;
+    rowDisabled?: (row: T) => boolean;
+  }>(),
+  {
+    label: '数据表格',
+    loading: false,
+    selectable: false,
+    density: 'standard',
+    maxHeight: '520px',
+    emptyText: '没有匹配的记录，请调整筛选条件',
+    rowDisabled: undefined,
+  },
+);
+
+const emit = defineEmits<{
+  'sort-change': [sort: LxSort[]];
+  'selection-change': [ids: string[]];
+  'row-click': [row: T];
+}>();
+
+const sorting = ref<SortingState>([]);
+const selection = ref<RowSelectionState>({});
+const scroll = ref<HTMLElement>();
+const body = ref<HTMLTableSectionElement>();
+
+const WIDTH_TOKENS: Record<string, number> = {
+  short: 96,
+  medium: 140,
+  long: 200,
+  wide: 280,
+  flex: 200,
+};
+
+const definitions = computed<ColumnDef<T, unknown>[]>(() =>
+  props.columns.map((column) => ({
+    id: column.id,
+    header: column.header,
+    size:
+      typeof column.width === 'number'
+        ? column.width
+        : (WIDTH_TOKENS[column.width ?? 'medium'] ?? 140),
+    accessorFn: (row: T) => (column.value ? column.value(row) : column.key ? row[column.key] : ''),
+    enableSorting: !!column.sortable,
+    sortDescFirst: false,
+  })),
+);
+
+const table = useVueTable({
+  get data() {
+    return props.rows;
+  },
+  get columns() {
+    return definitions.value;
+  },
+  getRowId: props.rowKey,
+  getCoreRowModel: getCoreRowModel(),
+  getSortedRowModel: getSortedRowModel(),
+  manualSorting: true,
+  enableRowSelection: (row) => !props.rowDisabled?.(row.original),
+  state: {
+    get sorting() {
+      return sorting.value;
+    },
+    get rowSelection() {
+      return selection.value;
+    },
+  },
+  onSortingChange(updater) {
+    sorting.value = typeof updater === 'function' ? updater(sorting.value) : updater;
+    emit(
+      'sort-change',
+      sorting.value.map((item) => ({
+        field: item.id,
+        direction: item.desc ? 'desc' : 'asc',
+      })),
+    );
+  },
+  onRowSelectionChange(updater) {
+    selection.value = typeof updater === 'function' ? updater(selection.value) : updater;
+    emit(
+      'selection-change',
+      Object.keys(selection.value).filter((id) => selection.value[id]),
+    );
+  },
+});
+
+const tableRows = computed(() => table.getRowModel().rows);
+const allSelected = computed(() => table.getIsAllPageRowsSelected());
+const someSelected = computed(() => table.getIsSomePageRowsSelected());
+
+function valueOf(row: T, column: LxColumn<T>) {
+  return column.value ? column.value(row) : column.key ? row[column.key] : '';
+}
+
+function widthOf(column: LxColumn<T>) {
+  return typeof column.width === 'number'
+    ? column.width
+    : (WIDTH_TOKENS[column.width ?? 'medium'] ?? 140);
+}
+
+function sortState(column: LxColumn<T>) {
+  const state = table.getColumn(column.id)?.getIsSorted();
+  return state === 'asc' ? 'ascending' : state === 'desc' ? 'descending' : 'none';
+}
+
+function toggleAll(event: Event) {
+  table.toggleAllPageRowsSelected((event.target as HTMLInputElement).checked);
+}
+
+function clickRow(row: T, event: MouseEvent) {
+  if (
+    event.target instanceof Element &&
+    event.target.closest('button, a, input, select, textarea, label')
+  ) {
+    return;
+  }
+  emit('row-click', row);
+}
+
+defineExpose({
+  clearSelection: () => table.resetRowSelection(),
+  setSelection: (ids: string[]) => {
+    selection.value = Object.fromEntries(ids.map((id) => [id, true]));
+  },
+  getBodyElement: () => body.value,
+  scrollToStart: () => scroll.value?.scrollTo({ top: 0 }),
+});
+
+defineOptions({ name: 'LxDataTable' });
+</script>
+
+<template>
+  <div class="lx-data-table" :data-density="density" :aria-busy="loading || undefined">
+    <div
+      ref="scroll"
+      class="lx-data-table__scroll"
+      :style="{ maxHeight }"
+      tabindex="0"
+      :aria-label="`${label}，可横向滚动`"
+    >
+      <table
+        class="lx-data-table__table"
+        :style="{ minWidth: `${table.getTotalSize() + (selectable ? 44 : 0)}px` }"
+      >
+        <thead>
+          <tr>
+            <th v-if="selectable" class="lx-data-table__selection">
+              <input
+                type="checkbox"
+                :checked="allSelected"
+                :indeterminate.prop="someSelected"
+                aria-label="选择全部行"
+                @change="toggleAll"
+              />
+            </th>
+            <th
+              v-for="column in columns"
+              :key="column.id"
+              :style="{ width: `${widthOf(column)}px`, minWidth: `${widthOf(column)}px` }"
+              :data-align="column.align || 'left'"
+              :aria-sort="column.sortable ? sortState(column) : undefined"
+            >
+              <button
+                v-if="column.sortable"
+                type="button"
+                class="lx-data-table__sort"
+                @click="table.getColumn(column.id)?.toggleSorting()"
+              >
+                {{ column.header }}
+                <span
+                  class="lx-data-table__sort-indicator"
+                  :data-direction="table.getColumn(column.id)?.getIsSorted() || 'none'"
+                  aria-hidden="true"
+                />
+              </button>
+              <span v-else>{{ column.header }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody ref="body">
+          <tr
+            v-for="row in tableRows"
+            :key="row.id"
+            :data-selected="row.getIsSelected() || undefined"
+            @click="clickRow(row.original, $event)"
+          >
+            <td class="lx-data-table__selection">
+              <input
+                type="checkbox"
+                :checked="row.getIsSelected()"
+                :disabled="!row.getCanSelect()"
+                :aria-label="`选择第 ${row.index + 1} 行`"
+                @click.stop
+                @change="row.toggleSelected()"
+              />
+            </td>
+            <td
+              v-for="column in columns"
+              :key="column.id"
+              :data-align="column.align || 'left'"
+              :data-mono="column.mono || undefined"
+            >
+              <slot
+                v-if="column.slot"
+                :name="column.slot"
+                :row="row.original"
+                :value="valueOf(row.original, column)"
+              />
+              <span v-else>{{ valueOf(row.original, column) }}</span>
+            </td>
+          </tr>
+          <tr v-if="loading">
+            <td class="lx-data-table__state" :colspan="columns.length + (selectable ? 1 : 0)">
+              加载中…
+            </td>
+          </tr>
+          <tr v-else-if="tableRows.length === 0">
+            <td class="lx-data-table__state" :colspan="columns.length + (selectable ? 1 : 0)">
+              {{ emptyText }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</template>
+
+<style scoped lang="scss">
+.lx-data-table {
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-r-md);
+  background: var(--c-paper);
+
+  &[data-density='compact'] {
+    --lx-row-height: var(--c-h-row-compact);
+  }
+
+  &__scroll {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  &__table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: var(--c-text-md);
+  }
+
+  thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--c-sunken);
+  }
+
+  th,
+  td {
+    height: var(--lx-row-height, var(--c-h-row));
+    padding: var(--c-s2) var(--c-s3);
+    border-bottom: 1px solid var(--c-line);
+    color: var(--c-ink-700);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  th {
+    color: var(--c-ink-600);
+    font-size: var(--c-text-sm);
+    font-weight: 600;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  tbody tr:hover:not(:has(td.lx-data-table__state)) {
+    background: var(--c-hover);
+  }
+
+  tbody tr[data-selected] {
+    background: var(--c-brand-50);
+  }
+
+  [data-align='center'] {
+    text-align: center;
+  }
+
+  [data-align='right'] {
+    text-align: right;
+  }
+
+  [data-mono] {
+    font-family: var(--c-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__selection {
+    width: 44px;
+    min-width: 44px;
+    text-align: center;
+  }
+
+  &__sort {
+    display: inline-flex;
+    padding: 0;
+    align-items: center;
+    gap: var(--c-s1);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  &__sort-indicator {
+    width: 0;
+    height: 0;
+    border-right: 4px solid transparent;
+    border-bottom: 4px solid var(--c-ink-400);
+    border-left: 4px solid transparent;
+    opacity: 0.45;
+
+    &[data-direction='asc'] {
+      border-bottom: 0;
+      border-top: 4px solid var(--c-brand-600);
+      opacity: 1;
+    }
+
+    &[data-direction='desc'] {
+      border-top: 0;
+      border-bottom: 4px solid var(--c-brand-600);
+      opacity: 1;
+    }
+  }
+
+  &__state {
+    height: 120px;
+    color: var(--c-ink-500);
+    text-align: center;
+  }
+}
+</style>

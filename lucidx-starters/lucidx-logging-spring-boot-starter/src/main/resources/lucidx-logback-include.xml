@@ -1,0 +1,22 @@
+<!--
+  LucidX 默认日志格式片段（需由应用的 logback-spring.xml 主动 include）：
+
+    <include resource="lucidx-logback-include.xml"/>
+    <root level="INFO"><appender-ref ref="LX_CONSOLE"/></root>
+
+  为什么用 include 而不是 starter 直接接管：starter 替换 logback 配置会和业务已有的
+  appender / 滚动策略 / 异步队列打架，而且排障时没人知道配置到底来自哪里。
+-->
+<included>
+    <!-- 每一行都带 traceId 与 tenantCode：缺任意一个，线上排查都会断在关键处 -->
+    <property name="LX_MDC_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [traceId=%X{traceId:-}] [tenant=%X{tenantCode:-}] %logger{40} - %msg%n"/>
+    <property name="LX_LOG_PATTERN" value="${LX_MDC_PATTERN}"/>
+
+    <appender name="LX_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${LX_LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+</included>

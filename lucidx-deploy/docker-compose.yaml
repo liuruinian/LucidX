@@ -1,0 +1,88 @@
+# LucidX 本地依赖编排（T0-4）
+#
+# 用法：
+#   cd lucidx-deploy
+#   docker compose up -d
+#   docker compose ps          # 三个服务都应显示 healthy
+#
+# 镜像来源：本机 Docker Hub 直连会超时，拉取镜像统一走镜像站前缀，例如
+#   docker pull docker.xuanyuan.run/library/postgres:16-alpine
+#   docker tag  docker.xuanyuan.run/library/postgres:16-alpine postgres:16-alpine
+# 下面所有 image 都做了变量化，想直连镜像站时在 .env 里覆盖即可，不用改本文件。
+#
+# 说明：v0.1 的 Redis 用单实例（本地开发不需要 cluster 语义）；
+# 需要验证 cluster 行为时起 `docker compose --profile cluster up -d`。
+name: lucidx
+
+services:
+  postgres:
+    image: ${LX_POSTGRES_IMAGE:-postgres:16-alpine}
+    container_name: lucidx-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${LX_PG_USER:-postgres}
+      POSTGRES_PASSWORD: ${LX_PG_PASSWORD:-lucidx_local_pwd}
+      POSTGRES_DB: ${LX_PG_DB:-lucidx}
+      # 排序规则固定，避免不同宿主机 collation 差异导致唯一索引行为不一致
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+      TZ: Asia/Shanghai
+    ports:
+      - "${LX_PG_PORT:-5432}:5432"
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${LX_PG_USER:-postgres} -d ${LX_PG_DB:-lucidx}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  redis:
+    image: ${LX_REDIS_IMAGE:-redis:7.4-alpine}
+    container_name: lucidx-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${LX_REDIS_PASSWORD:-lucidx_local_pwd}"]
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+      - "${LX_REDIS_PORT:-6379}:6379"
+    volumes:
+      - ./data/redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a ${LX_REDIS_PASSWORD:-lucidx_local_pwd} --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  nacos:
+    # Nacos 3.2.4（PG 变体镜像，schema 里带 pg-schema.sql）
+    image: ${LX_NACOS_IMAGE:-nacos/nacos-server:v3.2.4.PG}
+    container_name: lucidx-nacos
+    restart: unless-stopped
+    environment:
+      MODE: standalone
+      # 单机模式用内嵌存储：本地开发不需要额外建库；远程环境请指向 PG 并置空 EMBEDDED_STORAGE
+      EMBEDDED_STORAGE: ${LX_NACOS_EMBEDDED_STORAGE:-embedded}
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_TOKEN: ${LX_NACOS_AUTH_TOKEN:-TGlkY2lkWExvY2FsTmFjb3NBdXRoVG9rZW5NdXN0QmVMb25nRW5vdWdo}
+      NACOS_AUTH_IDENTITY_KEY: ${LX_NACOS_IDENTITY_KEY:-lucidx}
+      NACOS_AUTH_IDENTITY_VALUE: ${LX_NACOS_IDENTITY_VALUE:-lucidx_local}
+      JVM_XMS: 512m
+      JVM_XMX: 512m
+      JVM_XMN: 256m
+      TZ: Asia/Shanghai
+    ports:
+      - "${LX_NACOS_PORT:-8848}:8848"          # HTTP OpenAPI / 配置与注册
+      - "${LX_NACOS_GRPC_PORT:-9848}:9848"    # gRPC（客户端长连接，必须映射，否则客户端 2.x+ 连不上）
+      - "${LX_NACOS_CONSOLE_PORT:-18848}:8080" # 控制台，避开 gateway 的 8080
+    volumes:
+      - ./data/nacos/logs:/home/nacos/logs
+      - ./data/nacos/data:/home/nacos/data
+    healthcheck:
+      # Nacos 3.x 已移除 /nacos/v1/console/health/readiness，可用的是 operator/metrics
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8848/nacos/v1/ns/operator/metrics | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s

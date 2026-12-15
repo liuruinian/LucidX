@@ -1,0 +1,47 @@
+{
+  "groups": [
+    {
+      "name": "lucidx.web",
+      "type": "com.lucidx.common.web.property.LxWebProperties",
+      "sourceType": "com.lucidx.common.web.property.LxWebProperties",
+      "description": "LucidX web starter 配置。"
+    }
+  ],
+  "properties": [
+    {
+      "name": "lucidx.web.enabled",
+      "type": "java.lang.Boolean",
+      "description": "web starter 总开关，关闭后不装配任何 Bean。",
+      "defaultValue": true
+    },
+    {
+      "name": "lucidx.web.trace.enabled",
+      "type": "java.lang.Boolean",
+      "description": "是否启用 traceId 透传过滤器。",
+      "defaultValue": true
+    },
+    {
+      "name": "lucidx.web.trace.header",
+      "type": "java.lang.String",
+      "description": "traceId 透传使用的请求头 / 响应头名。",
+      "defaultValue": "X-Lx-Trace-Id"
+    },
+    {
+      "name": "lucidx.web.xss.enabled",
+      "type": "java.lang.Boolean",
+      "description": "是否对查询参数与表单参数做 HTML 转义。",
+      "defaultValue": true
+    },
+    {
+      "name": "lucidx.web.xss.ignore-urls",
+      "type": "java.util.List<java.lang.String>",
+      "description": "跳过 XSS 转义的路径（Ant 风格）。"
+    },
+    {
+      "name": "lucidx.web.jackson.long-as-string",
+      "type": "java.lang.Boolean",
+      "description": "是否把 Long 序列化为字符串，避免雪花 ID 在 JS 侧精度截断。",
+      "defaultValue": true
+    }
+  ]
+}

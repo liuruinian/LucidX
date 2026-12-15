@@ -1,0 +1,18 @@
+<!--
+  LucidX JSON 结构化日志片段（容器/K8s 环境推荐）：
+
+    <include resource="lucidx-logback-json.xml"/>
+    <root level="INFO"><appender-ref ref="LX_JSON"/></root>
+
+  traceId / tenantCode 显式声明为 MDC 字段，而不是靠 encoder 自动带上全部 MDC——
+  自动带会把无关键（例如临时调试键）也塞进日志。
+-->
+<included>
+    <appender name="LX_JSON" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <includeMdcKeyName>traceId</includeMdcKeyName>
+            <includeMdcKeyName>tenantCode</includeMdcKeyName>
+            <customFields>{"app":"${APP_NAME:-lucidx}"}</customFields>
+        </encoder>
+    </appender>
+</included>

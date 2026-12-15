@@ -1,0 +1,87 @@
+import { createRouter, createWebHistory } from 'vue-router';
+import BasicLayout from '@/layouts/BasicLayout.vue';
+import { useAuthStore } from '@/stores/auth';
+import { useMenuStore } from '@/stores/menu';
+import type { NavNode } from '@/types/navigation';
+import { ensureDynamicRoutes } from './dynamicRoutes';
+import { loadDemoNavigation } from './demoNavigation';
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('@/views/LoginView.vue'),
+      meta: { public: true, title: '登录' },
+    },
+    {
+      path: '/',
+      name: 'BasicLayout',
+      component: BasicLayout,
+      redirect: '/workspace',
+      children: [
+        {
+          path: 'workspace',
+          name: 'workspace',
+          component: () => import('@/views/WorkspaceView.vue'),
+          meta: { title: '工作台' },
+        },
+        {
+          path: 'design',
+          name: 'design',
+          component: () => import('@/views/DesignSystemView.vue'),
+          meta: { title: '设计系统' },
+        },
+      ],
+    },
+    {
+      path: '/404',
+      name: 'NotFound',
+      component: () => import('@/views/NotFoundView.vue'),
+      meta: { public: true, title: '页面不存在' },
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'RouteNotFound',
+      component: () => import('@/views/NotFoundView.vue'),
+      meta: { public: true, title: '页面不存在' },
+    },
+  ],
+  scrollBehavior() {
+    return { top: 0 };
+  },
+});
+
+let navigationLoader: () => Promise<NavNode[]> = loadDemoNavigation;
+
+export function setNavigationLoader(loader: () => Promise<NavNode[]>) {
+  navigationLoader = loader;
+}
+
+router.beforeEach(async (to) => {
+  const authStore = useAuthStore();
+  if (to.name === 'login') {
+    return authStore.isAuthenticated ? { path: '/workspace' } : true;
+  }
+  if (to.meta.public && to.name !== 'RouteNotFound') return true;
+  if (!authStore.isAuthenticated) {
+    return { name: 'login', query: { redirect: to.fullPath } };
+  }
+
+  const menuStore = useMenuStore();
+  try {
+    await ensureDynamicRoutes(router, menuStore, navigationLoader);
+  } catch {
+    return { name: 'login' };
+  }
+
+  if (to.name === 'RouteNotFound') {
+    const resolved = router.resolve(to.fullPath);
+    if (resolved.name !== 'RouteNotFound') return resolved.fullPath;
+  }
+
+  return true;
+});
+
+export default router;

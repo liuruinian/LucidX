@@ -1,0 +1,119 @@
+-- =============================================================================
+-- 平台基础资源树种子（可重复执行）
+--
+-- 设计要点（2.5）：
+--   * DIR / MENU / BUTTON / API 共一棵树：菜单与接口权限同一个来源
+--   * BUTTON 与 API 共用同一个 perms 字符串 → 结构上不可能「有按钮无接口权限」
+--   * API 行统一挂在所属模块的 DIR/MENU 下，不另建第二棵树
+--   * 主键写死，便于幂等与后续引用；ON CONFLICT 不带列目标（环境间主键构成无关）
+--   * scope：P=平台专属（租户管理），T=租户可用
+-- =============================================================================
+
+INSERT INTO lx_sys_resource
+(id, parent_id, resource_type, scope, resource_code, resource_name, perms, route_path, component, icon,
+ sort_no, visible, http_method, api_pattern)
+VALUES
+-- ---------------------------------------------------------------------------
+-- 目录：系统管理
+-- ---------------------------------------------------------------------------
+(1000, 0, 'DIR', 'T', 'system', '系统管理', NULL, '/system', NULL, 'settings', 10, TRUE, NULL, NULL),
+
+-- ---------------------------------------------------------------------------
+-- 菜单：租户管理（平台专属，只有平台租户能看到）
+-- ---------------------------------------------------------------------------
+(1100, 1000, 'MENU', 'P', 'system:tenant:list', '租户管理', 'system:tenant:list', '/system/tenant',
+ 'system/tenant/index', 'building', 10, TRUE, NULL, NULL),
+(1101, 1100, 'BUTTON', 'P', 'system:tenant:create', '新建租户', 'system:tenant:create', NULL, NULL, NULL, 10, TRUE, NULL, NULL),
+(1102, 1100, 'BUTTON', 'P', 'system:tenant:update', '编辑租户', 'system:tenant:update', NULL, NULL, NULL, 20, TRUE, NULL, NULL),
+(1103, 1100, 'BUTTON', 'P', 'system:tenant:delete', '删除租户', 'system:tenant:delete', NULL, NULL, NULL, 30, TRUE, NULL, NULL),
+
+-- ---------------------------------------------------------------------------
+-- 菜单：用户管理
+-- ---------------------------------------------------------------------------
+(1200, 1000, 'MENU', 'T', 'system:user:list', '用户管理', 'system:user:list', '/system/user',
+ 'system/user/index', 'users', 20, TRUE, NULL, NULL),
+(1201, 1200, 'BUTTON', 'T', 'system:user:create', '新建用户', 'system:user:create', NULL, NULL, NULL, 10, TRUE, NULL, NULL),
+(1202, 1200, 'BUTTON', 'T', 'system:user:update', '编辑用户', 'system:user:update', NULL, NULL, NULL, 20, TRUE, NULL, NULL),
+(1203, 1200, 'BUTTON', 'T', 'system:user:delete', '删除用户', 'system:user:delete', NULL, NULL, NULL, 30, TRUE, NULL, NULL),
+(1204, 1200, 'BUTTON', 'T', 'system:user:reset-password', '重置密码', 'system:user:reset-password', NULL, NULL, NULL, 40, TRUE, NULL, NULL),
+
+-- ---------------------------------------------------------------------------
+-- 菜单：角色管理
+-- ---------------------------------------------------------------------------
+(1300, 1000, 'MENU', 'T', 'system:role:list', '角色管理', 'system:role:list', '/system/role',
+ 'system/role/index', 'shield', 30, TRUE, NULL, NULL),
+(1301, 1300, 'BUTTON', 'T', 'system:role:create', '新建角色', 'system:role:create', NULL, NULL, NULL, 10, TRUE, NULL, NULL),
+(1302, 1300, 'BUTTON', 'T', 'system:role:update', '编辑角色', 'system:role:update', NULL, NULL, NULL, 20, TRUE, NULL, NULL),
+(1303, 1300, 'BUTTON', 'T', 'system:role:delete', '删除角色', 'system:role:delete', NULL, NULL, NULL, 30, TRUE, NULL, NULL),
+(1304, 1300, 'BUTTON', 'T', 'system:role:assign', '分配资源', 'system:role:assign', NULL, NULL, NULL, 40, TRUE, NULL, NULL),
+
+-- ---------------------------------------------------------------------------
+-- 菜单：资源管理
+-- ---------------------------------------------------------------------------
+(1400, 1000, 'MENU', 'T', 'system:resource:list', '资源管理', 'system:resource:list', '/system/resource',
+ 'system/resource/index', 'tree', 40, TRUE, NULL, NULL),
+(1401, 1400, 'BUTTON', 'T', 'system:resource:create', '新建资源', 'system:resource:create', NULL, NULL, NULL, 10, TRUE, NULL, NULL),
+(1402, 1400, 'BUTTON', 'T', 'system:resource:update', '编辑资源', 'system:resource:update', NULL, NULL, NULL, 20, TRUE, NULL, NULL),
+(1403, 1400, 'BUTTON', 'T', 'system:resource:delete', '删除资源', 'system:resource:delete', NULL, NULL, NULL, 30, TRUE, NULL, NULL),
+
+-- ---------------------------------------------------------------------------
+-- 菜单：字典管理
+-- ---------------------------------------------------------------------------
+(1500, 1000, 'MENU', 'T', 'system:dict:list', '字典管理', 'system:dict:list', '/system/dict',
+ 'system/dict/index', 'book', 50, TRUE, NULL, NULL),
+(1501, 1500, 'BUTTON', 'T', 'system:dict:create', '新建字典', 'system:dict:create', NULL, NULL, NULL, 10, TRUE, NULL, NULL),
+(1502, 1500, 'BUTTON', 'T', 'system:dict:update', '编辑字典', 'system:dict:update', NULL, NULL, NULL, 20, TRUE, NULL, NULL),
+(1503, 1500, 'BUTTON', 'T', 'system:dict:delete', '删除字典', 'system:dict:delete', NULL, NULL, NULL, 30, TRUE, NULL, NULL),
+
+-- ---------------------------------------------------------------------------
+-- API：租户（perms 与同名 BUTTON 完全一致）
+-- ---------------------------------------------------------------------------
+(1800, 1100, 'API', 'P', 'system:tenant:api:page', '租户分页', 'system:tenant:list', NULL, NULL, NULL, 10, TRUE, 'GET', '/system/tenant/page'),
+(1801, 1100, 'API', 'P', 'system:tenant:api:get', '租户详情', 'system:tenant:list', NULL, NULL, NULL, 20, TRUE, 'GET', '/system/tenant/{id}'),
+(1802, 1100, 'API', 'P', 'system:tenant:api:create', '新建租户接口', 'system:tenant:create', NULL, NULL, NULL, 30, TRUE, 'POST', '/system/tenant'),
+(1803, 1100, 'API', 'P', 'system:tenant:api:update', '编辑租户接口', 'system:tenant:update', NULL, NULL, NULL, 40, TRUE, 'PUT', '/system/tenant'),
+(1804, 1100, 'API', 'P', 'system:tenant:api:delete', '删除租户接口', 'system:tenant:delete', NULL, NULL, NULL, 50, TRUE, 'DELETE', '/system/tenant/{id}'),
+(1805, 1100, 'API', 'P', 'system:tenant:api:status', '启停租户接口', 'system:tenant:update', NULL, NULL, NULL, 60, TRUE, 'PUT', '/system/tenant/{id}/status'),
+(1806, 1100, 'API', 'P', 'system:tenant:api:pool-get', '查询权限池接口', 'system:tenant:list', NULL, NULL, NULL, 70, TRUE, 'GET', '/system/tenant/{id}/resources'),
+(1807, 1100, 'API', 'P', 'system:tenant:api:pool-put', '授权权限池接口', 'system:tenant:update', NULL, NULL, NULL, 80, TRUE, 'PUT', '/system/tenant/{id}/resources'),
+
+-- ---------------------------------------------------------------------------
+-- API：用户
+-- ---------------------------------------------------------------------------
+(1810, 1200, 'API', 'T', 'system:user:api:page', '用户分页', 'system:user:list', NULL, NULL, NULL, 10, TRUE, 'GET', '/system/user/page'),
+(1811, 1200, 'API', 'T', 'system:user:api:get', '用户详情', 'system:user:list', NULL, NULL, NULL, 20, TRUE, 'GET', '/system/user/{id}'),
+(1812, 1200, 'API', 'T', 'system:user:api:create', '新建用户接口', 'system:user:create', NULL, NULL, NULL, 30, TRUE, 'POST', '/system/user'),
+(1813, 1200, 'API', 'T', 'system:user:api:update', '编辑用户接口', 'system:user:update', NULL, NULL, NULL, 40, TRUE, 'PUT', '/system/user'),
+(1814, 1200, 'API', 'T', 'system:user:api:delete', '删除用户接口', 'system:user:delete', NULL, NULL, NULL, 50, TRUE, 'DELETE', '/system/user/{id}'),
+(1815, 1200, 'API', 'T', 'system:user:api:reset-password', '重置密码接口', 'system:user:reset-password', NULL, NULL, NULL, 60, TRUE, 'PUT', '/system/user/{id}/password'),
+(1816, 1200, 'API', 'T', 'system:user:api:roles', '绑定角色接口', 'system:user:update', NULL, NULL, NULL, 70, TRUE, 'PUT', '/system/user/{id}/roles'),
+
+-- ---------------------------------------------------------------------------
+-- API：角色
+-- ---------------------------------------------------------------------------
+(1820, 1300, 'API', 'T', 'system:role:api:page', '角色分页', 'system:role:list', NULL, NULL, NULL, 10, TRUE, 'GET', '/system/role/page'),
+(1821, 1300, 'API', 'T', 'system:role:api:get', '角色详情', 'system:role:list', NULL, NULL, NULL, 20, TRUE, 'GET', '/system/role/{id}'),
+(1822, 1300, 'API', 'T', 'system:role:api:create', '新建角色接口', 'system:role:create', NULL, NULL, NULL, 30, TRUE, 'POST', '/system/role'),
+(1823, 1300, 'API', 'T', 'system:role:api:update', '编辑角色接口', 'system:role:update', NULL, NULL, NULL, 40, TRUE, 'PUT', '/system/role'),
+(1824, 1300, 'API', 'T', 'system:role:api:delete', '删除角色接口', 'system:role:delete', NULL, NULL, NULL, 50, TRUE, 'DELETE', '/system/role/{id}'),
+(1825, 1300, 'API', 'T', 'system:role:api:assign', '分配资源接口', 'system:role:assign', NULL, NULL, NULL, 60, TRUE, 'PUT', '/system/role/{id}/resources'),
+(1826, 1300, 'API', 'T', 'system:role:api:preview', '授权差集预览接口', 'system:role:assign', NULL, NULL, NULL, 70, TRUE, 'POST', '/system/role/{id}/resources/preview'),
+
+-- ---------------------------------------------------------------------------
+-- API：资源
+-- ---------------------------------------------------------------------------
+(1830, 1400, 'API', 'T', 'system:resource:api:tree', '资源树', 'system:resource:list', NULL, NULL, NULL, 10, TRUE, 'GET', '/system/resource/tree'),
+(1831, 1400, 'API', 'T', 'system:resource:api:nav', '导航树', 'system:resource:list', NULL, NULL, NULL, 20, TRUE, 'GET', '/system/resource/nav'),
+(1832, 1400, 'API', 'T', 'system:resource:api:create', '新建资源接口', 'system:resource:create', NULL, NULL, NULL, 30, TRUE, 'POST', '/system/resource'),
+(1833, 1400, 'API', 'T', 'system:resource:api:update', '编辑资源接口', 'system:resource:update', NULL, NULL, NULL, 40, TRUE, 'PUT', '/system/resource'),
+(1834, 1400, 'API', 'T', 'system:resource:api:delete', '删除资源接口', 'system:resource:delete', NULL, NULL, NULL, 50, TRUE, 'DELETE', '/system/resource/{id}'),
+
+-- ---------------------------------------------------------------------------
+-- API：字典
+-- ---------------------------------------------------------------------------
+(1840, 1500, 'API', 'T', 'system:dict:api:page', '字典分页', 'system:dict:list', NULL, NULL, NULL, 10, TRUE, 'GET', '/system/dict/page'),
+(1841, 1500, 'API', 'T', 'system:dict:api:items', '字典项列表', 'system:dict:list', NULL, NULL, NULL, 20, TRUE, 'GET', '/system/dict/{type}/items'),
+(1842, 1500, 'API', 'T', 'system:dict:api:create', '新建字典接口', 'system:dict:create', NULL, NULL, NULL, 30, TRUE, 'POST', '/system/dict'),
+(1843, 1500, 'API', 'T', 'system:dict:api:update', '编辑字典接口', 'system:dict:update', NULL, NULL, NULL, 40, TRUE, 'PUT', '/system/dict'),
+(1844, 1500, 'API', 'T', 'system:dict:api:delete', '删除字典接口', 'system:dict:delete', NULL, NULL, NULL, 50, TRUE, 'DELETE', '/system/dict/{id}')
+ON CONFLICT DO NOTHING;

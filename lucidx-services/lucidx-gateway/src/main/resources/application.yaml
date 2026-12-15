@@ -1,0 +1,54 @@
+# 统一入口（:8080）：路由表在 Nacos lucidx-gateway.yaml；安全策略留仓库
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: lucidx-gateway
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      username: ${NACOS_USERNAME:}
+      password: ${NACOS_PASSWORD:}
+      config:
+        namespace: ${NACOS_CONFIG_NAMESPACE:}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        file-extension: yaml
+        import-check:
+          enabled: false
+      discovery:
+        namespace: ${NACOS_DISCOVERY_NAMESPACE:${NACOS_CONFIG_NAMESPACE:}}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+  config:
+    import:
+      - optional:nacos:application-common.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
+      - optional:nacos:shared-redis.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
+      - optional:nacos:lucidx-gateway.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
+
+lucidx:
+  gateway:
+    # 伪造头净化 + 灰度标记（starter 行为）；限流 key 由 LxTenantKeyResolver 提供
+    sanitize:
+      enabled: true
+    gray:
+      enabled: true
+  gateway-auth:
+    # 结构策略：这些路径不需要 JWT（登录/换令牌/健康检查）
+    public-paths:
+      - /oauth2/**
+      - /login
+      - /connect/**
+      - /actuator/health/**
+      - /actuator/info
+      - /error
+    # auth 的 JWKS 地址（经内网直连，不经网关，避免验签回环）
+    jwks-uri: ${AUTH_JWKS_URI:http://127.0.0.1:8081/oauth2/jwks}
+    # 黑名单 Redis key 前缀：key = prefix + jti（必须加引号：以冒号结尾的裸标量不是合法 YAML）
+    blacklist-key-prefix: "lucidx:gateway:blacklist:"
+    # 解码结果本地缓存时间：短 TTL，撤销靠黑名单而非等缓存过期
+    jwt-cache-seconds: 60
+
+logging:
+  level:
+    com.alibaba.nacos: WARN

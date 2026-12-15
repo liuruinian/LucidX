@@ -1,0 +1,87 @@
+package com.lucidx.system.app.service.impl;
+
+import com.lucidx.common.core.ErrorCode;
+import com.lucidx.common.core.ServiceException;
+import com.lucidx.common.core.util.IdGenerator;
+import com.lucidx.system.app.dto.TenantCreateCmd;
+import com.lucidx.system.app.dto.TenantStatusCmd;
+import com.lucidx.system.app.dto.TenantUpdateCmd;
+import com.lucidx.system.app.service.TenantCommandService;
+import com.lucidx.system.domain.gateway.TenantGateway;
+import com.lucidx.system.domain.model.entity.Tenant;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 租户写用例实现。
+ *
+ * <p>事务边界在这一层：领域对象只做内存校验与状态转换，不感知事务；
+ * 仓储实现只管单表单次 SQL。</p>
+ */
+@Service
+public class TenantCommandServiceImpl implements TenantCommandService {
+
+    private final TenantGateway tenantGateway;
+
+    public TenantCommandServiceImpl(TenantGateway tenantGateway) {
+        this.tenantGateway = tenantGateway;
+    }
+
+    @Override
+    @Transactional
+    public long create(TenantCreateCmd cmd) {
+        // 先查一次只是为了给出友好的重复提示；真正的唯一性由库里的部分唯一索引保证
+        if (tenantGateway.existsByCode(cmd.getTenantCode())) {
+            throw new ServiceException(ErrorCode.CONFLICT, "租户编码已存在: " + cmd.getTenantCode());
+        }
+        Tenant tenant = Tenant.create(
+                IdGenerator.nextId(),
+                cmd.getTenantCode(),
+                cmd.getTenantName(),
+                cmd.getTenantType(),
+                cmd.getIsolationMode(),
+                cmd.getSchemaName(),
+                cmd.getDsKey(),
+                cmd.getExpireAt(),
+                cmd.getMaxUsers());
+        tenantGateway.insert(tenant);
+        return tenant.getId();
+    }
+
+    @Override
+    @Transactional
+    public void update(TenantUpdateCmd cmd) {
+        Tenant tenant = require(cmd.getId());
+        if (cmd.getTenantName() != null && !cmd.getTenantName().isBlank()) {
+            tenant = tenant.rename(cmd.getTenantName());
+        }
+        // 有效期与人数上限按「整体覆盖」处理：null 表示清空限制，而不是"不修改"
+        tenant = tenant.limit(cmd.getExpireAt(), cmd.getMaxUsers());
+        tenantGateway.update(tenant);
+    }
+
+    @Override
+    @Transactional
+    public void changeStatus(TenantStatusCmd cmd) {
+        Tenant tenant = require(cmd.getId());
+        Tenant changed = tenant.changeStatus(cmd.getStatus());
+        if (changed == tenant) {
+            // 幂等：目标状态与当前一致，不递增版本，避免把在线用户无故踢下线
+            return;
+        }
+        tenantGateway.update(changed);
+    }
+
+    @Override
+    @Transactional
+    public void delete(long tenantId) {
+        Tenant tenant = require(tenantId);
+        tenant.checkDeletable();
+        tenantGateway.deleteById(tenantId);
+    }
+
+    private Tenant require(long tenantId) {
+        return tenantGateway.findById(tenantId)
+                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId));
+    }
+}

@@ -1,0 +1,35 @@
+{
+  "groups": [
+    {
+      "name": "lucidx.logging",
+      "type": "com.lucidx.common.logging.property.LxLoggingProperties",
+      "sourceType": "com.lucidx.common.logging.property.LxLoggingProperties",
+      "description": "LucidX 日志 starter 配置。"
+    }
+  ],
+  "properties": [
+    {
+      "name": "lucidx.logging.enabled",
+      "type": "java.lang.Boolean",
+      "description": "日志 starter 总开关。",
+      "defaultValue": true
+    },
+    {
+      "name": "lucidx.logging.logbook.enabled",
+      "type": "java.lang.Boolean",
+      "description": "是否启用 Logbook 出入参日志。",
+      "defaultValue": true
+    },
+    {
+      "name": "lucidx.logging.logbook.include-body",
+      "type": "java.lang.Boolean",
+      "description": "是否记录请求/响应体；默认关闭，避免口令等敏感内容落盘。",
+      "defaultValue": false
+    },
+    {
+      "name": "lucidx.logging.logbook.exclude-paths",
+      "type": "java.util.List<java.lang.String>",
+      "description": "不记录日志的路径（Ant 风格）。"
+    }
+  ]
+}

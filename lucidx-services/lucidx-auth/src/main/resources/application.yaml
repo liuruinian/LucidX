@@ -1,0 +1,68 @@
+# 启动引导配置：只放连 Nacos 所必需 + 结构性策略；环境相关项走 Nacos。
+server:
+  port: 8081
+  shutdown: graceful
+
+spring:
+  application:
+    name: lucidx-auth
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      username: ${NACOS_USERNAME:}
+      password: ${NACOS_PASSWORD:}
+      config:
+        namespace: ${NACOS_CONFIG_NAMESPACE:}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        file-extension: yaml
+        import-check:
+          enabled: false
+      discovery:
+        namespace: ${NACOS_DISCOVERY_NAMESPACE:${NACOS_CONFIG_NAMESPACE:}}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+    openfeign:
+      # fallbackFactory 只有在熔断开启时才生效（关闭时 Feign 直接把异常抛给调用方）
+      circuitbreaker:
+        enabled: true
+      client:
+        config:
+          default:
+            connect-timeout: 3000
+            read-timeout: 5000
+  config:
+    import:
+      - optional:nacos:application-common.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
+      - optional:nacos:shared-redis.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
+      - optional:nacos:lucidx-auth.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
+
+# Feign 熔断默认超时为 1s，对跨服务首次调用偏短，这里放宽到 5s
+resilience4j:
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 5s
+
+lucidx:
+  auth:
+    # 签发者：显式配置，反代/网关下不依赖从请求 Host 推断
+    issuer: ${AUTH_ISSUER:http://127.0.0.1:8081}
+    # 调用 system 内部契约的共享令牌（与 system 的 lucidx.system.internal.token 同源）
+    internal-token: ${INTERNAL_API_TOKEN:}
+    clients:
+      web:
+        client-id: lucidx-web
+        # 未带 {id} 前缀的密钥会在启动时用 PasswordEncoder 编码
+        client-secret: ${AUTH_WEB_CLIENT_SECRET:lucidx-web-dev-secret}
+        grant-types: authorization_code,refresh_token,password
+        redirect-uris: http://127.0.0.1:3000/callback
+        post-logout-redirect-uris: http://127.0.0.1:3000/
+        scopes: openid,profile,api
+      service:
+        client-id: lucidx-service
+        client-secret: ${AUTH_SERVICE_CLIENT_SECRET:lucidx-service-dev-secret}
+        grant-types: client_credentials
+        scopes: api
+
+logging:
+  level:
+    com.alibaba.nacos: WARN

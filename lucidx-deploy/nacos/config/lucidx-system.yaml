@@ -1,0 +1,15 @@
+# Nacos Data ID: lucidx-system.yaml
+# namespace: fceb1802-2d87-4b72-aaf8-3720c6b1df9a（LucidX 专用） / group: LUCIDX
+#
+# 只放与 application-common.yaml 不同的项，以及「环境相关」的覆盖。
+# 结构性策略（安全放行清单、租户忽略表）留在仓库的 application.yaml 里，
+# 避免一次配置刷新就把隔离面悄悄改掉。
+
+server:
+  port: 8082
+  shutdown: graceful
+
+lucidx:
+  smoke:
+    # 启动闸门：能读到这个 marker 说明远端配置确实被拉下来了
+    marker: lucidx-system.yaml@LUCIDX

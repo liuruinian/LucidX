@@ -1,0 +1,71 @@
+{
+  "groups": [
+    {
+      "name": "lucidx.security",
+      "type": "com.lucidx.common.security.property.LxSecurityProperties",
+      "sourceType": "com.lucidx.common.security.property.LxSecurityProperties",
+      "description": "LucidX 资源服务器配置。"
+    }
+  ],
+  "properties": [
+    {
+      "name": "lucidx.security.enabled",
+      "type": "java.lang.Boolean",
+      "description": "资源服务器自动装配总开关。",
+      "defaultValue": true
+    },
+    {
+      "name": "lucidx.security.permit-all",
+      "type": "java.util.List<java.lang.String>",
+      "description": "免认证路径（Ant 风格）。"
+    },
+    {
+      "name": "lucidx.security.tenant-header",
+      "type": "java.lang.String",
+      "description": "平台超管代入企业时携带的目标租户请求头。",
+      "defaultValue": "X-Tenant-ID"
+    },
+    {
+      "name": "lucidx.security.permissions-claim",
+      "type": "java.lang.String",
+      "description": "JWT 中权限集合的 claim 名，直接映射为 authorities。",
+      "defaultValue": "permissions"
+    },
+    {
+      "name": "lucidx.security.roles-claim",
+      "type": "java.lang.String",
+      "description": "JWT 中角色集合的 claim 名，映射为带 ROLE_ 前缀的 authorities。",
+      "defaultValue": "roles"
+    },
+    {
+      "name": "lucidx.security.tenant-id-claim",
+      "type": "java.lang.String",
+      "description": "JWT 中租户 ID 的 claim 名。",
+      "defaultValue": "tenant_id"
+    },
+    {
+      "name": "lucidx.security.tenant-code-claim",
+      "type": "java.lang.String",
+      "description": "JWT 中租户编码的 claim 名。",
+      "defaultValue": "tenant_code"
+    },
+    {
+      "name": "lucidx.security.isolation-claim",
+      "type": "java.lang.String",
+      "description": "JWT 中隔离模式的 claim 名。",
+      "defaultValue": "isolation"
+    },
+    {
+      "name": "lucidx.security.session-version-claim",
+      "type": "java.lang.String",
+      "description": "JWT 中会话版本（tsv）的 claim 名。",
+      "defaultValue": "tsv"
+    },
+    {
+      "name": "lucidx.security.acting-by-claim",
+      "type": "java.lang.String",
+      "description": "JWT 中超管代入时真实操作者的 claim 名。",
+      "defaultValue": "act_by"
+    }
+  ]
+}

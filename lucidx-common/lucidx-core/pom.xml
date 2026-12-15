@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.lucidx</groupId>
+        <artifactId>lucidx-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../../lucidx-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>lucidx-core</artifactId>
+    <name>LucidX :: Common :: Core</name>
+    <description>统一响应、业务异常、错误码、常量、雪花 ID、trace 上下文（不依赖 Spring / MyBatis / Redisson）</description>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-dependencies</artifactId>
+                <version>${lucidx.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>enforce-common-core-purity</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <!-- R6：common-core 不得依赖 spring-web / mybatis / redisson -->
+                                <bannedDependencies>
+                                    <message>
+                                        R6 违规：lucidx-core 不允许依赖 Web / ORM / 缓存框架，否则代码生成器、SDK、
+                                        批处理无法复用本模块。请把 Web 相关能力放到对应的 starter。
+                                    </message>
+                                    <excludes>
+                                        <exclude>org.springframework:spring-web*</exclude>
+                                        <exclude>org.springframework.boot:spring-boot*</exclude>
+                                        <exclude>org.springframework:spring-context*</exclude>
+                                        <exclude>com.baomidou:*</exclude>
+                                        <exclude>org.mybatis:*</exclude>
+                                        <exclude>org.redisson:*</exclude>
+                                        <exclude>jakarta.servlet:*</exclude>
+                                        <!-- R1：common-* 不得依赖任何 starter -->
+                                        <exclude>com.lucidx:lucidx-*-spring-boot-starter</exclude>
+                                    </excludes>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -1,0 +1,99 @@
+// ============================================================
+// 基础 reset：只引用语义令牌，不直接使用原子令牌或私有颜色。
+// ============================================================
+
+html,
+body,
+#app {
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background: var(--c-canvas);
+}
+
+body {
+  background: var(--c-canvas);
+  color: var(--c-ink-900);
+  font-family: var(--c-font-ui);
+  font-size: var(--c-text-md);
+  line-height: var(--c-lh-normal);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+a {
+  color: var(--c-brand-600);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--c-brand-700);
+}
+
+::selection {
+  background: var(--c-brand-50);
+  color: var(--c-brand-700);
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-brand-500);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: var(--c-r-pill);
+  background: rgba(14, 20, 32, 0.16);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(14, 20, 32, 0.24);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:root[data-theme='dark'] ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+:root[data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

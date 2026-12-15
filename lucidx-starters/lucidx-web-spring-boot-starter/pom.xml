@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.lucidx</groupId>
+        <artifactId>lucidx-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../../lucidx-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>lucidx-web-spring-boot-starter</artifactId>
+    <name>LucidX :: Starter :: Web</name>
+    <description>
+        Servlet Web 能力：统一响应 R 序列化、全局异常处理、traceId 透传、XSS 过滤、校验分组。
+        自动装配类固定在 com.lucidx.common.web.autoconfigure，不会被业务 @ComponentScan 扫到。
+    </description>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-dependencies</artifactId>
+                <version>${lucidx.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-core</artifactId>
+        </dependency>
+
+        <!-- Web 是这个 starter 的本体能力，不是"顺带引入别人的能力"，因此不设 optional -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>enforce-starter-isolation</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <!-- R2：starter 之间禁止相互依赖；R4：starter 不得依赖服务模块 -->
+                                <bannedDependencies>
+                                    <message>
+                                        R2 违规：starter 之间不允许相互依赖，否则引入一个 starter 会拖入半个平台。
+                                        跨 starter 的共享能力必须下沉到 lucidx-common；服务模块也不允许被 starter 依赖。
+                                    </message>
+                                    <!-- 注意：bannedDependencies 的 excludes 是「禁用清单」，不是白名单 -->
+                                    <excludes>
+                                        <exclude>com.lucidx:lucidx-*-spring-boot-starter:*</exclude>
+                                        <exclude>com.lucidx:lucidx-gateway</exclude>
+                                        <exclude>com.lucidx:lucidx-auth</exclude>
+                                        <exclude>com.lucidx:lucidx-system</exclude>
+                                        <exclude>com.lucidx:lucidx-module-*</exclude>
+                                    </excludes>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

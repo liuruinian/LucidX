@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.lucidx</groupId>
+        <artifactId>lucidx-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>lucidx-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>lucidx</artifactId>
+    <packaging>pom</packaging>
+
+    <name>LucidX :: Build</name>
+    <description>聚合构建入口：S1 骨架阶段只包含 BOM 与三个 common 模块</description>
+
+    <modules>
+        <module>lucidx-dependencies</module>
+        <module>lucidx-common/lucidx-core</module>
+        <module>lucidx-common/lucidx-dto</module>
+        <module>lucidx-common/lucidx-tenant-spi</module>
+        <module>lucidx-api/lucidx-api-system</module>
+        <module>lucidx-tooling/lucidx-test-support</module>
+        <module>lucidx-starters/lucidx-web-spring-boot-starter</module>
+        <module>lucidx-starters/lucidx-orm-spring-boot-starter</module>
+        <module>lucidx-starters/lucidx-resource-server-spring-boot-starter</module>
+        <module>lucidx-starters/lucidx-redis-spring-boot-starter</module>
+        <module>lucidx-starters/lucidx-logging-spring-boot-starter</module>
+        <module>lucidx-starters/lucidx-gateway-spring-boot-starter</module>
+        <module>lucidx-services/lucidx-system</module>
+        <module>lucidx-services/lucidx-auth</module>
+        <module>lucidx-services/lucidx-gateway</module>
+    </modules>
+</project>

@@ -1,0 +1,42 @@
+{
+  "groups": [
+    {
+      "name": "lucidx.redis",
+      "type": "com.lucidx.common.redis.property.LxRedisProperties",
+      "sourceType": "com.lucidx.common.redis.property.LxRedisProperties",
+      "description": "LucidX Redis starter 配置；连接参数走 spring.data.redis.*。"
+    }
+  ],
+  "properties": [
+    {
+      "name": "lucidx.redis.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Redis starter 总开关。",
+      "defaultValue": true
+    },
+    {
+      "name": "lucidx.redis.key-prefix",
+      "type": "java.lang.String",
+      "description": "所有 key 的一级前缀，便于与同实例其他系统共库时区分。",
+      "defaultValue": "lucidx"
+    },
+    {
+      "name": "lucidx.redis.tenant-key-prefix",
+      "type": "java.lang.Boolean",
+      "description": "是否在 key 中插入租户段（lucidx:{tenantCode}:{key}）。",
+      "defaultValue": true
+    },
+    {
+      "name": "lucidx.redis.lock.wait-time",
+      "type": "java.time.Duration",
+      "description": "分布式锁默认最长等待时间。",
+      "defaultValue": "3s"
+    },
+    {
+      "name": "lucidx.redis.lock.lease-time",
+      "type": "java.time.Duration",
+      "description": "分布式锁默认租约时间，防止进程崩溃后锁永久不释放。",
+      "defaultValue": "30s"
+    }
+  ]
+}

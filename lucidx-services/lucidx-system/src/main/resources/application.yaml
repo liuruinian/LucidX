@@ -1,0 +1,75 @@
+# 启动引导配置：只放「连上 Nacos / 建出安全链所必需」的项与结构性策略。
+#
+# 分工：
+#   * 环境相关（数据源、Redis 地址、连接池）→ Nacos shared-*.yaml
+#   * 服务级差异（端口、smoke marker）→ Nacos lucidx-{service}.yaml
+#   * 结构性策略（安全放行清单、租户忽略表）→ 留在这里，避免被配置刷新悄悄改掉
+#
+# 凭据一律来自环境变量，仓库不留明文。
+server:
+  port: 8082
+  shutdown: graceful
+
+spring:
+  application:
+    name: lucidx-system
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      username: ${NACOS_USERNAME:}
+      password: ${NACOS_PASSWORD:}
+      config:
+        namespace: ${NACOS_CONFIG_NAMESPACE:}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        file-extension: yaml
+        # 已显式使用 spring.config.import，关闭 SCA 的重复校验
+        import-check:
+          enabled: false
+      discovery:
+        namespace: ${NACOS_DISCOVERY_NAMESPACE:${NACOS_CONFIG_NAMESPACE:}}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+  config:
+    import:
+      # Nacos 中已为 LucidX 划出专用 namespace / group（LUCIDX），Data ID 按设计 §12.1 命名
+      - optional:nacos:application-common.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
+      - optional:nacos:shared-db.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
+      - optional:nacos:lucidx-system.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # 授权服务尚未上线时该地址不可达只影响「带 token 的请求」，不影响启动：
+          # NimbusJwtDecoder 是懒加载 JWKS 的。S3-9 上线 auth 后由环境变量切成真实地址。
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://127.0.0.1:8081/oauth2/jwks}
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+
+lucidx:
+  security:
+    # 放行清单是安全策略，写在仓库里而不是 Nacos：被配置刷新改掉就是一次静默的越权面扩大
+    permit-all:
+      - /internal/**
+      - /actuator/health/**
+      - /actuator/info
+      - /error
+  tenant:
+    # 不含 tenant_id 的全局表。新增表必须二选一：带 tenant_id，或进这个清单。
+    # lx_sys_role_resource / lx_sys_user_role 是关系表，同属无租户列。
+    ignore-tables:
+      - lx_sys_tenant
+      - lx_sys_resource
+      - lx_sys_role_resource
+      - lx_sys_user_role
+      - lx_sys_tenant_resource
+  system:
+    internal:
+      # 服务间内部令牌：留空即拒绝一切内部调用（失败关闭），部署时必须注入
+      token: ${INTERNAL_API_TOKEN:}
+
+logging:
+  level:
+    com.alibaba.nacos: WARN

@@ -1,0 +1,4 @@
+// LucidX 样式入口：两阶令牌 + 基础 reset。
+@use './tokens/primitive.scss';
+@use './tokens/semantic.scss';
+@use './reset.scss';

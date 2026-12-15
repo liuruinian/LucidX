@@ -1,0 +1,59 @@
+{
+  "groups": [
+    {
+      "name": "lucidx.gateway",
+      "type": "com.lucidx.common.gateway.property.LxGatewayProperties",
+      "sourceType": "com.lucidx.common.gateway.property.LxGatewayProperties",
+      "description": "LucidX 网关 starter 配置；路由走 spring.cloud.gateway.routes。"
+    }
+  ],
+  "properties": [
+    {
+      "name": "lucidx.gateway.enabled",
+      "type": "java.lang.Boolean",
+      "description": "网关 starter 总开关。",
+      "defaultValue": true
+    },
+    {
+      "name": "lucidx.gateway.tenant-header",
+      "type": "java.lang.String",
+      "description": "租户请求头，限流与灰度基于它。",
+      "defaultValue": "X-Tenant-ID"
+    },
+    {
+      "name": "lucidx.gateway.sanitize.enabled",
+      "type": "java.lang.Boolean",
+      "description": "是否剥离客户端伪造的 X-Lx-* 头。",
+      "defaultValue": true
+    },
+    {
+      "name": "lucidx.gateway.gray.enabled",
+      "type": "java.lang.Boolean",
+      "description": "是否启用灰度标记。",
+      "defaultValue": true
+    },
+    {
+      "name": "lucidx.gateway.gray.header",
+      "type": "java.lang.String",
+      "description": "下发的灰度标记头。",
+      "defaultValue": "X-Lx-Gray"
+    },
+    {
+      "name": "lucidx.gateway.gray.tenant-tags",
+      "type": "java.util.Map<java.lang.String,java.lang.String>",
+      "description": "显式指定租户的灰度标记（租户编码 -> 标记值）。"
+    },
+    {
+      "name": "lucidx.gateway.gray.percentage",
+      "type": "java.lang.Integer",
+      "description": "未显式指定时按租户哈希分配的百分比（0 关闭，100 全量）。",
+      "defaultValue": 0
+    },
+    {
+      "name": "lucidx.gateway.gray.default-tag",
+      "type": "java.lang.String",
+      "description": "命中百分比时使用的标记值。",
+      "defaultValue": "gray"
+    }
+  ]
+}

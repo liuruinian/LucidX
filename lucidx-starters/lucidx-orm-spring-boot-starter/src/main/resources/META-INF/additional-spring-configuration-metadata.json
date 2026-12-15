@@ -1,0 +1,41 @@
+{
+  "groups": [
+    {
+      "name": "lucidx.orm",
+      "type": "com.lucidx.common.orm.property.LxOrmProperties",
+      "sourceType": "com.lucidx.common.orm.property.LxOrmProperties",
+      "description": "LucidX orm starter 配置。"
+    },
+    {
+      "name": "lucidx.tenant",
+      "type": "com.lucidx.common.orm.property.LxTenantProperties",
+      "sourceType": "com.lucidx.common.orm.property.LxTenantProperties",
+      "description": "租户行级隔离配置。"
+    }
+  ],
+  "properties": [
+    {
+      "name": "lucidx.orm.enabled",
+      "type": "java.lang.Boolean",
+      "description": "orm starter 总开关，关闭后不装配任何 Bean。",
+      "defaultValue": true
+    },
+    {
+      "name": "lucidx.orm.pagination-enabled",
+      "type": "java.lang.Boolean",
+      "description": "是否注册分页拦截器。",
+      "defaultValue": true
+    },
+    {
+      "name": "lucidx.tenant.tenant-id-column",
+      "type": "java.lang.String",
+      "description": "租户过滤列名。",
+      "defaultValue": "tenant_id"
+    },
+    {
+      "name": "lucidx.tenant.ignore-tables",
+      "type": "java.util.List<java.lang.String>",
+      "description": "不含 tenant_id 的全局表白名单；新增表必须二选一：带 tenant_id 或进本清单。"
+    }
+  ]
+}

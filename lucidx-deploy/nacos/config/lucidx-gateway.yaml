@@ -1,0 +1,37 @@
+# Nacos Data ID: lucidx-gateway.yaml
+# namespace: fceb1802-2d87-4b72-aaf8-3720c6b1df9a / group: LUCIDX
+#
+# 路由表：只转发业务前缀，/internal/** 无路由（天然不可达）
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            # 授权服务：换令牌 / JWKS / 授权端点 / 表单登录
+            - id: lucidx-auth
+              uri: lb://lucidx-auth
+              predicates:
+                - Path=/oauth2/**,/login,/connect/**
+            # 系统服务：按租户限流（key 取网关 starter 的 LxTenantKeyResolver）
+            - id: lucidx-system
+              uri: lb://lucidx-system
+              predicates:
+                - Path=/system/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@lxTenantKeyResolver}"
+                    redis-rate-limiter.replenishRate: 100
+                    redis-rate-limiter.burstCapacity: 200
+                    redis-rate-limiter.requestedTokens: 1
+
+lucidx:
+  gateway:
+    gray:
+      # v0.1 默认不开灰度，需要时改 percentage 或 tenant-tags
+      percentage: 0

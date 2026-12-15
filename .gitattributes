@@ -1,0 +1,25 @@
+# 统一换行符：仓库内一律 LF，检出到 Windows 也保持 LF，避免 SQL/Shell 被 CRLF 污染
+* text=auto eol=lf
+
+# 二进制
+*.jar   binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.pdf   binary
+
+# 脚本必须保持 LF，否则容器内执行报 "bad interpreter"
+*.sh    text eol=lf
+*.sql   text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.ps1   text eol=crlf
+
+# 语言统计
+*.java  linguist-language=Java
+*.vue   linguist-language=Vue

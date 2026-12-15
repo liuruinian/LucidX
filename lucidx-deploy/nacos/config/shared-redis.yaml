@@ -1,0 +1,22 @@
+# Nacos Data ID: shared-redis.yaml
+# namespace: fceb1802-2d87-4b72-aaf8-3720c6b1df9a（LucidX 专用） / group: LUCIDX
+#
+# Redis Cluster：集群节点与凭据全部来自环境变量，配置仓不留明文。
+
+spring:
+  data:
+    redis:
+      cluster:
+        nodes: ${REDIS_NODES:127.0.0.1:6371,127.0.0.1:6372,127.0.0.1:6373}
+        max-redirects: 3
+      username: ${REDIS_USERNAME:}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3000ms
+      connect-timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 4
+          max-wait: 3000ms
+        shutdown-timeout: 200ms

@@ -66,3 +66,32 @@ logs/
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# Maven 构建中间产物
+.flattened-pom.xml
+pom.xml.versionsBackup
+release.properties
+dependency-reduced-pom.xml
+
+# 前端
+node_modules/
+dist/
+dist-ssr/
+.vite/
+coverage/
+*.tsbuildinfo
+eslintcache
+.oxlintcache
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Docker / K8s 本地卷
+lucidx-deploy/data/
+lucidx-deploy/.env
+
+# 代码生成器本地配置（含连接串时禁止入库，仅模板允许）
+.lucidx/*.local.yaml

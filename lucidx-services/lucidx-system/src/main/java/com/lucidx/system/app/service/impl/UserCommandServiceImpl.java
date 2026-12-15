@@ -8,10 +8,12 @@ import com.lucidx.system.app.dto.UserCreateCmd;
 import com.lucidx.system.app.dto.UserPasswordCmd;
 import com.lucidx.system.app.dto.UserRoleCmd;
 import com.lucidx.system.app.dto.UserUpdateCmd;
+import com.lucidx.system.app.event.UserAccessChangedEvent;
 import com.lucidx.system.app.service.UserCommandService;
 import com.lucidx.system.domain.gateway.TenantGateway;
 import com.lucidx.system.domain.gateway.UserGateway;
 import com.lucidx.system.domain.model.entity.User;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,12 +29,14 @@ public class UserCommandServiceImpl implements UserCommandService {
     private final UserGateway userGateway;
     private final TenantGateway tenantGateway;
     private final PasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher eventPublisher;
 
     public UserCommandServiceImpl(UserGateway userGateway, TenantGateway tenantGateway,
-                                  PasswordEncoder passwordEncoder) {
+                                  PasswordEncoder passwordEncoder, ApplicationEventPublisher eventPublisher) {
         this.userGateway = userGateway;
         this.tenantGateway = tenantGateway;
         this.passwordEncoder = passwordEncoder;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -52,11 +56,15 @@ public class UserCommandServiceImpl implements UserCommandService {
     @Transactional
     public void update(UserUpdateCmd cmd) {
         User user = require(cmd.getId());
+        String previousStatus = user.getStatus();
         user = user.updateProfile(cmd.getNickname(), cmd.getEmail(), cmd.getMobile());
         if (cmd.getStatus() != null) {
             user = user.changeStatus(cmd.getStatus());
         }
         userGateway.update(user);
+        if (cmd.getStatus() != null && !cmd.getStatus().equalsIgnoreCase(previousStatus)) {
+            eventPublisher.publishEvent(new UserAccessChangedEvent(user.getId()));
+        }
     }
 
     @Override
@@ -80,6 +88,7 @@ public class UserCommandServiceImpl implements UserCommandService {
     public void delete(long userId) {
         require(userId);
         userGateway.deleteById(userId);
+        eventPublisher.publishEvent(new UserAccessChangedEvent(userId));
     }
 
     private User require(long userId) {

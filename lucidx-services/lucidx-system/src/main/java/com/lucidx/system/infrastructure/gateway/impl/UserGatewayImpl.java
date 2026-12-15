@@ -43,6 +43,12 @@ public class UserGatewayImpl implements UserGateway {
     }
 
     @Override
+    public Optional<User> findByIdAndTenant(long userId, long tenantId) {
+        return Optional.ofNullable(userMapper.selectByIdAndTenant(userId, tenantId))
+                .map(UserConverter::toDomain);
+    }
+
+    @Override
     public Optional<User> findByUsername(String username) {
         if (username == null || username.isBlank()) {
             return Optional.empty();

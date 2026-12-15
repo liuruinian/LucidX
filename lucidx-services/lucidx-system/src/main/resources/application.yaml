@@ -67,10 +67,19 @@ lucidx:
       - lx_sys_tenant_resource
       - lx_sys_dict_type
       - lx_sys_dict_item
+      - apisix_ak_custom_routes
+      - apisix_openapi_routes
   system:
     internal:
       # 服务间内部令牌：留空即拒绝一切内部调用（失败关闭），部署时必须注入
       token: ${INTERNAL_API_TOKEN:}
+  apikey:
+    # APISIX Admin API 与网关地址按环境注入；Admin Key 与 AES 主密钥不写死仓库
+    apisix-admin-url: ${APISIX_ADMIN_URL:http://localhost:9180}
+    apisix-admin-key: ${APISIX_ADMIN_KEY:}
+    apisix-gateway-url: ${APISIX_GATEWAY_URL:http://localhost:9080}
+    master-key: ${LUCIDX_APIKEY_MASTER_KEY:}
+    reconcile-enabled: ${LUCIDX_APIKEY_RECONCILE_ENABLED:true}
 
 logging:
   level:

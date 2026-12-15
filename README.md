@@ -2,7 +2,7 @@
 
 LucidX 是一个**快速开发型 SaaS 多租户微服务平台基础框架**，技术栈基线为 JDK 21 LTS + Spring Boot 3.5.16 + Spring Cloud 2025.0.0 + Spring Cloud Alibaba 2025.0.0.0 + Nacos 3.2.4 + PostgreSQL 16 + Redis Cluster。
 
-> 设计定稿见 `docs/plans/2026-12-14-LucidX-design.md`，技术栈基线见 `docs/plans/2026-12-14-LucidX-tech-stack-design.md`，实施进度见 `docs/plans/2026-12-14-LucidX-progress.md`。
+> 设计定稿见 `docs/plans/2026-12-14-LucidX-design.md`，技术栈基线见 `docs/plans/2026-12-14-LucidX-tech-stack-design.md`，API-Key 设计见 `docs/plans/2026-12-15-LucidX-apikey-design.md`，实施进度见 `docs/plans/2026-12-14-LucidX-progress.md`。
 
 ## 当前进度
 
@@ -21,7 +21,7 @@ LucidX 是一个**快速开发型 SaaS 多租户微服务平台基础框架**，
 | S2-8 租户表与 ignore-tables 一致性自检 | 完成 |
 | S2-9 ArchUnit 全量接入 | 完成 |
 | S3-1 `V1__baseline.sql`（七张表 + 部分唯一索引） | 完成 |
-| S3-2 平台基础资源树种子（1 DIR + 5 MENU + 17 BUTTON + 27 API） | 完成 |
+| S3-2 平台基础资源树种子（现为 1 DIR + 6 MENU + 23 BUTTON + 60 API） | 完成 |
 | S3-3 `lucidx-api-system`（三个 Feign 契约 + 快照 DTO + 失败关闭兜底） | 完成 |
 | S3-4 `lucidx-system` 骨架（COLA 四层 / Flyway 启动迁移 / 内部接口鉴权） | 完成 |
 | S3-5 租户域（聚合 + 网关 + 用例 + `/system/tenant` + 内部契约实现） | 完成 |
@@ -40,6 +40,7 @@ LucidX 是一个**快速开发型 SaaS 多租户微服务平台基础框架**，
 | S4-8 Playwright E2E（登录导航 / 租户角色用户全链路） | 完成 |
 | UI 视觉重构（Framed Sheet Workspace / IBM Plex / light-dark / 响应式） | 完成 |
 | 字典域完整落地（双表 / COLA / CRUD / 批量 / CSV / useDict） | 完成 |
+| API-Key 模块（三表 / Secret AES-GCM / APISIX HMAC + ACL / 路由同步 / 调试） | 完成 |
 | S5 ~ S6 代码生成器 / CI 门禁 | 未开始 |
 
 ## 模块结构
@@ -105,7 +106,7 @@ npm run build
 
 E2E 需要先启动 gateway/auth/system，并设置 `E2E_PASSWORD`（必填）与 `VITE_AUTH_CLIENT_SECRET`，然后运行 `npm run test:e2e`。`E2E_TENANT_CODE` / `E2E_USERNAME` 默认 `platform` / `admin`。
 
-前端通过 `eslint-plugin-boundaries` 限制 `ui/` 直接依赖 `api/` 或 `stores/`；业务请求统一经由 `data/`、`patterns/` 与 `views/` 组织。`ui/` 已提供 `LxButton`、`LxInput`、`LxInputNumber`、`LxSelect`、`LxDialog`、`LxDrawer`、`LxSwitch`、`LxDatePicker`、`LxIcon`、`LxStatusTag`；`data/` 与 `patterns/` 已提供 `LxDataTable`、`LxPagination`、`LxFilterBar`、`LxPageHeader`、`LxEmptyState`，查询参数由 `useTable` 统一拼装。`BasicLayout`、递归侧栏、`menuStore` 与动态路由注册已接通，硬刷新会从 sessionStorage 缓存重建路由。登录、token 持久化、axios 401 单飞刷新与 `v-perm` 已接入。租户、用户、角色、资源、字典五页均走真实后端 API；字典域提供独立类型/字典项双表、CSV 导入导出、批量启停/删除与 `useDict` 5 分钟缓存。
+前端通过 `eslint-plugin-boundaries` 限制 `ui/` 直接依赖 `api/` 或 `stores/`；业务请求统一经由 `data/`、`patterns/` 与 `views/` 组织。`ui/` 已提供 `LxButton`、`LxInput`、`LxInputNumber`、`LxSelect`、`LxDialog`、`LxDrawer`、`LxSwitch`、`LxDatePicker`、`LxIcon`、`LxStatusTag`；`data/` 与 `patterns/` 已提供 `LxDataTable`、`LxPagination`、`LxFilterBar`、`LxPageHeader`、`LxEmptyState`，查询参数由 `useTable` 统一拼装。`BasicLayout`、递归侧栏、`menuStore` 与动态路由注册已接通，硬刷新会从 sessionStorage 缓存重建路由。登录、token 持久化、axios 401 单飞刷新与 `v-perm` 已接入。租户、用户、角色、资源、字典、API Key 六页均走真实后端 API；字典域提供独立类型/字典项双表、CSV 导入导出、批量启停/删除与 `useDict` 5 分钟缓存；API Key 页提供密钥列表与 API 路由双页签、绑定/解绑、API 授权、Secret 轮换、签名工具与受控请求调试。
 
 样式采用两阶 Design Token：组件与页面只使用 `--c-*`，`--p-*` 仅在 `styles/tokens/` 内使用；根节点 `data-theme="light|dark"` 控制明暗主题，`appearance` store 负责持久化和系统偏好初始化。当前视觉方向为 **Framed Sheet Workspace**：浅色框架、白色工作页、24px 网格、IBM Plex Sans/Mono、近黑主操作与青蓝状态强调；登录页、工作台、资源页和移动导航已统一重构。
 
@@ -116,7 +117,9 @@ E2E 需要先启动 gateway/auth/system，并设置 `E2E_PASSWORD`（必填）�
 ```powershell
 # 1. 准备本地环境变量（凭据只放这里，.env 已被 git 忽略）
 Copy-Item lucidx-deploy/env.example lucidx-deploy/.env
-# 填写 NACOS_* / DB_* / REDIS_* 后：
+# 填写 NACOS_* / DB_* / REDIS_*，以及 API-Key 所需的
+# APISIX_ADMIN_URL / APISIX_ADMIN_KEY / APISIX_GATEWAY_URL /
+# LUCIDX_APIKEY_MASTER_KEY（Base64 32 字节）后：
 
 # 2. 把 Nacos 配置模板发布到远端 namespace / group
 powershell -NoProfile -ExecutionPolicy Bypass -File .\lucidx-deploy\nacos\Publish-NacosConfig.ps1
@@ -127,6 +130,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\lucidx-deploy\scripts\Run-
 # 健康检查
 curl http://127.0.0.1:8082/actuator/health
 ```
+
+API-Key 联调前先启动本地 kind APISIX 集群并做端口转发：
+
+```powershell
+cd lucidx-deploy\apisix-cluster
+powershell -ExecutionPolicy Bypass -File .\load-images.ps1
+powershell -ExecutionPolicy Bypass -File .\deploy.ps1 -SkipCrds
+powershell -ExecutionPolicy Bypass -File .\port-forward.ps1 -Detach
+```
+
+Admin API 默认 `http://localhost:9180`，网关默认 `http://localhost:9080`；`APISIX_ADMIN_KEY` 从 `lucidx-deploy/apisix-cluster/01-secret.yaml` 的本地开发值注入，生产环境必须替换并只通过环境变量提供。
 
 离线兜底：
 

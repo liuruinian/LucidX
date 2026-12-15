@@ -123,5 +123,58 @@ VALUES
 (1849, 1500, 'API', 'T', 'system:dict:api:batch-status', '批量启停字典接口', 'system:dict:update', NULL, NULL, NULL, 100, TRUE, 'PUT', '/system/dict/batch/status'),
 (1850, 1500, 'API', 'T', 'system:dict:api:batch-delete', '批量删除字典接口', 'system:dict:delete', NULL, NULL, NULL, 110, TRUE, 'POST', '/system/dict/batch/delete'),
 (1851, 1500, 'API', 'T', 'system:dict:api:import', '导入字典接口', 'system:dict:create', NULL, NULL, NULL, 120, TRUE, 'POST', '/system/dict/import'),
-(1852, 1500, 'API', 'T', 'system:dict:api:export', '导出字典接口', 'system:dict:list', NULL, NULL, NULL, 130, TRUE, 'GET', '/system/dict/export')
+(1852, 1500, 'API', 'T', 'system:dict:api:export', '导出字典接口', 'system:dict:list', NULL, NULL, NULL, 130, TRUE, 'GET', '/system/dict/export'),
+
+-- ---------------------------------------------------------------------------
+-- 菜单：API Key（独立菜单）
+-- ---------------------------------------------------------------------------
+(1600, 1000, 'MENU', 'T', 'system:apikey:list', 'API Key', 'system:apikey:list', '/system/apikey',
+ 'system/apikey/index', 'key', 60, TRUE, NULL, NULL),
+(1601, 1600, 'BUTTON', 'T', 'system:apikey:create', '新建 API Key', 'system:apikey:create', NULL, NULL, NULL, 10, TRUE, NULL, NULL),
+(1602, 1600, 'BUTTON', 'T', 'system:apikey:update', '编辑 API Key', 'system:apikey:update', NULL, NULL, NULL, 20, TRUE, NULL, NULL),
+(1603, 1600, 'BUTTON', 'T', 'system:apikey:delete', '删除 API Key', 'system:apikey:delete', NULL, NULL, NULL, 30, TRUE, NULL, NULL),
+(1604, 1600, 'BUTTON', 'T', 'system:apikey:authorize', 'API 授权', 'system:apikey:authorize', NULL, NULL, NULL, 40, TRUE, NULL, NULL),
+(1605, 1600, 'BUTTON', 'T', 'system:apikey:sync', '同步 API 路由', 'system:apikey:sync', NULL, NULL, NULL, 50, TRUE, NULL, NULL),
+(1606, 1600, 'BUTTON', 'T', 'system:apikey:debug', 'API 调试', 'system:apikey:debug', NULL, NULL, NULL, 60, TRUE, NULL, NULL),
+
+-- ---------------------------------------------------------------------------
+-- API：API Key 与 OpenAPI 路由
+-- ---------------------------------------------------------------------------
+(1860, 1600, 'API', 'T', 'system:apikey:api:page', 'API Key 分页', 'system:apikey:list', NULL, NULL, NULL, 10, TRUE, 'GET', '/system/apikey/page'),
+(1861, 1600, 'API', 'T', 'system:apikey:api:get', 'API Key 详情', 'system:apikey:list', NULL, NULL, NULL, 20, TRUE, 'GET', '/system/apikey/{id}'),
+(1862, 1600, 'API', 'T', 'system:apikey:api:create', '新建 API Key 接口', 'system:apikey:create', NULL, NULL, NULL, 30, TRUE, 'POST', '/system/apikey'),
+(1863, 1600, 'API', 'T', 'system:apikey:api:update', '编辑 API Key 接口', 'system:apikey:update', NULL, NULL, NULL, 40, TRUE, 'PUT', '/system/apikey'),
+(1864, 1600, 'API', 'T', 'system:apikey:api:delete', '删除 API Key 接口', 'system:apikey:delete', NULL, NULL, NULL, 50, TRUE, 'DELETE', '/system/apikey/{id}'),
+(1865, 1600, 'API', 'T', 'system:apikey:api:rotate', '更新副本接口', 'system:apikey:update', NULL, NULL, NULL, 60, TRUE, 'POST', '/system/apikey/{id}/rotate-secret'),
+(1866, 1600, 'API', 'T', 'system:apikey:api:credential', '凭证查询接口', 'system:apikey:list', NULL, NULL, NULL, 70, TRUE, 'GET', '/system/apikey/{id}/credential'),
+(1867, 1600, 'API', 'T', 'system:apikey:api:bind', '绑定用户接口', 'system:apikey:update', NULL, NULL, NULL, 80, TRUE, 'PUT', '/system/apikey/{id}/bind'),
+(1868, 1600, 'API', 'T', 'system:apikey:api:unbind', '解绑用户接口', 'system:apikey:update', NULL, NULL, NULL, 90, TRUE, 'PUT', '/system/apikey/{id}/unbind'),
+(1869, 1600, 'API', 'T', 'system:apikey:api:status', '启停 API Key 接口', 'system:apikey:update', NULL, NULL, NULL, 100, TRUE, 'PUT', '/system/apikey/{id}/status'),
+(1870, 1600, 'API', 'T', 'system:apikey:api:routes-get', '查询 API 授权接口', 'system:apikey:list', NULL, NULL, NULL, 110, TRUE, 'GET', '/system/apikey/{id}/routes'),
+(1871, 1600, 'API', 'T', 'system:apikey:api:routes-put', '保存 API 授权接口', 'system:apikey:authorize', NULL, NULL, NULL, 120, TRUE, 'PUT', '/system/apikey/{id}/routes'),
+(1872, 1600, 'API', 'T', 'system:apikey:api:sync', '重新同步 API Key 接口', 'system:apikey:sync', NULL, NULL, NULL, 130, TRUE, 'POST', '/system/apikey/{id}/sync'),
+(1873, 1600, 'API', 'T', 'system:apikey:api:users', '绑定候选用户接口', 'system:apikey:list', NULL, NULL, NULL, 140, TRUE, 'GET', '/system/apikey/users'),
+(1874, 1600, 'API', 'T', 'system:apikey:api:route-page', 'OpenAPI 路由分页', 'system:apikey:list', NULL, NULL, NULL, 150, TRUE, 'GET', '/system/apikey/routes/page'),
+(1875, 1600, 'API', 'T', 'system:apikey:api:route-create', '新建 OpenAPI 路由接口', 'system:apikey:create', NULL, NULL, NULL, 160, TRUE, 'POST', '/system/apikey/routes'),
+(1876, 1600, 'API', 'T', 'system:apikey:api:route-update', '编辑 OpenAPI 路由接口', 'system:apikey:update', NULL, NULL, NULL, 170, TRUE, 'PUT', '/system/apikey/routes'),
+(1877, 1600, 'API', 'T', 'system:apikey:api:route-delete', '删除 OpenAPI 路由接口', 'system:apikey:delete', NULL, NULL, NULL, 180, TRUE, 'DELETE', '/system/apikey/routes/{id}'),
+(1878, 1600, 'API', 'T', 'system:apikey:api:route-sync', '同步 API 路由接口', 'system:apikey:sync', NULL, NULL, NULL, 190, TRUE, 'POST', '/system/apikey/routes/sync'),
+(1879, 1600, 'API', 'T', 'system:apikey:api:debug', '请求调试接口', 'system:apikey:debug', NULL, NULL, NULL, 200, TRUE, 'POST', '/system/apikey/debug/request')
+ON CONFLICT DO NOTHING;
+
+-- ---------------------------------------------------------------------------
+-- 平台管理员角色补齐 API Key 菜单/按钮/API 授权（可重复执行；已有角色才生效）
+-- 企业侧菜单由平台/租户管理员在角色管理中按需授权。
+-- ---------------------------------------------------------------------------
+INSERT INTO lx_sys_role_resource (role_id, resource_id)
+SELECT r.id, res.id
+FROM lx_sys_role r
+JOIN lx_sys_tenant t ON t.id = r.tenant_id
+JOIN lx_sys_resource res
+  ON res.id BETWEEN 1600 AND 1606
+  OR res.id BETWEEN 1860 AND 1879
+WHERE r.role_code = 'ROLE_ADMIN'
+  AND t.tenant_type = 'PLATFORM'
+  AND r.del_flag = '0'
+  AND t.del_flag = '0'
 ON CONFLICT DO NOTHING;

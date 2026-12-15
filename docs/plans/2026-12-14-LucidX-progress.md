@@ -832,4 +832,36 @@ E2E 凭据只从环境变量读取：`E2E_PASSWORD` 必填，`E2E_TENANT_CODE` /
 | Playwright 字典 E2E | 通过；全部 3 条 E2E 全绿 |
 | 浏览器视觉复查 | 1440px 表格无横向溢出、右侧抽屉生效、390px 类型树提示可见 |
 
+### API-Key 模块完整落地（完成，2026-12-15）
+
+按 `docs/plans/2026-12-15-LucidX-apikey-design.md` 落地完整后端 + 前端 + 真实 APISIX 3.21 联调。
+
+- 数据库：`V4__apikey_tables.sql` 新增 `apisix_ak_custom_binds`（带 `tenant_id`）、`apisix_ak_custom_routes`、`apisix_openapi_routes`；关系表与全局路由表加入租户忽略清单。
+- 资源与权限：新增独立菜单“API Key”及 6 个按钮、20 条 API 权限，资源树共 1 DIR + 6 MENU + 23 BUTTON + 60 API；可重复种子为平台管理员角色补齐 API-Key 授权。
+- 后端 COLA：领域 `ApiKeyBind` / `OpenApiRoute`、Gateway 端口、JSONB TypeHandler、AES-256-GCM `ApiKeySecretCipher`、Secret 仅创建/轮换返回一次；`@TenantIgnore` 仅用于 AppKey 全局查重与跨租户对账。
+- APISIX 同步：Admin API 预检、Consumer（`username=AppKey`）+ HMAC Credential（`key_id=AppKey`）、有效状态与授权路由写入 `ak_routes` 标签；路由同步写 `hmac-auth + acl`，停用同步 `status=0`，可选清理表外 managed 路由；用户/租户状态变更通过事务提交后事件刷新消费者，定时对账兜底。
+- 最小权限：前端与后端统一 `system:apikey:list/create/update/delete/authorize/sync/debug`；调试代理只接受相对路径并固定指向配置的 APISIX Gateway，禁止任意 Host/URL。
+- 前端：独立菜单 `/system/apikey`，密钥列表 / API 路由双页签；抽屉新建/编辑、Secret 一次性弹窗、凭证查看、绑定/解绑、API 授权分组多选、路由表单、同步确认与结果明细、WebCrypto HMAC 签名工具与请求调试。
+- APISIX 运维：按 `lucidx-deploy/apisix-cluster` 重新导入镜像、部署三副本 APISIX/etcd 并启动 9180/9080 端口转发；本地 `.env` 注入 `APISIX_ADMIN_URL/APISIX_ADMIN_KEY/APISIX_GATEWAY_URL/LUCIDX_APIKEY_MASTER_KEY`，`env.example` 已补模板。
+
+实现中发现并修复：
+1. APISIX 3.21 Admin API `page_size` 必须在 10~500，预检由 `page_size=1` 改为 10，managed 路由列表改为每页 500 并支持翻页。
+2. V4 审计列与 LucidX 口径对齐为可空 `created_by/updated_by`，避免无登录上下文的测试/后台任务触发 NOT NULL；删除时去除重复 `bind_by` 赋值。
+3. 平台管理员角色原有授权快照不含新菜单；`R__resource_seed.sql` 追加幂等补齐 API-Key 资源授权，保证升级后导航可见。
+
+验收证据：
+
+| 项 | 结果 |
+|---|---|
+| `mvn verify -Dlucidx.testcontainers=true` | 16 模块 BUILD SUCCESS（含 ArchUnit、PG 集成、迁移、资源种子） |
+| API-Key 后端单测 | Secret 加解密 5、领域规则 3、APISIX Admin 客户端协议 5 个用例通过 |
+| API-Key PG 集成 | 5 个端点场景通过（密文落库、租户隔离、绑定/授权标签、用户禁用事件、轮换、删除清理、路由同步） |
+| API-Key 迁移测试 | 3 个用例通过（三表、AppKey 全局不复用、route_key 部分唯一与 JSONB） |
+| `npm run test:unit` | 24 个测试文件 / 66 个用例通过 |
+| `npm run lint` | 0 warnings / 0 errors |
+| `npm run type-check` / `format:check` | 通过 |
+| `npm run build` | 810 modules transformed |
+| Playwright 全量 E2E | 4 passed（含真实 APISIX API-Key 全链路） |
+| 真实 APISIX 验收 | 未授权 403 → 授权 200；轮换后旧 Secret 401 / 新 Secret 200；禁用 403 → 启用 200；删除清理 Consumer/凭证与路由 |
+
 下一步：S5 代码生成器（core 元数据层与类型映射）。

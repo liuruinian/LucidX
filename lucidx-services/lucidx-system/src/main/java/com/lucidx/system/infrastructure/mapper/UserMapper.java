@@ -20,6 +20,16 @@ public interface UserMapper extends BaseMapper<UserDO> {
 
     @TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
     @Select("""
+            select * from lx_sys_user
+            where id = #{userId}
+              and tenant_id = #{tenantId}
+              and del_flag = '0'
+            limit 1
+            """)
+    UserDO selectByIdAndTenant(@Param("userId") long userId, @Param("tenantId") long tenantId);
+
+    @TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
+    @Select("""
             select u.id as user_id, u.tenant_id, t.tenant_code, u.username, u.nickname,
                    u.password_hash, u.status
             from lx_sys_user u

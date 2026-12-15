@@ -20,6 +20,9 @@ public interface UserGateway {
 
     Optional<User> findById(long userId);
 
+    /** 按主键 + 归属租户精确查询：平台全租户视图下绑定用户时也不能跨租户 */
+    Optional<User> findByIdAndTenant(long userId, long tenantId);
+
     Optional<User> findByUsername(String username);
 
     boolean existsByUsername(String username);

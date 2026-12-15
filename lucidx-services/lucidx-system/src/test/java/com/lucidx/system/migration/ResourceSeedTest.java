@@ -46,12 +46,12 @@ class ResourceSeedTest {
     }
 
     @Test
-    @DisplayName("一棵树：1 DIR + 5 MENU + 17 BUTTON + 40 API")
+    @DisplayName("一棵树：1 DIR + 6 MENU + 23 BUTTON + 60 API")
     void shouldSeedWholeTree() {
         assertThat(countByType("DIR")).isEqualTo(1L);
-        assertThat(countByType("MENU")).isEqualTo(5L);
-        assertThat(countByType("BUTTON")).isEqualTo(17L);
-        assertThat(countByType("API")).isEqualTo(40L);
+        assertThat(countByType("MENU")).isEqualTo(6L);
+        assertThat(countByType("BUTTON")).isEqualTo(23L);
+        assertThat(countByType("API")).isEqualTo(60L);
     }
 
     @Test
@@ -92,6 +92,7 @@ class ResourceSeedTest {
         assertThat(scopeOf("system:role:list")).isEqualTo("T");
         assertThat(scopeOf("system:resource:list")).isEqualTo("T");
         assertThat(scopeOf("system:dict:list")).isEqualTo("T");
+        assertThat(scopeOf("system:apikey:list")).isEqualTo("T");
     }
 
     @Test

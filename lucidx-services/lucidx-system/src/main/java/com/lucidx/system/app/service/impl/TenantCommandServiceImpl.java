@@ -6,9 +6,11 @@ import com.lucidx.common.core.util.IdGenerator;
 import com.lucidx.system.app.dto.TenantCreateCmd;
 import com.lucidx.system.app.dto.TenantStatusCmd;
 import com.lucidx.system.app.dto.TenantUpdateCmd;
+import com.lucidx.system.app.event.TenantAccessChangedEvent;
 import com.lucidx.system.app.service.TenantCommandService;
 import com.lucidx.system.domain.gateway.TenantGateway;
 import com.lucidx.system.domain.model.entity.Tenant;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,9 +24,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class TenantCommandServiceImpl implements TenantCommandService {
 
     private final TenantGateway tenantGateway;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public TenantCommandServiceImpl(TenantGateway tenantGateway) {
+    public TenantCommandServiceImpl(TenantGateway tenantGateway, ApplicationEventPublisher eventPublisher) {
         this.tenantGateway = tenantGateway;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -58,6 +62,7 @@ public class TenantCommandServiceImpl implements TenantCommandService {
         // 有效期与人数上限按「整体覆盖」处理：null 表示清空限制，而不是"不修改"
         tenant = tenant.limit(cmd.getExpireAt(), cmd.getMaxUsers());
         tenantGateway.update(tenant);
+        eventPublisher.publishEvent(new TenantAccessChangedEvent(tenant.getId()));
     }
 
     @Override
@@ -70,6 +75,7 @@ public class TenantCommandServiceImpl implements TenantCommandService {
             return;
         }
         tenantGateway.update(changed);
+        eventPublisher.publishEvent(new TenantAccessChangedEvent(changed.getId()));
     }
 
     @Override
@@ -78,6 +84,7 @@ public class TenantCommandServiceImpl implements TenantCommandService {
         Tenant tenant = require(tenantId);
         tenant.checkDeletable();
         tenantGateway.deleteById(tenantId);
+        eventPublisher.publishEvent(new TenantAccessChangedEvent(tenantId));
     }
 
     private Tenant require(long tenantId) {

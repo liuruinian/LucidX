@@ -55,7 +55,8 @@ class BaselineMigrationTest {
         assertThat(tableNames())
                 .contains("lx_sys_tenant", "lx_sys_user", "lx_sys_resource", "lx_sys_role",
                         "lx_sys_role_resource", "lx_sys_user_role", "lx_sys_tenant_resource",
-                        "lx_sys_dict_type", "lx_sys_dict_item");
+                        "lx_sys_dict_type", "lx_sys_dict_item", "apisix_ak_custom_binds",
+                        "apisix_ak_custom_routes", "apisix_openapi_routes");
     }
 
     @Test

@@ -1,7 +1,7 @@
 # LucidX API-Key 模块设计
 
 - 日期：2026-12-15
-- 状态：已确认，待实施
+- 状态：已实施并通过真实 APISIX 3.21 验收
 - 范围：完整后端 + 前端 + APISIX 同步与路由校准
 - 架构：APISIX 原生 `hmac-auth + acl`，LucidX 负责生命周期与授权
 

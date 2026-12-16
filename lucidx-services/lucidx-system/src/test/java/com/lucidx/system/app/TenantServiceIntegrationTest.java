@@ -53,7 +53,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
                 "spring.cloud.nacos.server-addr=127.0.0.1:1",
                 "spring.cloud.nacos.config.import-check.enabled=false",
                 "lucidx.tenant.ignore-tables=lx_sys_tenant,lx_sys_resource,lx_sys_role_resource,"
-                        + "lx_sys_user_role,lx_sys_tenant_resource,lx_sys_dict_type,lx_sys_dict_item,"
+                        + "lx_sys_user_role,lx_sys_tenant_resource,lx_sys_product_package,"
+                        + "lx_sys_product_package_resource,lx_sys_dict_type,lx_sys_dict_item,"
                         + "apisix_ak_custom_routes,apisix_openapi_routes"
         })
 @Testcontainers(disabledWithoutDocker = true)
@@ -189,9 +190,45 @@ class TenantServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("分页与筛选：关键字命中编码或名称，状态过滤生效")
+    @DisplayName("联系人信息：新建可写入、编辑可覆盖与清空、域名归一为小写")
+    void contactFieldsShouldRoundTripAndNormalize() {
+        TenantCreateCmd create = cmd("acme", "ACME 公司");
+        create.setContactPerson("张三");
+        create.setContactPhone("13800000000");
+        create.setBoundDomain("App.ACME.com");
+        long id = tenantCommandService.create(create);
+
+        TenantVO detail = tenantQueryService.detail(id);
+        assertThat(detail.getContactPerson()).isEqualTo("张三");
+        assertThat(detail.getContactPhone()).isEqualTo("13800000000");
+        assertThat(detail.getBoundDomain()).isEqualTo("app.acme.com");
+        assertThat(detail.getPackageId()).isNull();
+
+        TenantUpdateCmd update = new TenantUpdateCmd();
+        update.setId(id);
+        update.setTenantName("ACME 公司");
+        update.setContactPerson("李四");
+        update.setContactPhone("021-12345678");
+        update.setBoundDomain("portal.acme.com");
+        tenantCommandService.update(update);
+        assertThat(tenantQueryService.detail(id).getContactPerson()).isEqualTo("李四");
+        assertThat(tenantQueryService.detail(id).getBoundDomain()).isEqualTo("portal.acme.com");
+
+        TenantUpdateCmd clear = new TenantUpdateCmd();
+        clear.setId(id);
+        clear.setTenantName("ACME 公司");
+        tenantCommandService.update(clear);
+        assertThat(tenantQueryService.detail(id).getContactPerson()).isEmpty();
+        assertThat(tenantQueryService.detail(id).getContactPhone()).isEmpty();
+        assertThat(tenantQueryService.detail(id).getBoundDomain()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("分页与筛选：关键字命中编码/名称/联系人，状态过滤生效")
     void pageShouldFilterByKeywordAndStatus() {
-        tenantCommandService.create(cmd("acme", "ACME 公司"));
+        TenantCreateCmd acme = cmd("acme", "ACME 公司");
+        acme.setContactPerson("王五");
+        tenantCommandService.create(acme);
         tenantCommandService.create(cmd("globex", "Globex 公司"));
         long disabledId = tenantCommandService.create(cmd("initech", "Initech 公司"));
         tenantCommandService.changeStatus(status(disabledId, "DISABLED"));
@@ -201,6 +238,10 @@ class TenantServiceIntegrationTest {
         PageResult<TenantVO> byKeyword = tenantQueryService.page(query);
         assertThat(byKeyword.total()).isEqualTo(1L);
         assertThat(byKeyword.records().get(0).getTenantCode()).isEqualTo("acme");
+
+        TenantPageQuery byContact = new TenantPageQuery();
+        byContact.setKeyword("王五");
+        assertThat(tenantQueryService.page(byContact).total()).isEqualTo(1L);
 
         TenantPageQuery disabledQuery = new TenantPageQuery();
         disabledQuery.setStatus("DISABLED");

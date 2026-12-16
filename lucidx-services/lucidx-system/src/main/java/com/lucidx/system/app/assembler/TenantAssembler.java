@@ -16,6 +16,10 @@ public final class TenantAssembler {
     }
 
     public static TenantVO toVO(Tenant tenant) {
+        return toVO(tenant, null);
+    }
+
+    public static TenantVO toVO(Tenant tenant, String packageName) {
         TenantVO vo = new TenantVO();
         vo.setId(tenant.getId());
         vo.setTenantCode(tenant.getTenantCode());
@@ -28,6 +32,11 @@ public final class TenantAssembler {
         vo.setExpireAt(tenant.getExpireAt());
         vo.setMaxUsers(tenant.getMaxUsers());
         vo.setSessionVersion(tenant.getSessionVersion());
+        vo.setContactPerson(tenant.getContactPerson());
+        vo.setContactPhone(tenant.getContactPhone());
+        vo.setBoundDomain(tenant.getBoundDomain());
+        vo.setPackageId(tenant.getPackageId());
+        vo.setPackageName(packageName);
         return vo;
     }
 

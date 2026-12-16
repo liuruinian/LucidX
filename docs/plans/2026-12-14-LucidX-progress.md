@@ -965,4 +965,33 @@ E2E 凭据只从环境变量读取：`E2E_PASSWORD` 必填，`E2E_TENANT_CODE` /
 | 后端重启 | 8082 健康检查 200 |
 | Playwright 冒烟 | `auth.spec.ts`、`menu.spec.ts` 2 passed |
 
+### 共享库多租户 SaaS 改造（完成，2026-12-16）
+
+按 `docs/plans/2026-12-16-LucidX-multi-tenant-saas-design.md` 完成产品包管理、租户产品包配置与 RBAC 权限闭环。
+
+- 迁移：新增 `V2__product_package.sql`（不改 V1 基线）：`lx_sys_tenant` 增加 `package_id` / `contact_person` / `contact_phone` / `bound_domain` 与索引；新增全局表 `lx_sys_product_package`、`lx_sys_product_package_resource`；两张新表加入 `ignore-tables`、测试基类与 `SystemBootstrapConfigTest`。
+- 后端：新增 `ProductPackage` 聚合/Gateway/应用服务与 Controller（`/system/package/**`）、`TenantPackageService`（`/system/tenant/{id}/package` 查询/预览/绑定）；`Tenant` 扩展联系人/域名/`package_id`；`TenantResourceGateway` 按 `PACKAGE`/`MANUAL` 分来源替换，手工池只替换 MANUAL 行；`TenantPoolSynchronizer` 统一做影响预览、同步与仅在实际变化时递增 `session_version`；权限池缩容/换包/改包自动清理 `lx_sys_role_resource` 超权行（跨租户清理显式 `tenant_id` + `@TenantIgnore`）；产品包被绑定禁止删除、资源被产品包引用禁止删除、删除租户清理权限池。
+- 产品包资源：树展示并可勾选企业可用 DIR/MENU/BUTTON/API（按钮/接口带类型标签，可单独勾选，节点联动支持级联/反选）；保存管理员显式勾选快照，后端校验非空/存在/scope=T/上限 2000；平台专属资源及其子树不进入企业套餐，显式选择 P 拒绝。
+- 种子：`R__resource_seed.sql` 新增产品包管理菜单 1700 + 3 按钮 + 租户“配置产品包”按钮 1104 + 10 条 API（总资源 1 DIR + 7 MENU + 27 BUTTON + 70 API）；平台管理员授权块改为幂等授予全部资源。
+- 前端：新增 `/system/package` 产品包管理页（列表、筛选、新建/编辑弹窗、节点联动/全选/反选、影响确认、绑定中禁用删除）与 `TenantPackageDialog` 租户产品包配置弹窗（单选产品包、菜单预览、影响摘要、清空）；租户页补齐联系人/联系电话/绑定域名/产品包列与表单、产品包管理入口；`demoNavigation` 与 `types/system.ts`、`api/package.ts`、`api/tenant.ts` 同步更新。
+- 资源树体验：按钮/接口带类型标签可单独勾选；同级按目录/菜单/按钮/接口分组；默认展开目录、折叠菜单并提供“展开全部/收起全部”与逐级展开/收起；节点显示子资源总数/已选数；编辑已有套餐自动展开已选路径；底部按类型汇总已选数量；租户产品包配置的只读预览树同样展示完整资源、类型标签与子资源计数，默认展开目录/折叠菜单并支持逐级展开/收起及“展开全部/收起全部”，区域限高滚动。
+
+验收证据：
+
+| 项 | 结果 |
+|---|---|
+| 后端 `lucidx-system` 测试 | 全量通过（含 `ProductPackageTest` 2、`ProductPackageServiceIntegrationTest` 6、`BaselineMigrationTest` 7、`ResourceSeedTest` 7、`TenantServiceIntegrationTest` 9 等） |
+| 前端 `test:unit` | 31 个测试文件 / 93 个用例通过 |
+| 前端 `lint` / `type-check` / `format:check` / `build` | 全部通过（829 modules） |
+| Playwright 全量 E2E | 6 passed（新增 `package.spec.ts` 产品包链路，全部既有用例通过） |
+| 云端 PostgreSQL | 已应用 `V2 - product package`，重跑 `resource seed` 为平台管理员补齐新产品包资源授权；重启后 `Successfully validated 6 migrations` 且 `Schema "public" is up to date` |
+| 后端重启 | 8082 健康检查 200 |
+
+### 角色管理-资源授权体验优化（完成，2026-12-16）
+
+- 授权树重构为 `RoleResourceTree`：目录/菜单/按钮/接口带类型标签并整棵树可勾选，同级按类型分组；默认展开目录、折叠菜单，提供逐级展开/收起与“展开全部 / 收起全部”。
+- 节点联动开关、全选/反选与父子状态联动；编辑角色时自动展开已选资源祖先路径；节点展示子资源总数/已选数；底部汇总已选资源分类数量。
+- 授权差集预览升级：勾选变化后自动防抖调用后端预览，也可手动“预览差集”；展示新增/移除数量、保存后总数与新增/移除资源名称摘要；保存/加载错误就地展示与 toast 反馈。
+- 验证：前端 `test:unit`（含新增 `roleTree.test.ts`）、`type-check`、`lint`、`format:check`、`build` 通过；Playwright `provisioning.spec.ts` 通过（含展开/收起与差集预览校验）。
+
 下一步：S5 代码生成器（core 元数据层与类型映射）。

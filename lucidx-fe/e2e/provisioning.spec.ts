@@ -35,7 +35,16 @@ test('建租户、建角色、分配资源、建用户并切换登录验证可�
   const roleRow = page.getByRole('row').filter({ hasText: roleCode });
   await roleRow.getByRole('button', { name: '资源授权' }).click();
   dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('用户管理', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('新建用户', { exact: true })).toHaveCount(0);
+  await dialog.getByRole('button', { name: '展开全部', exact: true }).click();
+  await expect(dialog.getByText('新建用户', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: '收起全部', exact: true }).click();
+  await expect(dialog.getByText('用户管理', { exact: true })).toHaveCount(0);
+  await dialog.getByRole('button', { name: '展开全部', exact: true }).click();
   await dialog.getByRole('checkbox', { name: /用户管理（system:user:list）/ }).check();
+  await dialog.getByRole('button', { name: '预览差集', exact: true }).click();
+  await expect(dialog).toContainText('新增 12 项');
   await dialog.getByRole('button', { name: '保存授权' }).click();
   await expect(dialog).toBeHidden();
 
@@ -65,5 +74,6 @@ test('建租户、建角色、分配资源、建用户并切换登录验证可�
   await expect(sidebar(page).getByRole('link', { name: '租户管理' })).toHaveCount(0);
   await expect(sidebar(page).getByRole('link', { name: '角色管理' })).toHaveCount(0);
   await expect(sidebar(page).getByRole('link', { name: '菜单管理' })).toHaveCount(0);
+  await expect(sidebar(page).getByRole('link', { name: '产品包管理' })).toHaveCount(0);
   await expect(sidebar(page).getByRole('link', { name: '字典管理' })).toHaveCount(0);
 });

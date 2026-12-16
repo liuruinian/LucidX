@@ -46,12 +46,12 @@ class ResourceSeedTest {
     }
 
     @Test
-    @DisplayName("一棵树：1 DIR + 6 MENU + 23 BUTTON + 60 API")
+    @DisplayName("一棵树：1 DIR + 7 MENU + 27 BUTTON + 70 API")
     void shouldSeedWholeTree() {
         assertThat(countByType("DIR")).isEqualTo(1L);
-        assertThat(countByType("MENU")).isEqualTo(6L);
-        assertThat(countByType("BUTTON")).isEqualTo(23L);
-        assertThat(countByType("API")).isEqualTo(60L);
+        assertThat(countByType("MENU")).isEqualTo(7L);
+        assertThat(countByType("BUTTON")).isEqualTo(27L);
+        assertThat(countByType("API")).isEqualTo(70L);
     }
 
     @Test
@@ -93,6 +93,31 @@ class ResourceSeedTest {
         assertThat(scopeOf("system:menu:list")).isEqualTo("T");
         assertThat(scopeOf("system:dict:list")).isEqualTo("T");
         assertThat(scopeOf("system:apikey:list")).isEqualTo("T");
+        assertThat(scopeOf("system:package:list")).isEqualTo("P");
+    }
+
+    @Test
+    @DisplayName("产品包管理种子：菜单/按钮/API 均为平台专属并挂载正确父节点")
+    void productPackageSeedShouldBePlatformOnly() {
+        Map<String, Object> menu = jdbcTemplate.queryForMap(
+                "select parent_id, resource_type, scope, perms, route_path, component "
+                        + "from lx_sys_resource where id = 1700");
+        assertThat(((Number) menu.get("parent_id")).longValue()).isEqualTo(1000L);
+        assertThat(menu.get("resource_type")).isEqualTo("MENU");
+        assertThat(menu.get("scope")).isEqualTo("P");
+        assertThat(menu.get("perms")).isEqualTo("system:package:list");
+        assertThat(menu.get("route_path")).isEqualTo("/system/package");
+        assertThat(menu.get("component")).isEqualTo("system/package/index");
+
+        assertThat(jdbcTemplate.queryForObject(
+                "select count(*) from lx_sys_resource where parent_id = 1700 and resource_type = 'BUTTON' "
+                        + "and scope = 'P'", Long.class)).isEqualTo(3L);
+        assertThat(jdbcTemplate.queryForObject(
+                "select count(*) from lx_sys_resource where parent_id = 1700 and resource_type = 'API' "
+                        + "and scope = 'P'", Long.class)).isEqualTo(7L);
+        assertThat(jdbcTemplate.queryForObject(
+                "select count(*) from lx_sys_resource where resource_code = 'system:tenant:assign-package' "
+                        + "and scope = 'P'", Long.class)).isEqualTo(1L);
     }
 
     @Test

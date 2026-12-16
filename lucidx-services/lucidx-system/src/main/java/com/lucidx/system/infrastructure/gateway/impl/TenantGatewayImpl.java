@@ -10,8 +10,10 @@ import com.lucidx.system.domain.gateway.TenantGateway;
 import com.lucidx.system.domain.model.entity.Tenant;
 import com.lucidx.system.infrastructure.dataobject.TenantDO;
 import com.lucidx.system.infrastructure.mapper.TenantMapper;
+import com.lucidx.system.infrastructure.mapper.TenantResourceMapper;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -32,9 +34,11 @@ import java.util.Optional;
 public class TenantGatewayImpl implements TenantGateway {
 
     private final TenantMapper tenantMapper;
+    private final TenantResourceMapper tenantResourceMapper;
 
-    public TenantGatewayImpl(TenantMapper tenantMapper) {
+    public TenantGatewayImpl(TenantMapper tenantMapper, TenantResourceMapper tenantResourceMapper) {
         this.tenantMapper = tenantMapper;
+        this.tenantResourceMapper = tenantResourceMapper;
     }
 
     @Override
@@ -66,7 +70,9 @@ public class TenantGatewayImpl implements TenantGateway {
                         .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
                                 .apply("lower(tenant_code) like lower({0})", "%" + keyword + "%")
                                 .or()
-                                .apply("lower(tenant_name) like lower({0})", "%" + keyword + "%"))
+                                .apply("lower(tenant_name) like lower({0})", "%" + keyword + "%")
+                                .or()
+                                .apply("lower(contact_person) like lower({0})", "%" + keyword + "%"))
                         .eq(status != null && !status.isBlank(), TenantDO::getStatus, status)
                         .orderByDesc(TenantDO::getCreatedAt));
         List<Tenant> records = page.getRecords().stream().map(TenantConverter::toDomain).toList();
@@ -93,6 +99,10 @@ public class TenantGatewayImpl implements TenantGateway {
                 .set(TenantDO::getStatus, tenant.getStatus())
                 .set(TenantDO::getExpireAt, tenant.getExpireAt())
                 .set(TenantDO::getMaxUsers, tenant.getMaxUsers())
+                .set(TenantDO::getContactPerson, tenant.getContactPerson())
+                .set(TenantDO::getContactPhone, tenant.getContactPhone())
+                .set(TenantDO::getBoundDomain, tenant.getBoundDomain())
+                .set(TenantDO::getPackageId, tenant.getPackageId())
                 .set(TenantDO::getSessionVersion, tenant.getSessionVersion()));
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在或已删除: " + tenant.getId());
@@ -100,11 +110,41 @@ public class TenantGatewayImpl implements TenantGateway {
     }
 
     @Override
+    public void updatePackageId(long tenantId, Long packageId) {
+        TenantDO patch = new TenantDO();
+        int rows = tenantMapper.update(patch, Wrappers.<TenantDO>lambdaUpdate()
+                .eq(TenantDO::getId, tenantId)
+                .set(TenantDO::getPackageId, packageId));
+        if (rows == 0) {
+            throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在或已删除: " + tenantId);
+        }
+    }
+
+    @Override
+    @Transactional
     public void deleteById(long tenantId) {
         int rows = tenantMapper.deleteById(tenantId);
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在或已删除: " + tenantId);
         }
+        tenantResourceMapper.deleteByTenantId(tenantId);
+    }
+
+    @Override
+    public long countByPackageId(long packageId) {
+        return tenantMapper.selectCount(Wrappers.<TenantDO>lambdaQuery()
+                .eq(TenantDO::getPackageId, packageId));
+    }
+
+    @Override
+    public List<Long> findIdsByPackageId(long packageId) {
+        return tenantMapper.selectList(Wrappers.<TenantDO>lambdaQuery()
+                        .select(TenantDO::getId)
+                        .eq(TenantDO::getPackageId, packageId)
+                        .orderByAsc(TenantDO::getId))
+                .stream()
+                .map(TenantDO::getId)
+                .toList();
     }
 
     @Override

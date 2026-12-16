@@ -26,6 +26,7 @@ VALUES
 (1101, 1100, 'BUTTON', 'P', 'system:tenant:create', '新建租户', 'system:tenant:create', NULL, NULL, NULL, 10, TRUE, NULL, NULL),
 (1102, 1100, 'BUTTON', 'P', 'system:tenant:update', '编辑租户', 'system:tenant:update', NULL, NULL, NULL, 20, TRUE, NULL, NULL),
 (1103, 1100, 'BUTTON', 'P', 'system:tenant:delete', '删除租户', 'system:tenant:delete', NULL, NULL, NULL, 30, TRUE, NULL, NULL),
+(1104, 1100, 'BUTTON', 'P', 'system:tenant:assign-package', '配置产品包', 'system:tenant:assign-package', NULL, NULL, NULL, 40, TRUE, NULL, NULL),
 
 -- ---------------------------------------------------------------------------
 -- 菜单：用户管理
@@ -76,6 +77,9 @@ VALUES
 (1805, 1100, 'API', 'P', 'system:tenant:api:status', '启停租户接口', 'system:tenant:update', NULL, NULL, NULL, 60, TRUE, 'PUT', '/system/tenant/{id}/status'),
 (1806, 1100, 'API', 'P', 'system:tenant:api:pool-get', '查询权限池接口', 'system:tenant:list', NULL, NULL, NULL, 70, TRUE, 'GET', '/system/tenant/{id}/resources'),
 (1807, 1100, 'API', 'P', 'system:tenant:api:pool-put', '授权权限池接口', 'system:tenant:update', NULL, NULL, NULL, 80, TRUE, 'PUT', '/system/tenant/{id}/resources'),
+(1808, 1100, 'API', 'P', 'system:tenant:api:package-get', '租户产品包配置', 'system:tenant:list', NULL, NULL, NULL, 90, TRUE, 'GET', '/system/tenant/{id}/package'),
+(1809, 1100, 'API', 'P', 'system:tenant:api:package-preview', '租户产品包变更预览', 'system:tenant:assign-package', NULL, NULL, NULL, 100, TRUE, 'POST', '/system/tenant/{id}/package/preview'),
+(1817, 1100, 'API', 'P', 'system:tenant:api:package-bind', '绑定租户产品包', 'system:tenant:assign-package', NULL, NULL, NULL, 110, TRUE, 'PUT', '/system/tenant/{id}/package'),
 
 -- ---------------------------------------------------------------------------
 -- API：用户
@@ -126,6 +130,15 @@ VALUES
 (1852, 1500, 'API', 'T', 'system:dict:api:export', '导出字典接口', 'system:dict:list', NULL, NULL, NULL, 130, TRUE, 'GET', '/system/dict/export'),
 
 -- ---------------------------------------------------------------------------
+-- 菜单：产品包管理（平台专属）
+-- ---------------------------------------------------------------------------
+(1700, 1000, 'MENU', 'P', 'system:package:list', '产品包管理', 'system:package:list', '/system/package',
+ 'system/package/index', 'package', 70, TRUE, NULL, NULL),
+(1701, 1700, 'BUTTON', 'P', 'system:package:create', '新建产品包', 'system:package:create', NULL, NULL, NULL, 10, TRUE, NULL, NULL),
+(1702, 1700, 'BUTTON', 'P', 'system:package:update', '编辑产品包', 'system:package:update', NULL, NULL, NULL, 20, TRUE, NULL, NULL),
+(1703, 1700, 'BUTTON', 'P', 'system:package:delete', '删除产品包', 'system:package:delete', NULL, NULL, NULL, 30, TRUE, NULL, NULL),
+
+-- ---------------------------------------------------------------------------
 -- 菜单：API Key（独立菜单）
 -- ---------------------------------------------------------------------------
 (1600, 1000, 'MENU', 'T', 'system:apikey:list', 'API Key', 'system:apikey:list', '/system/apikey',
@@ -159,20 +172,29 @@ VALUES
 (1876, 1600, 'API', 'T', 'system:apikey:api:route-update', '编辑 OpenAPI 路由接口', 'system:apikey:update', NULL, NULL, NULL, 170, TRUE, 'PUT', '/system/apikey/routes'),
 (1877, 1600, 'API', 'T', 'system:apikey:api:route-delete', '删除 OpenAPI 路由接口', 'system:apikey:delete', NULL, NULL, NULL, 180, TRUE, 'DELETE', '/system/apikey/routes/{id}'),
 (1878, 1600, 'API', 'T', 'system:apikey:api:route-sync', '同步 API 路由接口', 'system:apikey:sync', NULL, NULL, NULL, 190, TRUE, 'POST', '/system/apikey/routes/sync'),
-(1879, 1600, 'API', 'T', 'system:apikey:api:debug', '请求调试接口', 'system:apikey:debug', NULL, NULL, NULL, 200, TRUE, 'POST', '/system/apikey/debug/request')
+(1879, 1600, 'API', 'T', 'system:apikey:api:debug', '请求调试接口', 'system:apikey:debug', NULL, NULL, NULL, 200, TRUE, 'POST', '/system/apikey/debug/request'),
+
+-- ---------------------------------------------------------------------------
+-- API：产品包管理（平台专属资源，不进入企业套餐）
+-- ---------------------------------------------------------------------------
+(1880, 1700, 'API', 'P', 'system:package:api:page', '产品包分页', 'system:package:list', NULL, NULL, NULL, 10, TRUE, 'GET', '/system/package/page'),
+(1881, 1700, 'API', 'P', 'system:package:api:options', '产品包下拉选项', 'system:tenant:assign-package', NULL, NULL, NULL, 20, TRUE, 'GET', '/system/package/options'),
+(1882, 1700, 'API', 'P', 'system:package:api:get', '产品包详情', 'system:package:list', NULL, NULL, NULL, 30, TRUE, 'GET', '/system/package/{id}'),
+(1883, 1700, 'API', 'P', 'system:package:api:create', '新建产品包接口', 'system:package:create', NULL, NULL, NULL, 40, TRUE, 'POST', '/system/package'),
+(1884, 1700, 'API', 'P', 'system:package:api:update', '编辑产品包接口', 'system:package:update', NULL, NULL, NULL, 50, TRUE, 'PUT', '/system/package'),
+(1885, 1700, 'API', 'P', 'system:package:api:impact-preview', '产品包影响预览接口', 'system:package:update', NULL, NULL, NULL, 60, TRUE, 'POST', '/system/package/impact-preview'),
+(1886, 1700, 'API', 'P', 'system:package:api:delete', '删除产品包接口', 'system:package:delete', NULL, NULL, NULL, 70, TRUE, 'DELETE', '/system/package/{id}')
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
--- 平台管理员角色补齐 API Key 菜单/按钮/API 授权（可重复执行；已有角色才生效）
+-- 平台管理员角色幂等授予全部资源（含新增产品包/租户套餐资源，可重复执行；已有角色才生效）
 -- 企业侧菜单由平台/租户管理员在角色管理中按需授权。
 -- ---------------------------------------------------------------------------
 INSERT INTO lx_sys_role_resource (role_id, resource_id)
 SELECT r.id, res.id
 FROM lx_sys_role r
 JOIN lx_sys_tenant t ON t.id = r.tenant_id
-JOIN lx_sys_resource res
-  ON res.id BETWEEN 1600 AND 1606
-  OR res.id BETWEEN 1860 AND 1879
+CROSS JOIN lx_sys_resource res
 WHERE r.role_code = 'ROLE_ADMIN'
   AND t.tenant_type = 'PLATFORM'
 ON CONFLICT DO NOTHING;

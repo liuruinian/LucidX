@@ -8,7 +8,8 @@
 sql/
 ├── README.md
 ├── migration/                  # Flyway 版本迁移（按顺序执行，只追加不修改）
-│   └── V1__baseline.sql        # 最终单基线：12 张表一次建齐（原 V1~V6 已合并舍弃）
+│   ├── V1__baseline.sql        # 最终单基线：12 张表一次建齐（原 V1~V6 已合并舍弃）
+│   └── V2__product_package.sql # 共享库 SaaS：产品包/套餐资源双表 + 租户联系人/域名/package_id
 ├── seed/                       # Flyway 可重复种子（校验和变化时重跑，必须幂等）
 │   ├── R__tenant_seed.sql      # 平台租户（id=1, platform, PLATFORM）
 │   ├── R__dict_seed.sql
@@ -19,7 +20,7 @@ sql/
 
 ## 约定
 
-- **migration/**：文件名 `V{序号}__{说明}.sql`。`V1__baseline.sql` 是最终结构（统一资源树、字典双表、API-Key/APISIX 三表，物理删除、不含 `del_flag`，唯一索引为普通唯一索引）。该基线部署后禁止修改内容，后续变更一律追加新版本（如 `V2__...sql`），避免 Flyway 校验和失败。
+- **migration/**：文件名 `V{序号}__{说明}.sql`。`V1__baseline.sql` 是最终结构（统一资源树、字典双表、API-Key/APISIX 三表，物理删除、不含 `del_flag`，唯一索引为普通唯一索引）；`V2__product_package.sql` 在此基础上追加产品包、套餐资源闭包与租户联系人/域名/`package_id` 字段。已部署的版本脚本禁止修改内容，后续变更一律追加新版本（如 `V3__...sql`），避免 Flyway 校验和失败。
 - **seed/**：文件名 `R__{说明}.sql`。必须可重复执行，所有写入使用 `ON CONFLICT DO NOTHING` 或先查后写；内容变化会触发 Flyway 重跑。`R__tenant_seed.sql` 固定初始化平台租户（`id=1`、`tenant_code=platform`、`tenant_type=PLATFORM`），登录与平台管理员依赖该行；普通企业租户按需创建。
 - **dev/**：仅用于本机开发、演示或排障的引导脚本，不进入 `classpath:db/migration`；不要放生产必需的变更。
 - 需要新增全局表时，同时更新 `lucidx-system/src/main/resources/application.yaml` 的 `lucidx.tenant.ignore-tables` 与 `SystemBootstrapConfigTest`。

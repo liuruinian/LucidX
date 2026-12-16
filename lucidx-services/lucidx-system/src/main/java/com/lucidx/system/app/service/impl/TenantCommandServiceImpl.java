@@ -47,7 +47,10 @@ public class TenantCommandServiceImpl implements TenantCommandService {
                 cmd.getSchemaName(),
                 cmd.getDsKey(),
                 cmd.getExpireAt(),
-                cmd.getMaxUsers());
+                cmd.getMaxUsers(),
+                cmd.getContactPerson(),
+                cmd.getContactPhone(),
+                cmd.getBoundDomain());
         tenantGateway.insert(tenant);
         return tenant.getId();
     }
@@ -61,6 +64,7 @@ public class TenantCommandServiceImpl implements TenantCommandService {
         }
         // 有效期与人数上限按「整体覆盖」处理：null 表示清空限制，而不是"不修改"
         tenant = tenant.limit(cmd.getExpireAt(), cmd.getMaxUsers());
+        tenant = tenant.updateContact(cmd.getContactPerson(), cmd.getContactPhone(), cmd.getBoundDomain());
         tenantGateway.update(tenant);
         eventPublisher.publishEvent(new TenantAccessChangedEvent(tenant.getId()));
     }

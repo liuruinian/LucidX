@@ -29,7 +29,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
                 "spring.cloud.nacos.server-addr=127.0.0.1:1",
                 "spring.cloud.nacos.config.import-check.enabled=false",
                 "lucidx.tenant.ignore-tables=lx_sys_tenant,lx_sys_resource,lx_sys_role_resource,"
-                        + "lx_sys_user_role,lx_sys_tenant_resource,lx_sys_dict_type,lx_sys_dict_item,"
+                        + "lx_sys_user_role,lx_sys_tenant_resource,lx_sys_product_package,"
+                        + "lx_sys_product_package_resource,lx_sys_dict_type,lx_sys_dict_item,"
                         + "apisix_ak_custom_routes,apisix_openapi_routes"
         })
 @Testcontainers(disabledWithoutDocker = true)

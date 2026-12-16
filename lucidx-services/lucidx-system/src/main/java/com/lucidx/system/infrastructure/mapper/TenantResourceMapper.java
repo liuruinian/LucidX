@@ -18,8 +18,15 @@ public interface TenantResourceMapper {
     @Select("select resource_id from lx_sys_tenant_resource where tenant_id = #{tenantId} order by resource_id")
     List<Long> selectResourceIds(@Param("tenantId") long tenantId);
 
+    @Select("select resource_id from lx_sys_tenant_resource "
+            + "where tenant_id = #{tenantId} and grant_source = #{source} order by resource_id")
+    List<Long> selectResourceIdsBySource(@Param("tenantId") long tenantId, @Param("source") String source);
+
     @Delete("delete from lx_sys_tenant_resource where tenant_id = #{tenantId}")
     int deleteByTenantId(@Param("tenantId") long tenantId);
+
+    @Delete("delete from lx_sys_tenant_resource where tenant_id = #{tenantId} and grant_source = #{source}")
+    int deleteByTenantIdAndSource(@Param("tenantId") long tenantId, @Param("source") String source);
 
     @Delete("delete from lx_sys_tenant_resource where resource_id = #{resourceId}")
     int deleteByResourceId(@Param("resourceId") long resourceId);
@@ -29,7 +36,16 @@ public interface TenantResourceMapper {
             + "<foreach collection='resourceIds' item='resourceId' separator=','>"
             + "(#{tenantId}, #{resourceId}, 'MANUAL')"
             + "</foreach>"
+            + " on conflict (tenant_id, resource_id) do update set grant_source = 'MANUAL'"
+            + "</script>")
+    int insertManualBatch(@Param("tenantId") long tenantId, @Param("resourceIds") Collection<Long> resourceIds);
+
+    @Insert("<script>"
+            + "insert into lx_sys_tenant_resource (tenant_id, resource_id, grant_source) values "
+            + "<foreach collection='resourceIds' item='resourceId' separator=','>"
+            + "(#{tenantId}, #{resourceId}, 'PACKAGE')"
+            + "</foreach>"
             + " on conflict do nothing"
             + "</script>")
-    int insertBatch(@Param("tenantId") long tenantId, @Param("resourceIds") Collection<Long> resourceIds);
+    int insertPackageBatch(@Param("tenantId") long tenantId, @Param("resourceIds") Collection<Long> resourceIds);
 }

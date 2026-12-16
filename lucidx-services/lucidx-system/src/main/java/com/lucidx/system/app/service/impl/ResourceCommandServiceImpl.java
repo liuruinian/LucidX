@@ -66,6 +66,10 @@ public class ResourceCommandServiceImpl implements ResourceCommandService {
             throw new ServiceException(ErrorCode.OPERATION_REJECTED,
                     "资源已被角色授权引用，请先回收授权再删除: " + resourceId);
         }
+        if (resourceGateway.countPackageReferences(resourceId) > 0) {
+            throw new ServiceException(ErrorCode.OPERATION_REJECTED,
+                    "资源已被产品包引用，请先从产品包移除再删除: " + resourceId);
+        }
         resourceGateway.deleteById(resourceId);
     }
 

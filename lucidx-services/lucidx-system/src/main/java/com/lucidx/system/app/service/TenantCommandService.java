@@ -12,7 +12,7 @@ public interface TenantCommandService {
     /** 建租户，返回雪花主键；编码重复抛 {@code ErrorCode.CONFLICT} */
     long create(TenantCreateCmd cmd);
 
-    /** 改名称 / 有效期 / 人数上限 */
+    /** 改名称 / 有效期 / 人数上限 / 联系人信息 */
     void update(TenantUpdateCmd cmd);
 
     /** 启停：状态变化时 {@code sessionVersion} +1，让在线令牌失效 */

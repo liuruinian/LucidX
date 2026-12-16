@@ -71,6 +71,15 @@ describe('RoleView resource assignment', () => {
             resourceName: '租户管理',
             status: 'ACTIVE',
           },
+          {
+            id: '3',
+            parentId: '1',
+            resourceType: 'MENU',
+            scope: 'T',
+            resourceCode: 'system:role:list',
+            resourceName: '角色管理',
+            status: 'ACTIVE',
+          },
         ],
       },
     ]);

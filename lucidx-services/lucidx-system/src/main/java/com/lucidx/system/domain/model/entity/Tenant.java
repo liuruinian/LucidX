@@ -49,10 +49,15 @@ public class Tenant {
     private final OffsetDateTime expireAt;
     private final Integer maxUsers;
     private final long sessionVersion;
+    private final String contactPerson;
+    private final String contactPhone;
+    private final String boundDomain;
+    private final Long packageId;
 
     private Tenant(Long id, String tenantCode, String tenantName, String tenantType, String isolationMode,
                    String schemaName, String dsKey, String status, OffsetDateTime expireAt,
-                   Integer maxUsers, long sessionVersion) {
+                   Integer maxUsers, long sessionVersion, String contactPerson, String contactPhone,
+                   String boundDomain, Long packageId) {
         this.id = id;
         this.tenantCode = tenantCode;
         this.tenantName = tenantName;
@@ -64,6 +69,10 @@ public class Tenant {
         this.expireAt = expireAt;
         this.maxUsers = maxUsers;
         this.sessionVersion = sessionVersion;
+        this.contactPerson = contactPerson;
+        this.contactPhone = contactPhone;
+        this.boundDomain = boundDomain;
+        this.packageId = packageId;
     }
 
     /**
@@ -72,6 +81,14 @@ public class Tenant {
     public static Tenant create(Long id, String tenantCode, String tenantName, String tenantType,
                                 String isolationMode, String schemaName, String dsKey,
                                 OffsetDateTime expireAt, Integer maxUsers) {
+        return create(id, tenantCode, tenantName, tenantType, isolationMode, schemaName, dsKey,
+                expireAt, maxUsers, "", "", "");
+    }
+
+    public static Tenant create(Long id, String tenantCode, String tenantName, String tenantType,
+                                String isolationMode, String schemaName, String dsKey,
+                                OffsetDateTime expireAt, Integer maxUsers,
+                                String contactPerson, String contactPhone, String boundDomain) {
         String type = normalizeType(tenantType);
         String mode = IsolationMode.fromCode(isolationMode).name();
         validateCode(tenantCode);
@@ -88,29 +105,63 @@ public class Tenant {
         }
         validateMaxUsers(maxUsers);
         return new Tenant(id, tenantCode, tenantName, type, mode, schemaName, dsKey,
-                LxConstants.STATUS_ACTIVE, expireAt, maxUsers, 0L);
+                LxConstants.STATUS_ACTIVE, expireAt, maxUsers, 0L,
+                normalizeContactPerson(contactPerson), normalizeContactPhone(contactPhone),
+                normalizeDomain(boundDomain), null);
     }
 
     /** 从持久化层重建：不做业务校验，避免历史数据一读就抛异常 */
     public static Tenant restore(Long id, String tenantCode, String tenantName, String tenantType,
                                  String isolationMode, String schemaName, String dsKey, String status,
                                  OffsetDateTime expireAt, Integer maxUsers, long sessionVersion) {
+        return restore(id, tenantCode, tenantName, tenantType, isolationMode, schemaName, dsKey, status,
+                expireAt, maxUsers, sessionVersion, "", "", "", null);
+    }
+
+    public static Tenant restore(Long id, String tenantCode, String tenantName, String tenantType,
+                                 String isolationMode, String schemaName, String dsKey, String status,
+                                 OffsetDateTime expireAt, Integer maxUsers, long sessionVersion,
+                                 String contactPerson, String contactPhone, String boundDomain,
+                                 Long packageId) {
         return new Tenant(id, tenantCode, tenantName, tenantType, isolationMode, schemaName, dsKey,
-                status, expireAt, maxUsers, sessionVersion);
+                status, expireAt, maxUsers, sessionVersion, contactPerson, contactPhone,
+                boundDomain, packageId);
     }
 
     /** 改名称：不影响鉴权，因此不递增会话版本 */
     public Tenant rename(String newName) {
         validateName(newName);
         return new Tenant(id, tenantCode, newName, tenantType, isolationMode, schemaName, dsKey,
-                status, expireAt, maxUsers, sessionVersion);
+                status, expireAt, maxUsers, sessionVersion, contactPerson, contactPhone,
+                boundDomain, packageId);
     }
 
     /** 改有效期与人数上限：同样不影响鉴权语义 */
     public Tenant limit(OffsetDateTime newExpireAt, Integer newMaxUsers) {
         validateMaxUsers(newMaxUsers);
         return new Tenant(id, tenantCode, tenantName, tenantType, isolationMode, schemaName, dsKey,
-                status, newExpireAt, newMaxUsers, sessionVersion);
+                status, newExpireAt, newMaxUsers, sessionVersion, contactPerson, contactPhone,
+                boundDomain, packageId);
+    }
+
+    /** 改联系人信息：不影响鉴权语义 */
+    public Tenant updateContact(String newContactPerson, String newContactPhone, String newBoundDomain) {
+        return new Tenant(id, tenantCode, tenantName, tenantType, isolationMode, schemaName, dsKey,
+                status, expireAt, maxUsers, sessionVersion, normalizeContactPerson(newContactPerson),
+                normalizeContactPhone(newContactPhone), normalizeDomain(newBoundDomain), packageId);
+    }
+
+    /** 绑定/解绑产品包：权限池同步与会话版本由应用层负责；平台租户固定不绑定 */
+    public Tenant bindPackage(Long newPackageId) {
+        if (platform() && newPackageId != null) {
+            throw new ServiceException(ErrorCode.OPERATION_REJECTED, "平台租户不允许绑定产品包");
+        }
+        if (newPackageId != null && newPackageId <= 0) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "产品包主键不合法");
+        }
+        return new Tenant(id, tenantCode, tenantName, tenantType, isolationMode, schemaName, dsKey,
+                status, expireAt, maxUsers, sessionVersion, contactPerson, contactPhone,
+                boundDomain, newPackageId);
     }
 
     /**
@@ -127,7 +178,8 @@ public class Tenant {
             throw new ServiceException(ErrorCode.OPERATION_REJECTED, "平台租户不允许停用");
         }
         return new Tenant(id, tenantCode, tenantName, tenantType, isolationMode, schemaName, dsKey,
-                target, expireAt, maxUsers, sessionVersion + 1);
+                target, expireAt, maxUsers, sessionVersion + 1, contactPerson, contactPhone,
+                boundDomain, packageId);
     }
 
     /** 删除前校验：平台租户不可删除 */
@@ -194,6 +246,22 @@ public class Tenant {
         return sessionVersion;
     }
 
+    public String getContactPerson() {
+        return contactPerson;
+    }
+
+    public String getContactPhone() {
+        return contactPhone;
+    }
+
+    public String getBoundDomain() {
+        return boundDomain;
+    }
+
+    public Long getPackageId() {
+        return packageId;
+    }
+
     private static void validateCode(String tenantCode) {
         if (tenantCode == null || !CODE_PATTERN.matcher(tenantCode).matches()) {
             throw new ServiceException(ErrorCode.PARAM_INVALID,
@@ -211,6 +279,33 @@ public class Tenant {
         if (maxUsers != null && maxUsers <= 0) {
             throw new ServiceException(ErrorCode.PARAM_INVALID, "人数上限必须大于 0");
         }
+    }
+
+    private static String normalizeContactPerson(String contactPerson) {
+        String value = contactPerson == null ? "" : contactPerson.trim();
+        if (value.length() > 64) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "联系人不超过 64 字符");
+        }
+        return value;
+    }
+
+    private static String normalizeContactPhone(String contactPhone) {
+        String value = contactPhone == null ? "" : contactPhone.trim();
+        if (value.length() > 32) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "联系电话不超过 32 字符");
+        }
+        return value;
+    }
+
+    private static String normalizeDomain(String boundDomain) {
+        String value = boundDomain == null ? "" : boundDomain.trim().toLowerCase();
+        if (value.length() > 128) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "绑定域名不超过 128 字符");
+        }
+        if (!value.isEmpty() && !value.matches("^[a-z0-9][a-z0-9.-]{0,127}$")) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "绑定域名格式不正确");
+        }
+        return value;
     }
 
     private static String normalizeType(String tenantType) {

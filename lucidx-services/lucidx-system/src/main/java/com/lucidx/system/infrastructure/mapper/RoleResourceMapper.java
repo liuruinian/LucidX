@@ -1,5 +1,6 @@
 package com.lucidx.system.infrastructure.mapper;
 
+import com.lucidx.common.tenant.TenantIgnore;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
@@ -42,4 +43,45 @@ public interface RoleResourceMapper {
 
     @Select("select count(*) from lx_sys_role_resource where resource_id = #{resourceId}")
     long countByResourceId(@Param("resourceId") long resourceId);
+
+    @TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
+    @Select("<script>"
+            + "select count(*) from lx_sys_role_resource rr "
+            + "join lx_sys_role r on r.id = rr.role_id "
+            + "where r.tenant_id = #{tenantId} "
+            + "<if test='allowedResourceIds != null and allowedResourceIds.size() > 0'>"
+            + "and rr.resource_id not in "
+            + "<foreach collection='allowedResourceIds' item='resourceId' open='(' separator=',' close=')'>"
+            + "#{resourceId}" + "</foreach>"
+            + "</if>"
+            + "</script>")
+    long countCrossTenantOutsidePool(@Param("tenantId") long tenantId,
+                                     @Param("allowedResourceIds") Collection<Long> allowedResourceIds);
+
+    @TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
+    @Select("<script>"
+            + "select count(distinct rr.role_id) from lx_sys_role_resource rr "
+            + "join lx_sys_role r on r.id = rr.role_id "
+            + "where r.tenant_id = #{tenantId} "
+            + "<if test='allowedResourceIds != null and allowedResourceIds.size() > 0'>"
+            + "and rr.resource_id not in "
+            + "<foreach collection='allowedResourceIds' item='resourceId' open='(' separator=',' close=')'>"
+            + "#{resourceId}" + "</foreach>"
+            + "</if>"
+            + "</script>")
+    long countCrossTenantAffectedRolesOutsidePool(@Param("tenantId") long tenantId,
+                                                  @Param("allowedResourceIds") Collection<Long> allowedResourceIds);
+
+    @TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
+    @Delete("<script>"
+            + "delete from lx_sys_role_resource "
+            + "where role_id in (select id from lx_sys_role where tenant_id = #{tenantId}) "
+            + "<if test='allowedResourceIds != null and allowedResourceIds.size() > 0'>"
+            + "and resource_id not in "
+            + "<foreach collection='allowedResourceIds' item='resourceId' open='(' separator=',' close=')'>"
+            + "#{resourceId}" + "</foreach>"
+            + "</if>"
+            + "</script>")
+    int deleteCrossTenantOutsidePool(@Param("tenantId") long tenantId,
+                                     @Param("allowedResourceIds") Collection<Long> allowedResourceIds);
 }

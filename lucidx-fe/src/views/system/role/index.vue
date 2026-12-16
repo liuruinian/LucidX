@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { getMenuTree } from '@/api/menu';
 import {
   assignRoleResources,
@@ -15,13 +15,24 @@ import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxStatusTag from '@/components/ui/LxStatusTag.vue';
+import LxSwitch from '@/components/ui/LxSwitch.vue';
 import { LxDataTable, type LxColumn } from '@/components/data';
 import LxFilterBar from '@/components/data/LxFilterBar.vue';
 import LxPagination from '@/components/data/LxPagination.vue';
-import LxTreeSelect, { type LxTreeNode } from '@/components/data/LxTreeSelect.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
+import { toast } from '@/composables/useToast';
 import { useTable } from '@/composables/useTable';
 import type { Resource, Role, RoleDiff } from '@/types/system';
+import RoleResourceTree from './components/RoleResourceTree.vue';
+import {
+  collectRoleExpandableIds,
+  collectRoleNodeIds,
+  expandedIdsForRoleSelection,
+  filterRoleResourceTree,
+  roleSelectionBreakdown,
+  selectableRoleIds,
+  toggleRoleSelection,
+} from './roleTree';
 
 defineOptions({ name: 'RoleView' });
 
@@ -33,12 +44,37 @@ const status = ref('');
 const dialogOpen = ref(false);
 const saving = ref(false);
 const editingId = ref<string | null>(null);
+
 const assignOpen = ref(false);
 const assigning = ref(false);
 const assigningRoleId = ref<string | null>(null);
+const assignLoading = ref(false);
+const assignError = ref('');
+const previewError = ref('');
+const previewing = ref(false);
 const resourceTree = ref<Resource[]>([]);
 const selectedResourceIds = ref<string[]>([]);
+const expandedIds = ref<string[]>([]);
+const linked = ref(true);
 const diff = ref<RoleDiff | null>(null);
+let previewTimer: number | undefined;
+let previewSeq = 0;
+
+const resourceTreeNodes = computed(() => filterRoleResourceTree(resourceTree.value));
+const selectedStats = computed(() =>
+  roleSelectionBreakdown(resourceTreeNodes.value, selectedResourceIds.value),
+);
+const resourceNames = computed(() => {
+  const map = new Map<string, string>();
+  const walk = (nodes: Resource[]) => {
+    for (const node of nodes) {
+      map.set(node.id, node.resourceName);
+      if (node.children?.length) walk(node.children);
+    }
+  };
+  walk(resourceTreeNodes.value);
+  return map;
+});
 
 function emptyForm() {
   return {
@@ -65,16 +101,6 @@ const columns: LxColumn<Role>[] = [
   { id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status' },
   { id: 'actions', header: '操作', width: 'wide', slot: 'actions' },
 ];
-
-function toTreeNodes(resources: Resource[]): LxTreeNode[] {
-  return resources.map((resource) => ({
-    id: resource.id,
-    label: `${resource.resourceName}（${resource.resourceCode}）`,
-    children: resource.children ? toTreeNodes(resource.children) : undefined,
-  }));
-}
-
-const treeNodes = computed<LxTreeNode[]>(() => toTreeNodes(resourceTree.value));
 
 function openCreate() {
   editingId.value = null;
@@ -103,12 +129,14 @@ async function save() {
         dataScope: form.dataScope,
         status: form.status,
       });
+      toast('角色已更新', { type: 'success' });
     } else {
       await createRole({
         roleCode: form.roleCode,
         roleName: form.roleName,
         dataScope: form.dataScope,
       });
+      toast('角色已创建', { type: 'success' });
     }
     dialogOpen.value = false;
     await load();
@@ -117,27 +145,124 @@ async function save() {
   }
 }
 
+function clearPreviewTimer() {
+  if (previewTimer !== undefined) {
+    window.clearTimeout(previewTimer);
+    previewTimer = undefined;
+  }
+}
+
+function closeAssign() {
+  assignOpen.value = false;
+  clearPreviewTimer();
+  previewSeq++;
+}
+
 async function openAssign(row: Role) {
   assigningRoleId.value = row.id;
-  diff.value = null;
-  const [detail, tree] = await Promise.all([getRole(row.id), getMenuTree()]);
-  resourceTree.value = tree;
-  selectedResourceIds.value = detail.resourceIds ?? [];
   assignOpen.value = true;
+  assignLoading.value = true;
+  assignError.value = '';
+  previewError.value = '';
+  diff.value = null;
+  linked.value = true;
+  expandedIds.value = [];
+  selectedResourceIds.value = [];
+  resourceTree.value = [];
+  clearPreviewTimer();
+  try {
+    const [detail, tree] = await Promise.all([getRole(row.id), getMenuTree()]);
+    resourceTree.value = tree;
+    const treeNodes = filterRoleResourceTree(tree);
+    const selected = selectableRoleIds(treeNodes, detail.resourceIds ?? []);
+    selectedResourceIds.value = selected;
+    expandedIds.value = expandedIdsForRoleSelection(treeNodes, selected);
+  } catch (error) {
+    assignError.value = error instanceof Error ? error.message : '资源树加载失败';
+  } finally {
+    assignLoading.value = false;
+  }
 }
 
 async function preview() {
   if (!assigningRoleId.value) return;
-  diff.value = await previewRoleResources(assigningRoleId.value, selectedResourceIds.value);
+  const seq = ++previewSeq;
+  previewing.value = true;
+  previewError.value = '';
+  try {
+    const result = await previewRoleResources(assigningRoleId.value, selectedResourceIds.value);
+    if (seq === previewSeq) diff.value = result;
+  } catch (error) {
+    if (seq === previewSeq) {
+      previewError.value = error instanceof Error ? error.message : '差集预览失败';
+    }
+  } finally {
+    if (seq === previewSeq) previewing.value = false;
+  }
+}
+
+watch(selectedResourceIds, () => {
+  if (!assignOpen.value || !assigningRoleId.value || assignLoading.value) return;
+  clearPreviewTimer();
+  previewTimer = window.setTimeout(() => {
+    void preview();
+  }, 250);
+});
+
+function toggleAssignResource(id: string) {
+  selectedResourceIds.value = toggleRoleSelection(
+    resourceTreeNodes.value,
+    selectedResourceIds.value,
+    id,
+    linked.value,
+  );
+}
+
+function toggleExpand(id: string) {
+  const next = new Set(expandedIds.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  expandedIds.value = [...next];
+}
+
+function expandAll() {
+  expandedIds.value = collectRoleExpandableIds(resourceTreeNodes.value);
+}
+
+function collapseAll() {
+  expandedIds.value = [];
+}
+
+function selectAll() {
+  selectedResourceIds.value = collectRoleNodeIds(resourceTreeNodes.value);
+}
+
+function invertSelection() {
+  const selected = new Set(selectedResourceIds.value);
+  selectedResourceIds.value = collectRoleNodeIds(resourceTreeNodes.value).filter(
+    (id) => !selected.has(id),
+  );
+}
+
+function summarizeIds(ids: string[]) {
+  const names = ids.map((id) => resourceNames.value.get(id) ?? id);
+  return names.length > 6
+    ? `${names.slice(0, 6).join('、')} 等 ${names.length} 项`
+    : names.join('、');
 }
 
 async function saveAssign() {
   if (!assigningRoleId.value) return;
   assigning.value = true;
+  assignError.value = '';
+  clearPreviewTimer();
   try {
     await assignRoleResources(assigningRoleId.value, selectedResourceIds.value);
-    assignOpen.value = false;
+    toast('资源授权已保存', { type: 'success' });
+    closeAssign();
     await load();
+  } catch (error) {
+    assignError.value = error instanceof Error ? error.message : '保存授权失败';
   } finally {
     assigning.value = false;
   }
@@ -146,11 +271,17 @@ async function saveAssign() {
 async function remove(row: Role) {
   if (row.protectedRole) return;
   if (!window.confirm(`确认删除角色「${row.roleName}」？`)) return;
-  await deleteRole(row.id);
-  await load();
+  try {
+    await deleteRole(row.id);
+    toast('角色已删除', { type: 'success' });
+    await load();
+  } catch (error) {
+    toast(error instanceof Error ? error.message : '删除失败', { type: 'error' });
+  }
 }
 
 onMounted(load);
+onBeforeUnmount(clearPreviewTimer);
 </script>
 
 <template>
@@ -251,20 +382,98 @@ onMounted(load);
       </template>
     </LxDialog>
 
-    <LxDialog v-model:open="assignOpen" title="资源授权" width="720px">
-      <div class="assign-toolbar">
-        <span>勾选节点后由服务端写时展开。</span>
-        <LxButton size="sm" variant="ghost" @click="preview">预览差集</LxButton>
-      </div>
-      <p v-if="diff" class="diff">
-        新增 {{ diff.added.length }}，移除 {{ diff.removed.length }}，展开后 {{ diff.total }} 条。
-      </p>
-      <div class="resource-tree">
-        <LxTreeSelect v-model="selectedResourceIds" :items="treeNodes" />
+    <LxDialog
+      v-model:open="assignOpen"
+      title="资源授权"
+      description="勾选资源目录、菜单、按钮与接口；节点联动可级联勾选，保存时由服务端写时展开。"
+      width="820px"
+      @update:open="
+        (value) => {
+          if (!value) closeAssign();
+        }
+      "
+    >
+      <div class="assign-dialog">
+        <div v-if="assignError" class="form-error" role="alert">{{ assignError }}</div>
+        <div class="assign-toolbar">
+          <span class="assign-toolbar__hint"
+            >默认展开目录、折叠菜单；可逐级展开或使用“展开全部”。</span
+          >
+          <div class="assign-toolbar__actions">
+            <LxButton size="sm" variant="ghost" @click="expandAll">展开全部</LxButton>
+            <LxButton size="sm" variant="ghost" @click="collapseAll">收起全部</LxButton>
+            <span class="assign-toolbar__divider" aria-hidden="true" />
+            <label class="linkage-switch">
+              <LxSwitch v-model="linked" label="节点联动" />
+              <span>节点联动</span>
+            </label>
+            <LxButton size="sm" variant="secondary" @click="selectAll">全选</LxButton>
+            <LxButton size="sm" variant="secondary" @click="invertSelection">反选</LxButton>
+          </div>
+        </div>
+
+        <div class="assign-tree-shell">
+          <div v-if="assignLoading" class="assign-state">正在加载资源树…</div>
+          <div v-else-if="resourceTreeNodes.length" class="resource-tree">
+            <RoleResourceTree
+              :nodes="resourceTreeNodes"
+              :model-value="selectedResourceIds"
+              :expanded-ids="expandedIds"
+              @toggle="toggleAssignResource"
+              @toggle-expand="toggleExpand"
+            />
+          </div>
+          <div v-else class="assign-state">暂无可授权资源</div>
+          <footer class="assign-footer">
+            <span>
+              已选 {{ selectedStats.total }} 个资源 · 目录/菜单 {{ selectedStats.menu }} · 按钮
+              {{ selectedStats.button }} · 接口 {{ selectedStats.api }}
+            </span>
+            <span class="assign-footer__hint">保存时按服务端展开规则写入授权快照</span>
+          </footer>
+        </div>
+
+        <section class="diff-panel" aria-label="授权差集预览">
+          <header class="diff-panel__header">
+            <div class="diff-panel__title">
+              <strong>授权差集预览</strong>
+              <span class="muted">与已保存授权对比</span>
+            </div>
+            <LxButton size="sm" variant="secondary" :loading="previewing" @click="preview"
+              >预览差集</LxButton
+            >
+          </header>
+          <template v-if="diff">
+            <p
+              class="diff-summary"
+              :class="{ 'is-unchanged': diff.added.length === 0 && diff.removed.length === 0 }"
+            >
+              新增 {{ diff.added.length }} 项，移除 {{ diff.removed.length }} 项，保存后共
+              {{ diff.total }} 项。
+            </p>
+            <p v-if="diff.added.length" class="diff-line diff-line--added">
+              <span class="diff-tag">新增</span>{{ summarizeIds(diff.added) }}
+            </p>
+            <p v-if="diff.removed.length" class="diff-line diff-line--removed">
+              <span class="diff-tag">移除</span>{{ summarizeIds(diff.removed) }}
+            </p>
+            <p v-if="diff.added.length === 0 && diff.removed.length === 0" class="diff-line">
+              当前选择与已保存授权一致。
+            </p>
+          </template>
+          <p v-else class="diff-empty">切换勾选后会自动预览差集，也可以点击“预览差集”。</p>
+          <p v-if="previewError" class="form-error" role="alert">{{ previewError }}</p>
+        </section>
       </div>
       <template #footer>
-        <LxButton variant="ghost" @click="assignOpen = false">取消</LxButton>
-        <LxButton variant="primary" :loading="assigning" @click="saveAssign">保存授权</LxButton>
+        <LxButton variant="ghost" @click="closeAssign">取消</LxButton>
+        <LxButton
+          variant="primary"
+          :loading="assigning"
+          :disabled="assignLoading"
+          @click="saveAssign"
+          >保存授权</LxButton
+        >
       </template>
     </LxDialog>
   </div>
@@ -305,27 +514,169 @@ onMounted(load);
   font-size: var(--c-text-sm);
 }
 
-.assign-toolbar {
-  display: flex;
-  margin-bottom: var(--c-s3);
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--c-s3);
-  color: var(--c-ink-600);
+.assign-dialog {
+  display: grid;
+  gap: var(--c-s4);
+}
+
+.form-error {
+  padding: var(--c-s2) var(--c-s3);
+  border: 1px solid var(--c-danger-fg);
+  border-radius: var(--c-r-sm);
+  background: var(--c-danger-bg);
+  color: var(--c-danger-fg);
   font-size: var(--c-text-sm);
 }
 
-.diff {
-  margin: 0 0 var(--c-s3);
-  padding: var(--c-s2) var(--c-s3);
-  border-radius: var(--c-r-sm);
-  background: var(--c-info-bg);
-  color: var(--c-info-fg);
+.assign-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--c-s2);
+  color: var(--c-ink-600);
+  font-size: var(--c-text-sm);
+
+  &__hint {
+    flex: 1 1 auto;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--c-s1);
+  }
+
+  &__divider {
+    width: 1px;
+    height: 18px;
+    margin: 0 var(--c-s1);
+    background: var(--c-line);
+  }
+}
+
+.linkage-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--c-s2);
+  color: var(--c-ink-600);
+  font-size: var(--c-text-sm);
+  cursor: pointer;
+}
+
+.assign-tree-shell {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-r-md);
+  background: var(--c-paper);
 }
 
 .resource-tree {
-  max-height: 420px;
+  max-height: 360px;
+  padding: var(--c-s3);
   overflow-y: auto;
+}
+
+.assign-state {
+  display: grid;
+  min-height: 140px;
+  padding: var(--c-s4);
+  place-items: center;
+  color: var(--c-ink-500);
+  font-size: var(--c-text-sm);
+}
+
+.assign-footer {
+  display: flex;
+  padding: var(--c-s2) var(--c-s4);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--c-s2);
+  border-top: 1px solid var(--c-line);
+  background: var(--c-sunken);
+  color: var(--c-ink-500);
+  font-size: var(--c-text-sm);
+
+  &__hint {
+    color: var(--c-ink-400);
+  }
+}
+
+.diff-panel {
+  display: grid;
+  gap: var(--c-s2);
+  padding: var(--c-s3) var(--c-s4);
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-r-md);
+  background: var(--c-sunken);
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--c-s3);
+  }
+
+  &__title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--c-s2);
+    color: var(--c-ink-900);
+    font-size: var(--c-text-sm);
+  }
+}
+
+.muted {
+  color: var(--c-ink-500);
+  font-size: var(--c-text-sm);
+}
+
+.diff-summary {
+  margin: 0;
+  color: var(--c-info-fg);
+  font-size: var(--c-text-sm);
+  font-weight: 500;
+
+  &.is-unchanged {
+    color: var(--c-ink-600);
+    font-weight: 400;
+  }
+}
+
+.diff-line {
+  margin: 0;
+  color: var(--c-ink-600);
+  font-size: var(--c-text-sm);
+  line-height: 1.5;
+  word-break: break-all;
+
+  &--added .diff-tag {
+    background: var(--c-success-bg);
+    color: var(--c-success-fg);
+  }
+
+  &--removed .diff-tag {
+    background: var(--c-danger-bg);
+    color: var(--c-danger-fg);
+  }
+}
+
+.diff-tag {
+  display: inline-flex;
+  height: 18px;
+  margin-right: var(--c-s2);
+  padding: 0 5px;
+  align-items: center;
+  border-radius: 3px;
+  font-size: 10px;
+}
+
+.diff-empty {
+  margin: 0;
+  color: var(--c-ink-500);
+  font-size: var(--c-text-sm);
 }
 
 @media (max-width: 767px) {

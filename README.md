@@ -45,6 +45,7 @@ LucidX 是一个**快速开发型 SaaS 多租户微服务平台基础框架**，
 | 菜单管理体验优化（原资源管理：树表展开折叠 / 剪枝筛选 / 类型感知表单 / nav visible 过滤） | 完成 |
 | “资源管理”重命名为“菜单管理”（/system/menu + system:menu:* + V6 迁移） | 完成 |
 | SQL 脚本整理（V1~V6 合并为最终单基线 / 平台租户·字典·资源三种子 / 开发库历史对齐） | 完成 |
+| 共享库多租户 SaaS 改造（产品包管理 / 租户产品包配置 / 联系人·域名·额度 / 自动同步与超权清理 / V2 迁移） | 完成 |
 | S5 ~ S6 代码生成器 / CI 门禁 | 未开始 |
 
 ## 模块结构
@@ -110,7 +111,7 @@ npm run build
 
 E2E 需要先启动 gateway/auth/system，并设置 `E2E_PASSWORD`（必填）与 `VITE_AUTH_CLIENT_SECRET`，然后运行 `npm run test:e2e`。`E2E_TENANT_CODE` / `E2E_USERNAME` 默认 `platform` / `admin`。
 
-前端通过 `eslint-plugin-boundaries` 限制 `ui/` 直接依赖 `api/` 或 `stores/`；业务请求统一经由 `data/`、`patterns/` 与 `views/` 组织。`ui/` 已提供 `LxButton`、`LxInput`、`LxInputNumber`、`LxSelect`、`LxDialog`、`LxDrawer`、`LxSwitch`、`LxDatePicker`、`LxIcon`、`LxStatusTag`；`data/` 与 `patterns/` 已提供 `LxDataTable`、`LxPagination`、`LxFilterBar`、`LxPageHeader`、`LxEmptyState`，查询参数由 `useTable` 统一拼装。`BasicLayout`、递归侧栏、`menuStore` 与动态路由注册已接通，硬刷新会从 sessionStorage 缓存重建路由。登录、token 持久化、axios 401 单飞刷新与 `v-perm` 已接入。租户、用户、角色、菜单管理、字典、API Key 六页均走真实后端 API；字典域提供独立类型/字典项双表、CSV 导入导出、批量启停/删除与 `useDict` 5 分钟缓存；API Key 页提供密钥列表与 API 路由双页签、绑定/解绑、API 授权、Secret 轮换、签名工具与受控请求调试。
+前端通过 `eslint-plugin-boundaries` 限制 `ui/` 直接依赖 `api/` 或 `stores/`；业务请求统一经由 `data/`、`patterns/` 与 `views/` 组织。`ui/` 已提供 `LxButton`、`LxInput`、`LxInputNumber`、`LxSelect`、`LxDialog`、`LxDrawer`、`LxSwitch`、`LxDatePicker`、`LxIcon`、`LxStatusTag`；`data/` 与 `patterns/` 已提供 `LxDataTable`、`LxPagination`、`LxFilterBar`、`LxPageHeader`、`LxEmptyState`，查询参数由 `useTable` 统一拼装。`BasicLayout`、递归侧栏、`menuStore` 与动态路由注册已接通，硬刷新会从 sessionStorage 缓存重建路由。登录、token 持久化、axios 401 单飞刷新与 `v-perm` 已接入。租户、用户、角色、菜单管理、产品包管理、字典、API Key 七页均走真实后端 API；租户页支持联系人/联系电话/绑定域名/账号额度/过期时间与产品包配置，产品包管理按菜单展开资源闭包并自动同步租户权限池与超权角色授权；字典域提供独立类型/字典项双表、CSV 导入导出、批量启停/删除与 `useDict` 5 分钟缓存；API Key 页提供密钥列表与 API 路由双页签、绑定/解绑、API 授权、Secret 轮换、签名工具与受控请求调试。
 
 样式采用两阶 Design Token：组件与页面只使用 `--c-*`，`--p-*` 仅在 `styles/tokens/` 内使用；根节点 `data-theme="light|dark"` 控制明暗主题，`appearance` store 负责持久化和系统偏好初始化。当前视觉方向为 **Framed Sheet Workspace**：浅色框架、白色工作页、24px 网格、IBM Plex Sans/Mono、近黑主操作与青蓝状态强调；登录页、工作台、菜单管理页和移动导航已统一重构。
 

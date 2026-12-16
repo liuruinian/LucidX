@@ -44,6 +44,14 @@ public class TenantDO {
 
     private Long sessionVersion;
 
+    private Long packageId;
+
+    private String contactPerson;
+
+    private String contactPhone;
+
+    private String boundDomain;
+
     @TableField(fill = FieldFill.INSERT)
     private String createdBy;
 

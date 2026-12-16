@@ -43,4 +43,16 @@ public class TenantVO implements Serializable {
 
     /** 会话版本：每次启停 +1，前端可据此提示"权限变更需重新登录" */
     private Long sessionVersion;
+
+    private String contactPerson;
+
+    private String contactPhone;
+
+    private String boundDomain;
+
+    /** 绑定的产品包主键，null 表示未绑定 */
+    private Long packageId;
+
+    /** 绑定的产品包名称（查询时补充） */
+    private String packageName;
 }

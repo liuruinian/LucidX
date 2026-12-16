@@ -27,6 +27,10 @@ final class TenantConverter {
         dataObject.setExpireAt(tenant.getExpireAt());
         dataObject.setMaxUsers(tenant.getMaxUsers());
         dataObject.setSessionVersion(tenant.getSessionVersion());
+        dataObject.setPackageId(tenant.getPackageId());
+        dataObject.setContactPerson(tenant.getContactPerson());
+        dataObject.setContactPhone(tenant.getContactPhone());
+        dataObject.setBoundDomain(tenant.getBoundDomain());
         return dataObject;
     }
 
@@ -42,6 +46,10 @@ final class TenantConverter {
                 dataObject.getStatus(),
                 dataObject.getExpireAt(),
                 dataObject.getMaxUsers(),
-                dataObject.getSessionVersion() == null ? 0L : dataObject.getSessionVersion());
+                dataObject.getSessionVersion() == null ? 0L : dataObject.getSessionVersion(),
+                dataObject.getContactPerson() == null ? "" : dataObject.getContactPerson(),
+                dataObject.getContactPhone() == null ? "" : dataObject.getContactPhone(),
+                dataObject.getBoundDomain() == null ? "" : dataObject.getBoundDomain(),
+                dataObject.getPackageId());
     }
 }

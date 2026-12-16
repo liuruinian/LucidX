@@ -15,6 +15,9 @@ import java.util.Set;
 @Component
 public class TenantResourceGatewayImpl implements TenantResourceGateway {
 
+    private static final String SOURCE_PACKAGE = "PACKAGE";
+    private static final String SOURCE_MANUAL = "MANUAL";
+
     private final TenantResourceMapper tenantResourceMapper;
 
     public TenantResourceGatewayImpl(TenantResourceMapper tenantResourceMapper) {
@@ -27,12 +30,37 @@ public class TenantResourceGatewayImpl implements TenantResourceGateway {
     }
 
     @Override
+    public Set<Long> findPackageResourceIds(long tenantId) {
+        return new LinkedHashSet<>(tenantResourceMapper.selectResourceIdsBySource(tenantId, SOURCE_PACKAGE));
+    }
+
+    @Override
+    public Set<Long> findManualResourceIds(long tenantId) {
+        return new LinkedHashSet<>(tenantResourceMapper.selectResourceIdsBySource(tenantId, SOURCE_MANUAL));
+    }
+
+    @Override
     @Transactional
-    public void replace(long tenantId, Collection<Long> resourceIds) {
-        tenantResourceMapper.deleteByTenantId(tenantId);
+    public void replaceManual(long tenantId, Collection<Long> resourceIds) {
+        tenantResourceMapper.deleteByTenantIdAndSource(tenantId, SOURCE_MANUAL);
         if (resourceIds == null || resourceIds.isEmpty()) {
             return;
         }
-        tenantResourceMapper.insertBatch(tenantId, new LinkedHashSet<>(resourceIds));
+        tenantResourceMapper.insertManualBatch(tenantId, new LinkedHashSet<>(resourceIds));
+    }
+
+    @Override
+    @Transactional
+    public void replacePackage(long tenantId, Collection<Long> resourceIds) {
+        tenantResourceMapper.deleteByTenantIdAndSource(tenantId, SOURCE_PACKAGE);
+        if (resourceIds == null || resourceIds.isEmpty()) {
+            return;
+        }
+        tenantResourceMapper.insertPackageBatch(tenantId, new LinkedHashSet<>(resourceIds));
+    }
+
+    @Override
+    public void deleteByTenantId(long tenantId) {
+        tenantResourceMapper.deleteByTenantId(tenantId);
     }
 }

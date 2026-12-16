@@ -324,14 +324,14 @@ LxTenantIgnoreInnerInterceptor   # 先记录当前 statement 是否带 @TenantIg
   - 表名比较前归一化（去引号、库名前缀、转小写）；
   - 显式 `@TenantIgnore` 由 `LxTenantIgnoreInnerInterceptor` 绑定 statement 后放行；`@TenantIgnore` 只豁免 SQL 拼接，不豁免鉴权；
   - 插入语句业务方已显式写 `tenant_id` 时不再覆盖。
-- 当前 `ignore-tables`（不含 `tenant_id` 的全局/关系表）：`lx_sys_tenant`、`lx_sys_resource`、`lx_sys_role_resource`、`lx_sys_user_role`、`lx_sys_tenant_resource`、`lx_sys_dict_type`、`lx_sys_dict_item`、`apisix_ak_custom_routes`、`apisix_openapi_routes`。
+- 当前 `ignore-tables`（不含 `tenant_id` 的全局/关系表）：`lx_sys_tenant`、`lx_sys_resource`、`lx_sys_role_resource`、`lx_sys_user_role`、`lx_sys_tenant_resource`、`lx_sys_product_package`、`lx_sys_product_package_resource`、`lx_sys_dict_type`、`lx_sys_dict_item`、`apisix_ak_custom_routes`、`apisix_openapi_routes`。
 - 新增表必须二选一：带 `tenant_id`（参与行级隔离），或加入 `lucidx.tenant.ignore-tables` 并同步更新 `SystemBootstrapConfigTest`。测试基类 `AbstractPersistenceIntegrationTest` 中的 `ignore-tables` 列表也必须同步。
 - 审计字段由 `LxMetaObjectHandler` 统一填充：`created_by / created_at / updated_by / updated_at`，仅在字段存在、类型匹配且当前为空时填充（不覆盖业务显式赋值）；时间来自注入的 `Clock`（便于测试固定时间），操作者来自 `LxAuditorProvider`（默认取 `actingBy`，否则 `tenantCode`）。
 
 **物理删除（当前统一口径）**：
 
 - 最终 schema 不含 `del_flag`，不使用 `@TableLogic`；`deleteById` 就是物理 `DELETE`。唯一索引为普通唯一索引，删除后编码/用户名/客户编码/路由标识可立即复用。
-- 历史增量脚本 V1~V6 已合并为最终单基线 `V1__baseline.sql`（直接不含 `del_flag`、普通唯一索引）；该基线部署后不可再改，后续变更只能追加新版本迁移。
+- 历史增量脚本 V1~V6 已合并为最终单基线 `V1__baseline.sql`（直接不含 `del_flag`、普通唯一索引）；共享库 SaaS 产品包与租户扩展字段以 `V2__product_package.sql` 追加。版本脚本部署后不可再改，后续变更只能追加新版本迁移。
 - 删除必须清理关系/从属记录，且在同一事务内完成：
   - 用户删除 → 清理 `lx_sys_user_role`；
   - 角色删除 → 清理 `lx_sys_role_resource` 与 `lx_sys_user_role`，并递增租户 `session_version`；
@@ -348,7 +348,8 @@ SQL 唯一事实源在 `lucidx-deploy/sql`，目录按职责分层：
 lucidx-deploy/sql/
 ├── README.md
 ├── migration/          # V{n}__{说明}.sql：按版本顺序执行，只追加，不修改已上线内容
-│   └── V1__baseline.sql        # 最终单基线：12 张表一次建齐（历史 V2~V6 已合并舍弃）
+│   ├── V1__baseline.sql        # 最终单基线：12 张表一次建齐（历史 V2~V6 已合并舍弃）
+│   └── V2__product_package.sql # 产品包/套餐资源双表 + 租户联系人/域名/package_id
 ├── seed/               # R__{说明}.sql：可重复执行，必须幂等（ON CONFLICT DO NOTHING 或先查后写）
 │   ├── R__tenant_seed.sql      # 平台租户（id=1, platform, PLATFORM）
 │   ├── R__dict_seed.sql
@@ -357,9 +358,9 @@ lucidx-deploy/sql/
 ```
 
 - `lucidx-system/pom.xml` 通过两个 `<resource>` 目录把 `migration/V*.sql` 与 `seed/R__*.sql` 统一复制到 `classpath:db/migration`；`dev/` 不参与打包。
-- 版本基线一旦部署禁止改内容（校验和会失败）；后续变更一律新增 `V2__...sql`。表结构/索引/约束/注释变更都在迁移中完成；测试通过 `BaselineMigrationTest`、`DictMigrationTest`、`ApiKeyMigrationTest`、`ResourceSeedTest` 验证。存量开发库合并基线后需执行 Flyway `repair` 对齐 V1 校验和，并清理历史表中废弃的旧版本行。
+- 版本脚本一旦部署禁止改内容（校验和会失败）；后续变更一律新增 `V3__...sql`。表结构/索引/约束/注释变更都在迁移中完成；测试通过 `BaselineMigrationTest`、`DictMigrationTest`、`ApiKeyMigrationTest`、`ResourceSeedTest` 验证。存量开发库合并基线后需执行 Flyway `repair` 对齐 V1 校验和，并清理历史表中废弃的旧版本行。
 - 建表默认约定：主键 `BIGINT`（应用侧雪花 ID）；时间 `TIMESTAMPTZ`；状态/类型用 `VARCHAR` + CHECK 约束；统一 `COMMENT ON TABLE/COLUMN`；关系表主键明确写死（如 `(role_id, resource_id)`）；不建 `del_flag`，唯一约束用普通唯一索引。
-- 种子必须可重复执行；为平台管理员补授权时使用幂等 `INSERT ... SELECT ... ON CONFLICT DO NOTHING`（参考 `R__resource_seed.sql` 的 API-Key 资源补齐）。
+- 种子必须可重复执行；平台管理员资源授权采用幂等 `INSERT ... SELECT ... ON CONFLICT DO NOTHING` 全量补齐（参考 `R__resource_seed.sql`），新增资源无需再逐个维护授权范围。
 - 新权限点需同步三处：后端 Controller `@PreAuthorize`、`seed/R__resource_seed.sql` 的 `BUTTON`/`API` 行、前端 `v-perm`；现有资源树为 `DIR / MENU / BUTTON / API` 一棵树，`BUTTON` 与 `API` 共用同一个 `perms`。
 - 迁移/种子测试与 Flyway 在真实 PostgreSQL 16 上执行，使用独立 schema（`lx_system_test`）隔离 `flyway.clean()`；Testcontainers 用例默认跳过，用 `-Dlucidx.testcontainers=true` 开启。
 
@@ -426,7 +427,7 @@ public record LxTenant(
 ### 7.5 权限模型：统一资源树 + 权限池 + 写时展开
 
 - **统一资源树** `lx_sys_resource`：`DIR / MENU / BUTTON / API` 共一棵树；`scope=P` 平台专属、`scope=T` 租户可用；`BUTTON` 与 `API` 共用 `perms`，结构上避免“有按钮无接口权限”。
-- **权限池** `lx_sys_tenant_resource`：企业可用资源上限；平台租户不受池限制；企业租户导航必须同时满足 `scope=T` 且在池内；池授权只允许 `T` 类资源并写时展开闭包。
+- **权限池** `lx_sys_tenant_resource`：企业可用资源上限，按来源分 `PACKAGE`（产品包闭包）与 `MANUAL`（手工补充），有效池为并集；平台租户不受池限制；产品包绑定/更新自动同步 `PACKAGE` 行并清理超权角色授权；池授权只允许 `T` 类资源并写时展开闭包。
 - **角色授权写时展开**：`RoleCommandServiceImpl.assignResources` 用 `ResourceTreeExpander.expand` 把勾选节点展开为“自身 + 全部子孙”写入 `lx_sys_role_resource`；最大展开数 2000（G2 闸门，超过直接拒绝）；`previewResources` 与保存复用同一个 `expand`，保证“预览与落库一致”；展开集合未变化时幂等返回，不递增会话版本。
 - **导航查询** `/system/menu/nav`：只返回 `DIR + MENU`；过滤条件为 `active`、`visible=true`、权限 `perms`（为 null 或 authorities 命中）、企业租户还需在权限池且 `scope=T`；平台租户是管理者不受池限制；祖先目录沿 `parentId` 补全但同样要求 `active && visible`（隐藏目录连同其下菜单一起隐藏）；无权限返回空数组而不是整棵树。
 - **管理接口权限**：资源/租户/用户/角色/字典/API-Key 的每个接口都配 `@PreAuthorize`；权限点命名 `system:{domain}:{action}`（如 `system:tenant:list/create/update/delete`、`system:menu:list/create/update/delete`、`system:dict:list/create/update/delete`、`system:apikey:list/create/update/delete/authorize/sync/debug`）。
@@ -566,7 +567,7 @@ public record LxTenant(
   3. 跨租户写操作必须落到发起租户（而不是上下文里的其他身份）。
 - **不得 mock 的红线**：多租户拦截器、`JwtAuthenticationConverter`、时间获取（必须注入 `Clock`，不要 `LocalDateTime.now()`/`sleep` 等待）。
 - **Testcontainers 说明**：`AbstractPersistenceIntegrationTest` 已标注 `@Testcontainers(disabledWithoutDocker = true)` 与 `@SpringBootTest`，子类**不要重复标注 `@Testcontainers`**；容器由 `LxPostgresContainer`/`LxRedisContainer` 单例管理；容器用例通过 `-Dlucidx.testcontainers=true` 开启，默认跳过。
-- **迁移测试**：`BaselineMigrationTest`（单基线只含 V1、12 张表齐全、无 `del_flag`、普通唯一索引、重复迁移幂等、物理删除后编码复用）、`TenantSeedTest`（平台租户固定主键与幂等）、`DictMigrationTest`、`ApiKeyMigrationTest`、`ResourceSeedTest`（行数、结构、幂等、BUTTON/API `perms` 对应）。
+- **迁移测试**：`BaselineMigrationTest`（V1/V2 版本迁移、14 张表齐全、无 `del_flag`、普通唯一索引、重复迁移幂等、物理删除后编码复用）、`TenantSeedTest`（平台租户固定主键与幂等）、`DictMigrationTest`、`ApiKeyMigrationTest`、`ResourceSeedTest`（行数、结构、幂等、BUTTON/API `perms` 对应）；产品包/租户套餐/超权角色清理由 `ProductPackageTest` 与 `ProductPackageServiceIntegrationTest` 覆盖。
 - **Entity/DO 一致性**：每个 DO 对应一个 `EntityDataObjectConsistencyTest` 子类，调用 `assertConsistentAndComplete`，防止字段类型不一致被 `BeanUtils` 静默跳过。
 - **ArchUnit 接线**：见 §3.3；不要把 `@AnalyzeClasses` 写在基类期望子类继承。
 - **API-Key 验收**：集成测试用 `ApisixAdminStub` 校验 Consumer/HMAC/路由同步与标签；真实 APISIX 由 Playwright `e2e/apikey.spec.ts` 在 kind 集群上联调（未授权 403 → 授权 200、轮换旧 Secret 401/新 200、禁用 403/启用 200、删除清理）。

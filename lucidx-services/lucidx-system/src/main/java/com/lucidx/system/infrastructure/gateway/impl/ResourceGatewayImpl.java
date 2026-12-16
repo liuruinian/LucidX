@@ -7,6 +7,7 @@ import com.lucidx.system.domain.gateway.ResourceGateway;
 import com.lucidx.system.domain.model.entity.Resource;
 import com.lucidx.system.domain.model.entity.ResourceRef;
 import com.lucidx.system.infrastructure.dataobject.ResourceDO;
+import com.lucidx.system.infrastructure.mapper.ProductPackageResourceMapper;
 import com.lucidx.system.infrastructure.mapper.ResourceMapper;
 import com.lucidx.system.infrastructure.mapper.RoleResourceMapper;
 import com.lucidx.system.infrastructure.mapper.TenantResourceMapper;
@@ -30,12 +31,15 @@ public class ResourceGatewayImpl implements ResourceGateway {
     private final ResourceMapper resourceMapper;
     private final RoleResourceMapper roleResourceMapper;
     private final TenantResourceMapper tenantResourceMapper;
+    private final ProductPackageResourceMapper packageResourceMapper;
 
     public ResourceGatewayImpl(ResourceMapper resourceMapper, RoleResourceMapper roleResourceMapper,
-                               TenantResourceMapper tenantResourceMapper) {
+                               TenantResourceMapper tenantResourceMapper,
+                               ProductPackageResourceMapper packageResourceMapper) {
         this.resourceMapper = resourceMapper;
         this.roleResourceMapper = roleResourceMapper;
         this.tenantResourceMapper = tenantResourceMapper;
+        this.packageResourceMapper = packageResourceMapper;
     }
 
     @Override
@@ -105,6 +109,7 @@ public class ResourceGatewayImpl implements ResourceGateway {
         }
         roleResourceMapper.deleteByResourceId(resourceId);
         tenantResourceMapper.deleteByResourceId(resourceId);
+        packageResourceMapper.deleteByResourceId(resourceId);
     }
 
     @Override
@@ -116,6 +121,11 @@ public class ResourceGatewayImpl implements ResourceGateway {
     @Override
     public long countRoleReferences(long resourceId) {
         return roleResourceMapper.countByResourceId(resourceId);
+    }
+
+    @Override
+    public long countPackageReferences(long resourceId) {
+        return packageResourceMapper.countByResourceId(resourceId);
     }
 
     @Override

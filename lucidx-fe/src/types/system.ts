@@ -12,6 +12,11 @@ export interface Tenant {
   expireAt?: string;
   maxUsers?: number;
   sessionVersion: string;
+  contactPerson?: string;
+  contactPhone?: string;
+  boundDomain?: string;
+  packageId?: string | null;
+  packageName?: string | null;
 }
 
 export interface User {
@@ -73,11 +78,91 @@ export interface TenantCreateInput {
   dsKey?: string;
   expireAt?: string;
   maxUsers?: number;
+  contactPerson?: string;
+  contactPhone?: string;
+  boundDomain?: string;
 }
 
-export type TenantUpdateInput = Pick<TenantCreateInput, 'tenantName' | 'expireAt' | 'maxUsers'> & {
+export type TenantUpdateInput = Pick<
+  TenantCreateInput,
+  'tenantName' | 'expireAt' | 'maxUsers' | 'contactPerson' | 'contactPhone' | 'boundDomain'
+> & {
   id: string;
 };
+
+export interface ProductPackage {
+  id: string;
+  packageCode: string;
+  packageName: string;
+  remark?: string;
+  resourceIds?: string[];
+  menuCount: number | string;
+  buttonCount: number | string;
+  apiCount: number | string;
+  totalResourceCount: number | string;
+  tenantCount: number | string;
+}
+
+export interface ProductPackageOption {
+  id: string;
+  packageCode: string;
+  packageName: string;
+}
+
+export interface ProductPackageImpact {
+  packageId?: string | null;
+  addedResources: string[];
+  removedResources: string[];
+  addedCount: number;
+  removedCount: number;
+  totalResourceCount: number;
+  affectedTenants: number | string;
+  roleGrantsToRevoke: number | string;
+  rolesAffected: number | string;
+  sessionInvalidatedTenants: number | string;
+  changed: boolean;
+}
+
+export interface ProductPackageCreateInput {
+  packageCode: string;
+  packageName: string;
+  remark?: string;
+  resourceIds: string[];
+}
+
+export interface ProductPackageUpdateInput {
+  id: string;
+  packageName: string;
+  remark?: string;
+  resourceIds: string[];
+}
+
+export interface TenantPackageConfig {
+  tenantId: string;
+  tenantCode: string;
+  tenantName: string;
+  tenantType: string;
+  packageId?: string | null;
+  packageName?: string | null;
+  packageResourceIds: string[];
+  manualResourceIds: string[];
+  effectiveResourceIds: string[];
+}
+
+export interface TenantPackagePreview {
+  tenantId: string;
+  packageId?: string | null;
+  packageName?: string | null;
+  packageResourceIds: string[];
+  addedResources: string[];
+  removedResources: string[];
+  addedCount: number;
+  removedCount: number;
+  effectivePoolCount: number;
+  roleGrantsToRevoke: number | string;
+  rolesAffected: number | string;
+  sessionInvalidated: boolean;
+}
 
 export interface UserCreateInput {
   username: string;

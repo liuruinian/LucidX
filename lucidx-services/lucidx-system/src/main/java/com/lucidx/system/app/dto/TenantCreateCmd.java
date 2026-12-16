@@ -45,4 +45,13 @@ public class TenantCreateCmd {
     /** 人数上限；为空表示不限制 */
     @Min(value = 1, message = "人数上限必须大于 0")
     private Integer maxUsers;
+
+    @Size(max = 64, message = "联系人不超过 64 字符")
+    private String contactPerson;
+
+    @Size(max = 32, message = "联系电话不超过 32 字符")
+    private String contactPhone;
+
+    @Size(max = 128, message = "绑定域名不超过 128 字符")
+    private String boundDomain;
 }

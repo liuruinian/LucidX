@@ -44,7 +44,7 @@ class BaselineMigrationTest {
     }
 
     @Test
-    @DisplayName("空库执行成功，十二张表齐全")
+    @DisplayName("空库执行成功，十四张表齐全")
     void shouldMigrateEmptyDatabase() {
         flyway.clean();
 
@@ -54,14 +54,16 @@ class BaselineMigrationTest {
         assertThat(tableNames())
                 .contains("lx_sys_tenant", "lx_sys_user", "lx_sys_resource", "lx_sys_role",
                         "lx_sys_role_resource", "lx_sys_user_role", "lx_sys_tenant_resource",
+                        "lx_sys_product_package", "lx_sys_product_package_resource",
                         "lx_sys_dict_type", "lx_sys_dict_item", "apisix_ak_custom_binds",
                         "apisix_ak_custom_routes", "apisix_openapi_routes");
 
-        // 只有 V1 一个版本迁移；其余执行记录来自可重复种子
+        // 版本迁移只有 V1 基线与 V2 产品包；其余执行记录来自可重复种子
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from flyway_schema_history where version is not null", Long.class)).isEqualTo(1L);
-        assertThat(jdbcTemplate.queryForObject(
-                "select version from flyway_schema_history where version is not null", String.class)).isEqualTo("1");
+                "select count(*) from flyway_schema_history where version is not null", Long.class)).isEqualTo(2L);
+        assertThat(jdbcTemplate.queryForList(
+                "select version from flyway_schema_history where version is not null order by installed_rank",
+                String.class)).containsExactly("1", "2");
     }
 
     @Test
@@ -86,10 +88,11 @@ class BaselineMigrationTest {
         List<String> indexDefs = jdbcTemplate.queryForList(
                 "select indexdef from pg_indexes where schemaname = current_schema() "
                         + "and indexname in ('uk_lx_tenant_code','uk_lx_user','uk_lx_resource_code','uk_lx_role',"
+                        + "'uk_lx_package_code','uk_lx_package_name',"
                         + "'uk_lx_dict_type_code','uk_lx_dict_item_type_value','uk_apisix_app_key',"
                         + "'uk_apisix_customer_tenant','uk_openapi_route_key')",
                 String.class);
-        assertThat(indexDefs).hasSize(9).allSatisfy(indexDef -> assertThat(indexDef).doesNotContain("WHERE"));
+        assertThat(indexDefs).hasSize(11).allSatisfy(indexDef -> assertThat(indexDef).doesNotContain("WHERE"));
     }
 
     @Test

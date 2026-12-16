@@ -3,6 +3,8 @@ package com.lucidx.system.app.service.impl;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.system.app.service.TenantResourceService;
+import com.lucidx.system.app.service.support.TenantPoolChange;
+import com.lucidx.system.app.service.support.TenantPoolSynchronizer;
 import com.lucidx.system.domain.gateway.ResourceGateway;
 import com.lucidx.system.domain.gateway.TenantGateway;
 import com.lucidx.system.domain.gateway.TenantResourceGateway;
@@ -21,6 +23,9 @@ import java.util.stream.Collectors;
 
 /**
  * 企业权限池用例实现。
+ *
+ * <p>手工授权只替换 MANUAL 来源行，PACKAGE 行由产品包绑定/同步维护；
+ * 有效权限池为两者并集，池缩容后同步清理超权角色授权。</p>
  */
 @Service
 public class TenantResourceServiceImpl implements TenantResourceService {
@@ -28,13 +33,16 @@ public class TenantResourceServiceImpl implements TenantResourceService {
     private final TenantGateway tenantGateway;
     private final TenantResourceGateway tenantResourceGateway;
     private final ResourceGateway resourceGateway;
+    private final TenantPoolSynchronizer tenantPoolSynchronizer;
 
     public TenantResourceServiceImpl(TenantGateway tenantGateway,
                                      TenantResourceGateway tenantResourceGateway,
-                                     ResourceGateway resourceGateway) {
+                                     ResourceGateway resourceGateway,
+                                     TenantPoolSynchronizer tenantPoolSynchronizer) {
         this.tenantGateway = tenantGateway;
         this.tenantResourceGateway = tenantResourceGateway;
         this.resourceGateway = resourceGateway;
+        this.tenantPoolSynchronizer = tenantPoolSynchronizer;
     }
 
     @Override
@@ -67,10 +75,8 @@ public class TenantResourceServiceImpl implements TenantResourceService {
                         "平台专属资源不能授给企业租户");
             }
         }
-        tenantResourceGateway.replace(tenantId, expanded);
-        // 池子缩小等于权限回收：递增会话版本让该租户旧令牌失效
-        tenantGateway.bumpSessionVersion(tenantId);
-        return expanded.size();
+        TenantPoolChange change = tenantPoolSynchronizer.applyManualChange(tenantId, expanded);
+        return change.effectivePool().size();
     }
 
     private Tenant requireTenant(long tenantId) {

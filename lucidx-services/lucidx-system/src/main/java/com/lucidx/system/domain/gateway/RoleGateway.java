@@ -2,6 +2,7 @@ package com.lucidx.system.domain.gateway;
 
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.domain.model.entity.Role;
+import com.lucidx.system.domain.model.entity.RoleResourceCleanup;
 
 import java.util.Collection;
 import java.util.List;
@@ -42,4 +43,18 @@ public interface RoleGateway {
 
     /** 覆盖式替换授权：调用方必须已确认角色属于当前租户 */
     void replaceResources(long roleId, Collection<Long> resourceIds);
+
+    /**
+     * 统计指定租户下超出允许权限池的角色授权（只读，用于影响预览）。
+     *
+     * <p>跨租户查询：必须显式按 tenantId 限定并走 {@code @TenantIgnore}。</p>
+     */
+    RoleResourceCleanup countResourcesOutsidePool(long tenantId, Collection<Long> allowedResourceIds);
+
+    /**
+     * 清理指定租户下超出允许权限池的角色授权。
+     *
+     * <p>权限池回收/缩容后同步收敛角色授权；{@code allowedResourceIds} 为空时清理全部角色授权。</p>
+     */
+    RoleResourceCleanup removeResourcesOutsidePool(long tenantId, Collection<Long> allowedResourceIds);
 }

@@ -7,6 +7,7 @@ import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.domain.gateway.RoleGateway;
 import com.lucidx.system.domain.model.entity.Role;
+import com.lucidx.system.domain.model.entity.RoleResourceCleanup;
 import com.lucidx.system.infrastructure.dataobject.RoleDO;
 import com.lucidx.system.infrastructure.mapper.RoleMapper;
 import com.lucidx.system.infrastructure.mapper.RoleResourceMapper;
@@ -143,6 +144,23 @@ public class RoleGatewayImpl implements RoleGateway {
             return;
         }
         roleResourceMapper.insertBatch(roleId, new LinkedHashSet<>(resourceIds));
+    }
+
+    @Override
+    public RoleResourceCleanup countResourcesOutsidePool(long tenantId, Collection<Long> allowedResourceIds) {
+        long rows = roleResourceMapper.countCrossTenantOutsidePool(tenantId, allowedResourceIds);
+        long roles = roleResourceMapper.countCrossTenantAffectedRolesOutsidePool(tenantId, allowedResourceIds);
+        return new RoleResourceCleanup(rows, roles);
+    }
+
+    @Override
+    @Transactional
+    public RoleResourceCleanup removeResourcesOutsidePool(long tenantId, Collection<Long> allowedResourceIds) {
+        RoleResourceCleanup cleanup = countResourcesOutsidePool(tenantId, allowedResourceIds);
+        if (cleanup.deletedRows() > 0) {
+            roleResourceMapper.deleteCrossTenantOutsidePool(tenantId, allowedResourceIds);
+        }
+        return cleanup;
     }
 
     private void requireVisibleRole(long roleId) {

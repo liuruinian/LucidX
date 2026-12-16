@@ -35,9 +35,10 @@ class RoleServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     private static final LxTenant TENANT_A = LxTenant.of(9001L, "tenant-a", IsolationMode.ROW, 0L);
     private static final LxTenant TENANT_B = LxTenant.of(9002L, "tenant-b", IsolationMode.ROW, 0L);
 
-    /** 租户菜单闭包：1 MENU + 3 BUTTON + 8 API */
+    /** 租户菜单闭包：1 MENU + 4 BUTTON + 11 API（含配置产品包按钮及租户套餐 3 个接口） */
     private static final Set<Long> TENANT_MENU_CLOSURE =
-            Set.of(1100L, 1101L, 1102L, 1103L, 1800L, 1801L, 1802L, 1803L, 1804L, 1805L, 1806L, 1807L);
+            Set.of(1100L, 1101L, 1102L, 1103L, 1104L,
+                    1800L, 1801L, 1802L, 1803L, 1804L, 1805L, 1806L, 1807L, 1808L, 1809L, 1817L);
 
     /** 角色菜单闭包：1 MENU + 4 BUTTON + 7 API */
     private static final Set<Long> ROLE_MENU_CLOSURE =
@@ -70,7 +71,7 @@ class RoleServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     }
 
     @Test
-    @DisplayName("写时展开：勾选租户菜单 → 落库 12 行（1 MENU + 3 BUTTON + 8 API）")
+    @DisplayName("写时展开：勾选租户菜单 → 落库 16 行（1 MENU + 4 BUTTON + 11 API）")
     void assigningMenuShouldPersistWholeSubtree() {
         long roleId = as(TENANT_A, () -> roleCommandService.create(roleCmd("ROLE_OPS", "运营")));
         long versionBefore = tenantVersion(9001L);

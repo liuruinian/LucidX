@@ -36,5 +36,7 @@ public interface ResourceGateway {
 
     long countRoleReferences(long resourceId);
 
+    long countPackageReferences(long resourceId);
+
     List<Long> findByIds(Collection<Long> ids);
 }

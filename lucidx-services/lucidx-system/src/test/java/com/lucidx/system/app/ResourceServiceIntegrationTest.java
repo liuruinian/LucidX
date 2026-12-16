@@ -64,7 +64,7 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
     }
 
     @Test
-    @DisplayName("整棵树：根为系统管理 DIR，下挂 5 个菜单")
+    @DisplayName("整棵树：根为系统管理 DIR，下挂 7 个菜单")
     void treeShouldReturnSeededHierarchy() {
         List<ResourceVO> roots = resourceQueryService.tree();
 
@@ -72,7 +72,7 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
         ResourceVO systemDir = roots.stream().filter(vo -> vo.getId() == 1000L).findFirst().orElseThrow();
         assertThat(systemDir.getChildren())
                 .extracting(ResourceVO::getId)
-                .contains(1100L, 1200L, 1300L, 1400L, 1500L);
+                .contains(1100L, 1200L, 1300L, 1400L, 1500L, 1600L, 1700L);
     }
 
     @Test

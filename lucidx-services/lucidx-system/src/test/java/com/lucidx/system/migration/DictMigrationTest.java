@@ -60,20 +60,20 @@ class DictMigrationTest {
     }
 
     @Test
-    @DisplayName("类型编码与同类型值唯一，软删后可复用")
-    void uniqueConstraintsShouldAllowReuseAfterSoftDelete() {
+    @DisplayName("类型编码与同类型值唯一，物理删除后可复用")
+    void uniqueConstraintsShouldAllowReuseAfterPhysicalDelete() {
         assertThatThrownBy(() -> jdbcTemplate.update(
                 "insert into lx_sys_dict_type(id,type_code,type_name) values (1,'tenant_status','重复')"))
                 .hasMessageContaining("uk_lx_dict_type_code");
 
-        jdbcTemplate.update("update lx_sys_dict_type set del_flag = '1' where type_code = 'tenant_status'");
+        jdbcTemplate.update("delete from lx_sys_dict_type where type_code = 'tenant_status'");
         jdbcTemplate.update("insert into lx_sys_dict_type(id,type_code,type_name) values (2,'tenant_status','新租户状态')");
 
         assertThatThrownBy(() -> jdbcTemplate.update(
                 "insert into lx_sys_dict_item(id,type_code,label,value) values (3,'data_scope','全部','ALL')"))
                 .hasMessageContaining("uk_lx_dict_item_type_value");
 
-        jdbcTemplate.update("update lx_sys_dict_item set del_flag = '1' where type_code = 'data_scope' and value = 'ALL'");
+        jdbcTemplate.update("delete from lx_sys_dict_item where type_code = 'data_scope' and value = 'ALL'");
         jdbcTemplate.update("insert into lx_sys_dict_item(id,type_code,label,value) values (4,'data_scope','全部','ALL')");
     }
 

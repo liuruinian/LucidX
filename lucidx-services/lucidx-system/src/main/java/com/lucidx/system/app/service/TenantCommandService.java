@@ -18,6 +18,6 @@ public interface TenantCommandService {
     /** 启停：状态变化时 {@code sessionVersion} +1，让在线令牌失效 */
     void changeStatus(TenantStatusCmd cmd);
 
-    /** 逻辑删除；平台租户不可删 */
+    /** 物理删除；平台租户不可删 */
     void delete(long tenantId);
 }

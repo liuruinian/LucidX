@@ -64,6 +64,7 @@ public class ResourceQueryServiceImpl implements ResourceQueryService {
         // 先筛出可见菜单：权限来自 JWT，企业租户还要同时落在权限池与 scope=T 里
         List<Resource> visibleMenus = all.stream()
                 .filter(Resource::active)
+                .filter(Resource::isVisible)
                 .filter(Resource::isMenu)
                 .filter(r -> r.getPerms() == null || authorities.contains(r.getPerms()))
                 .filter(r -> platform || (!r.platformOnly() && pool.contains(r.getId())))
@@ -74,7 +75,7 @@ public class ResourceQueryServiceImpl implements ResourceQueryService {
         Map<Long, Resource> selected = new LinkedHashMap<>();
         for (Resource menu : visibleMenus) {
             Resource current = menu;
-            while (current != null && current.active()) {
+            while (current != null && current.active() && current.isVisible()) {
                 selected.putIfAbsent(current.getId(), current);
                 Long parentId = current.getParentId();
                 if (parentId == null || parentId == 0L) {

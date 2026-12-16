@@ -63,12 +63,6 @@ public final class LxConstants {
     /** 角色编码：平台管理员（必须与租户类型联合判定，不能单独使用） */
     public static final String ROLE_PLATFORM_ADMIN = "ROLE_ADMIN";
 
-    /** 逻辑删除：未删除 */
-    public static final String DEL_FLAG_NO = "0";
-
-    /** 逻辑删除：已删除 */
-    public static final String DEL_FLAG_YES = "1";
-
     /** 通用状态：生效 */
     public static final String STATUS_ACTIVE = "ACTIVE";
 

@@ -8,7 +8,7 @@ import java.time.OffsetDateTime;
 import java.util.Optional;
 
 /**
- * 审计字段统一填充：{@code created_by / created_at / updated_by / updated_at / del_flag}。
+ * 审计字段统一填充：{@code created_by / created_at / updated_by / updated_at}。
  *
  * <p>为什么用注入的 {@link Clock} 而不是直接 {@code OffsetDateTime.now()}：
  * 时间相关逻辑一旦写死静态调用，测试就只能靠 sleep 或宽松断言，必然 flaky（设计 6.4 红线）。</p>
@@ -23,9 +23,6 @@ public class LxMetaObjectHandler implements MetaObjectHandler {
     public static final String FIELD_CREATED_AT = "createdAt";
     public static final String FIELD_UPDATED_BY = "updatedBy";
     public static final String FIELD_UPDATED_AT = "updatedAt";
-    public static final String FIELD_DEL_FLAG = "delFlag";
-
-    private static final String DEL_FLAG_NOT_DELETED = "0";
 
     private final Clock clock;
 
@@ -45,7 +42,6 @@ public class LxMetaObjectHandler implements MetaObjectHandler {
         });
         fillIfNull(metaObject, FIELD_CREATED_AT, now);
         fillIfNull(metaObject, FIELD_UPDATED_AT, now);
-        fillIfNull(metaObject, FIELD_DEL_FLAG, DEL_FLAG_NOT_DELETED);
     }
 
     @Override

@@ -10,6 +10,7 @@ import com.lucidx.system.domain.model.entity.Role;
 import com.lucidx.system.infrastructure.dataobject.RoleDO;
 import com.lucidx.system.infrastructure.mapper.RoleMapper;
 import com.lucidx.system.infrastructure.mapper.RoleResourceMapper;
+import com.lucidx.system.infrastructure.mapper.UserRoleMapper;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,10 +29,13 @@ public class RoleGatewayImpl implements RoleGateway {
 
     private final RoleMapper roleMapper;
     private final RoleResourceMapper roleResourceMapper;
+    private final UserRoleMapper userRoleMapper;
 
-    public RoleGatewayImpl(RoleMapper roleMapper, RoleResourceMapper roleResourceMapper) {
+    public RoleGatewayImpl(RoleMapper roleMapper, RoleResourceMapper roleResourceMapper,
+                           UserRoleMapper userRoleMapper) {
         this.roleMapper = roleMapper;
         this.roleResourceMapper = roleResourceMapper;
+        this.userRoleMapper = userRoleMapper;
     }
 
     @Override
@@ -93,13 +97,15 @@ public class RoleGatewayImpl implements RoleGateway {
     }
 
     @Override
+    @Transactional
     public void deleteById(long roleId) {
         int rows = roleMapper.deleteById(roleId);
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "角色不存在或不属于当前租户: " + roleId);
         }
-        // 角色删了，授权快照也要清：否则重建同编码角色会"继承"旧授权
+        // 角色删了，授权快照与用户绑定也要清：否则重建同编码角色会"继承"旧授权或留下幽灵关系
         roleResourceMapper.deleteByRoleId(roleId);
+        userRoleMapper.deleteByRoleId(roleId);
     }
 
     @Override

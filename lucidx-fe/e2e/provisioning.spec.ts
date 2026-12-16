@@ -64,6 +64,6 @@ test('建租户、建角色、分配资源、建用户并切换登录验证可�
   await expect(sidebar(page).getByRole('link', { name: '用户管理' })).toBeVisible();
   await expect(sidebar(page).getByRole('link', { name: '租户管理' })).toHaveCount(0);
   await expect(sidebar(page).getByRole('link', { name: '角色管理' })).toHaveCount(0);
-  await expect(sidebar(page).getByRole('link', { name: '资源管理' })).toHaveCount(0);
+  await expect(sidebar(page).getByRole('link', { name: '菜单管理' })).toHaveCount(0);
   await expect(sidebar(page).getByRole('link', { name: '字典管理' })).toHaveCount(0);
 });

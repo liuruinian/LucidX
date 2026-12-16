@@ -64,15 +64,14 @@
 | `ext_json` | JSONB | 最多 8192 字节 JSON 对象，不参与授权 |
 | `created_by/at` | 审计字段 | 创建人/时间 |
 | `updated_by/at` | 审计字段 | 更新人/时间 |
-| `del_flag` | CHAR(1) | 逻辑删除 |
 
 约束与索引：
 
-- `uk_apisix_app_key`：`app_key` 全局唯一（含已删除记录，保证删除后不复用）
-- `uk_apisix_customer_tenant`：`(tenant_id, customer_code) WHERE del_flag='0'`
+- `uk_apisix_app_key`：`app_key` 全局唯一
+- `uk_apisix_customer_tenant`：`(tenant_id, customer_code)`
 - `ck_apisix_app_key`：`^[A-Za-z0-9._:@-]{1,128}$`
-- `ck_apisix_bind_status`、`ck_apisix_binding`、`ck_apisix_status`、`ck_apisix_deleted`、`ck_apisix_deleted_binding`、`ck_apisix_ext`、`ck_apisix_version`
-- 索引：`(tenant_id, bind_status, status) WHERE del_flag='0'`、`(tenant_id)`、`(user_id)`
+- `ck_apisix_bind_status`、`ck_apisix_binding`、`ck_apisix_status`、`ck_apisix_ext`、`ck_apisix_version`
+- 索引：`(tenant_id, bind_status, status)`、`(tenant_id)`、`(user_id)`
 
 ### 3.2 `apisix_ak_custom_routes`
 
@@ -100,7 +99,7 @@
 | `status` | ACTIVE / DISABLED |
 | `remark` | 备注 |
 | `last_sync_status`、`last_sync_message`、`last_sync_at` | 同步状态 |
-| 审计列、`del_flag` | 同 LucidX 规范 |
+| 审计列 | 同 LucidX 规范（物理删除，无逻辑删除列） |
 
 ## 4. APISIX 同步与 ACL
 
@@ -139,7 +138,7 @@ Consumer 标签：
 
 仅当以下条件全部满足时，消费者 `ak_routes` 写入已授权路由码：
 
-- 密钥 `status=1`、`del_flag='0'`
+- 密钥 `status=1`
 - `bind_status=1` 且 `user_id` 非空
 - 用户属于同租户且状态 ACTIVE
 - 租户状态 ACTIVE 且未过期
@@ -154,7 +153,7 @@ Consumer 标签：
 | 新建 | 生成 AppKey/Secret、加密入库 | 创建 Consumer + Credential + 有效标签 |
 | 编辑 | 更新客户资料 | 必要时刷新标签 |
 | 更新副本 | 同 AppKey 生成新 Secret 并覆盖密文 | 覆盖 Credential，旧 Secret 立即失效 |
-| 删除 | 逻辑删除并置 status=0/bind_status=0 | 删除 Credential + Consumer |
+| 删除 | 物理删除绑定记录并清理授权关系 | 删除 Credential + Consumer |
 | 绑定/解绑 | 更新 user_id/bind_status/时间/操作人 | 刷新标签 |
 | 启停 | 更新 status | 刷新标签 |
 | API 授权 | 替换关系表集合 | 刷新标签 |

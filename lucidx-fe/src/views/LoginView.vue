@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { getNavigation } from '@/api/resource';
+import { getNavigation } from '@/api/menu';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxIcon from '@/components/ui/LxIcon.vue';
 import LxInput from '@/components/ui/LxInput.vue';

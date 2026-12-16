@@ -190,7 +190,7 @@ HTTP 状态码映射（约定死不各处解释）：业务异常默认 `200` + 
 |---|---|---|
 | 租户拦截 | `LxTenantLineHandler` | 无上下文时**失败而非放行**；平台视图只看不拦写（写由 service 层 `allowsWrite()` 拦）；表名归一化去引号/库名前缀 |
 | 显式豁免 | `LxTenantIgnoreInnerInterceptor` + `TenantIgnoreStatements` | 让 `@TenantIgnore` 真正生效（MP 只认自己的 `@InterceptorIgnore`）；按当前 statement id 判断，不用布尔开关 |
-| 审计填充 | `LxMetaObjectHandler` + `LxAuditorProvider` | 注入 `Clock`；`created_by/at`、`updated_by/at`、`del_flag`；「字段存在 + 类型匹配 + 当前为空」才填 |
+| 审计填充 | `LxMetaObjectHandler` + `LxAuditorProvider` | 注入 `Clock`；`created_by/at`、`updated_by/at`；「字段存在 + 类型匹配 + 当前为空」才填 |
 | 隔离策略 | `RowIsolationStrategy` | `IsolationMode.ROW` 的默认实现，SCHEMA/DATASOURCE 预留 |
 | 拦截器顺序 | `LxOrmAutoConfiguration` | 固定三段：**豁免判断 → 租户 → 分页** |
 
@@ -347,9 +347,9 @@ HTTP 状态码映射（约定死不各处解释）：业务异常默认 `200` + 
 ### S3-1 `V1__baseline.sql`（完成）
 
 - 七张表（tenant / user / resource / role / role_resource / user_role / tenant_resource）+ 部分唯一索引 + 中文 `COMMENT ON`。
-- **迁移脚本唯一事实源在 `lucidx-deploy/sql`**；`lucidx-system` 的 pom 用 `maven-resources-plugin` 的额外 `<resource>` 目录把 `V*.sql` / `R__*.sql` 复制进 `classpath:db/migration`，避免两处维护两份 SQL。
+- **迁移脚本唯一事实源在 `lucidx-deploy/sql`**：`migration/` 放 `V*` 版本迁移、`seed/` 放 `R__*` 可重复种子、`dev/` 放手工引导脚本；`lucidx-system` 的 pom 用两个额外 `<resource>` 目录分别把 `migration/V*.sql` 与 `seed/R__*.sql` 汇总进 `classpath:db/migration`，`dev/` 不打包。
 
-验收（真实 PG，5 个用例）：空库执行成功且七表齐全；第二次迁移执行数为 0；租户编码重复被拒、**软删后编码可复用**（部分索引存在的理由）；用户名同租户唯一/跨租户同名；`timestamptz` 偏移往返正确。
+验收（真实 PG，5 个用例）：空库执行成功且十二表齐全；第二次迁移执行数为 0；租户编码重复被拒、物理删除后编码可复用（V5 后普通唯一索引）；用户名同租户唯一/跨租户同名；`timestamptz` 偏移往返正确。
 
 ### S3-2 `R__resource_seed.sql`（完成）
 
@@ -391,7 +391,7 @@ HTTP 状态码映射（约定死不各处解释）：业务异常默认 `200` + 
 | 层 | 内容 |
 |---|---|
 | domain | `Tenant` 聚合（不可变、启停才递增 `sessionVersion`、平台租户不可停用/删除、编码规则、SCHEMA/DATASOURCE 必填项）+ `TenantGateway` 端口 |
-| infrastructure | `TenantDO`（`@TableLogic` 逻辑删除）+ `TenantMapper`（纯 `BaseMapper`，表在 ignore-tables 中故无需逐方法 `@TenantIgnore`）+ `TenantConverter`（手写映射）+ `TenantGatewayImpl` + `SystemPersistenceConfiguration`（`@MapperScan`） |
+| infrastructure | `TenantDO`（物理删除，无 `@TableLogic`）+ `TenantMapper`（纯 `BaseMapper`，表在 ignore-tables 中故无需逐方法 `@TenantIgnore`）+ `TenantConverter`（手写映射）+ `TenantGatewayImpl` + `SystemPersistenceConfiguration`（`@MapperScan`） |
 | app | 4 个 Cmd/Query + `TenantVO` + `TenantAssembler` + Command/Query Service 及实现（事务边界在用例层） |
 | adapter | `TenantController`（`/system/tenant`，`@PreAuthorize` 与资源种子同串）+ `InternalTenantController`（实现 `RemoteTenantService`） |
 
@@ -417,7 +417,7 @@ HTTP 状态码映射（约定死不各处解释）：业务异常默认 `200` + 
 关键实现口径（都是踩一次就会痛很久的点）：
 - **`UserDO` 不声明 `tenantId`**：一旦声明，拦截器认为业务已显式指定，插入变 NULL、查询变 `tenant_id = null`，且无报错。
 - **关系表 `lx_sys_user_role` 没有租户列**，所以绑定/查询角色前必须先用被拦截器过滤过的 `findById` 确认用户属于当前租户；否则知道 userId 就能改别家绑定。
-- 认证查询是手写 SQL，MP 逻辑删除不生效，`del_flag = '0'` 与 `t.del_flag = '0'` 都必须显式写。
+- 认证查询是手写 SQL；删除已改为物理删除，不再需要额外过滤删除标记。
 - `bindRoles` 成功后递增租户 `sessionVersion`（权限变更唯一失效手段），重置密码**不**递增——否则一人改密全网租户掉线。
 - `bumpSessionVersion` 用数据库侧 `setSql("session_version = session_version + 1")`，避免先读后写丢递增。
 - 资源树新增 `PUT /system/user/{id}/roles` 一行（种子 51 → 52，API 29 条）。
@@ -863,5 +863,106 @@ E2E 凭据只从环境变量读取：`E2E_PASSWORD` 必填，`E2E_TENANT_CODE` /
 | `npm run build` | 810 modules transformed |
 | Playwright 全量 E2E | 4 passed（含真实 APISIX API-Key 全链路） |
 | 真实 APISIX 验收 | 未授权 403 → 授权 200；轮换后旧 Secret 401 / 新 Secret 200；禁用 403 → 启用 200；删除清理 Consumer/凭证与路由 |
+
+### 逻辑删除全部改物理删除（完成，2026-12-16）
+
+按 `docs/plans/2026-12-16-LucidX-physical-delete-design.md` 将全仓逻辑删除改为物理删除并移除 `del_flag`。
+
+- 数据库：新增 `V5__physical_delete.sql`，保留 V1/V3/V4 不变；先清理 4 张关系表中的软删孤儿关系行，再物理清理 8 张表的 `del_flag='1'` 记录；重建 8 个唯一索引与 3 个普通索引为普通索引；删除 3 个依赖 `del_flag` 的约束；最后 `DROP COLUMN del_flag`。
+- 种子：`R__resource_seed.sql` 移除平台管理员授权 SQL 中的 `del_flag='0'` 条件，确保 V5 后重复执行不报错。
+- ORM 与 Starter：8 个 DO 移除 `@TableLogic` / `delFlag`；`LxMetaObjectHandler` 移除 `delFlag` 填充；`LxConstants` 移除 `DEL_FLAG_*`；Starter 测试实体与 schema 同步移除。
+- 手写 SQL：`UserMapper`、`ResourceMapper`、`ApiKeyBindMapper` 移除全部 `del_flag` 条件与列。
+- 物理删除实现：用户删除清理 `lx_sys_user_role`；角色删除清理 `lx_sys_role_resource` 与 `lx_sys_user_role`；资源删除保持清理角色/权限池关系；API-Key 按 `id + version` 物理删除并清理授权关系；OpenAPI 路由物理删除并清理 `apisix_ak_custom_routes`；租户/字典直接物理删除。
+- 测试：迁移与集成测试改为断言记录物理不存在与编码可复用；新增 `PhysicalDeleteMigrationTest` 模拟 V4 软删数据，验证 V5 清理与 `del_flag` 列消失；Starter 新增 `deleteById` 物理删除验证。
+
+验收证据：
+
+| 项 | 结果 |
+|---|---|
+| `mvn verify -Dlucidx.testcontainers=true` | 构建成功（含 V5 迁移、物理删除集成测试、ArchUnit） |
+| 云端 PostgreSQL | 已执行 V5，Flyway 到 version 5，`del_flag` 列已移除 |
+| `lucidx-system` | 新包重启健康检查 200 |
+| Playwright 全量 E2E | 4 passed（API-Key 真实 APISIX 全链路、登录、字典、租户角色用户） |
+| 代码检索 | 主代码与测试中无 `del_flag` / `@TableLogic` / `DEL_FLAG_*`（仅迁移测试保留验证列不存在的断言） |
+
+### 资源管理体验优化（完成，2026-12-16）
+
+按 `docs/plans/2026-12-16-LucidX-resource-ux-design.md` 重构“资源管理”页并修正导航 `visible` 过滤。
+
+- 树表浏览：默认展开目录、折叠菜单；目录/菜单支持展开折叠与“展开全部/收起全部”；搜索、类型、状态筛选改为保留祖先路径的剪枝树，命中节点自动展开并轻量高亮，计数区分“符合 X 条 · 共 Y 个资源”；去除全角空格双重缩进，增加层级引导线。
+- 列与操作：精简为 7 列（名称、类型、编码/权限标识、路由/接口、范围、状态、操作）；菜单展示路由+组件，接口展示方法标签+API 路径，可选字段统一 `—`；“新增下级”只出现在目录/菜单；有子节点的删除禁用并说明原因；删除改用统一 `LxDialog` 确认弹窗，后端拒绝原因内联展示且弹窗不关闭；列表加载失败支持重试。
+- 表单：拆出 `ResourceFormDialog`、`resourceTree.ts`、`resourceForm.ts`；新建按 DIR/MENU/BUTTON/API 动态显示字段并以点击父级推导默认类型，父节点只列 DIR/MENU 且用路径标签；编辑展示不可变摘要；必填/格式校验支持失焦与提交拦截，错误就地展示，保存/删除均有 loading 与 toast。
+- 后端：`ResourceQueryServiceImpl.nav()` 增加 `visible=true` 过滤（菜单与祖先目录），隐藏菜单/目录不进入导航；窗口宽度适配后 1440px 表格无横向溢出，工具栏保持单行。
+- 文档与 E2E：新增设计文档、实施计划与 `lucidx-fe/e2e/resource.spec.ts`；未改资源表结构与业务 API 契约（仅修正 `/nav` 可见性行为）。
+
+验收证据：
+
+| 项 | 结果 |
+|---|---|
+| `npm run test:unit` | 28 个测试文件 / 87 个用例通过（新增资源管理用例 21 个） |
+| `npm run lint` | 0 warnings / 0 errors |
+| `npm run type-check` / `format:check` | 通过 |
+| `npm run build` | 815 modules transformed |
+| `ResourceServiceIntegrationTest` | 7 个用例通过（含 `visible=false` 菜单/目录不进入导航） |
+| Playwright 资源管理 E2E | 1 passed（真实登录 → 树表展开/筛选 → 新建目录/菜单/按钮 → 编辑 → 清理） |
+| 真实浏览器复查 | 1440px 浅色/深色工具栏单行、表格无横向溢出；删除禁用、表单校验与不可变摘要符合预期 |
+
+### “资源管理”重命名为“菜单管理”（完成，2026-12-16）
+
+按 `docs/plans/2026-12-16-LucidX-resource-to-menu-rename-design.md` 完成前后端全量改名。
+
+- 数据库：更新 `R__resource_seed.sql`（菜单 1400 名称/编码/路由/组件，按钮 1401~1403 与 API 1830~1834 的编码/权限/API 路径）；新增 `V6__rename_resource_to_menu.sql` 按主键迁移旧库并递增全部租户 `session_version`，角色授权关系因主键不变而自动保留。
+- 后端：`ResourceController` 外部映射改为 `/system/menu`，`@PreAuthorize` 改为 `system:menu:list/create/update/delete`；Java 统一资源树领域模型保留 `Resource*` 命名。
+- 前端：页面迁移到 `views/system/menu/`，路由 `/system/menu`、组件路径 `system/menu/index`；`api/resource.ts` 改为 `api/menu.ts`，helper/弹窗改为 `menuTree.ts`、`menuForm.ts`、`MenuFormDialog.vue`，页面标题与侧栏菜单名改为“菜单管理”；角色/工作台/登录页引用同步更新。
+- 测试：新增 `MenuRenameMigrationTest`，更新 `ResourceSeedTest`、菜单页单测与 Playwright `e2e/menu.spec.ts`、`auth.spec.ts`、`provisioning.spec.ts`。
+- 运行态：重新打包并重启 `lucidx-system`，云端 PG 已应用 V6 并重跑资源种子；真实浏览器验证 `/system/menu` 与侧栏“菜单管理”生效。
+
+验收证据：
+
+| 项 | 结果 |
+|---|---|
+| 前端 `test:unit` | 28 个测试文件 / 87 个用例通过 |
+| 前端 `lint` / `type-check` / `format:check` / `build` | 全部通过（815 modules） |
+| 后端 `lucidx-system` 测试 | 全量通过（含 `MenuRenameMigrationTest`、`ResourceSeedTest` 6 例、`BaselineMigrationTest` 6 例） |
+| Playwright 全量 E2E | 5 passed（API-Key、登录导航、字典、菜单管理、租户角色用户链路） |
+| 云端 PostgreSQL | Flyway 已迁移到 version 6，`resource seed` 重跑成功 |
+
+### SQL 迁移与种子整理（完成，2026-12-16）
+
+按 `docs/plans/2026-12-16-LucidX-sql-baseline-consolidation-design.md` 合并历史迁移为最终单基线。
+
+- 迁移：将历史 V1~V6 合并重写为 `migration/V1__baseline.sql`，一次建齐 12 张表，直接采用无 `del_flag`、普通唯一索引、最终菜单标识与 API-Key/字典结构；删除 V2~V6 增量脚本。
+- 种子：保留 `R__dict_seed.sql` 与 `R__resource_seed.sql`（均为最新幂等基础数据，职责独立）；`dev/seed-platform-admin.sql` 不打包；后续补齐 `R__tenant_seed.sql` 平台租户种子（见下）。
+- 测试：`BaselineMigrationTest` 改为校验单基线（仅 V1 版本记录、12 表、无 `del_flag`、9 个普通唯一索引、重复执行幂等）；删除废弃增量测试 `PhysicalDeleteMigrationTest`、`MenuRenameMigrationTest`；保留字典、API-Key 与资源种子测试。
+- 开发库：对云端 PG 执行 Flyway `repair` 对齐 V1 校验和，并清理 `flyway_schema_history` 中已舍弃的 V2~V6 历史行，不改业务数据；历史只保留 V1 + 可重复种子。
+- 文档：更新 `lucidx-deploy/sql/README.md`、`docs/DDD-COLA架构编程规范.md` 的迁移说明与 repair/clean 注意事项。
+
+验收证据：
+
+| 项 | 结果 |
+|---|---|
+| 迁移与种子测试 | `BaselineMigrationTest` 7、`TenantSeedTest` 2、`DictMigrationTest` 3、`ApiKeyMigrationTest` 3、`ResourceSeedTest` 6 全部通过 |
+| 后端 `lucidx-system` 测试 | 全量通过（含集成、ArchUnit、迁移测试） |
+| 云端 PostgreSQL | V1 校验和对齐，V2~V6 历史行已清理；重启日志 `Successfully validated 12 migrations` 且 `Schema "public" is up to date` |
+| 后端重启 | 8082 健康检查 200，`lucidx-system` 使用新基线启动正常 |
+| Playwright 冒烟 | `auth.spec.ts`、`menu.spec.ts` 2 passed（侧栏/菜单管理树表读写清理正常） |
+
+### 平台租户种子补齐（完成，2026-12-16）
+
+发现开发库 `lx_sys_tenant` 缺少平台租户行（平台管理员用户/角色仍挂在 `tenant_id=1`），登录与平台管理链路无租户可用；补齐种子数据。
+
+- 种子：新增 `seed/R__tenant_seed.sql`，幂等写入平台租户（`id=1`、`tenant_code=platform`、`tenant_name=平台租户`、`tenant_type=PLATFORM`、`isolation_mode=ROW`、`status=ACTIVE`、`session_version=0`）；普通企业租户按需在租户管理中创建。
+- 测试：新增 `TenantSeedTest`（字段正确、重复执行幂等）；`BaselineMigrationTest` 中测试租户 ID 调整为 101~103，避开平台租户主键；更新 SQL 文档与测试命令。
+- 开发库：重新打包并重启 `lucidx-system`，Flyway 执行 `tenant seed` 写入平台租户；重启健康检查 200，登录与菜单管理正常。
+
+验收证据：
+
+| 项 | 结果 |
+|---|---|
+| 迁移与种子测试 | `BaselineMigrationTest` 7、`TenantSeedTest` 2、`DictMigrationTest` 3、`ApiKeyMigrationTest` 3、`ResourceSeedTest` 6 全部通过（21 用例） |
+| 后端 `lucidx-system` 测试 | 全量通过（含集成、ArchUnit、迁移测试） |
+| 云端 PostgreSQL | Flyway `Successfully validated 4 migrations`，执行 `tenant seed`；平台租户 `id=1, tenant_code=platform` 已入库 |
+| 后端重启 | 8082 健康检查 200 |
+| Playwright 冒烟 | `auth.spec.ts`、`menu.spec.ts` 2 passed |
 
 下一步：S5 代码生成器（core 元数据层与类型映射）。

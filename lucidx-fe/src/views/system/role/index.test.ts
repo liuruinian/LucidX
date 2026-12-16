@@ -2,7 +2,7 @@ import { createPinia } from 'pinia';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { assignRoleResources, getRole, getRolePage, previewRoleResources } from '@/api/role';
-import { getResourceTree } from '@/api/resource';
+import { getMenuTree } from '@/api/menu';
 import { vPerm } from '@/directives/permission';
 import { useAuthStore } from '@/stores/auth';
 import RoleView from './index.vue';
@@ -16,12 +16,12 @@ vi.mock('@/api/role', () => ({
   previewRoleResources: vi.fn(),
   updateRole: vi.fn(),
 }));
-vi.mock('@/api/resource', () => ({
-  getResourceTree: vi.fn(),
+vi.mock('@/api/menu', () => ({
+  getMenuTree: vi.fn(),
   getNavigation: vi.fn(),
-  createResource: vi.fn(),
-  updateResource: vi.fn(),
-  deleteResource: vi.fn(),
+  createMenu: vi.fn(),
+  updateMenu: vi.fn(),
+  deleteMenu: vi.fn(),
 }));
 
 describe('RoleView resource assignment', () => {
@@ -53,7 +53,7 @@ describe('RoleView resource assignment', () => {
       status: 'ACTIVE',
       resourceIds: [],
     });
-    vi.mocked(getResourceTree).mockResolvedValue([
+    vi.mocked(getMenuTree).mockResolvedValue([
       {
         id: '1',
         resourceType: 'DIR',

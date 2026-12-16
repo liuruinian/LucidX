@@ -42,8 +42,7 @@ class DemoOrderTenantIsolationTest extends TenantIsolationTestSupport {
                 created_by varchar(64),
                 created_at timestamptz,
                 updated_by varchar(64),
-                updated_at timestamptz,
-                del_flag   char(1)      not null default '0'
+                updated_at timestamptz
             )
             """;
 
@@ -107,12 +106,24 @@ class DemoOrderTenantIsolationTest extends TenantIsolationTestSupport {
         writeAs(tenantA, id);
 
         Map<String, Object> row = jdbcTemplate.queryForMap(
-                "select tenant_id, created_by, created_at, del_flag from t_demo_order where id = ?", id);
+                "select tenant_id, created_by, created_at from t_demo_order where id = ?", id);
 
         assertThat(((Number) row.get("tenant_id")).longValue()).isEqualTo(tenantA.tenantId());
         assertThat(row.get("created_by")).isEqualTo(tenantA.tenantCode());
         assertThat(row.get("created_at")).isNotNull();
-        assertThat(row.get("del_flag")).isEqualTo("0");
+    }
+
+    @Test
+    @DisplayName("deleteById 为物理删除：删除后记录不存在")
+    void deleteShouldRemoveRowPhysically() {
+        long id = 950_001L;
+        writeAs(tenantA, id);
+
+        TenantContextHolder.runWith(tenantA, () -> demoOrderMapper.deleteById(id));
+
+        Long remaining = jdbcTemplate.queryForObject(
+                "select count(*) from t_demo_order where id = ?", Long.class, id);
+        assertThat(remaining).isZero();
     }
 
     @Test

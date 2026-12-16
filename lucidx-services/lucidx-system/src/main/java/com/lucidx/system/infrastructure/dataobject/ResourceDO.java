@@ -2,7 +2,6 @@ package com.lucidx.system.infrastructure.dataobject;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
@@ -47,6 +46,4 @@ public class ResourceDO {
 
     private String status;
 
-    @TableLogic(value = "0", delval = "1")
-    private String delFlag;
 }

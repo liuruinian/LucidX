@@ -19,7 +19,7 @@ class LxMetaObjectHandlerTest {
     private static final Clock FIXED_CLOCK = Clock.fixed(FIXED_INSTANT, ZoneOffset.UTC);
 
     @Test
-    @DisplayName("插入时填充创建人、创建时间、更新人与删除标记")
+    @DisplayName("插入时填充创建人、创建时间与更新人")
     void insertShouldFillAuditFields() {
         DemoEntity entity = new DemoEntity();
 
@@ -29,7 +29,6 @@ class LxMetaObjectHandlerTest {
         assertThat(entity.getUpdatedBy()).isEqualTo("alice");
         assertThat(entity.getCreatedAt()).isEqualTo(OffsetDateTime.ofInstant(FIXED_INSTANT, ZoneOffset.UTC));
         assertThat(entity.getUpdatedAt()).isEqualTo(OffsetDateTime.ofInstant(FIXED_INSTANT, ZoneOffset.UTC));
-        assertThat(entity.getDelFlag()).isEqualTo("0");
     }
 
     @Test
@@ -37,12 +36,10 @@ class LxMetaObjectHandlerTest {
     void shouldNotOverrideExplicitValues() {
         DemoEntity entity = new DemoEntity();
         entity.setCreatedBy("manual");
-        entity.setDelFlag("1");
 
         handler("alice").insertFill(metaObject(entity));
 
         assertThat(entity.getCreatedBy()).isEqualTo("manual");
-        assertThat(entity.getDelFlag()).isEqualTo("1");
         // 未赋值的字段仍然被填充
         assertThat(entity.getCreatedAt()).isNotNull();
     }
@@ -92,8 +89,6 @@ class LxMetaObjectHandlerTest {
 
         private OffsetDateTime updatedAt;
 
-        private String delFlag;
-
         public String getCreatedBy() {
             return createdBy;
         }
@@ -124,14 +119,6 @@ class LxMetaObjectHandlerTest {
 
         public void setUpdatedAt(OffsetDateTime updatedAt) {
             this.updatedAt = updatedAt;
-        }
-
-        public String getDelFlag() {
-            return delFlag;
-        }
-
-        public void setDelFlag(String delFlag) {
-            this.delFlag = delFlag;
         }
     }
 }

@@ -1,7 +1,7 @@
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
 import App from './App.vue';
-import { getNavigation } from '@/api/resource';
+import { getNavigation } from '@/api/menu';
 import { configureHttp } from '@/api/http';
 import { vPerm } from '@/directives/permission';
 import { toast } from '@/composables/useToast';

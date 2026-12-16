@@ -33,7 +33,7 @@ public interface UserGateway {
 
     void update(User user);
 
-    /** 逻辑删除：del_flag 置 1（唯一索引是部分索引，删后同名可重建） */
+    /** 物理删除用户，并清理其角色绑定关系 */
     void deleteById(long userId);
 
     /** 登录：企业编码 + 用户名唯一确定用户，跨租户 */

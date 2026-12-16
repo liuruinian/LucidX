@@ -29,7 +29,7 @@ public interface ResourceGateway {
 
     void update(Resource resource);
 
-    /** 逻辑删除叶子节点，并清掉它在角色/权限池里的引用（由网关实现负责） */
+    /** 物理删除叶子节点，并清掉它在角色/权限池里的引用（由网关实现负责） */
     void deleteById(long resourceId);
 
     long countChildren(long resourceId);

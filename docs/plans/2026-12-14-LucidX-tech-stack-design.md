@@ -163,7 +163,7 @@ LucidX/
 
 **关键约定**
 
-- 主键策略、逻辑删除、审计字段（`created_by/created_at/updated_by/updated_at/del_flag`）由 `MyBatisPlusMetaObjectHandler` 统一填充，业务不手写。
+- 主键策略、审计字段（`created_by/created_at/updated_by/updated_at`）由 `LxMetaObjectHandler` 统一填充，业务不手写；删除统一为物理删除，不再使用逻辑删除字段。
 - 跨租户显式查询必须标 `@InterceptorIgnore(tenantLine = "true")`，否则平台上下文会被拦截器追加当前租户条件而返回空集。
 - 唯一索引必须显式带 `tenant_id`（`uk_xxx(tenant_id, code)`），这是行级隔离下最容易漏的一条。
 - 需要 `ON CONFLICT` 的写法**不带列目标**（`ON CONFLICT DO NOTHING`），避免不同环境主键构成不一致导致迁移失败。

@@ -101,7 +101,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
         ApiKeyBind bind = requireBind(id);
         syncService.deleteConsumer(bind);
         bindGateway.deleteAuthorizedRoutes(id);
-        bindGateway.delete(bind, currentOperator(), OffsetDateTime.now());
+        bindGateway.delete(bind);
     }
 
     @Override

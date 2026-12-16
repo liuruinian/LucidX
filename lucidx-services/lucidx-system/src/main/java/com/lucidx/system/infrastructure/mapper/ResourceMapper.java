@@ -16,6 +16,6 @@ import java.util.List;
 public interface ResourceMapper extends BaseMapper<ResourceDO> {
 
     /** 展开用最小投影（只取父子与类型） */
-    @Select("select id, parent_id, resource_type, status from lx_sys_resource where del_flag = '0'")
+    @Select("select id, parent_id, resource_type, status from lx_sys_resource")
     List<ResourceRow> selectResourceRows();
 }

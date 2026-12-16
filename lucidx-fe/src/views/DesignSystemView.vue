@@ -67,13 +67,13 @@ const selected = ref('MENU');
         <p>IBM Plex Sans 承担界面，IBM Plex Mono 只用于编码与 ID。</p>
       </div>
       <div class="type-preview">
-        <div><span>页面标题 · 22 / 600</span><strong>资源管理</strong></div>
+        <div><span>页面标题 · 22 / 600</span><strong>菜单管理</strong></div>
         <div><span>章节标题 · 16 / 600</span><strong>权限资源</strong></div>
         <div>
           <span>正文 · 14 / 400</span>
           <p>维护菜单、按钮与 API 权限资源，构建统一的权限树。</p>
         </div>
-        <div><span>编码 · 12 / 400</span><code>system:resource:create</code></div>
+        <div><span>编码 · 12 / 400</span><code>system:menu:create</code></div>
       </div>
     </section>
   </div>

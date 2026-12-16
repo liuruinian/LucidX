@@ -17,6 +17,7 @@ target/
 .qoder/
 .codefree/
 .codebuddy/
+.impeccable/
 
 # OS
 .DS_Store

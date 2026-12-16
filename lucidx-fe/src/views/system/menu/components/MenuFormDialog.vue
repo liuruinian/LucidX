@@ -1,0 +1,555 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue';
+import LxButton from '@/components/ui/LxButton.vue';
+import LxDialog from '@/components/ui/LxDialog.vue';
+import LxInput from '@/components/ui/LxInput.vue';
+import LxInputNumber from '@/components/ui/LxInputNumber.vue';
+import LxSelect from '@/components/ui/LxSelect.vue';
+import LxSwitch from '@/components/ui/LxSwitch.vue';
+import type { Resource, ResourceCreateInput, ResourceUpdateInput } from '@/types/system';
+import {
+  applyResourceType,
+  emptyResourceForm,
+  formFromResource,
+  hasFormErrors,
+  toCreateResourceInput,
+  toUpdateResourceInput,
+  validateResourceForm,
+  type ResourceFormErrors,
+  type ResourceFormField,
+  type ResourceFormMode,
+  type ResourceFormState,
+} from '../menuForm';
+import {
+  HTTP_METHOD_OPTIONS,
+  RESOURCE_SCOPE_LABELS,
+  RESOURCE_SCOPE_OPTIONS,
+  RESOURCE_STATUS_OPTIONS,
+  RESOURCE_TYPE_LABELS,
+  RESOURCE_TYPE_OPTIONS,
+  type ResourceParentOption,
+} from '../menuTree';
+
+const props = withDefaults(
+  defineProps<{
+    mode: ResourceFormMode;
+    initial?: Resource | null;
+    initialParentId?: string;
+    initialResourceType?: Resource['resourceType'];
+    parentOptions: ResourceParentOption[];
+    parentPath?: string;
+    saving?: boolean;
+    serverError?: string;
+  }>(),
+  {
+    initial: null,
+    initialParentId: '0',
+    initialResourceType: 'DIR',
+    parentPath: '根节点',
+    saving: false,
+    serverError: '',
+  },
+);
+
+const emit = defineEmits<{
+  submit: [payload: ResourceCreateInput | ResourceUpdateInput];
+}>();
+
+const open = defineModel<boolean>('open', { default: false });
+const form = reactive<ResourceFormState>(emptyResourceForm());
+const errors = ref<ResourceFormErrors>({});
+const formError = ref('');
+
+const isEdit = computed(() => props.mode === 'edit');
+const initial = computed(() => props.initial);
+const showPerms = computed(
+  () =>
+    form.resourceType === 'MENU' || form.resourceType === 'BUTTON' || form.resourceType === 'API',
+);
+const permsRequired = computed(() => form.resourceType === 'BUTTON' || form.resourceType === 'API');
+const showRoute = computed(() => form.resourceType === 'DIR' || form.resourceType === 'MENU');
+const routeRequired = computed(() => form.resourceType === 'MENU');
+const showComponent = computed(() => form.resourceType === 'MENU');
+const showIcon = computed(() => form.resourceType === 'DIR' || form.resourceType === 'MENU');
+const showApi = computed(() => form.resourceType === 'API');
+const showVisible = computed(() => form.resourceType === 'DIR' || form.resourceType === 'MENU');
+const httpMethodOptions = HTTP_METHOD_OPTIONS.map((method) => ({ value: method, label: method }));
+
+watch(
+  () => open.value,
+  (value) => {
+    if (!value) return;
+    formError.value = '';
+    errors.value = {};
+    if (isEdit.value && props.initial) {
+      Object.assign(form, formFromResource(props.initial));
+    } else {
+      Object.assign(
+        form,
+        emptyResourceForm({
+          parentId: props.initialParentId,
+          resourceType: props.initialResourceType,
+        }),
+      );
+    }
+  },
+  { immediate: true },
+);
+
+function handleTypeChange(value: string) {
+  if (isEdit.value) return;
+  Object.assign(form, applyResourceType(form, value as Resource['resourceType']));
+  errors.value = {};
+}
+
+function clearError(field: ResourceFormField) {
+  if (errors.value[field]) delete errors.value[field];
+}
+
+function validateField(field: ResourceFormField) {
+  const result = validateResourceForm(form, props.mode);
+  if (result[field]) errors.value = { ...errors.value, [field]: result[field] };
+  else clearError(field);
+}
+
+function submit() {
+  formError.value = '';
+  const result = validateResourceForm(form, props.mode);
+  errors.value = result;
+  if (hasFormErrors(result)) return;
+
+  if (isEdit.value && props.initial) {
+    emit('submit', toUpdateResourceInput(props.initial.id, form));
+  } else {
+    emit('submit', toCreateResourceInput(form));
+  }
+}
+
+defineOptions({ name: 'MenuFormDialog' });
+</script>
+
+<template>
+  <LxDialog
+    v-model:open="open"
+    :title="isEdit ? '编辑资源' : '新建资源'"
+    :description="
+      isEdit
+        ? '修改资源名称、权限标识与类型专属配置；编码、类型、范围与父节点不可修改。'
+        : '先选择父节点与资源类型，再填写当前类型需要的配置。'
+    "
+    width="680px"
+    :dismissible="!saving"
+  >
+    <form class="resource-form" novalidate @submit.prevent="submit">
+      <p v-if="formError || serverError" class="resource-form__banner" role="alert">
+        {{ formError || serverError }}
+      </p>
+
+      <div v-if="isEdit && initial" class="resource-form__summary">
+        <div class="resource-form__summary-item">
+          <span>父节点</span>
+          <strong>{{ parentPath }}</strong>
+        </div>
+        <div class="resource-form__summary-item">
+          <span>资源类型</span>
+          <strong
+            >{{ RESOURCE_TYPE_LABELS[initial.resourceType] }}（{{ initial.resourceType }}）</strong
+          >
+        </div>
+        <div class="resource-form__summary-item">
+          <span>资源范围</span>
+          <strong>{{ RESOURCE_SCOPE_LABELS[initial.scope] }}（{{ initial.scope }}）</strong>
+        </div>
+        <div class="resource-form__summary-item">
+          <span>资源编码</span>
+          <strong class="resource-form__mono">{{ initial.resourceCode }}</strong>
+        </div>
+        <p class="resource-form__lock-note">资源编码、类型、范围与父节点创建后不可修改。</p>
+      </div>
+
+      <section class="resource-form__section">
+        <h3 class="resource-form__section-title">基本信息</h3>
+        <div class="resource-form__grid">
+          <div v-if="!isEdit" class="resource-field resource-field--full">
+            <label for="resource-parent">父节点</label>
+            <LxSelect
+              id="resource-parent"
+              v-model="form.parentId"
+              label="父节点"
+              :options="parentOptions"
+              filterable
+              :invalid="Boolean(errors.parentId)"
+              :aria-describedby="errors.parentId ? 'resource-parent-error' : undefined"
+              @update:model-value="clearError('parentId')"
+            />
+            <p class="resource-field__hint">按钮与接口通常挂在菜单下，菜单挂在目录下。</p>
+            <p v-if="errors.parentId" id="resource-parent-error" class="resource-field__error">
+              {{ errors.parentId }}
+            </p>
+          </div>
+
+          <template v-if="!isEdit">
+            <div class="resource-field">
+              <label for="resource-type">资源类型 <i>*</i></label>
+              <LxSelect
+                id="resource-type"
+                :model-value="form.resourceType"
+                label="资源类型"
+                :options="RESOURCE_TYPE_OPTIONS"
+                @update:model-value="handleTypeChange"
+              />
+            </div>
+            <div class="resource-field">
+              <label for="resource-scope">资源范围 <i>*</i></label>
+              <LxSelect
+                id="resource-scope"
+                v-model="form.scope"
+                label="资源范围"
+                :options="RESOURCE_SCOPE_OPTIONS"
+                :invalid="Boolean(errors.scope)"
+                @update:model-value="clearError('scope')"
+              />
+              <p v-if="errors.scope" class="resource-field__error">{{ errors.scope }}</p>
+            </div>
+          </template>
+
+          <div class="resource-field">
+            <label for="resource-name">资源名称 <i>*</i></label>
+            <LxInput
+              id="resource-name"
+              v-model="form.resourceName"
+              placeholder="如 租户管理"
+              autocomplete="off"
+              :invalid="Boolean(errors.resourceName)"
+              :aria-describedby="errors.resourceName ? 'resource-name-error' : undefined"
+              @update:model-value="clearError('resourceName')"
+              @blur="validateField('resourceName')"
+            />
+            <p v-if="errors.resourceName" id="resource-name-error" class="resource-field__error">
+              {{ errors.resourceName }}
+            </p>
+          </div>
+
+          <div v-if="!isEdit" class="resource-field">
+            <label for="resource-code">资源编码 <i>*</i></label>
+            <LxInput
+              id="resource-code"
+              v-model="form.resourceCode"
+              placeholder="如 system:tenant:list"
+              autocomplete="off"
+              :invalid="Boolean(errors.resourceCode)"
+              :aria-describedby="errors.resourceCode ? 'resource-code-error' : 'resource-code-hint'"
+              @update:model-value="clearError('resourceCode')"
+              @blur="validateField('resourceCode')"
+            />
+            <p v-if="errors.resourceCode" id="resource-code-error" class="resource-field__error">
+              {{ errors.resourceCode }}
+            </p>
+            <p v-else id="resource-code-hint" class="resource-field__hint">
+              小写字母开头，可含数字、冒号、下划线、中划线，2~128 字符。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="resource-form__section">
+        <h3 class="resource-form__section-title">类型配置</h3>
+        <div class="resource-form__grid">
+          <div v-if="showPerms" class="resource-field">
+            <label for="resource-perms"> 权限标识 <i v-if="permsRequired">*</i> </label>
+            <LxInput
+              id="resource-perms"
+              v-model="form.perms"
+              placeholder="如 system:tenant:list"
+              autocomplete="off"
+              :invalid="Boolean(errors.perms)"
+              :aria-describedby="errors.perms ? 'resource-perms-error' : undefined"
+              @update:model-value="clearError('perms')"
+              @blur="validateField('perms')"
+            />
+            <p class="resource-field__hint">
+              {{
+                form.resourceType === 'MENU'
+                  ? '菜单权限标识，留空表示所有登录用户可见（仍受权限池约束）。'
+                  : '按钮与接口共用同一个权限标识。'
+              }}
+            </p>
+            <p v-if="errors.perms" id="resource-perms-error" class="resource-field__error">
+              {{ errors.perms }}
+            </p>
+          </div>
+
+          <div v-if="showRoute" class="resource-field">
+            <label for="resource-route"> 路由路径 <i v-if="routeRequired">*</i> </label>
+            <LxInput
+              id="resource-route"
+              v-model="form.routePath"
+              placeholder="如 /system/tenant"
+              autocomplete="off"
+              :invalid="Boolean(errors.routePath)"
+              :aria-describedby="errors.routePath ? 'resource-route-error' : undefined"
+              @update:model-value="clearError('routePath')"
+              @blur="validateField('routePath')"
+            />
+            <p v-if="errors.routePath" id="resource-route-error" class="resource-field__error">
+              {{ errors.routePath }}
+            </p>
+          </div>
+
+          <div v-if="showComponent" class="resource-field">
+            <label for="resource-component">组件路径 <i>*</i></label>
+            <LxInput
+              id="resource-component"
+              v-model="form.component"
+              placeholder="如 system/tenant/index"
+              autocomplete="off"
+              :invalid="Boolean(errors.component)"
+              :aria-describedby="errors.component ? 'resource-component-error' : undefined"
+              @update:model-value="clearError('component')"
+              @blur="validateField('component')"
+            />
+            <p v-if="errors.component" id="resource-component-error" class="resource-field__error">
+              {{ errors.component }}
+            </p>
+          </div>
+
+          <div v-if="showIcon" class="resource-field">
+            <label for="resource-icon">图标</label>
+            <LxInput
+              id="resource-icon"
+              v-model="form.icon"
+              placeholder="如 building / users"
+              autocomplete="off"
+              @update:model-value="clearError('icon')"
+            />
+          </div>
+
+          <template v-if="showApi">
+            <div class="resource-field">
+              <label for="resource-method">HTTP 方法 <i>*</i></label>
+              <LxSelect
+                id="resource-method"
+                v-model="form.httpMethod"
+                label="HTTP 方法"
+                :options="httpMethodOptions"
+                :invalid="Boolean(errors.httpMethod)"
+                @update:model-value="clearError('httpMethod')"
+              />
+              <p v-if="errors.httpMethod" class="resource-field__error">
+                {{ errors.httpMethod }}
+              </p>
+            </div>
+            <div class="resource-field resource-field--full">
+              <label for="resource-pattern">API 路径 <i>*</i></label>
+              <LxInput
+                id="resource-pattern"
+                v-model="form.apiPattern"
+                placeholder="如 /system/tenant/{id}"
+                autocomplete="off"
+                :invalid="Boolean(errors.apiPattern)"
+                :aria-describedby="errors.apiPattern ? 'resource-pattern-error' : undefined"
+                @update:model-value="clearError('apiPattern')"
+                @blur="validateField('apiPattern')"
+              />
+              <p v-if="errors.apiPattern" id="resource-pattern-error" class="resource-field__error">
+                {{ errors.apiPattern }}
+              </p>
+            </div>
+          </template>
+        </div>
+      </section>
+
+      <section class="resource-form__section">
+        <h3 class="resource-form__section-title">排序与状态</h3>
+        <div class="resource-form__grid">
+          <div class="resource-field">
+            <label for="resource-sort">排序</label>
+            <LxInputNumber
+              id="resource-sort"
+              v-model="form.sortNo"
+              :min="0"
+              :step="1"
+              placeholder="0"
+              :aria-invalid="Boolean(errors.sortNo) || undefined"
+              @update:model-value="clearError('sortNo')"
+              @blur="validateField('sortNo')"
+            />
+            <p class="resource-field__hint">同级内升序，数值越小越靠前。</p>
+            <p v-if="errors.sortNo" class="resource-field__error">{{ errors.sortNo }}</p>
+          </div>
+
+          <div v-if="isEdit" class="resource-field">
+            <label for="resource-status">状态</label>
+            <LxSelect
+              id="resource-status"
+              v-model="form.status"
+              label="资源状态"
+              :options="RESOURCE_STATUS_OPTIONS"
+              @update:model-value="clearError('status')"
+            />
+            <p v-if="errors.status" class="resource-field__error">{{ errors.status }}</p>
+          </div>
+
+          <div v-if="showVisible" class="resource-field resource-field--full">
+            <div class="resource-form__switch-row">
+              <div>
+                <span class="resource-form__switch-label">导航可见</span>
+                <p class="resource-field__hint">
+                  关闭后该节点不进入侧栏导航；其下菜单一并隐藏。新建后默认启用。
+                </p>
+              </div>
+              <LxSwitch v-model="form.visible" label="导航可见" />
+            </div>
+          </div>
+        </div>
+      </section>
+    </form>
+
+    <template #footer>
+      <LxButton variant="ghost" :disabled="saving" @click="open = false">取消</LxButton>
+      <LxButton variant="primary" :loading="saving" @click="submit">
+        {{ isEdit ? '保存修改' : '创建资源' }}
+      </LxButton>
+    </template>
+  </LxDialog>
+</template>
+
+<style scoped lang="scss">
+.resource-form {
+  display: grid;
+  gap: var(--c-s5);
+
+  &__banner {
+    margin: 0;
+    padding: var(--c-s3);
+    border: 1px solid var(--c-danger-fg);
+    border-radius: var(--c-r-sm);
+    background: var(--c-danger-bg);
+    color: var(--c-danger-fg);
+    font-size: var(--c-text-sm);
+    line-height: var(--c-lh-snug);
+  }
+
+  &__summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--c-s3);
+    padding: var(--c-s4);
+    border: 1px solid var(--c-line);
+    border-radius: var(--c-r-md);
+    background: var(--c-sunken);
+  }
+
+  &__summary-item {
+    display: grid;
+    gap: var(--c-s1);
+    min-width: 0;
+
+    span {
+      color: var(--c-ink-500);
+      font-size: var(--c-text-sm);
+    }
+
+    strong {
+      overflow: hidden;
+      color: var(--c-ink-900);
+      font-size: var(--c-text-md);
+      font-weight: 500;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  &__lock-note {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--c-ink-500);
+    font-size: var(--c-text-sm);
+  }
+
+  &__mono {
+    font-family: var(--c-font-mono);
+    font-size: var(--c-text-sm) !important;
+  }
+
+  &__section {
+    display: grid;
+    gap: var(--c-s3);
+  }
+
+  &__section-title {
+    margin: 0;
+    color: var(--c-ink-700);
+    font-size: var(--c-text-md);
+    font-weight: 600;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--c-s4);
+  }
+
+  &__switch-row {
+    display: flex;
+    padding: var(--c-s3);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--c-s4);
+    border: 1px solid var(--c-line);
+    border-radius: var(--c-r-sm);
+    background: var(--c-sunken);
+  }
+
+  &__switch-label {
+    color: var(--c-ink-700);
+    font-size: var(--c-text-sm);
+    font-weight: 500;
+  }
+}
+
+.resource-field {
+  display: grid;
+  align-content: start;
+  gap: var(--c-s2);
+  min-width: 0;
+
+  label {
+    color: var(--c-ink-700);
+    font-size: var(--c-text-sm);
+    font-weight: 500;
+  }
+
+  i {
+    color: var(--c-danger-fg);
+    font-style: normal;
+  }
+
+  &--full {
+    grid-column: 1 / -1;
+  }
+
+  &__hint {
+    margin: 0;
+    color: var(--c-ink-500);
+    font-size: var(--c-text-sm);
+    line-height: var(--c-lh-snug);
+  }
+
+  &__error {
+    margin: 0;
+    color: var(--c-danger-fg);
+    font-size: var(--c-text-sm);
+    line-height: var(--c-lh-snug);
+  }
+}
+
+@media (max-width: 640px) {
+  .resource-form {
+    &__summary,
+    &__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+</style>

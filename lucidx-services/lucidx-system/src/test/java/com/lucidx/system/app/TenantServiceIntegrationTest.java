@@ -171,8 +171,8 @@ class TenantServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("删除：逻辑删除后查不到，编码可被新租户复用")
-    void deleteShouldBeLogicalAndFreeTheCode() {
+    @DisplayName("删除：物理删除后查不到，编码可被新租户复用")
+    void deleteShouldRemoveRowPhysicallyAndFreeTheCode() {
         long id = tenantCommandService.create(cmd("acme", "ACME"));
 
         tenantCommandService.delete(id);
@@ -182,7 +182,7 @@ class TenantServiceIntegrationTest {
                 .extracting(e -> ((ServiceException) e).getCode())
                 .isEqualTo(ErrorCode.NOT_FOUND.getCode());
         assertThat(jdbcTemplate.queryForObject(
-                "select del_flag from lx_sys_tenant where id = ?", String.class, id)).isEqualTo("1");
+                "select count(*) from lx_sys_tenant where id = ?", Long.class, id)).isZero();
 
         long newId = tenantCommandService.create(cmd("acme", "ACME 重生"));
         assertThat(tenantQueryService.detail(newId).getTenantCode()).isEqualTo("acme");

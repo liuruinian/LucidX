@@ -18,6 +18,9 @@ public interface ApiKeyRouteMapper {
     @Delete("delete from apisix_ak_custom_routes where bind_id = #{bindId}")
     int deleteByBindId(@Param("bindId") long bindId);
 
+    @Delete("delete from apisix_ak_custom_routes where route_id = #{routeId}")
+    int deleteByRouteId(@Param("routeId") long routeId);
+
     @Insert("insert into apisix_ak_custom_routes (bind_id, route_id) values (#{bindId}, #{routeId})")
     int insert(@Param("bindId") long bindId, @Param("routeId") long routeId);
 }

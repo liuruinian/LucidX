@@ -48,13 +48,13 @@ VALUES
 (1304, 1300, 'BUTTON', 'T', 'system:role:assign', '分配资源', 'system:role:assign', NULL, NULL, NULL, 40, TRUE, NULL, NULL),
 
 -- ---------------------------------------------------------------------------
--- 菜单：资源管理
+-- 菜单：菜单管理
 -- ---------------------------------------------------------------------------
-(1400, 1000, 'MENU', 'T', 'system:resource:list', '资源管理', 'system:resource:list', '/system/resource',
- 'system/resource/index', 'tree', 40, TRUE, NULL, NULL),
-(1401, 1400, 'BUTTON', 'T', 'system:resource:create', '新建资源', 'system:resource:create', NULL, NULL, NULL, 10, TRUE, NULL, NULL),
-(1402, 1400, 'BUTTON', 'T', 'system:resource:update', '编辑资源', 'system:resource:update', NULL, NULL, NULL, 20, TRUE, NULL, NULL),
-(1403, 1400, 'BUTTON', 'T', 'system:resource:delete', '删除资源', 'system:resource:delete', NULL, NULL, NULL, 30, TRUE, NULL, NULL),
+(1400, 1000, 'MENU', 'T', 'system:menu:list', '菜单管理', 'system:menu:list', '/system/menu',
+ 'system/menu/index', 'tree', 40, TRUE, NULL, NULL),
+(1401, 1400, 'BUTTON', 'T', 'system:menu:create', '新建资源', 'system:menu:create', NULL, NULL, NULL, 10, TRUE, NULL, NULL),
+(1402, 1400, 'BUTTON', 'T', 'system:menu:update', '编辑资源', 'system:menu:update', NULL, NULL, NULL, 20, TRUE, NULL, NULL),
+(1403, 1400, 'BUTTON', 'T', 'system:menu:delete', '删除资源', 'system:menu:delete', NULL, NULL, NULL, 30, TRUE, NULL, NULL),
 
 -- ---------------------------------------------------------------------------
 -- 菜单：字典管理
@@ -100,13 +100,13 @@ VALUES
 (1826, 1300, 'API', 'T', 'system:role:api:preview', '授权差集预览接口', 'system:role:assign', NULL, NULL, NULL, 70, TRUE, 'POST', '/system/role/{id}/resources/preview'),
 
 -- ---------------------------------------------------------------------------
--- API：资源
+-- API：菜单管理（资源树）
 -- ---------------------------------------------------------------------------
-(1830, 1400, 'API', 'T', 'system:resource:api:tree', '资源树', 'system:resource:list', NULL, NULL, NULL, 10, TRUE, 'GET', '/system/resource/tree'),
-(1831, 1400, 'API', 'T', 'system:resource:api:nav', '导航树', 'system:resource:list', NULL, NULL, NULL, 20, TRUE, 'GET', '/system/resource/nav'),
-(1832, 1400, 'API', 'T', 'system:resource:api:create', '新建资源接口', 'system:resource:create', NULL, NULL, NULL, 30, TRUE, 'POST', '/system/resource'),
-(1833, 1400, 'API', 'T', 'system:resource:api:update', '编辑资源接口', 'system:resource:update', NULL, NULL, NULL, 40, TRUE, 'PUT', '/system/resource'),
-(1834, 1400, 'API', 'T', 'system:resource:api:delete', '删除资源接口', 'system:resource:delete', NULL, NULL, NULL, 50, TRUE, 'DELETE', '/system/resource/{id}'),
+(1830, 1400, 'API', 'T', 'system:menu:api:tree', '资源树', 'system:menu:list', NULL, NULL, NULL, 10, TRUE, 'GET', '/system/menu/tree'),
+(1831, 1400, 'API', 'T', 'system:menu:api:nav', '导航树', 'system:menu:list', NULL, NULL, NULL, 20, TRUE, 'GET', '/system/menu/nav'),
+(1832, 1400, 'API', 'T', 'system:menu:api:create', '新建资源接口', 'system:menu:create', NULL, NULL, NULL, 30, TRUE, 'POST', '/system/menu'),
+(1833, 1400, 'API', 'T', 'system:menu:api:update', '编辑资源接口', 'system:menu:update', NULL, NULL, NULL, 40, TRUE, 'PUT', '/system/menu'),
+(1834, 1400, 'API', 'T', 'system:menu:api:delete', '删除资源接口', 'system:menu:delete', NULL, NULL, NULL, 50, TRUE, 'DELETE', '/system/menu/{id}'),
 
 -- ---------------------------------------------------------------------------
 -- API：字典
@@ -175,6 +175,4 @@ JOIN lx_sys_resource res
   OR res.id BETWEEN 1860 AND 1879
 WHERE r.role_code = 'ROLE_ADMIN'
   AND t.tenant_type = 'PLATFORM'
-  AND r.del_flag = '0'
-  AND t.del_flag = '0'
 ON CONFLICT DO NOTHING;

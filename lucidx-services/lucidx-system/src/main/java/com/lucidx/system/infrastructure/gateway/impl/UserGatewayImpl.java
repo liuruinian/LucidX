@@ -104,11 +104,13 @@ public class UserGatewayImpl implements UserGateway {
     }
 
     @Override
+    @Transactional
     public void deleteById(long userId) {
         int rows = userMapper.deleteById(userId);
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "用户不存在或不属于当前租户: " + userId);
         }
+        userRoleMapper.deleteByUserId(userId);
     }
 
     @Override

@@ -27,8 +27,8 @@ public interface ApiKeyBindGateway {
     /** 乐观锁更新：版本不匹配抛 CONFLICT */
     void update(ApiKeyBind bind);
 
-    /** 逻辑删除并同时置 status=0 / bind_status=0 / user_id=null 以满足数据库约束 */
-    void delete(ApiKeyBind bind, String operator, OffsetDateTime now);
+    /** 按 id + version 物理删除 API-Key 绑定记录 */
+    void delete(ApiKeyBind bind);
 
     void updateSyncStatus(long id, String syncStatus, String message, OffsetDateTime at);
 

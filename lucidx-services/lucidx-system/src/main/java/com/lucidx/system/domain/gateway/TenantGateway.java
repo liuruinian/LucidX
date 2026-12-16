@@ -28,7 +28,7 @@ public interface TenantGateway {
     /** 全字段更新（名称/状态/有效期/人数上限/会话版本） */
     void update(Tenant tenant);
 
-    /** 逻辑删除：把 del_flag 置 1，保留历史便于审计 */
+    /** 物理删除租户记录 */
     void deleteById(long tenantId);
 
     /** 用户名初始化等场景需要一次性拿全量启用租户 */

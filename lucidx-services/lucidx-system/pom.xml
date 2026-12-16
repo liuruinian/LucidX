@@ -119,12 +119,19 @@
             <resource>
                 <directory>src/main/resources</directory>
             </resource>
-            <!-- 迁移脚本的唯一事实源在 lucidx-deploy/sql，打包时复制进 classpath:db/migration -->
+            <!-- 迁移与种子脚本的唯一事实源在 lucidx-deploy/sql，分别按目录复制进 classpath:db/migration -->
             <resource>
-                <directory>${project.basedir}/../../lucidx-deploy/sql</directory>
+                <directory>${project.basedir}/../../lucidx-deploy/sql/migration</directory>
                 <targetPath>db/migration</targetPath>
                 <includes>
                     <include>V*.sql</include>
+                </includes>
+                <filtering>false</filtering>
+            </resource>
+            <resource>
+                <directory>${project.basedir}/../../lucidx-deploy/sql/seed</directory>
+                <targetPath>db/migration</targetPath>
+                <includes>
                     <include>R__*.sql</include>
                 </includes>
                 <filtering>false</filtering>

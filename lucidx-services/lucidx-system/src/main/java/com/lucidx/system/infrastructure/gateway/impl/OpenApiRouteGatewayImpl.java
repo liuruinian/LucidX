@@ -8,9 +8,11 @@ import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.domain.gateway.OpenApiRouteGateway;
 import com.lucidx.system.domain.model.entity.OpenApiRoute;
 import com.lucidx.system.infrastructure.dataobject.OpenApiRouteDO;
+import com.lucidx.system.infrastructure.mapper.ApiKeyRouteMapper;
 import com.lucidx.system.infrastructure.mapper.OpenApiRouteMapper;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -23,10 +25,13 @@ import java.util.Optional;
 public class OpenApiRouteGatewayImpl implements OpenApiRouteGateway {
 
     private final OpenApiRouteMapper routeMapper;
+    private final ApiKeyRouteMapper apiKeyRouteMapper;
     private final OpenApiRouteConverter converter;
 
-    public OpenApiRouteGatewayImpl(OpenApiRouteMapper routeMapper, OpenApiRouteConverter converter) {
+    public OpenApiRouteGatewayImpl(OpenApiRouteMapper routeMapper, ApiKeyRouteMapper apiKeyRouteMapper,
+                                   OpenApiRouteConverter converter) {
         this.routeMapper = routeMapper;
+        this.apiKeyRouteMapper = apiKeyRouteMapper;
         this.converter = converter;
     }
 
@@ -101,15 +106,13 @@ public class OpenApiRouteGatewayImpl implements OpenApiRouteGateway {
     }
 
     @Override
+    @Transactional
     public void deleteById(long id) {
-        OpenApiRouteDO patch = new OpenApiRouteDO();
-        int rows = routeMapper.update(patch, Wrappers.<OpenApiRouteDO>lambdaUpdate()
-                .eq(OpenApiRouteDO::getId, id)
-                .set(OpenApiRouteDO::getDelFlag, "1")
-                .setSql("version = version + 1"));
+        int rows = routeMapper.deleteById(id);
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "API 路由不存在或已删除: " + id);
         }
+        apiKeyRouteMapper.deleteByRouteId(id);
     }
 
     @Override

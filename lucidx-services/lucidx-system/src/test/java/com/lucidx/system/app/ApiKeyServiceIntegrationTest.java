@@ -198,20 +198,20 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     }
 
     @Test
-    @DisplayName("删除 API-Key：清理 APISIX 凭证/Consumer、逻辑删除且约束满足")
-    void deleteShouldCleanupApisixAndSoftDelete() throws Exception {
+    @DisplayName("删除 API-Key：清理 APISIX 凭证/Consumer 与授权关系并物理删除记录")
+    void deleteShouldCleanupApisixAndRemoveRowPhysically() throws Exception {
         ApiKeySecretVO created = TenantContextHolder.callWith(TENANT_A, () -> commandService.create(createCmd("C004")));
         TenantContextHolder.runWith(TENANT_A, () -> commandService.delete(created.getId()));
 
         assertThat(APISIX.last("DELETE", "/apisix/admin/consumers/" + created.getAppKey()
                 + "/credentials/lucidx-hmac-" + created.getAppKey())).isNotNull();
         assertThat(APISIX.last("DELETE", "/apisix/admin/consumers/" + created.getAppKey())).isNotNull();
-        var row = jdbcTemplate.queryForMap("select del_flag, status, bind_status, user_id from apisix_ak_custom_binds where id = ?",
-                created.getId());
-        assertThat(row.get("del_flag")).isEqualTo("1");
-        assertThat(((Number) row.get("status")).intValue()).isZero();
-        assertThat(((Number) row.get("bind_status")).intValue()).isZero();
-        assertThat(row.get("user_id")).isNull();
+        Long remaining = jdbcTemplate.queryForObject(
+                "select count(*) from apisix_ak_custom_binds where id = ?", Long.class, created.getId());
+        assertThat(remaining).isZero();
+        Long relations = jdbcTemplate.queryForObject(
+                "select count(*) from apisix_ak_custom_routes where bind_id = ?", Long.class, created.getId());
+        assertThat(relations).isZero();
         assertThat(TenantContextHolder.callWith(TENANT_A, () -> queryService.page(new ApiKeyPageQuery())).total()).isZero();
     }
 

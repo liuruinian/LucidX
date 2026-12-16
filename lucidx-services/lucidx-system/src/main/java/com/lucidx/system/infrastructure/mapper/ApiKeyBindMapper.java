@@ -25,7 +25,7 @@ public interface ApiKeyBindMapper extends BaseMapper<ApiKeyBindDO> {
             b.contact_person, b.contact_phone, b.contact_email, b.region, b.app_key, b.secret_key,
             b.user_id, b.bind_status, b.bind_time, b.unbind_time, b.bind_by, b.status,
             b.sync_status, b.sync_message, b.last_sync_at, b.remark, b.ext_json::text as ext_json,
-            b.created_by, b.created_at, b.updated_by, b.updated_at, b.del_flag, b.version
+            b.created_by, b.created_at, b.updated_by, b.updated_at, b.version
             """;
 
     @Select("""
@@ -34,22 +34,22 @@ public interface ApiKeyBindMapper extends BaseMapper<ApiKeyBindDO> {
             """ + ROW_COLUMNS + """
             from apisix_ak_custom_binds b
             join lx_sys_tenant t on t.id = b.tenant_id
-            where b.del_flag = '0'
-              and t.del_flag = '0'
-            <if test="keyword != null and keyword != ''">
-              and (
-                lower(b.customer_code) like lower(concat('%', #{keyword}, '%'))
-                or lower(b.customer_name) like lower(concat('%', #{keyword}, '%'))
-                or lower(b.app_key) like lower(concat('%', #{keyword}, '%'))
-                or lower(b.contact_person) like lower(concat('%', #{keyword}, '%'))
-              )
-            </if>
-            <if test="status != null">
-              and b.status = #{status}
-            </if>
-            <if test="bindStatus != null">
-              and b.bind_status = #{bindStatus}
-            </if>
+            <where>
+              <if test="keyword != null and keyword != ''">
+                and (
+                  lower(b.customer_code) like lower(concat('%', #{keyword}, '%'))
+                  or lower(b.customer_name) like lower(concat('%', #{keyword}, '%'))
+                  or lower(b.app_key) like lower(concat('%', #{keyword}, '%'))
+                  or lower(b.contact_person) like lower(concat('%', #{keyword}, '%'))
+                )
+              </if>
+              <if test="status != null">
+                and b.status = #{status}
+              </if>
+              <if test="bindStatus != null">
+                and b.bind_status = #{bindStatus}
+              </if>
+            </where>
             order by b.updated_at desc, b.id desc
             </script>
             """)
@@ -62,8 +62,6 @@ public interface ApiKeyBindMapper extends BaseMapper<ApiKeyBindDO> {
             from apisix_ak_custom_binds b
             join lx_sys_tenant t on t.id = b.tenant_id
             where b.id = #{id}
-              and b.del_flag = '0'
-              and t.del_flag = '0'
             limit 1
             """)
     ApiKeyBindRow selectBindRowById(@Param("id") long id);
@@ -82,7 +80,6 @@ public interface ApiKeyBindMapper extends BaseMapper<ApiKeyBindDO> {
             from apisix_ak_custom_binds b
             join lx_sys_tenant t on t.id = b.tenant_id
             where b.user_id = #{userId}
-              and b.del_flag = '0'
             order by b.id
             """)
     List<ApiKeyBindRefRow> selectRefsByUser(@Param("userId") long userId);
@@ -92,7 +89,6 @@ public interface ApiKeyBindMapper extends BaseMapper<ApiKeyBindDO> {
             select b.id, b.tenant_id, t.tenant_code
             from apisix_ak_custom_binds b
             join lx_sys_tenant t on t.id = b.tenant_id
-            where b.del_flag = '0'
             order by b.id
             """)
     List<ApiKeyBindRefRow> selectAllRefs();

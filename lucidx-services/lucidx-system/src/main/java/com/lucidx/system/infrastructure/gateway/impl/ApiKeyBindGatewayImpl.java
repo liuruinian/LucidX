@@ -104,18 +104,10 @@ public class ApiKeyBindGatewayImpl implements ApiKeyBindGateway {
     }
 
     @Override
-    public void delete(ApiKeyBind bind, String operator, OffsetDateTime now) {
-        ApiKeyBindDO patch = new ApiKeyBindDO();
-        int rows = bindMapper.update(patch, Wrappers.<ApiKeyBindDO>lambdaUpdate()
+    public void delete(ApiKeyBind bind) {
+        int rows = bindMapper.delete(Wrappers.<ApiKeyBindDO>lambdaQuery()
                 .eq(ApiKeyBindDO::getId, bind.getId())
-                .eq(ApiKeyBindDO::getVersion, bind.getVersion())
-                .set(ApiKeyBindDO::getDelFlag, "1")
-                .set(ApiKeyBindDO::getStatus, 0)
-                .set(ApiKeyBindDO::getBindStatus, 0)
-                .set(ApiKeyBindDO::getUserId, null)
-                .set(ApiKeyBindDO::getUnbindTime, now)
-                .set(ApiKeyBindDO::getBindBy, operator)
-                .setSql("version = version + 1"));
+                .eq(ApiKeyBindDO::getVersion, bind.getVersion()));
         if (rows == 0) {
             throw new ServiceException(ErrorCode.CONFLICT, "API-Key 已被其他操作修改，请刷新后重试");
         }

@@ -2,6 +2,7 @@
 -- 开发/演示环境引导数据：平台管理员账号（S3-9 登录链路验证用）
 --
 -- ⚠ 仅用于 dev：密码为公开的 Passw0rd!，部署到任何非本机环境前必须修改。
+-- 依赖 Flyway 种子 R__tenant_seed.sql 已初始化平台租户（id=1, tenant_code=platform）。
 -- 执行：psql -h <host> -U postgres -d lucidx -f seed-platform-admin.sql
 -- =============================================================================
 

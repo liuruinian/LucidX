@@ -110,7 +110,7 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
         resourceCommandService.delete(leafId);
 
         assertThat(jdbcTemplate.queryForObject(
-                "select del_flag from lx_sys_resource where id = ?", String.class, leafId)).isEqualTo("1");
+                "select count(*) from lx_sys_resource where id = ?", Long.class, leafId)).isZero();
         assertThat(flattenIds(resourceQueryService.tree())).doesNotContain(leafId);
     }
 
@@ -152,6 +152,25 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
         assertThat(navAs(TENANT_A)).isEmpty();
         // 只有平台专属菜单权限（scope=P）的企业用户也看不到
         assertThat(navAs(TENANT_A, "system:tenant:list")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("导航树：visible=false 的菜单与目录不进入导航")
+    void navShouldRespectVisibleFlag() {
+        try {
+            jdbcTemplate.update("update lx_sys_resource set visible = false where id = 1100");
+            assertThat(navAs(PLATFORM, "system:tenant:list")).isEmpty();
+
+            List<ResourceVO> nav = navAs(PLATFORM, "system:tenant:list", "system:user:list");
+            assertThat(nav).hasSize(1);
+            assertThat(flattenIds(nav)).contains(1000L, 1200L).doesNotContain(1100L);
+
+            // 隐藏目录后，其下仍为 visible=true 的菜单不能作为孤儿节点回到导航
+            jdbcTemplate.update("update lx_sys_resource set visible = false where id = 1000");
+            assertThat(navAs(PLATFORM, "system:user:list")).isEmpty();
+        } finally {
+            jdbcTemplate.update("update lx_sys_resource set visible = true where id in (1000, 1100)");
+        }
     }
 
     @Test

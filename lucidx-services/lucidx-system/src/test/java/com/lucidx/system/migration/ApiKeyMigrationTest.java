@@ -12,7 +12,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@DisplayName("V4 API-Key 迁移")
+@DisplayName("API-Key 表与约束")
 @Testcontainers(disabledWithoutDocker = true)
 class ApiKeyMigrationTest {
 
@@ -45,20 +45,19 @@ class ApiKeyMigrationTest {
     }
 
     @Test
-    @DisplayName("AppKey 全局唯一且删除后不复用；客户编码同租户软删后可复用")
-    void appKeyShouldNeverBeReusedButCustomerCodeCan() {
+    @DisplayName("AppKey 全局唯一；物理删除后 AppKey 与客户编码均可复用")
+    void appKeyAndCustomerCodeShouldBeReusableAfterPhysicalDelete() {
         insertBind(1L, 100L, "C001", "ak_reuse");
-        jdbcTemplate.update("update apisix_ak_custom_binds set del_flag = '1', status = 0 where id = 1");
-
         assertThatThrownBy(() -> insertBind(2L, 200L, "C002", "ak_reuse"))
                 .hasMessageContaining("uk_apisix_app_key");
 
-        insertBind(3L, 100L, "C001", "ak_other");
+        jdbcTemplate.update("delete from apisix_ak_custom_binds where id = 1");
+        insertBind(3L, 100L, "C001", "ak_reuse");
     }
 
     @Test
-    @DisplayName("OpenAPI route_key 仅未删除记录唯一；JSONB 上游可落库")
-    void routeKeyShouldBeUniqueOnlyForActiveRows() {
+    @DisplayName("OpenAPI route_key 唯一；物理删除后可复用且 JSONB 上游可落库")
+    void routeKeyShouldBeUniqueUntilPhysicalDelete() {
         jdbcTemplate.update("insert into apisix_openapi_routes(id, route_key, route_name, http_method, uri, "
                         + "upstream_nodes, hosts) values (10, 'user_page', '用户分页', 'GET', '/user/page', "
                         + "'[{\"host\":\"demo-app\",\"port\":5678,\"weight\":1}]'::jsonb, '[\"api.local\"]'::jsonb)");
@@ -68,11 +67,11 @@ class ApiKeyMigrationTest {
                         + "values (11, 'user_page', '重复', 'GET', '/x', '[]'::jsonb)"))
                 .hasMessageContaining("uk_openapi_route_key");
 
-        jdbcTemplate.update("update apisix_openapi_routes set del_flag = '1' where id = 10");
+        jdbcTemplate.update("delete from apisix_openapi_routes where id = 10");
         jdbcTemplate.update("insert into apisix_openapi_routes(id, route_key, route_name, http_method, uri, upstream_nodes) "
                 + "values (12, 'user_page', '新路由', 'GET', '/x', '[]'::jsonb)");
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from apisix_openapi_routes where route_key = 'user_page'", Long.class)).isEqualTo(2L);
+                "select count(*) from apisix_openapi_routes where route_key = 'user_page'", Long.class)).isEqualTo(1L);
     }
 
     private void insertBind(long id, long tenantId, String customerCode, String appKey) {

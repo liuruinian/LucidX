@@ -27,4 +27,7 @@ public interface UserRoleMapper {
 
     @Delete("delete from lx_sys_user_role where user_id = #{userId}")
     int deleteByUserId(@Param("userId") long userId);
+
+    @Delete("delete from lx_sys_user_role where role_id = #{roleId}")
+    int deleteByRoleId(@Param("roleId") long roleId);
 }

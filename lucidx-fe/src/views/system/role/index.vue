@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { getResourceTree } from '@/api/resource';
+import { getMenuTree } from '@/api/menu';
 import {
   assignRoleResources,
   createRole,
@@ -120,7 +120,7 @@ async function save() {
 async function openAssign(row: Role) {
   assigningRoleId.value = row.id;
   diff.value = null;
-  const [detail, tree] = await Promise.all([getRole(row.id), getResourceTree()]);
+  const [detail, tree] = await Promise.all([getRole(row.id), getMenuTree()]);
   resourceTree.value = tree;
   selectedResourceIds.value = detail.resourceIds ?? [];
   assignOpen.value = true;

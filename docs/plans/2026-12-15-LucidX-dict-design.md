@@ -35,16 +35,15 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `id` | BIGINT | 雪花主键 |
-| `type_code` | VARCHAR(64) | 类型编码，有效记录全局唯一 |
+| `type_code` | VARCHAR(64) | 类型编码，全局唯一 |
 | `type_name` | VARCHAR(128) | 类型名称 |
 | `description` | VARCHAR(255) | 类型说明 |
 | `system_flag` | BOOLEAN | 是否系统内置 |
 | `status` | VARCHAR(16) | `ACTIVE / DISABLED` |
 | `created_by/at` | 审计字段 | 创建人与时间 |
 | `updated_by/at` | 审计字段 | 更新人与时间 |
-| `del_flag` | CHAR(1) | 逻辑删除 |
 
-部分唯一索引：`uk_lx_dict_type_code ON lx_sys_dict_type(type_code) WHERE del_flag='0'`。
+唯一索引：`uk_lx_dict_type_code ON lx_sys_dict_type(type_code)`（物理删除后编码可复用）。
 
 ### 3.2 `lx_sys_dict_item`
 
@@ -59,9 +58,8 @@
 | `remark` | VARCHAR(255) | 备注 |
 | `created_by/at` | 审计字段 | 创建人与时间 |
 | `updated_by/at` | 审计字段 | 更新人与时间 |
-| `del_flag` | CHAR(1) | 逻辑删除 |
 
-部分唯一索引：`uk_lx_dict_item_type_value ON lx_sys_dict_item(type_code,value) WHERE del_flag='0'`。
+唯一索引：`uk_lx_dict_item_type_value ON lx_sys_dict_item(type_code,value)`（物理删除后值可复用）。
 
 普通索引：`idx_lx_dict_item_type ON lx_sys_dict_item(type_code,sort_no)`。
 
@@ -208,7 +206,7 @@
 ### 11.1 后端
 
 - 领域单测：编码规范、内置保护、状态转换、删除规则。
-- PG 集成测试：唯一索引、软删复用、分页筛选、导入原子性、类型删除保护。
+- PG 集成测试：唯一索引、物理删除后复用、分页筛选、导入原子性、类型删除保护。
 - 迁移测试：新表、审计列、种子数据、重复执行幂等。
 - 权限链路：无权限 403、有权限 200。
 - 配置测试：全局表加入租户忽略清单。

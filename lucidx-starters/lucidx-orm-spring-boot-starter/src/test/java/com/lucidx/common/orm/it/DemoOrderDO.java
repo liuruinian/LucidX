@@ -34,9 +34,6 @@ public class DemoOrderDO {
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private OffsetDateTime updatedAt;
 
-    @TableField(fill = FieldFill.INSERT)
-    private String delFlag;
-
     public Long getId() {
         return id;
     }
@@ -83,13 +80,5 @@ public class DemoOrderDO {
 
     public void setUpdatedAt(OffsetDateTime updatedAt) {
         this.updatedAt = updatedAt;
-    }
-
-    public String getDelFlag() {
-        return delFlag;
-    }
-
-    public void setDelFlag(String delFlag) {
-        this.delFlag = delFlag;
     }
 }

@@ -28,7 +28,7 @@ public interface RoleGateway {
 
     void update(Role role);
 
-    /** 逻辑删除角色（受保护角色由领域层拦截） */
+    /** 物理删除角色（受保护角色由领域层拦截），并清理授权与用户角色关系 */
     void deleteById(long roleId);
 
     /** 已授权的资源主键（写时展开后的快照） */

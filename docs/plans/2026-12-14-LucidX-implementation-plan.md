@@ -66,8 +66,8 @@
 
 | # | 任务 | 关键内容 | 验收 |
 |---|---|---|---|
-| S3-1 | `lucidx-deploy/sql/V1__baseline.sql` | 七张表 + 索引 + 部分唯一索引（设计 2.4） | Flyway 在空库执行成功 |
-| S3-2 | `lucidx-deploy/sql/R__resource_seed.sql` | 平台基础资源树：系统管理 DIR + 5 个 MENU + BUTTON + API | 重复执行幂等（`ON CONFLICT DO NOTHING`） |
+| S3-1 | `lucidx-deploy/sql/migration/V1__baseline.sql` | 七张表 + 索引 + 唯一索引（设计 2.4） | Flyway 在空库执行成功 |
+| S3-2 | `lucidx-deploy/sql/seed/R__resource_seed.sql` | 平台基础资源树：系统管理 DIR + 5 个 MENU + BUTTON + API | 重复执行幂等（`ON CONFLICT DO NOTHING`） |
 | S3-3 | `lucidx-api-system` | `RemoteTenantService`（租户解析/状态）、`RemoteUserService`（用户/权限加载）、`RemotePermissionService` | 契约编译通过，含 `FallbackFactory` |
 | S3-4 | `lucidx-system` 骨架 | COLA 四层包结构、`@SpringBootApplication`、Nacos discovery/config、Flyway 启动 | 服务起在 8082，`/actuator/health` UP |
 | S3-5 | 租户域 | `TenantController` + `TenantCommandService`/`TenantQueryService` + 四层，含 `session_version` 递增 | 建租户后 `session_version=0`；停用后 `+1` |

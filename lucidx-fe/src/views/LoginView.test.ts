@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '@/api/auth';
-import { getNavigation } from '@/api/resource';
+import { getNavigation } from '@/api/menu';
 import LoginView from './LoginView.vue';
 
 vi.mock('@/api/auth', () => ({
@@ -11,7 +11,7 @@ vi.mock('@/api/auth', () => ({
   logout: vi.fn(),
   refresh: vi.fn(),
 }));
-vi.mock('@/api/resource', () => ({
+vi.mock('@/api/menu', () => ({
   getNavigation: vi.fn(),
 }));
 

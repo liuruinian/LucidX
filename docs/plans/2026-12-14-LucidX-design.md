@@ -201,10 +201,9 @@ CREATE TABLE lx_sys_tenant (
   max_users       INT,                                    -- NULL = 回落产品包额度
   session_version BIGINT       NOT NULL DEFAULT 0,
   created_by VARCHAR(64), created_at TIMESTAMPTZ DEFAULT now(),
-  updated_by VARCHAR(64), updated_at TIMESTAMPTZ DEFAULT now(),
-  del_flag CHAR(1) NOT NULL DEFAULT '0'
+  updated_by VARCHAR(64), updated_at TIMESTAMPTZ DEFAULT now()
 );
-CREATE UNIQUE INDEX uk_lx_tenant_code ON lx_sys_tenant(tenant_code) WHERE del_flag = '0';
+CREATE UNIQUE INDEX uk_lx_tenant_code ON lx_sys_tenant(tenant_code);
 
 -- 用户
 CREATE TABLE lx_sys_user (
@@ -217,10 +216,9 @@ CREATE TABLE lx_sys_user (
   mobile        VARCHAR(32),
   status        VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE',
   created_by VARCHAR(64), created_at TIMESTAMPTZ DEFAULT now(),
-  updated_by VARCHAR(64), updated_at TIMESTAMPTZ DEFAULT now(),
-  del_flag CHAR(1) NOT NULL DEFAULT '0'
+  updated_by VARCHAR(64), updated_at TIMESTAMPTZ DEFAULT now()
 );
-CREATE UNIQUE INDEX uk_lx_user ON lx_sys_user(tenant_id, username) WHERE del_flag = '0';
+CREATE UNIQUE INDEX uk_lx_user ON lx_sys_user(tenant_id, username);
 
 -- 统一资源树
 CREATE TABLE lx_sys_resource (
@@ -238,10 +236,9 @@ CREATE TABLE lx_sys_resource (
   visible       BOOLEAN      NOT NULL DEFAULT TRUE,
   http_method   VARCHAR(16),
   api_pattern   VARCHAR(256),
-  status        VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE',
-  del_flag      CHAR(1)      NOT NULL DEFAULT '0'
+  status        VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE'
 );
-CREATE UNIQUE INDEX uk_lx_resource_code ON lx_sys_resource(resource_code) WHERE del_flag = '0';
+CREATE UNIQUE INDEX uk_lx_resource_code ON lx_sys_resource(resource_code);
 CREATE INDEX idx_lx_resource_parent ON lx_sys_resource(parent_id, sort_no);
 
 -- 角色
@@ -252,10 +249,9 @@ CREATE TABLE lx_sys_role (
   role_name   VARCHAR(64) NOT NULL,
   data_scope  VARCHAR(16) NOT NULL DEFAULT 'SELF',   -- ALL/SELF/DEPT/CUSTOM
   protected   BOOLEAN     NOT NULL DEFAULT FALSE,
-  status      VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
-  del_flag    CHAR(1)     NOT NULL DEFAULT '0'
+  status      VARCHAR(16) NOT NULL DEFAULT 'ACTIVE'
 );
-CREATE UNIQUE INDEX uk_lx_role ON lx_sys_role(tenant_id, role_code) WHERE del_flag = '0';
+CREATE UNIQUE INDEX uk_lx_role ON lx_sys_role(tenant_id, role_code);
 
 -- 角色-资源（主键显式定死）
 CREATE TABLE lx_sys_role_resource (
@@ -282,7 +278,7 @@ CREATE TABLE lx_sys_tenant_resource (
 
 **设计说明**
 
-- 唯一索引用**部分索引**（`WHERE del_flag='0'`），而非把 `del_flag` 塞进唯一键。后者会导致同一名称只能"删除一次"。
+- 删除为**物理删除**，最终 schema 不含 `del_flag`；唯一索引为普通唯一索引，记录物理删除后编码/用户名可立即复用。V5 迁移负责存量逻辑删除数据的物理清理与列移除。
 - `lx_sys_role_resource` 主键明确为 `(role_id, resource_id)`。scoc-service 因不同环境主键构成不一致，所有 `ON CONFLICT` 只能省略列目标；新项目建表时定死，该问题不存在。
 - `session_version` 是权限变更立即生效的**唯一手段**：任何权限改动 `+1`，旧 JWT 的 `tsv` 不匹配即失效。不能省。
 - v0.1 **有权限池、无产品包**。权限池是运行时鉴权的上限来源；产品包只是"批量往池里灌数据"的一种手段，v1.0 再加。

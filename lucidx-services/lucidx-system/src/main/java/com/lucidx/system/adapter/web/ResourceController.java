@@ -21,13 +21,13 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 资源树管理接口。
+ * 菜单管理（统一资源树）接口。
  *
  * <p>{@code /nav} 的权限是 {@code isAuthenticated()} 而不是具体 perms：
  * 任何登录用户都要能拿自己的菜单，返回内容由服务端按 JWT 权限过滤。</p>
  */
 @RestController
-@RequestMapping("/system/resource")
+@RequestMapping("/system/menu")
 @Validated
 public class ResourceController {
 
@@ -41,7 +41,7 @@ public class ResourceController {
     }
 
     @GetMapping("/tree")
-    @PreAuthorize("hasAuthority('system:resource:list')")
+    @PreAuthorize("hasAuthority('system:menu:list')")
     public R<List<ResourceVO>> tree() {
         return R.ok(resourceQueryService.tree());
     }
@@ -53,20 +53,20 @@ public class ResourceController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('system:resource:create')")
+    @PreAuthorize("hasAuthority('system:menu:create')")
     public R<Long> create(@Validated @RequestBody ResourceCreateCmd cmd) {
         return R.ok(resourceCommandService.create(cmd));
     }
 
     @PutMapping
-    @PreAuthorize("hasAuthority('system:resource:update')")
+    @PreAuthorize("hasAuthority('system:menu:update')")
     public R<Void> update(@Validated @RequestBody ResourceUpdateCmd cmd) {
         resourceCommandService.update(cmd);
         return R.ok();
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('system:resource:delete')")
+    @PreAuthorize("hasAuthority('system:menu:delete')")
     public R<Void> delete(@PathVariable("id") long id) {
         resourceCommandService.delete(id);
         return R.ok();

@@ -90,9 +90,29 @@ class ResourceSeedTest {
         assertThat(scopeOf("system:tenant:list")).isEqualTo("P");
         assertThat(scopeOf("system:user:list")).isEqualTo("T");
         assertThat(scopeOf("system:role:list")).isEqualTo("T");
-        assertThat(scopeOf("system:resource:list")).isEqualTo("T");
+        assertThat(scopeOf("system:menu:list")).isEqualTo("T");
         assertThat(scopeOf("system:dict:list")).isEqualTo("T");
         assertThat(scopeOf("system:apikey:list")).isEqualTo("T");
+    }
+
+    @Test
+    @DisplayName("菜单管理种子：名称/路由/组件/编码/权限/API 路径统一为菜单语义")
+    void menuManagementSeedShouldUseMenuNaming() {
+        Map<String, Object> menu = jdbcTemplate.queryForMap(
+                "select resource_code, resource_name, perms, route_path, component "
+                        + "from lx_sys_resource where id = 1400");
+        assertThat(menu.get("resource_code")).isEqualTo("system:menu:list");
+        assertThat(menu.get("resource_name")).isEqualTo("菜单管理");
+        assertThat(menu.get("perms")).isEqualTo("system:menu:list");
+        assertThat(menu.get("route_path")).isEqualTo("/system/menu");
+        assertThat(menu.get("component")).isEqualTo("system/menu/index");
+
+        assertThat(jdbcTemplate.queryForObject(
+                "select count(*) from lx_sys_resource where api_pattern like '/system/menu%'",
+                Long.class)).isEqualTo(5L);
+        assertThat(jdbcTemplate.queryForObject(
+                "select count(*) from lx_sys_resource where resource_code like 'system:resource%'",
+                Long.class)).isZero();
     }
 
     @Test

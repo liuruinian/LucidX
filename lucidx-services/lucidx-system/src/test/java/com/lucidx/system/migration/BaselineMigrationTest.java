@@ -16,13 +16,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * V1 基线迁移验收：空库执行成功、重复执行幂等、部分唯一索引行为符合设计。
+ * 最终单基线迁移验收：V1 一次建齐 12 张表（无 del_flag、普通唯一索引）且重复执行幂等。
  *
- * <p>只跑在真实 PostgreSQL 上：部分索引（{@code WHERE del_flag='0'}）与 {@code timestamptz}
- * 的行为在 H2 上不一致，用内存库验证等于自己骗自己。Docker 不可用时整类跳过。</p>
+ * <p>只跑在真实 PostgreSQL 上：唯一索引与 {@code timestamptz} 的行为在 H2 上不一致，
+ * 用内存库验证等于自己骗自己。Docker 不可用时整类跳过。</p>
  */
 @Testcontainers(disabledWithoutDocker = true)
-@DisplayName("V1 基线迁移")
+@DisplayName("V1 最终单基线迁移")
 class BaselineMigrationTest {
 
     private JdbcTemplate jdbcTemplate;
@@ -44,19 +44,52 @@ class BaselineMigrationTest {
     }
 
     @Test
-    @DisplayName("空库执行成功，七张表齐全")
+    @DisplayName("空库执行成功，十二张表齐全")
     void shouldMigrateEmptyDatabase() {
         flyway.clean();
 
         MigrateResult result = flyway.migrate();
 
-        // V1 基线 + R__ 资源种子（可重复脚本），数量随后续迁移增加而变化
         assertThat(result.migrationsExecuted).isGreaterThanOrEqualTo(1);
         assertThat(tableNames())
                 .contains("lx_sys_tenant", "lx_sys_user", "lx_sys_resource", "lx_sys_role",
                         "lx_sys_role_resource", "lx_sys_user_role", "lx_sys_tenant_resource",
                         "lx_sys_dict_type", "lx_sys_dict_item", "apisix_ak_custom_binds",
                         "apisix_ak_custom_routes", "apisix_openapi_routes");
+
+        // 只有 V1 一个版本迁移；其余执行记录来自可重复种子
+        assertThat(jdbcTemplate.queryForObject(
+                "select count(*) from flyway_schema_history where version is not null", Long.class)).isEqualTo(1L);
+        assertThat(jdbcTemplate.queryForObject(
+                "select version from flyway_schema_history where version is not null", String.class)).isEqualTo("1");
+    }
+
+    @Test
+    @DisplayName("最终基线所有表都不包含 del_flag 列")
+    void noTableShouldContainDelFlag() {
+        flyway.clean();
+        flyway.migrate();
+
+        Long count = jdbcTemplate.queryForObject(
+                "select count(*) from information_schema.columns "
+                        + "where table_schema = current_schema() and column_name = 'del_flag'",
+                Long.class);
+        assertThat(count).isZero();
+    }
+
+    @Test
+    @DisplayName("唯一索引均为普通索引，不再是部分索引")
+    void uniqueIndexesShouldNotBePartial() {
+        flyway.clean();
+        flyway.migrate();
+
+        List<String> indexDefs = jdbcTemplate.queryForList(
+                "select indexdef from pg_indexes where schemaname = current_schema() "
+                        + "and indexname in ('uk_lx_tenant_code','uk_lx_user','uk_lx_resource_code','uk_lx_role',"
+                        + "'uk_lx_dict_type_code','uk_lx_dict_item_type_value','uk_apisix_app_key',"
+                        + "'uk_apisix_customer_tenant','uk_openapi_route_key')",
+                String.class);
+        assertThat(indexDefs).hasSize(9).allSatisfy(indexDef -> assertThat(indexDef).doesNotContain("WHERE"));
     }
 
     @Test
@@ -71,22 +104,22 @@ class BaselineMigrationTest {
     }
 
     @Test
-    @DisplayName("租户编码唯一：有效记录冲突被拒；软删后可复用编码")
-    void tenantCodeShouldBeUniqueOnlyForActiveRows() {
+    @DisplayName("租户编码唯一：删除前冲突被拒；物理删除后可复用编码")
+    void tenantCodeShouldBeUniqueUntilPhysicalDelete() {
         flyway.clean();
         flyway.migrate();
 
-        insertTenant(1L, "T001", "0");
-        assertThatThrownBy(() -> insertTenant(2L, "T001", "0"))
-                .as("有效租户编码重复必须被唯一索引拒绝")
+        insertTenant(101L, "T001");
+        assertThatThrownBy(() -> insertTenant(102L, "T001"))
+                .as("租户编码重复必须被唯一索引拒绝")
                 .hasMessageContaining("uk_lx_tenant_code");
 
-        // 软删后编码可以被新租户复用——这正是部分唯一索引存在的理由
-        jdbcTemplate.update("update lx_sys_tenant set del_flag = '1' where id = 1");
-        insertTenant(3L, "T001", "0");
+        // 物理删除后编码可以被新租户复用
+        jdbcTemplate.update("delete from lx_sys_tenant where id = 101");
+        insertTenant(103L, "T001");
 
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from lx_sys_tenant where tenant_code = 'T001'", Long.class)).isEqualTo(2L);
+                "select count(*) from lx_sys_tenant where tenant_code = 'T001'", Long.class)).isEqualTo(1L);
     }
 
     @Test
@@ -112,13 +145,13 @@ class BaselineMigrationTest {
         flyway.clean();
         flyway.migrate();
 
-        insertTenant(1L, "T001", "0");
+        insertTenant(101L, "T001");
         jdbcTemplate.update(
-                "update lx_sys_tenant set created_at = timestamptz '2026-12-14 08:30:00+08' where id = 1");
+                "update lx_sys_tenant set created_at = timestamptz '2026-12-14 08:30:00+08' where id = 101");
 
         String rendered = jdbcTemplate.queryForObject(
                 "select to_char(created_at at time zone 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') "
-                        + "from lx_sys_tenant where id = 1", String.class);
+                        + "from lx_sys_tenant where id = 101", String.class);
 
         assertThat(rendered).isEqualTo("2026-12-14 08:30");
     }
@@ -129,9 +162,9 @@ class BaselineMigrationTest {
                 String.class);
     }
 
-    private void insertTenant(long id, String code, String delFlag) {
-        jdbcTemplate.update("insert into lx_sys_tenant (id, tenant_code, tenant_name, del_flag) values (?, ?, ?, ?)",
-                id, code, "租户" + id, delFlag);
+    private void insertTenant(long id, String code) {
+        jdbcTemplate.update("insert into lx_sys_tenant (id, tenant_code, tenant_name) values (?, ?, ?)",
+                id, code, "租户" + id);
     }
 
     private void insertUser(long id, long tenantId, String username) {

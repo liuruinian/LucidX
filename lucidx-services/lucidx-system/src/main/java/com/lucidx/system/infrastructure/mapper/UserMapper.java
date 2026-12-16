@@ -14,7 +14,7 @@ import org.apache.ibatis.annotations.Select;
  * 只有认证链路的两条查询显式跨租户——它们来自没有租户上下文的内部调用，
  * 所以必须标 {@link TenantIgnore}，否则会被拦截器抛 {@code TENANT_REQUIRED}。</p>
  *
- * <p>这两条是手写 SQL，MyBatis-Plus 的逻辑删除不会生效，因此 {@code del_flag = '0'} 必须自己写。</p>
+ * <p>删除为物理删除，手写 SQL 不再需要额外过滤删除标记。</p>
  */
 public interface UserMapper extends BaseMapper<UserDO> {
 
@@ -23,7 +23,6 @@ public interface UserMapper extends BaseMapper<UserDO> {
             select * from lx_sys_user
             where id = #{userId}
               and tenant_id = #{tenantId}
-              and del_flag = '0'
             limit 1
             """)
     UserDO selectByIdAndTenant(@Param("userId") long userId, @Param("tenantId") long tenantId);
@@ -36,8 +35,6 @@ public interface UserMapper extends BaseMapper<UserDO> {
             join lx_sys_tenant t on t.id = u.tenant_id
             where t.tenant_code = #{tenantCode}
               and u.username = #{username}
-              and u.del_flag = '0'
-              and t.del_flag = '0'
             limit 1
             """)
     UserAuthRow selectAuthByTenantCode(@Param("tenantCode") String tenantCode,
@@ -50,8 +47,6 @@ public interface UserMapper extends BaseMapper<UserDO> {
             from lx_sys_user u
             join lx_sys_tenant t on t.id = u.tenant_id
             where u.id = #{userId}
-              and u.del_flag = '0'
-              and t.del_flag = '0'
             limit 1
             """)
     UserAuthRow selectAuthById(@Param("userId") long userId);

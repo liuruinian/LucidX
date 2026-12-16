@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { getResourceTree } from '@/api/resource';
+import { getMenuTree } from '@/api/menu';
 import { getRolePage } from '@/api/role';
 import { getTenantPage } from '@/api/tenant';
 import { getUserPage } from '@/api/user';
@@ -56,7 +56,7 @@ async function load() {
     getTenantPage({ pageNum: 1, pageSize: 1, filters: {} }),
     getUserPage({ pageNum: 1, pageSize: 1, filters: {} }),
     getRolePage({ pageNum: 1, pageSize: 1, filters: {} }),
-    getResourceTree(),
+    getMenuTree(),
   ]);
   stats.value = {
     tenants: tenants.status === 'fulfilled' ? Number(tenants.value.total) : null,

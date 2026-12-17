@@ -1,39 +1,30 @@
-import type { LoginRequest, TokenResponse } from '@/types/auth';
+import type { CsrfResponse, LoginRequest, SessionResponse } from '@/types/auth';
 import { authClient } from './authClient';
 
-function tokenRequest(parameters: Record<string, string>) {
-  return new URLSearchParams(parameters).toString();
+const CSRF_HEADER = 'X-CSRF-Token';
+
+export async function getCsrf(): Promise<CsrfResponse> {
+  return authClient.get('/auth/csrf');
 }
 
-export async function login(request: LoginRequest): Promise<TokenResponse> {
-  const response = await authClient.post<TokenResponse>(
-    '/oauth2/token',
-    tokenRequest({
-      grant_type: 'password',
-      tenant_code: request.tenantCode.trim(),
-      username: request.username.trim(),
-      password: request.password,
-      scope: 'openid profile api',
-    }),
-    { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } },
-  );
-  return response.data;
+export async function login(request: LoginRequest, csrfToken: string): Promise<SessionResponse> {
+  return authClient.post('/auth/login', request, {
+    headers: { [CSRF_HEADER]: csrfToken },
+  });
 }
 
-export async function refresh(refreshToken: string): Promise<TokenResponse> {
-  const response = await authClient.post<TokenResponse>(
-    '/oauth2/token',
-    tokenRequest({
-      grant_type: 'refresh_token',
-      refresh_token: refreshToken,
-    }),
-    { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } },
-  );
-  return response.data;
+export async function getSession(): Promise<SessionResponse> {
+  return authClient.get('/auth/session');
 }
 
-export async function logout(accessToken: string): Promise<void> {
-  await authClient.post('/api/auth/logout', null, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+export async function refresh(csrfToken: string): Promise<SessionResponse> {
+  return authClient.post('/auth/refresh', null, {
+    headers: { [CSRF_HEADER]: csrfToken },
+  });
+}
+
+export async function logout(csrfToken: string): Promise<void> {
+  await authClient.post('/auth/logout', null, {
+    headers: { [CSRF_HEADER]: csrfToken },
   });
 }

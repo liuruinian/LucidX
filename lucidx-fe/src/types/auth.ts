@@ -2,25 +2,11 @@ export interface LoginRequest {
   tenantCode: string;
   username: string;
   password: string;
+  rememberIdentity?: boolean;
 }
 
-export interface TokenResponse {
-  access_token: string;
-  refresh_token?: string;
-  token_type: string;
-  expires_in: number;
-  scope?: string;
-}
-
-export interface AuthClaims {
-  sub: string;
-  tenant_id: number | string;
-  tenant_code: string;
-  isolation: string;
-  permissions: string[];
-  roles: string[];
-  tsv: number | string;
-  exp?: number;
+export interface CsrfResponse {
+  csrfToken: string;
 }
 
 export interface AuthProfile {
@@ -32,4 +18,10 @@ export interface AuthProfile {
   permissions: string[];
   roles: string[];
   sessionVersion: number;
+}
+
+export interface SessionResponse {
+  profile: AuthProfile;
+  csrfToken: string;
+  expiresIn: number;
 }

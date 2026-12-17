@@ -2,6 +2,8 @@ package com.lucidx.gateway.auth;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.lucidx.common.core.ErrorCode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -28,6 +30,8 @@ import java.util.List;
  * 撤销（登出/踢下线）走 Redis 黑名单，每次都查，不依赖缓存过期。</p>
  */
 public class LxGatewayAuthFilter implements WebFilter, Ordered {
+
+    private static final Logger log = LoggerFactory.getLogger(LxGatewayAuthFilter.class);
 
     /** 越早越好：在路由转发前拒绝非法请求 */
     public static final int ORDER = -100;
@@ -78,8 +82,11 @@ public class LxGatewayAuthFilter implements WebFilter, Ordered {
                                 ? reject(exchange, HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED,
                                         "凭证已失效，请重新登录")
                                 : chain.filter(exchange)))
-                .onErrorResume(error -> reject(exchange, HttpStatus.UNAUTHORIZED,
-                        ErrorCode.UNAUTHORIZED, "凭证无效或已过期"));
+                .onErrorResume(error -> {
+                    log.warn("网关 JWT 校验失败: path={}, type={}", path, error.getClass().getSimpleName());
+                    return reject(exchange, HttpStatus.UNAUTHORIZED,
+                            ErrorCode.UNAUTHORIZED, "凭证无效或已过期");
+                });
     }
 
     private boolean isPublic(String path) {

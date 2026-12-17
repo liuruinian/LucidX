@@ -13,8 +13,7 @@ interface RetryRequestConfig extends InternalAxiosRequestConfig {
 }
 
 export interface HttpAuthAdapter {
-  getAccessToken: () => string;
-  getRefreshToken: () => string;
+  getCsrfToken: () => string;
   refresh: () => Promise<void>;
   clearSession: () => void;
 }
@@ -36,7 +35,7 @@ export class ApiError extends Error {
   }
 }
 
-const baseURL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? '/api' : '');
+const baseURL = import.meta.env.VITE_API_BASE_URL || '/bff/api';
 let refreshPromise: Promise<void> | null = null;
 let authAdapter: HttpAuthAdapter | null = null;
 let handlers: HttpHandlers = {};
@@ -44,6 +43,7 @@ let handlers: HttpHandlers = {};
 export const http = axios.create({
   baseURL,
   timeout: 15_000,
+  withCredentials: true,
 });
 
 export function configureHttp(auth: HttpAuthAdapter, callbacks: HttpHandlers = {}) {
@@ -67,6 +67,10 @@ function isEnvelope(value: unknown): value is REnvelope {
   );
 }
 
+function isUnsafe(method?: string) {
+  return ['post', 'put', 'patch', 'delete'].includes(method?.toLowerCase() ?? '');
+}
+
 function expireSession() {
   authAdapter?.clearSession();
   handlers.onUnauthorized?.();
@@ -79,10 +83,7 @@ function rejectEnvelope(body: REnvelope, status?: number): Promise<never> {
 }
 
 async function handle401(config: RetryRequestConfig | undefined, cause: unknown) {
-  if (!config || config._retry || config.url?.includes('/oauth2/')) throw cause;
-
-  const refreshToken = authAdapter?.getRefreshToken();
-  if (!authAdapter || !refreshToken) {
+  if (!config || config._retry || !authAdapter) {
     expireSession();
     throw cause;
   }
@@ -101,14 +102,14 @@ async function handle401(config: RetryRequestConfig | undefined, cause: unknown)
 
   await refreshPromise;
   config._retry = true;
-  config.headers.set('Authorization', `Bearer ${authAdapter.getAccessToken()}`);
+  config.headers.delete('Authorization');
   return http(config);
 }
 
 http.interceptors.request.use((config) => {
-  const token = authAdapter?.getAccessToken();
-  if (token && !config.headers.Authorization) {
-    config.headers.Authorization = `Bearer ${token}`;
+  const csrfToken = authAdapter?.getCsrfToken();
+  if (csrfToken && isUnsafe(config.method)) {
+    config.headers.set('X-CSRF-Token', csrfToken);
   }
   return config;
 });
@@ -123,7 +124,15 @@ http.interceptors.response.use(
     return response.data;
   },
   (error: AxiosError) => {
-    if (error.response?.status === 401) return handle401(error.config as RetryRequestConfig, error);
+    if (error.response?.status === 401) {
+      const sessionExpired =
+        String(error.response.headers['x-lx-session-expired'] ?? '').toLowerCase() === 'true';
+      if (sessionExpired) {
+        expireSession();
+        return Promise.reject(error);
+      }
+      return handle401(error.config as RetryRequestConfig, error);
+    }
     if (error.response?.status === 403) {
       const message = (error.response.data as { msg?: string } | undefined)?.msg;
       handlers.onForbidden?.(message || '无访问权限');

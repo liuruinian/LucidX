@@ -47,7 +47,12 @@ import org.springframework.security.oauth2.server.authorization.token.OAuth2Acce
 import org.springframework.security.oauth2.server.authorization.token.OAuth2RefreshTokenGenerator;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.oauth2.server.authorization.web.authentication.OAuth2AuthorizationCodeAuthenticationConverter;
+import org.springframework.security.oauth2.server.authorization.web.authentication.OAuth2ClientCredentialsAuthenticationConverter;
+import org.springframework.security.oauth2.server.authorization.web.authentication.OAuth2RefreshTokenAuthenticationConverter;
+import org.springframework.security.web.authentication.DelegatingAuthenticationConverter;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
@@ -55,6 +60,7 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -81,6 +87,11 @@ public class LxAuthorizationServerConfiguration {
      * 统一口令编码器：支持 {@code {noop}/{bcrypt} 前缀}（客户端密钥），
      * 并把无前缀的哈希按 BCrypt 处理（user 表里存的就是裸 {@code $2a$} 哈希）。
      */
+    @Bean
+    public Clock lxAuthClock() {
+        return Clock.systemUTC();
+    }
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         DelegatingPasswordEncoder encoder =
@@ -202,14 +213,11 @@ public class LxAuthorizationServerConfiguration {
 
     @Bean
     public LxPasswordGrantAuthenticationProvider lxPasswordGrantAuthenticationProvider(
-            RemoteTenantService remoteTenantService,
-            RemoteUserService remoteUserService,
-            RemotePermissionService remotePermissionService,
-            PasswordEncoder passwordEncoder,
+            LxCredentialAuthenticator credentialAuthenticator,
             OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator,
             OAuth2AuthorizationService authorizationService) {
-        return new LxPasswordGrantAuthenticationProvider(remoteTenantService, remoteUserService,
-                remotePermissionService, passwordEncoder, tokenGenerator, authorizationService);
+        return new LxPasswordGrantAuthenticationProvider(credentialAuthenticator,
+                tokenGenerator, authorizationService);
     }
 
     @Bean
@@ -240,7 +248,11 @@ public class LxAuthorizationServerConfiguration {
                         .authorizationServerSettings(authorizationServerSettings)
                         .tokenGenerator(tokenGenerator)
                         .tokenEndpoint(tokenEndpoint -> tokenEndpoint
-                                .accessTokenRequestConverter(new LxPasswordGrantAuthenticationConverter())
+                                .accessTokenRequestConverter(new DelegatingAuthenticationConverter(java.util.List.of(
+                                        new OAuth2AuthorizationCodeAuthenticationConverter(),
+                                        new OAuth2RefreshTokenAuthenticationConverter(),
+                                        new OAuth2ClientCredentialsAuthenticationConverter(),
+                                        new LxPasswordGrantAuthenticationConverter())))
                                 .authenticationProvider(passwordGrantAuthenticationProvider)))
                 .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
                 .csrf(csrf -> csrf.ignoringRequestMatchers(authorizationServer.getEndpointsMatcher()))
@@ -255,8 +267,9 @@ public class LxAuthorizationServerConfiguration {
     public SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/actuator/health/**", "/actuator/info", "/error").permitAll()
+                        .requestMatchers("/actuator/health/**", "/actuator/info", "/error", "/internal/bff/**").permitAll()
                         .anyRequest().authenticated())
+                .csrf(csrf -> csrf.ignoringRequestMatchers(new AntPathRequestMatcher("/internal/bff/**")))
                 .formLogin(Customizer.withDefaults());
         return http.build();
     }

@@ -57,6 +57,13 @@ lucidx:
         redirect-uris: http://127.0.0.1:3000/callback
         post-logout-redirect-uris: http://127.0.0.1:3000/
         scopes: openid,profile,api
+      bff:
+        client-id: lucidx-bff
+        client-secret: ${BFF_AUTH_CLIENT_SECRET:lucidx-bff-dev-secret}
+        grant-types: authorization_code,refresh_token
+        redirect-uris: ${BFF_AUTH_REDIRECT_URI:http://localhost:3001/bff/callback}
+        post-logout-redirect-uris: ${BFF_AUTH_REDIRECT_URI:http://localhost:3001/bff/callback}
+        scopes: openid,profile,api
       service:
         client-id: lucidx-service
         client-secret: ${AUTH_SERVICE_CLIENT_SECRET:lucidx-service-dev-secret}

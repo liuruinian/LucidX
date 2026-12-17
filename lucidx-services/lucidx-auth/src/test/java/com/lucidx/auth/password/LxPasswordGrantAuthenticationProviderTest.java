@@ -1,5 +1,6 @@
 package com.lucidx.auth.password;
 
+import com.lucidx.auth.config.LxCredentialAuthenticator;
 import com.lucidx.api.system.RemotePermissionService;
 import com.lucidx.api.system.RemoteTenantService;
 import com.lucidx.api.system.RemoteUserService;
@@ -35,6 +36,7 @@ import org.springframework.security.oauth2.server.authorization.context.Authoriz
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -145,7 +147,8 @@ class LxPasswordGrantAuthenticationProviderTest {
 
         assertThatThrownBy(() -> provider.authenticate(grant("api")))
                 .isInstanceOf(OAuth2AuthenticationException.class)
-                .hasMessageContaining("system down");
+                .satisfies(e -> assertThat(((OAuth2AuthenticationException) e).getError().getErrorCode())
+                        .isEqualTo("server_error"));
         assertThat(authorizationService.findByToken("anything", null)).isNull();
     }
 
@@ -159,8 +162,9 @@ class LxPasswordGrantAuthenticationProviderTest {
     private LxPasswordGrantAuthenticationProvider provider(RemoteTenantService tenants,
                                                            RemoteUserService users,
                                                            RemotePermissionService permissions) {
-        return new LxPasswordGrantAuthenticationProvider(tenants, users, permissions,
-                passwordEncoder, tokenGenerator, authorizationService);
+        LxCredentialAuthenticator authenticator = new LxCredentialAuthenticator(
+                tenants, users, permissions, passwordEncoder, Clock.systemUTC());
+        return new LxPasswordGrantAuthenticationProvider(authenticator, tokenGenerator, authorizationService);
     }
 
     private LxPasswordGrantAuthenticationToken grant(String scope) {

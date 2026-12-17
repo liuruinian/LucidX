@@ -1,0 +1,57 @@
+# 启动引导配置：只放连 Nacos 所必需 + 结构性策略；环境相关项走 Nacos。
+server:
+  port: ${BFF_PORT:8083}
+  shutdown: graceful
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: lucidx-bff
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      username: ${NACOS_USERNAME:}
+      password: ${NACOS_PASSWORD:}
+      config:
+        namespace: ${NACOS_CONFIG_NAMESPACE:}
+        group: ${NACOS_GROUP:LUCIDX}
+        file-extension: yaml
+        import-check:
+          enabled: false
+      discovery:
+        namespace: ${NACOS_DISCOVERY_NAMESPACE:${NACOS_CONFIG_NAMESPACE:}}
+        group: ${NACOS_GROUP:LUCIDX}
+  config:
+    import:
+      - optional:nacos:application-common.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+      - optional:nacos:shared-redis.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+      - optional:nacos:lucidx-bff.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+
+lucidx:
+  bff:
+    enabled: ${BFF_ENABLED:true}
+    cookie-secure: ${BFF_COOKIE_SECURE:false}
+    session-cookie-name: ${BFF_SESSION_COOKIE_NAME:lx_session}
+    idle-timeout: ${BFF_IDLE_TIMEOUT:30m}
+    absolute-timeout: ${BFF_ABSOLUTE_TIMEOUT:12h}
+    allowed-origins: ${BFF_ALLOWED_ORIGINS:http://localhost:3001,http://127.0.0.1:3001,http://localhost:3000,http://127.0.0.1:3000}
+    trusted-proxies: ${BFF_TRUSTED_PROXIES:127.0.0.1,::1}
+    auth:
+      base-url: ${BFF_AUTH_BASE_URL:http://127.0.0.1:8081}
+      jwks-uri: ${BFF_AUTH_JWKS_URI:http://127.0.0.1:8081/oauth2/jwks}
+      client-id: ${BFF_AUTH_CLIENT_ID:lucidx-bff}
+      client-secret: ${BFF_AUTH_CLIENT_SECRET:lucidx-bff-dev-secret}
+      redirect-uri: ${BFF_AUTH_REDIRECT_URI:http://localhost:3001/bff/callback}
+      scope: ${BFF_AUTH_SCOPE:openid profile api}
+      internal-token: ${INTERNAL_API_TOKEN:}
+    gateway:
+      base-url: ${BFF_GATEWAY_BASE_URL:http://127.0.0.1:8080}
+    rate-limit:
+      ip-window: ${BFF_RL_IP_WINDOW:5m}
+      ip-max-attempts: ${BFF_RL_IP_MAX:30}
+      account-window: ${BFF_RL_ACCOUNT_WINDOW:5m}
+      account-max-attempts: ${BFF_RL_ACCOUNT_MAX:5}
+
+logging:
+  level:
+    root: INFO

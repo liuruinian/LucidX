@@ -18,10 +18,10 @@ export function adminCredentials(): Credentials {
 
 export async function login(page: Page, credentials: Credentials) {
   await page.goto('/login');
-  await page.getByLabel('租户编码').fill(credentials.tenantCode);
-  await page.getByLabel('用户名').fill(credentials.username);
-  await page.locator('input[type="password"]').fill(credentials.password);
-  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await page.getByLabel('租户编码', { exact: true }).fill(credentials.tenantCode);
+  await page.getByLabel('用户名', { exact: true }).fill(credentials.username);
+  await page.getByLabel('密码', { exact: true }).fill(credentials.password);
+  await page.getByRole('button', { name: '安全登录', exact: true }).click();
   await page.waitForURL('**/workspace');
   await expect(page.locator('.basic-layout__sidebar')).toBeVisible();
 }

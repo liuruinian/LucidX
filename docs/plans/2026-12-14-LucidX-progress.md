@@ -994,4 +994,16 @@ E2E 凭据只从环境变量读取：`E2E_PASSWORD` 必填，`E2E_TENANT_CODE` /
 - 授权差集预览升级：勾选变化后自动防抖调用后端预览，也可手动“预览差集”；展示新增/移除数量、保存后总数与新增/移除资源名称摘要；保存/加载错误就地展示与 toast 反馈。
 - 验证：前端 `test:unit`（含新增 `roleTree.test.ts`）、`type-check`、`lint`、`format:check`、`build` 通过；Playwright `provisioning.spec.ts` 通过（含展开/收起与差集预览校验）。
 
+### 登录体验与认证安全重装（完成，2026-12-16）
+
+按 `docs/plans/2026-12-16-LucidX-login-redesign-design.md` 完成独立 BFF、PKCE 登录、HttpOnly Cookie 会话与登录页重做。
+
+- 后端：新增 `lucidx-bff`（:8083），实现 PKCE/state/nonce、SAS BFF 登录适配、Redis 会话、CSRF/Origin、可信代理 IP、限流、审计、刷新轮换、撤销与 `/bff/api/**` 代理；SAS 新增 BFF 客户端与内部授权码端点；网关新增 `/bff/**` 路由并保留 JWT/租户/权限/黑名单/头净化。
+- 前端：删除浏览器 OAuth2 client secret 与 Access/Refresh Token 持久化，业务请求统一走 `/bff/api`；CSRF Token 仅内存保存，硬刷新通过 BFF 恢复会话；登录页重做为 Framed Sheet Workspace，补齐密码显隐、Caps Lock、记住标识、字段校验、429 倒计数、同源 redirect、帮助弹窗、light/dark 与移动端适配。
+- 生产闸门：`prod`/`production` 拒绝默认 BFF 密钥、空内部令牌、非 Secure Cookie 与非 `__Host-` Cookie；`X-Forwarded-For` 仅信任配置代理。
+- 测试：后端 auth 13 / BFF 27 / gateway 11 个用例通过；前端 32 文件 / 110 用例通过，lint/type-check/format/build 全绿；Playwright 全量 10 passed。
+- 浏览器：1440×900、1024×768、390×844 与 light/dark 复核通过，无溢出、无 JS 控制台错误，真实登录/退出通过。
+- 渗透：OWASP ZAP 2.17.1 baseline 与 full/active scan 均为 High 0、Low 0；Medium 为开发态 inline style 与本地 HTTP，已记录生产整改闸门。手工验证通用凭证错误、CSRF、跨站 Origin、登出失效、Cookie 与安全头均通过。
+- 运行态：Nacos 6 个 Data ID 已发布并回读校验一致；BFF/auth/gateway/system 与 Vite 联调正常。
+
 下一步：S5 代码生成器（core 元数据层与类型映射）。

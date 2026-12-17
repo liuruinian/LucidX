@@ -13,7 +13,7 @@ public class LxGatewayAuthProperties {
 
     /** 免鉴权路径（Ant 风格）：登录/换令牌/健康检查 */
     private List<String> publicPaths = new ArrayList<>(List.of(
-            "/oauth2/**", "/login", "/connect/**", "/actuator/health/**", "/actuator/info", "/error"));
+            "/oauth2/**", "/login", "/connect/**", "/bff/**", "/actuator/health/**", "/actuator/info", "/error"));
 
     /** auth 的 JWKS 地址（内网直连，避免验签走网关造成回环） */
     private String jwksUri = "http://127.0.0.1:8081/oauth2/jwks";

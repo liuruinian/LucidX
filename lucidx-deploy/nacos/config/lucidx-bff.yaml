@@ -1,0 +1,13 @@
+# Nacos Data ID: lucidx-bff.yaml
+# namespace: fceb1802-2d87-4b72-aaf8-3720c6b1df9a / group: LUCIDX
+#
+# BFF 的环境相关项；PKCE、Cookie、限流阈值等结构性默认值保留在服务 application.yaml。
+lucidx:
+  bff:
+    enabled: ${BFF_ENABLED:true}
+    cookie-secure: ${BFF_COOKIE_SECURE:false}
+    session-cookie-name: ${BFF_SESSION_COOKIE_NAME:lx_session}
+    allowed-origins: ${BFF_ALLOWED_ORIGINS:http://localhost:3001,http://127.0.0.1:3001,http://localhost:3000,http://127.0.0.1:3000}
+    trusted-proxies: ${BFF_TRUSTED_PROXIES:127.0.0.1,::1}
+  smoke:
+    marker: lucidx-bff.yaml@LUCIDX

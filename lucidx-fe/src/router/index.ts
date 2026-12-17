@@ -62,9 +62,11 @@ export function setNavigationLoader(loader: () => Promise<NavNode[]>) {
 router.beforeEach(async (to) => {
   const authStore = useAuthStore();
   if (to.name === 'login') {
+    await authStore.restoreSession();
     return authStore.isAuthenticated ? { path: '/workspace' } : true;
   }
   if (to.meta.public && to.name !== 'RouteNotFound') return true;
+  await authStore.restoreSession();
   if (!authStore.isAuthenticated) {
     return { name: 'login', query: { redirect: to.fullPath } };
   }

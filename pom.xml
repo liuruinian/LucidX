@@ -32,6 +32,7 @@
         <module>lucidx-starters/lucidx-gateway-spring-boot-starter</module>
         <module>lucidx-services/lucidx-system</module>
         <module>lucidx-services/lucidx-auth</module>
+        <module>lucidx-services/lucidx-bff</module>
         <module>lucidx-services/lucidx-gateway</module>
     </modules>
 </project>

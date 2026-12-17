@@ -39,6 +39,7 @@ lucidx:
       - /oauth2/**
       - /login
       - /connect/**
+      - /bff/**
       - /actuator/health/**
       - /actuator/info
       - /error

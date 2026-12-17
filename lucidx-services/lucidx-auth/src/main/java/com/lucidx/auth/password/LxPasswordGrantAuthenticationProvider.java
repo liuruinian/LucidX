@@ -1,20 +1,14 @@
 package com.lucidx.auth.password;
 
-import com.lucidx.api.system.RemotePermissionService;
-import com.lucidx.api.system.RemoteTenantService;
-import com.lucidx.api.system.RemoteUserService;
+import com.lucidx.auth.config.LxCredentialAuthenticator;
 import com.lucidx.api.system.dto.PermissionSnapshotDTO;
-import com.lucidx.api.system.dto.TenantInfoDTO;
 import com.lucidx.api.system.dto.UserAuthSnapshotDTO;
-import com.lucidx.common.core.R;
-import com.lucidx.common.core.constant.LxConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -38,7 +32,6 @@ import org.springframework.security.oauth2.server.authorization.token.OAuth2Toke
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -47,30 +40,21 @@ import java.util.Set;
 /**
  * 密码模式授权提供者：企业编码 + 用户名 + 密码 → JWT。
  *
- * <p>验证全部走 system 内部契约（租户、用户、权限各一次），口令比对用 BCrypt；
- * 任何失败都收敛为 {@code invalid_grant}，不区分"用户不存在"与"密码错误"。</p>
+ * <p>凭证校验与 BFF 授权码适配共用 {@link LxCredentialAuthenticator}；任何失败都收敛为
+ * invalid_grant/server_error，不区分用户不存在与密码错误，也不透传远端内部原因。</p>
  */
 public class LxPasswordGrantAuthenticationProvider implements AuthenticationProvider {
 
     private static final Logger log = LoggerFactory.getLogger(LxPasswordGrantAuthenticationProvider.class);
 
-    private final RemoteTenantService remoteTenantService;
-    private final RemoteUserService remoteUserService;
-    private final RemotePermissionService remotePermissionService;
-    private final PasswordEncoder passwordEncoder;
+    private final LxCredentialAuthenticator credentialAuthenticator;
     private final OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator;
     private final OAuth2AuthorizationService authorizationService;
 
-    public LxPasswordGrantAuthenticationProvider(RemoteTenantService remoteTenantService,
-                                                 RemoteUserService remoteUserService,
-                                                 RemotePermissionService remotePermissionService,
-                                                 PasswordEncoder passwordEncoder,
+    public LxPasswordGrantAuthenticationProvider(LxCredentialAuthenticator credentialAuthenticator,
                                                  OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator,
                                                  OAuth2AuthorizationService authorizationService) {
-        this.remoteTenantService = remoteTenantService;
-        this.remoteUserService = remoteUserService;
-        this.remotePermissionService = remotePermissionService;
-        this.passwordEncoder = passwordEncoder;
+        this.credentialAuthenticator = credentialAuthenticator;
         this.tokenGenerator = tokenGenerator;
         this.authorizationService = authorizationService;
     }
@@ -94,24 +78,12 @@ public class LxPasswordGrantAuthenticationProvider implements AuthenticationProv
         }
         Set<String> authorizedScopes = resolveScopes(params, registeredClient);
 
-        // 1) 租户：停用或过期直接拒绝（令牌一旦签出，业务侧不会再判租户状态）
-        TenantInfoDTO tenant = requireSuccess(remoteTenantService.findByCode(tenantCode), "租户");
-        if (!tenant.usable(OffsetDateTime.now())) {
-            throw invalidGrant("租户已停用或已到期");
-        }
+        LxCredentialAuthenticator.AuthenticatedCredential credential =
+                credentialAuthenticator.authenticate(tenantCode, username, password);
+        UserAuthSnapshotDTO user = credential.user();
+        PermissionSnapshotDTO snapshot = credential.snapshot();
+        Map<String, Object> claims = credential.claims();
 
-        // 2) 用户与口令
-        UserAuthSnapshotDTO user = requireSuccess(remoteUserService.findForAuthentication(tenantCode, username), "用户");
-        if (!user.active() || user.passwordHash() == null
-                || !passwordEncoder.matches(password, user.passwordHash())) {
-            throw invalidGrant("用户名或密码错误");
-        }
-
-        // 3) 权限快照：角色、权限、会话版本一次性取全
-        PermissionSnapshotDTO snapshot = requireSuccess(
-                remotePermissionService.loadSnapshot(tenant.tenantId(), user.userId()), "权限");
-
-        Map<String, Object> claims = buildClaims(tenant, snapshot);
         Map<String, Object> grantParams = new HashMap<>(params);
         grantParams.put(LxPasswordGrantAuthenticationToken.PARAM_CLAIMS, claims);
         LxPasswordGrantAuthenticationToken grantWithClaims =
@@ -183,17 +155,6 @@ public class LxPasswordGrantAuthenticationProvider implements AuthenticationProv
         return LxPasswordGrantAuthenticationToken.class.isAssignableFrom(authentication);
     }
 
-    private Map<String, Object> buildClaims(TenantInfoDTO tenant, PermissionSnapshotDTO snapshot) {
-        Map<String, Object> claims = new LinkedHashMap<>();
-        claims.put(LxConstants.CLAIM_TENANT_ID, tenant.tenantId());
-        claims.put(LxConstants.CLAIM_TENANT_CODE, tenant.tenantCode());
-        claims.put(LxConstants.CLAIM_ISOLATION, tenant.isolationMode());
-        claims.put(LxConstants.CLAIM_PERMISSIONS, snapshot.permissions());
-        claims.put(LxConstants.CLAIM_ROLES, snapshot.roles());
-        claims.put(LxConstants.CLAIM_TSV, snapshot.sessionVersionOrZero());
-        return claims;
-    }
-
     private Set<String> resolveScopes(Map<String, Object> params, RegisteredClient registeredClient) {
         Set<String> requested = new LinkedHashSet<>();
         Object raw = params.get(LxPasswordGrantAuthenticationToken.PARAM_SCOPES);
@@ -212,19 +173,10 @@ public class LxPasswordGrantAuthenticationProvider implements AuthenticationProv
         return requested;
     }
 
-    private <T> T requireSuccess(R<? extends T> result, String what) {
-        if (result == null || !result.isSuccess() || result.data() == null) {
-            String reason = result == null ? "无响应" : result.msg();
-            throw invalidGrant("获取" + what + "失败: " + reason);
-        }
-        return result.data();
-    }
-
     private static OAuth2AccessToken toAccessToken(OAuth2Token token) {
         if (token instanceof OAuth2AccessToken accessToken) {
             return accessToken;
         }
-        // JWT 生成器返回 Jwt（OAuth2Token 子类型），包装成 access token 以便写入授权记录
         return new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, token.getTokenValue(),
                 token.getIssuedAt(), token.getExpiresAt(), Set.of(OAuth2TokenFormat.SELF_CONTAINED.getValue()));
     }

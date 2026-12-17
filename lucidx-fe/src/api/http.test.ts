@@ -2,14 +2,23 @@ import { AxiosError } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureHttp, http, resetHttpStateForTests } from './http';
 
-function unauthorized(config: unknown) {
+function unauthorized(config: unknown, sessionExpired = false) {
   return new AxiosError('expired', 'ERR_BAD_REQUEST', config as never, null, {
     status: 401,
     data: { code: 401, msg: '凭证已失效' },
     statusText: 'Unauthorized',
-    headers: {},
+    headers: sessionExpired ? { 'x-lx-session-expired': 'true' } : {},
     config: config as never,
   });
+}
+
+function adapter(overrides: Partial<Parameters<typeof configureHttp>[0]> = {}) {
+  return {
+    getCsrfToken: () => 'csrf-token',
+    refresh: vi.fn(async () => undefined),
+    clearSession: vi.fn(),
+    ...overrides,
+  };
 }
 
 describe('http interceptors', () => {
@@ -18,20 +27,16 @@ describe('http interceptors', () => {
   });
 
   it('refreshes once for three concurrent 401 responses and retries all requests', async () => {
-    let token = 'old-token';
-    const refresh = vi.fn(async () => {
-      token = 'new-token';
-    });
+    const refresh = vi.fn(async () => undefined);
     const clearSession = vi.fn();
-    configureHttp({
-      getAccessToken: () => token,
-      getRefreshToken: () => 'refresh-token',
-      refresh,
-      clearSession,
-    });
+    configureHttp(adapter({ refresh, clearSession }));
 
+    let firstAttempt = true;
     http.defaults.adapter = async (config) => {
-      if (config.headers.Authorization === 'Bearer old-token') throw unauthorized(config);
+      if (firstAttempt) {
+        firstAttempt = false;
+        throw unauthorized(config);
+      }
       return {
         data: { code: 0, msg: '成功', data: config.url },
         status: 200,
@@ -48,13 +53,33 @@ describe('http interceptors', () => {
     expect(results).toEqual(['/one', '/two', '/three']);
   });
 
+  it('adds the in-memory CSRF token only to state-changing requests', async () => {
+    configureHttp(adapter());
+    const seen: Array<{ method?: string; csrf?: string; authorization?: unknown }> = [];
+    http.defaults.adapter = async (config) => {
+      seen.push({
+        method: config.method,
+        csrf: config.headers.get('X-CSRF-Token'),
+        authorization: config.headers.get('Authorization'),
+      });
+      return {
+        data: { code: 0, msg: '成功', data: null },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      };
+    };
+
+    await http.get('/one');
+    await http.post('/two', { value: 1 });
+
+    expect(seen[0]).toMatchObject({ method: 'get', csrf: undefined, authorization: undefined });
+    expect(seen[1]).toMatchObject({ method: 'post', csrf: 'csrf-token', authorization: undefined });
+  });
+
   it('rejects non-zero R envelopes as ApiError', async () => {
-    configureHttp({
-      getAccessToken: () => '',
-      getRefreshToken: () => '',
-      refresh: vi.fn(),
-      clearSession: vi.fn(),
-    });
+    configureHttp(adapter());
     http.defaults.adapter = async (config) => ({
       data: { code: 1003, msg: '数据冲突', traceId: 'trace-1' },
       status: 200,
@@ -73,15 +98,7 @@ describe('http interceptors', () => {
 
   it('routes 403 responses to the forbidden handler', async () => {
     const onForbidden = vi.fn();
-    configureHttp(
-      {
-        getAccessToken: () => '',
-        getRefreshToken: () => '',
-        refresh: vi.fn(),
-        clearSession: vi.fn(),
-      },
-      { onForbidden },
-    );
+    configureHttp(adapter(), { onForbidden });
     http.defaults.adapter = async (config) => {
       throw new AxiosError('forbidden', 'ERR_BAD_REQUEST', config, null, {
         status: 403,
@@ -96,18 +113,31 @@ describe('http interceptors', () => {
     expect(onForbidden).toHaveBeenCalledWith('无访问权限');
   });
 
+  it('clears the session without refreshing when the BFF marks it expired', async () => {
+    const refresh = vi.fn(async () => undefined);
+    const clearSession = vi.fn();
+    const onUnauthorized = vi.fn();
+    configureHttp(adapter({ refresh, clearSession }), { onUnauthorized });
+    http.defaults.adapter = async (config) => {
+      throw unauthorized(config, true);
+    };
+
+    await expect(http.get('/one')).rejects.toBeDefined();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(clearSession).toHaveBeenCalledTimes(1);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
   it('clears the session when refresh fails', async () => {
     const clearSession = vi.fn();
     const onUnauthorized = vi.fn();
     configureHttp(
-      {
-        getAccessToken: () => 'old-token',
-        getRefreshToken: () => 'refresh-token',
+      adapter({
         refresh: vi.fn(async () => {
           throw new Error('refresh failed');
         }),
         clearSession,
-      },
+      }),
       { onUnauthorized },
     );
     http.defaults.adapter = async (config) => {

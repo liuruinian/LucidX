@@ -12,6 +12,11 @@ spring:
       server:
         webflux:
           routes:
+            # 浏览器会话 BFF：登录/会话/业务代理，浏览器不直连 /oauth2/**
+            - id: lucidx-bff
+              uri: lb://lucidx-bff
+              predicates:
+                - Path=/bff/**
             # 授权服务：换令牌 / JWKS / 授权端点 / 表单登录
             - id: lucidx-auth
               uri: lb://lucidx-auth

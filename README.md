@@ -2,7 +2,7 @@
 
 LucidX 是一个**快速开发型 SaaS 多租户微服务平台基础框架**，技术栈基线为 JDK 21 LTS + Spring Boot 3.5.16 + Spring Cloud 2025.0.0 + Spring Cloud Alibaba 2025.0.0.0 + Nacos 3.2.4 + PostgreSQL 16 + Redis Cluster。
 
-> 设计定稿见 `docs/plans/2026-12-14-LucidX-design.md`，技术栈基线见 `docs/plans/2026-12-14-LucidX-tech-stack-design.md`，API-Key 设计见 `docs/plans/2026-12-15-LucidX-apikey-design.md`，实施进度见 `docs/plans/2026-12-14-LucidX-progress.md`。
+> 设计定稿见 `docs/plans/2026-12-14-LucidX-design.md`，技术栈基线见 `docs/plans/2026-12-14-LucidX-tech-stack-design.md`，API-Key 设计见 `docs/plans/2026-12-15-LucidX-apikey-design.md`，登录与认证安全设计见 `docs/plans/2026-12-16-LucidX-login-redesign-design.md`，实施进度见 `docs/plans/2026-12-14-LucidX-progress.md`。
 
 ## 当前进度
 
@@ -38,6 +38,7 @@ LucidX 是一个**快速开发型 SaaS 多租户微服务平台基础框架**，
 | S4-6 登录与请求层（登录页 / auth store / axios / 401 单飞 / v-perm） | 完成 |
 | S4-7 五个业务页（租户/用户/角色/资源/字典 + 角色资源树） | 完成 |
 | S4-8 Playwright E2E（登录导航 / 租户角色用户全链路） | 完成 |
+| 登录与认证安全重装（独立 BFF / PKCE / HttpOnly Cookie / Redis 会话 / 限流审计） | 完成 |
 | UI 视觉重构（Framed Sheet Workspace / IBM Plex / light-dark / 响应式） | 完成 |
 | 字典域完整落地（双表 / COLA / CRUD / 批量 / CSV / useDict） | 完成 |
 | API-Key 模块（三表 / Secret AES-GCM / APISIX HMAC + ACL / 路由同步 / 调试） | 完成 |
@@ -72,6 +73,7 @@ LucidX/
 ├── lucidx-services/
 │   └── lucidx-system/                系统服务（COLA 四层，:8082，Flyway 启动迁移）
 │   └── lucidx-auth/                  授权服务（:8081，SAS 1.5.8 签发 JWT / Redis 授权存储）
+│   └── lucidx-bff/                   前端会话 BFF（:8083，PKCE / HttpOnly Cookie / Redis 会话 / 业务代理）
 │   └── lucidx-gateway/               统一入口（:8080，SCG 路由 / JWT 验签 / 黑名单 / 限流）
 ├── lucidx-fe/                        Vite 8 + Vue 3.5 + TS 6 + Reka UI + TanStack Table + Axios 前端工程
 └── lucidx-deploy/                    docker compose / Nacos 配置模板与发布脚本 / 启动脚本
@@ -98,9 +100,9 @@ mvn verify -Dlucidx.testcontainers=true
 ```powershell
 cd lucidx-fe
 Copy-Item .env.example .env.local
-# 填写 VITE_AUTH_CLIENT_ID / VITE_AUTH_CLIENT_SECRET 后：
+# 浏览器不读取 OAuth2 客户端密钥；令牌由 BFF 管理
 npm ci
-npm run dev          # http://127.0.0.1:3000，/api 统一代理到网关 :8080
+npm run dev          # http://127.0.0.1:3000，/bff 同源代理到 BFF :8083
 
 npm run lint
 npm run type-check
@@ -109,9 +111,9 @@ npm run format:check
 npm run build
 ```
 
-E2E 需要先启动 gateway/auth/system，并设置 `E2E_PASSWORD`（必填）与 `VITE_AUTH_CLIENT_SECRET`，然后运行 `npm run test:e2e`。`E2E_TENANT_CODE` / `E2E_USERNAME` 默认 `platform` / `admin`。
+E2E 需要先启动 bff/auth/system/gateway，并设置 `E2E_PASSWORD`（必填），然后运行 `npm run test:e2e`。`E2E_TENANT_CODE` / `E2E_USERNAME` 默认 `platform` / `admin`。
 
-前端通过 `eslint-plugin-boundaries` 限制 `ui/` 直接依赖 `api/` 或 `stores/`；业务请求统一经由 `data/`、`patterns/` 与 `views/` 组织。`ui/` 已提供 `LxButton`、`LxInput`、`LxInputNumber`、`LxSelect`、`LxDialog`、`LxDrawer`、`LxSwitch`、`LxDatePicker`、`LxIcon`、`LxStatusTag`；`data/` 与 `patterns/` 已提供 `LxDataTable`、`LxPagination`、`LxFilterBar`、`LxPageHeader`、`LxEmptyState`，查询参数由 `useTable` 统一拼装。`BasicLayout`、递归侧栏、`menuStore` 与动态路由注册已接通，硬刷新会从 sessionStorage 缓存重建路由。登录、token 持久化、axios 401 单飞刷新与 `v-perm` 已接入。租户、用户、角色、菜单管理、产品包管理、字典、API Key 七页均走真实后端 API；租户页支持联系人/联系电话/绑定域名/账号额度/过期时间与产品包配置，产品包管理按菜单展开资源闭包并自动同步租户权限池与超权角色授权；字典域提供独立类型/字典项双表、CSV 导入导出、批量启停/删除与 `useDict` 5 分钟缓存；API Key 页提供密钥列表与 API 路由双页签、绑定/解绑、API 授权、Secret 轮换、签名工具与受控请求调试。
+前端通过 `eslint-plugin-boundaries` 限制 `ui/` 直接依赖 `api/` 或 `stores/`；业务请求统一经由 `data/`、`patterns/` 与 `views/` 组织。`ui/` 已提供 `LxButton`、`LxInput`、`LxInputNumber`、`LxSelect`、`LxDialog`、`LxDrawer`、`LxSwitch`、`LxDatePicker`、`LxIcon`、`LxStatusTag`；`data/` 与 `patterns/` 已提供 `LxDataTable`、`LxPagination`、`LxFilterBar`、`LxPageHeader`、`LxEmptyState`，查询参数由 `useTable` 统一拼装。`BasicLayout`、递归侧栏、`menuStore` 与动态路由注册已接通，硬刷新会从 sessionStorage 缓存重建路由。登录、BFF Cookie 会话恢复、axios 401 单飞刷新与 `v-perm` 已接入；浏览器不再持久化 Access/Refresh Token，也不读取 OAuth2 client secret。租户、用户、角色、菜单管理、产品包管理、字典、API Key 七页均走真实后端 API；租户页支持联系人/联系电话/绑定域名/账号额度/过期时间与产品包配置，产品包管理按菜单展开资源闭包并自动同步租户权限池与超权角色授权；字典域提供独立类型/字典项双表、CSV 导入导出、批量启停/删除与 `useDict` 5 分钟缓存；API Key 页提供密钥列表与 API 路由双页签、绑定/解绑、API 授权、Secret 轮换、签名工具与受控请求调试。
 
 样式采用两阶 Design Token：组件与页面只使用 `--c-*`，`--p-*` 仅在 `styles/tokens/` 内使用；根节点 `data-theme="light|dark"` 控制明暗主题，`appearance` store 负责持久化和系统偏好初始化。当前视觉方向为 **Framed Sheet Workspace**：浅色框架、白色工作页、24px 网格、IBM Plex Sans/Mono、近黑主操作与青蓝状态强调；登录页、工作台、菜单管理页和移动导航已统一重构。
 
@@ -131,9 +133,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\lucidx-deploy\nacos\Publis
 
 # 3. 启动单个服务（脚本会把 .env 载入进程环境）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\lucidx-deploy\scripts\Run-LxService.ps1 -Service lucidx-system
+powershell -NoProfile -ExecutionPolicy Bypass -File .\lucidx-deploy\scripts\Run-LxService.ps1 -Service lucidx-bff
 
 # 健康检查
 curl http://127.0.0.1:8082/actuator/health
+curl http://127.0.0.1:8083/actuator/health
 ```
 
 API-Key 联调前先启动本地 kind APISIX 集群并做端口转发：

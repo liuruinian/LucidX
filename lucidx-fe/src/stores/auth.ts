@@ -1,110 +1,123 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { login as loginApi, logout as logoutApi, refresh as refreshApi } from '@/api/auth';
-import type { AuthClaims, AuthProfile, LoginRequest, TokenResponse } from '@/types/auth';
-import { decodeJwt, isJwtExpired } from '@/utils/jwt';
+import {
+  getCsrf as getCsrfApi,
+  getSession,
+  login as loginApi,
+  logout as logoutApi,
+  refresh as refreshApi,
+} from '@/api/auth';
+import type { AuthProfile, LoginRequest, SessionResponse } from '@/types/auth';
 
-const STORAGE_KEY = 'lucidx-auth-session';
+const IDENTITY_KEY = 'lucidx-login-identity';
 
-interface PersistedSession {
-  accessToken: string;
-  refreshToken: string;
-  profile: AuthProfile | null;
+interface RememberedIdentity {
+  tenantCode: string;
+  username: string;
 }
 
-function readSession(): PersistedSession {
+function readRememberedIdentity(): RememberedIdentity | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { accessToken: '', refreshToken: '', profile: null };
-    const parsed = JSON.parse(raw) as Partial<PersistedSession>;
-    return {
-      accessToken: typeof parsed.accessToken === 'string' ? parsed.accessToken : '',
-      refreshToken: typeof parsed.refreshToken === 'string' ? parsed.refreshToken : '',
-      profile: parsed.profile ?? null,
-    };
+    const raw = window.localStorage.getItem(IDENTITY_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<RememberedIdentity>;
+    if (typeof parsed.tenantCode !== 'string' || typeof parsed.username !== 'string') return null;
+    return { tenantCode: parsed.tenantCode, username: parsed.username };
   } catch {
-    return { accessToken: '', refreshToken: '', profile: null };
+    return null;
   }
 }
 
-function profileFromToken(token: string, username: string): AuthProfile | null {
-  const claims = decodeJwt<AuthClaims>(token);
-  if (!claims) return null;
+function normalizeProfile(profile: AuthProfile): AuthProfile {
   return {
-    userId: String(claims.sub),
-    username,
-    tenantId: String(claims.tenant_id),
-    tenantCode: claims.tenant_code,
-    isolation: claims.isolation,
-    permissions: Array.isArray(claims.permissions) ? claims.permissions : [],
-    roles: Array.isArray(claims.roles) ? claims.roles : [],
-    sessionVersion: Number(claims.tsv) || 0,
+    ...profile,
+    userId: String(profile.userId),
+    tenantId: String(profile.tenantId),
+    permissions: Array.isArray(profile.permissions) ? profile.permissions : [],
+    roles: Array.isArray(profile.roles) ? profile.roles : [],
+    sessionVersion: Number(profile.sessionVersion) || 0,
   };
 }
 
 export const useAuthStore = defineStore('auth', () => {
-  const persisted = readSession();
-  const accessToken = ref(persisted.accessToken);
-  const refreshToken = ref(persisted.refreshToken);
-  const profile = ref<AuthProfile | null>(persisted.profile);
+  const profile = ref<AuthProfile | null>(null);
+  const csrfToken = ref('');
   const actingTenantCode = ref<string | null>(null);
+  const rememberedIdentity = ref<RememberedIdentity | null>(readRememberedIdentity());
+  let restorePromise: Promise<boolean> | null = null;
 
   const permissions = computed(() => profile.value?.permissions ?? []);
   const roles = computed(() => profile.value?.roles ?? []);
-  const isAuthenticated = computed(
-    () => !!accessToken.value && !isJwtExpired(accessToken.value, 5),
-  );
+  const isAuthenticated = computed(() => profile.value !== null);
 
-  function persist() {
-    const session: PersistedSession = {
-      accessToken: accessToken.value,
-      refreshToken: refreshToken.value,
-      profile: profile.value,
+  function applySession(session: SessionResponse) {
+    profile.value = normalizeProfile(session.profile);
+    csrfToken.value = session.csrfToken;
+  }
+
+  function rememberIdentity(request: LoginRequest) {
+    const identity = {
+      tenantCode: request.tenantCode.trim(),
+      username: request.username.trim(),
     };
+    if (request.rememberIdentity) {
+      rememberedIdentity.value = identity;
+      try {
+        window.localStorage.setItem(IDENTITY_KEY, JSON.stringify(identity));
+      } catch {
+        // 存储不可用时保留当前内存状态。
+      }
+      return;
+    }
+    rememberedIdentity.value = null;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+      window.localStorage.removeItem(IDENTITY_KEY);
     } catch {
-      // 存储不可用时保留当前内存会话。
+      // 存储不可用时保留当前内存状态。
     }
   }
 
-  function applyTokens(tokens: TokenResponse, username: string) {
-    accessToken.value = tokens.access_token;
-    refreshToken.value = tokens.refresh_token ?? refreshToken.value;
-    profile.value = profileFromToken(tokens.access_token, username);
-    persist();
+  async function login(request: LoginRequest) {
+    const csrf = await getCsrfApi();
+    const session = await loginApi(request, csrf.csrfToken);
+    applySession(session);
+    rememberIdentity(request);
   }
 
-  async function login(request: LoginRequest) {
-    const tokens = await loginApi(request);
-    applyTokens(tokens, request.username.trim());
+  function restoreSession(): Promise<boolean> {
+    if (profile.value) return Promise.resolve(true);
+    if (!restorePromise) {
+      restorePromise = getSession()
+        .then((session) => {
+          applySession(session);
+          return true;
+        })
+        .catch(() => {
+          clearSession();
+          return false;
+        });
+    }
+    return restorePromise;
   }
 
   async function refresh() {
-    if (!refreshToken.value) throw new Error('缺少刷新令牌');
-    const tokens = await refreshApi(refreshToken.value);
-    applyTokens(tokens, profile.value?.username ?? '');
+    if (!csrfToken.value) throw new Error('缺少 CSRF Token');
+    const session = await refreshApi(csrfToken.value);
+    applySession(session);
   }
 
   async function logout() {
-    const token = accessToken.value;
     try {
-      if (token) await logoutApi(token);
+      if (csrfToken.value) await logoutApi(csrfToken.value);
     } finally {
       clearSession();
     }
   }
 
   function clearSession() {
-    accessToken.value = '';
-    refreshToken.value = '';
     profile.value = null;
+    csrfToken.value = '';
     actingTenantCode.value = null;
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // 忽略缓存清理失败，内存状态已经清空。
-    }
   }
 
   function hasPermission(required: string) {
@@ -123,14 +136,15 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   return {
-    accessToken,
-    refreshToken,
     profile,
+    csrfToken,
     actingTenantCode,
+    rememberedIdentity,
     permissions,
     roles,
     isAuthenticated,
     login,
+    restoreSession,
     refresh,
     logout,
     clearSession,

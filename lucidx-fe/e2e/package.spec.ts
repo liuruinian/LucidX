@@ -22,10 +22,12 @@ test('产品包管理：新建套餐、绑定租户、影响预览同步与清�
   await dialog.getByLabel('产品包编码').fill(packageCode);
   await dialog.getByLabel('产品包名称').fill(packageName);
   await dialog.getByLabel('产品包备注').fill('E2E 产品包');
-  await expect(dialog.getByText('用户管理', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('系统管理', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('用户管理', { exact: true })).toHaveCount(0);
   await expect(dialog.getByText('新建用户', { exact: true })).toHaveCount(0);
   await expect(dialog.getByText('租户管理', { exact: true })).toHaveCount(0);
   await dialog.getByRole('button', { name: '展开全部', exact: true }).click();
+  await expect(dialog.getByText('用户管理', { exact: true })).toBeVisible();
   await expect(dialog.getByText('新建用户', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: '收起全部', exact: true }).click();
   await expect(dialog.getByText('用户管理', { exact: true })).toHaveCount(0);

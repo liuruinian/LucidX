@@ -11,12 +11,23 @@ export default defineConfig({
   },
   server: {
     port: 3000,
+    allowedHosts: ['host.docker.internal'],
+    headers: {
+      'Content-Security-Policy':
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'no-referrer',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+      'Cross-Origin-Resource-Policy': 'same-origin',
+    },
     proxy: {
-      // 开发态只连唯一入口网关；/api 前缀避免与前端 /system/* 路由冲突。
-      '/api': {
-        target: 'http://127.0.0.1:8080',
+      // 开发态通过同源代理访问 BFF，浏览器只持有 HttpOnly 会话 Cookie。
+      '/bff': {
+        target: 'http://127.0.0.1:8083',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, ''),
       },
     },
   },

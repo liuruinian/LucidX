@@ -25,8 +25,7 @@ setNavigationLoader(getNavigation);
 const authStore = useAuthStore(pinia);
 configureHttp(
   {
-    getAccessToken: () => authStore.accessToken,
-    getRefreshToken: () => authStore.refreshToken,
+    getCsrfToken: () => authStore.csrfToken,
     refresh: () => authStore.refresh(),
     clearSession: () => authStore.clearSession(),
   },
@@ -34,7 +33,10 @@ configureHttp(
     onUnauthorized: () => {
       const current = router.currentRoute.value;
       if (current.name !== 'login') {
-        void router.replace({ name: 'login', query: { redirect: current.fullPath } });
+        void router.replace({
+          name: 'login',
+          query: { redirect: current.fullPath, reason: 'expired' },
+        });
       }
     },
     onForbidden: (message) => toast(message, { type: 'error' }),

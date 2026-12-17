@@ -5,22 +5,18 @@ import router, { setNavigationLoader } from './index';
 import { loadDemoNavigation } from './demoNavigation';
 
 function authenticate() {
-  const header = btoa(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-  const payload = btoa(
-    JSON.stringify({
-      sub: '10001',
-      tenant_id: '1',
-      tenant_code: 'platform',
-      isolation: 'ROW',
-      permissions: ['system:tenant:list'],
-      roles: ['ROLE_ADMIN'],
-      tsv: 0,
-      exp: Math.floor(Date.now() / 1000) + 3600,
-    }),
-  );
   const auth = useAuthStore();
-  auth.accessToken = `${header}.${payload}.signature`;
-  auth.refreshToken = 'refresh-token';
+  auth.profile = {
+    userId: '10001',
+    username: 'admin',
+    tenantId: '1',
+    tenantCode: 'platform',
+    isolation: 'ROW',
+    permissions: ['system:tenant:list'],
+    roles: ['ROLE_ADMIN'],
+    sessionVersion: 0,
+  };
+  auth.csrfToken = 'csrf-token';
 }
 
 describe('router navigation guard', () => {
@@ -29,6 +25,7 @@ describe('router navigation guard', () => {
     window.sessionStorage.clear();
     window.scrollTo = vi.fn();
     setActivePinia(createPinia());
+    vi.clearAllMocks();
     authenticate();
   });
 
@@ -56,7 +53,9 @@ describe('router navigation guard', () => {
   });
 
   it('redirects unauthenticated users to login with a redirect query', async () => {
-    useAuthStore().clearSession();
+    const auth = useAuthStore();
+    auth.clearSession();
+    vi.spyOn(auth, 'restoreSession').mockResolvedValue(false);
 
     await router.push('/system/tenant');
 

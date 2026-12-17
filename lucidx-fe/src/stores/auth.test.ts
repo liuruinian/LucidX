@@ -1,40 +1,31 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { login, logout, refresh } from '@/api/auth';
-import type { TokenResponse } from '@/types/auth';
+import { getCsrf, getSession, login, logout, refresh } from '@/api/auth';
+import type { SessionResponse } from '@/types/auth';
 import { useAuthStore } from './auth';
 
 vi.mock('@/api/auth', () => ({
+  getCsrf: vi.fn(),
+  getSession: vi.fn(),
   login: vi.fn(),
   logout: vi.fn(),
   refresh: vi.fn(),
 }));
 
-function createToken(overrides: Record<string, unknown> = {}) {
-  const header = btoa(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-  const payload = btoa(
-    JSON.stringify({
-      sub: '10001',
-      tenant_id: '1',
-      tenant_code: 'platform',
+function sessionResponse(csrfToken = 'csrf-token'): SessionResponse {
+  return {
+    profile: {
+      userId: '10001',
+      username: 'admin',
+      tenantId: '1',
+      tenantCode: 'platform',
       isolation: 'ROW',
       permissions: ['system:user:*'],
       roles: ['ROLE_ADMIN'],
-      tsv: 0,
-      exp: Math.floor(Date.now() / 1000) + 3600,
-      ...overrides,
-    }),
-  );
-  return `${header}.${payload}.signature`;
-}
-
-function tokenResponse(overrides: Partial<TokenResponse> = {}): TokenResponse {
-  return {
-    access_token: createToken(),
-    refresh_token: 'refresh-token',
-    token_type: 'Bearer',
-    expires_in: 7200,
-    ...overrides,
+      sessionVersion: 0,
+    },
+    csrfToken,
+    expiresIn: 1800,
   };
 }
 
@@ -43,49 +34,81 @@ describe('auth store', () => {
     window.localStorage.clear();
     setActivePinia(createPinia());
     vi.clearAllMocks();
+    vi.mocked(getCsrf).mockResolvedValue({ csrfToken: 'pre-auth-csrf' });
+    vi.mocked(login).mockResolvedValue(sessionResponse());
+    vi.mocked(getSession).mockResolvedValue(sessionResponse());
   });
 
-  it('stores the session and derives profile and wildcard permissions', async () => {
-    vi.mocked(login).mockResolvedValue(tokenResponse());
+  it('stores only the BFF profile and CSRF token in memory', async () => {
     const auth = useAuthStore();
 
     await auth.login({ tenantCode: 'platform', username: 'admin', password: 'secret' });
 
+    expect(getCsrf).toHaveBeenCalledTimes(1);
+    expect(login).toHaveBeenCalledWith(
+      { tenantCode: 'platform', username: 'admin', password: 'secret' },
+      'pre-auth-csrf',
+    );
     expect(auth.isAuthenticated).toBe(true);
     expect(auth.profile).toMatchObject({
       userId: '10001',
-      username: 'admin',
-      tenantId: '1',
       tenantCode: 'platform',
       sessionVersion: 0,
     });
+    expect(auth.csrfToken).toBe('csrf-token');
     expect(auth.hasPermission('system:user:create')).toBe(true);
     expect(auth.hasPermission('system:tenant:list')).toBe(false);
-    expect(window.localStorage.getItem('lucidx-auth-session')).toContain('refresh-token');
+    expect(window.localStorage.getItem('lucidx-auth-session')).toBeNull();
   });
 
-  it('refreshes tokens while preserving a missing refresh token', async () => {
-    vi.mocked(refresh).mockResolvedValue(tokenResponse({ refresh_token: undefined }));
+  it('remembers only non-sensitive tenant and username identifiers', async () => {
     const auth = useAuthStore();
-    auth.accessToken = createToken();
-    auth.refreshToken = 'refresh-token';
+
+    await auth.login({
+      tenantCode: ' platform ',
+      username: ' admin ',
+      password: 'secret',
+      rememberIdentity: true,
+    });
+
+    expect(JSON.parse(window.localStorage.getItem('lucidx-login-identity') ?? '{}')).toEqual({
+      tenantCode: 'platform',
+      username: 'admin',
+    });
+    expect(window.localStorage.getItem('lucidx-login-identity')).not.toContain('secret');
+  });
+
+  it('restores the session from the BFF cookie on a hard refresh', async () => {
+    const auth = useAuthStore();
+
+    await expect(auth.restoreSession()).resolves.toBe(true);
+
+    expect(getSession).toHaveBeenCalledTimes(1);
+    expect(auth.profile?.username).toBe('admin');
+    expect(auth.csrfToken).toBe('csrf-token');
+  });
+
+  it('rotates the CSRF token when the BFF refreshes the session', async () => {
+    vi.mocked(refresh).mockResolvedValue(sessionResponse('rotated-csrf'));
+    const auth = useAuthStore();
+    auth.profile = sessionResponse().profile;
+    auth.csrfToken = 'old-csrf';
 
     await auth.refresh();
 
-    expect(refresh).toHaveBeenCalledWith('refresh-token');
-    expect(auth.refreshToken).toBe('refresh-token');
+    expect(refresh).toHaveBeenCalledWith('old-csrf');
+    expect(auth.csrfToken).toBe('rotated-csrf');
   });
 
-  it('clears the local session even when remote logout fails', async () => {
+  it('clears the in-memory session even when remote logout fails', async () => {
     vi.mocked(logout).mockRejectedValue(new Error('network'));
     const auth = useAuthStore();
-    auth.accessToken = createToken();
-    auth.refreshToken = 'refresh-token';
+    auth.profile = sessionResponse().profile;
+    auth.csrfToken = 'csrf-token';
 
     await expect(auth.logout()).rejects.toThrow('network');
 
-    expect(auth.accessToken).toBe('');
-    expect(auth.refreshToken).toBe('');
     expect(auth.profile).toBeNull();
+    expect(auth.csrfToken).toBe('');
   });
 });

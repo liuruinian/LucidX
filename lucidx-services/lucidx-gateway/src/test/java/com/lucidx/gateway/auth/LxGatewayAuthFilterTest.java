@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LxGatewayAuthFilterTest {
 
     private static final List<String> PUBLIC_PATHS = List.of(
-            "/oauth2/**", "/login", "/actuator/health/**", "/error");
+            "/oauth2/**", "/bff/**", "/login", "/actuator/health/**", "/error");
 
     private final AtomicBoolean chainInvoked = new AtomicBoolean(false);
     private final WebFilterChain chain = exchange -> {
@@ -43,7 +43,7 @@ class LxGatewayAuthFilterTest {
     void publicPathShouldPass() {
         LxGatewayAuthFilter filter = filter(stubDecoder(), blacklist(Set.of()));
 
-        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.post("/oauth2/token"));
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.post("/bff/auth/login"));
 
         filter.filter(exchange, chain).block();
 

@@ -292,6 +292,7 @@ onMounted(() => load());
       :columns="columns"
       :row-key="(row: ResourceRow) => row.id"
       :loading="loading"
+      density="compact"
       :empty-text="emptyText"
       label="资源树"
     >

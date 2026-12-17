@@ -23,7 +23,7 @@ const breadcrumb = computed(() => {
   const parts = route.matched
     .map((record) => record.meta.title)
     .filter((title): title is string => typeof title === 'string' && title.length > 0);
-  return parts.length > 1 ? parts.slice(0, -1).join(' / ') : 'LucidX';
+  return parts.length ? parts.join(' / ') : 'LucidX';
 });
 
 watch(
@@ -109,6 +109,7 @@ async function logout() {
           type="button"
           class="basic-layout__icon-button"
           aria-label="退出登录"
+          title="退出登录"
           @click="logout"
         >
           <LxIcon name="logout" :size="17" />
@@ -137,6 +138,7 @@ async function logout() {
             class="basic-layout__theme"
             data-testid="theme-toggle"
             :aria-label="`切换到${themeLabel === '浅色' ? '深色' : '浅色'}主题`"
+            :title="`切换到${themeLabel === '浅色' ? '深色' : '浅色'}主题`"
             @click="appearance.toggleTheme"
           >
             <LxIcon :name="appearance.theme === 'light' ? 'moon' : 'sun'" :size="16" />
@@ -146,6 +148,7 @@ async function logout() {
             type="button"
             class="basic-layout__icon-button"
             aria-label="退出登录"
+            title="退出登录"
             @click="logout"
           >
             <LxIcon name="logout" :size="17" />

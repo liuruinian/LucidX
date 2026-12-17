@@ -622,7 +622,7 @@ onBeforeUnmount(() => {
     </div>
 
     <section v-if="activeTab === 'keys'" class="ak-sheet" role="tabpanel">
-      <div class="ak-toolbar">
+      <div class="ak-toolbar" role="search" aria-label="API Key 筛选">
         <LxInput
           v-model="keyKeyword"
           placeholder="搜索客户编码、客户名称、AppKey 或联系人"
@@ -633,6 +633,7 @@ onBeforeUnmount(() => {
         <LxSelect
           v-model="keyStatus"
           label="客户状态"
+          :disabled="table.loading.value"
           :options="[
             { value: '', label: '全部状态' },
             { value: '1', label: '启用' },
@@ -642,14 +643,19 @@ onBeforeUnmount(() => {
         <LxSelect
           v-model="keyBindStatus"
           label="绑定状态"
+          :disabled="table.loading.value"
           :options="[
             { value: '', label: '全部绑定' },
             { value: '1', label: '已绑定' },
             { value: '0', label: '未绑定' },
           ]"
         />
-        <LxButton variant="secondary" @click="applyKeyFilters">查询</LxButton>
-        <LxButton variant="ghost" @click="resetKeyFilters">重置</LxButton>
+        <LxButton variant="secondary" :loading="table.loading.value" @click="applyKeyFilters"
+          >查询</LxButton
+        >
+        <LxButton variant="ghost" :disabled="table.loading.value" @click="resetKeyFilters"
+          >重置</LxButton
+        >
         <span class="ak-toolbar__count">共 {{ table.total.value }} 条</span>
       </div>
 
@@ -663,6 +669,7 @@ onBeforeUnmount(() => {
         :columns="keyColumns"
         :row-key="(row: ApiKeyItem) => row.id"
         :loading="table.loading.value"
+        density="compact"
         label="API Key 列表"
         empty-text="还没有 API Key，点击右上角“新建 API Key”创建并同步到 APISIX"
         @sort-change="table.changeSort"
@@ -803,7 +810,7 @@ onBeforeUnmount(() => {
     </section>
 
     <section v-else class="ak-sheet" role="tabpanel">
-      <div class="ak-toolbar">
+      <div class="ak-toolbar" role="search" aria-label="API 路由筛选">
         <LxInput
           v-model="routeKeyword"
           placeholder="搜索路由标识、名称或路径"
@@ -814,14 +821,25 @@ onBeforeUnmount(() => {
         <LxSelect
           v-model="routeStatus"
           label="路由状态"
+          :disabled="routeTable.loading.value"
           :options="[
             { value: '', label: '全部状态' },
             { value: 'ACTIVE', label: '启用' },
             { value: 'DISABLED', label: '停用' },
           ]"
         />
-        <LxButton variant="secondary" @click="applyRouteFilters">查询</LxButton>
-        <LxButton variant="ghost" @click="resetRouteFilters">重置</LxButton>
+        <LxButton
+          variant="secondary"
+          :loading="routeTable.loading.value"
+          @click="applyRouteFilters"
+          >查询</LxButton
+        >
+        <LxButton
+          variant="ghost"
+          :disabled="routeTable.loading.value"
+          @click="resetRouteFilters"
+          >重置</LxButton
+        >
         <span class="ak-toolbar__count">共 {{ routeTable.total.value }} 条</span>
       </div>
       <p class="ak-hint">
@@ -840,6 +858,7 @@ onBeforeUnmount(() => {
         :columns="routeColumns"
         :row-key="(row: OpenApiRoute) => row.id"
         :loading="routeTable.loading.value"
+        density="compact"
         label="API 路由列表"
         empty-text="还没有 OpenAPI 路由，点击右上角“新建 API 路由”配置接口"
         @sort-change="routeTable.changeSort"
@@ -1112,6 +1131,7 @@ onBeforeUnmount(() => {
 
 .ak-tabs {
   display: flex;
+  overflow-x: auto;
   gap: var(--c-s1);
   border-bottom: 1px solid var(--c-line);
 }
@@ -1122,6 +1142,7 @@ onBeforeUnmount(() => {
   padding: 10px 14px;
   align-items: center;
   gap: 8px;
+  flex: 0 0 auto;
   border: 0;
   background: transparent;
   color: var(--c-ink-600);
@@ -1174,9 +1195,13 @@ onBeforeUnmount(() => {
 
 .ak-toolbar {
   display: flex;
+  padding: var(--c-s3) var(--c-s4);
   flex-wrap: wrap;
   align-items: center;
   gap: var(--c-s2);
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-r-md);
+  background: var(--c-sunken);
 
   > :first-child {
     width: min(360px, 100%);
@@ -1521,9 +1546,15 @@ onBeforeUnmount(() => {
 
 @media (max-width: 767px) {
   .ak-toolbar {
+    align-items: stretch;
+
     > :first-child,
     :deep(.lx-select-trigger) {
       width: 100%;
+    }
+
+    :deep(.lx-button) {
+      flex: 1;
     }
   }
 

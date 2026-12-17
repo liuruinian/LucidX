@@ -39,7 +39,7 @@ import {
 
 defineOptions({ name: 'PackageView' });
 
-const { rows, total, loading, pageNum, pageSize, load, applyFilters, changeSort } =
+const { rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort } =
   useTable<ProductPackage>({ fetchData: getPackagePage });
 
 const keyword = ref('');
@@ -262,7 +262,7 @@ async function remove(row: ProductPackage) {
 }
 
 onMounted(() => {
-  void load();
+  void load().catch(() => undefined);
   void loadTree();
 });
 </script>
@@ -281,6 +281,7 @@ onMounted(() => {
     </LxPageHeader>
 
     <LxFilterBar
+      :loading="loading"
       @search="applyFilters({ keyword })"
       @reset="
         keyword = '';
@@ -290,11 +291,17 @@ onMounted(() => {
       <LxInput v-model="keyword" placeholder="产品包名称或编码" aria-label="产品包关键字" />
     </LxFilterBar>
 
+    <div v-if="error" class="page-error" role="alert">
+      <span>产品包列表加载失败，请重试。</span>
+      <LxButton size="sm" variant="secondary" @click="load">重新加载</LxButton>
+    </div>
+
     <LxDataTable
       :rows="rows"
       :columns="columns"
       :row-key="(row: ProductPackage) => row.id"
       :loading="loading"
+      density="compact"
       label="产品包列表"
       @sort-change="changeSort"
     >
@@ -483,6 +490,19 @@ onMounted(() => {
 .table-actions {
   display: flex;
   gap: var(--c-s1);
+}
+
+.page-error {
+  display: flex;
+  padding: var(--c-s3) var(--c-s4);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--c-s3);
+  border: 1px solid color-mix(in srgb, var(--c-danger-fg) 30%, var(--c-line));
+  border-radius: var(--c-r-md);
+  background: var(--c-danger-bg);
+  color: var(--c-danger-fg);
+  font-size: var(--c-text-md);
 }
 
 .package-form {

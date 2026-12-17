@@ -20,7 +20,7 @@ defineOptions({ name: 'LxFilterBar' });
 </script>
 
 <template>
-  <form class="lx-filter-bar" @submit.prevent="emit('search')">
+  <form class="lx-filter-bar" aria-label="列表筛选" @submit.prevent="emit('search')">
     <div class="lx-filter-bar__fields">
       <slot />
     </div>
@@ -37,23 +37,24 @@ defineOptions({ name: 'LxFilterBar' });
 <style scoped lang="scss">
 .lx-filter-bar {
   display: flex;
-  padding: 0;
+  padding: var(--c-s3) var(--c-s4);
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--c-s3) var(--c-s4);
-  background: transparent;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-r-md);
+  background: var(--c-sunken);
 
   &__fields {
     display: grid;
     min-width: 0;
-    flex: 1;
-    grid-template-columns: repeat(4, minmax(150px, 1fr));
+    flex: 0 1 min(100%, 680px);
+    grid-template-columns: repeat(2, minmax(220px, 1fr));
     gap: var(--c-s3);
   }
 
   &__actions {
     display: flex;
-    margin-left: auto;
     align-items: center;
     gap: var(--c-s2);
   }
@@ -61,7 +62,8 @@ defineOptions({ name: 'LxFilterBar' });
 
 @media (max-width: 1279px) {
   .lx-filter-bar__fields {
-    grid-template-columns: repeat(3, minmax(150px, 1fr));
+    flex: 1 1 520px;
+    grid-template-columns: repeat(2, minmax(180px, 1fr));
   }
 }
 
@@ -74,6 +76,7 @@ defineOptions({ name: 'LxFilterBar' });
 @media (max-width: 767px) {
   .lx-filter-bar {
     align-items: stretch;
+    padding: var(--c-s3);
   }
 
   .lx-filter-bar__fields {
@@ -84,6 +87,10 @@ defineOptions({ name: 'LxFilterBar' });
   .lx-filter-bar__actions {
     width: 100%;
     margin-left: 0;
+
+    :deep(.lx-button) {
+      flex: 1;
+    }
   }
 }
 </style>

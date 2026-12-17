@@ -506,15 +506,19 @@ onMounted(() => loadTypes(true));
             <LxSelect
               v-model="status"
               label="字典项状态"
+              :disabled="table.loading.value"
               :options="[
                 { value: '', label: '全部状态' },
                 { value: 'ACTIVE', label: '启用' },
                 { value: 'DISABLED', label: '停用' },
               ]"
             />
-            <LxButton variant="secondary" @click="reloadItems">查询</LxButton>
+            <LxButton variant="secondary" :loading="table.loading.value" @click="reloadItems"
+              >查询</LxButton
+            >
             <LxButton
               variant="ghost"
+              :disabled="table.loading.value"
               @click="
                 keyword = '';
                 status = '';
@@ -560,6 +564,7 @@ onMounted(() => loadTypes(true));
             :columns="columns"
             :row-key="(row: DictItem) => row.id"
             :loading="table.loading.value"
+            density="compact"
             selectable
             label="字典项列表"
             :empty-text="
@@ -985,10 +990,13 @@ onMounted(() => loadTypes(true));
 
 .dict-toolbar {
   display: flex;
-  padding: var(--c-s4) 0;
+  padding: var(--c-s3) var(--c-s4);
   flex-wrap: wrap;
   align-items: center;
   gap: var(--c-s2);
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-r-md);
+  background: var(--c-sunken);
 
   :deep(.lx-input) {
     width: min(320px, 100%);
@@ -1184,6 +1192,19 @@ onMounted(() => loadTypes(true));
   .dict-toolbar__count {
     width: 100%;
     margin-left: 0;
+  }
+
+  .dict-toolbar {
+    align-items: stretch;
+
+    :deep(.lx-input),
+    :deep(.lx-select-trigger) {
+      width: 100%;
+    }
+
+    :deep(.lx-button) {
+      flex: 1;
+    }
   }
 }
 </style>

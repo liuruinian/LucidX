@@ -150,7 +150,7 @@ defineOptions({ name: 'LxPagination' });
     gap: var(--c-s2);
   }
 
-  &__size {
+  :deep(.lx-pagination__size) {
     width: 120px;
   }
 
@@ -213,6 +213,22 @@ defineOptions({ name: 'LxPagination' });
 
   .lx-pagination__controls {
     width: 100%;
+    justify-content: flex-end;
+  }
+
+  .lx-pagination__page--summary {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    color: var(--c-ink-600);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lx-pagination__number,
+  .lx-pagination__jump {
+    display: none;
   }
 }
 </style>

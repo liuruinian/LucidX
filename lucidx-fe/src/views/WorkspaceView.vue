@@ -5,6 +5,7 @@ import { getMenuTree } from '@/api/menu';
 import { getRolePage } from '@/api/role';
 import { getTenantPage } from '@/api/tenant';
 import { getUserPage } from '@/api/user';
+import LxButton from '@/components/ui/LxButton.vue';
 import LxIcon from '@/components/ui/LxIcon.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
 import { useAuthStore } from '@/stores/auth';
@@ -15,6 +16,8 @@ import type { Resource } from '@/types/system';
 const authStore = useAuthStore();
 const menuStore = useMenuStore();
 const loading = ref(true);
+const loadError = ref(false);
+const lastUpdated = ref<Date | null>(null);
 const stats = ref<{
   tenants: number | null;
   users: number | null;
@@ -46,24 +49,40 @@ const quickLinks = computed(() => {
   return leaves.slice(0, 6);
 });
 
+const metricCards = computed(() => [
+  { key: 'tenants' as const, label: '租户总数', icon: 'building', tone: 'teal' },
+  { key: 'users' as const, label: '用户总数', icon: 'users', tone: 'blue' },
+  { key: 'roles' as const, label: '角色总数', icon: 'shield', tone: 'green' },
+  { key: 'resources' as const, label: '资源总数', icon: 'tree', tone: 'amber' },
+]);
+
+const updatedLabel = computed(() => {
+  if (!lastUpdated.value) return '';
+  return `更新于 ${lastUpdated.value.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
+});
+
 function countResources(nodes: Resource[]): number {
   return nodes.reduce((total, node) => total + 1 + countResources(node.children ?? []), 0);
 }
 
 async function load() {
   loading.value = true;
+  loadError.value = false;
   const [tenants, users, roles, resources] = await Promise.allSettled([
     getTenantPage({ pageNum: 1, pageSize: 1, filters: {} }),
     getUserPage({ pageNum: 1, pageSize: 1, filters: {} }),
     getRolePage({ pageNum: 1, pageSize: 1, filters: {} }),
     getMenuTree(),
   ]);
+  const failed = [tenants, users, roles, resources].some((result) => result.status === 'rejected');
   stats.value = {
     tenants: tenants.status === 'fulfilled' ? Number(tenants.value.total) : null,
     users: users.status === 'fulfilled' ? Number(users.value.total) : null,
     roles: roles.status === 'fulfilled' ? Number(roles.value.total) : null,
     resources: resources.status === 'fulfilled' ? countResources(resources.value) : null,
   };
+  loadError.value = failed;
+  lastUpdated.value = new Date();
   loading.value = false;
 }
 
@@ -72,21 +91,40 @@ onMounted(load);
 
 <template>
   <div class="workspace-view">
-    <LxPageHeader title="工作台" subtitle="统一查看当前工作空间、账号权限与常用管理入口。" />
+    <LxPageHeader title="工作台" subtitle="统一查看当前工作空间、账号权限与常用管理入口。">
+      <template #meta>
+        <span v-if="updatedLabel" class="workspace-view__updated">{{ updatedLabel }}</span>
+      </template>
+      <template #actions>
+        <LxButton
+          variant="secondary"
+          size="sm"
+          :loading="loading"
+          aria-label="刷新工作台数据"
+          @click="load"
+        >
+          <LxIcon name="refresh" :size="14" />
+          <span>刷新</span>
+        </LxButton>
+      </template>
+    </LxPageHeader>
 
-    <section class="overview-strip" aria-label="平台数据概览">
+    <div v-if="loadError" class="workspace-alert" role="status">
+      <LxIcon name="help" :size="16" />
+      <span>部分数据暂时无法加载，已显示可用结果。</span>
+      <button type="button" @click="load">重试</button>
+    </div>
+
+    <section class="overview-strip" aria-label="平台数据概览" :aria-busy="loading">
       <div
-        v-for="item in [
-          { label: '租户总数', value: stats.tenants },
-          { label: '用户总数', value: stats.users },
-          { label: '角色总数', value: stats.roles },
-          { label: '资源总数', value: stats.resources },
-        ]"
-        :key="item.label"
+        v-for="item in metricCards"
+        :key="item.key"
         class="overview-strip__item"
+        :data-tone="item.tone"
       >
-        <span>{{ item.label }}</span>
-        <strong :class="{ 'is-loading': loading }">{{ item.value ?? '—' }}</strong>
+        <span class="overview-strip__icon"><LxIcon :name="item.icon" :size="16" /></span>
+        <span class="overview-strip__label">{{ item.label }}</span>
+        <strong :class="{ 'is-loading': loading }">{{ stats[item.key] ?? '—' }}</strong>
       </div>
     </section>
 
@@ -98,7 +136,7 @@ onMounted(load);
             <p>从当前账号可见的菜单快速进入。</p>
           </div>
         </div>
-        <div class="quick-links">
+        <div v-if="quickLinks.length" class="quick-links">
           <RouterLink
             v-for="item in quickLinks"
             :key="item.resourceCode"
@@ -112,6 +150,11 @@ onMounted(load);
             </span>
             <LxIcon name="chevronRight" :size="15" />
           </RouterLink>
+        </div>
+        <div v-else class="workspace-empty">
+          <span class="workspace-empty__icon"><LxIcon name="grid" :size="18" /></span>
+          <strong>暂无快捷入口</strong>
+          <p>当前账号还没有可直接访问的管理菜单。</p>
         </div>
       </section>
 
@@ -149,6 +192,38 @@ onMounted(load);
 .workspace-view {
   display: grid;
   gap: var(--c-s6);
+
+  &__updated {
+    color: var(--c-ink-500);
+    font-size: var(--c-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.workspace-alert {
+  display: flex;
+  min-height: 40px;
+  padding: 0 var(--c-s4);
+  align-items: center;
+  gap: var(--c-s2);
+  border: 1px solid color-mix(in srgb, var(--c-warning-fg) 28%, var(--c-line));
+  border-radius: var(--c-r-sm);
+  background: var(--c-warning-bg);
+  color: var(--c-warning-fg);
+  font-size: var(--c-text-md);
+
+  button {
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .overview-strip {
@@ -160,20 +235,25 @@ onMounted(load);
 
   &__item {
     display: grid;
-    padding: var(--c-s5) var(--c-s6);
-    gap: var(--c-s2);
+    min-width: 0;
+    padding: var(--c-s4) var(--c-s5);
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--c-s2);
+    row-gap: 3px;
     border-right: 1px solid var(--c-line);
 
     &:last-child {
       border-right: 0;
     }
 
-    span {
+    & > span:not(.overview-strip__icon) {
       color: var(--c-ink-600);
       font-size: var(--c-text-md);
     }
 
     strong {
+      grid-column: 2;
       color: var(--c-ink-900);
       font-size: var(--c-text-3xl);
       line-height: 1.1;
@@ -184,6 +264,42 @@ onMounted(load);
         color: var(--c-ink-400);
       }
     }
+
+    &[data-tone='teal'] .overview-strip__icon {
+      color: var(--c-brand-700);
+      background: var(--c-brand-50);
+    }
+
+    &[data-tone='blue'] .overview-strip__icon {
+      color: var(--c-info-fg);
+      background: var(--c-info-bg);
+    }
+
+    &[data-tone='green'] .overview-strip__icon {
+      color: var(--c-success-fg);
+      background: var(--c-success-bg);
+    }
+
+    &[data-tone='amber'] .overview-strip__icon {
+      color: var(--c-warning-fg);
+      background: var(--c-warning-bg);
+    }
+  }
+
+  &__icon {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    grid-row: span 2;
+    place-items: center;
+    border-radius: var(--c-r-sm);
+  }
+
+  &__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -226,6 +342,40 @@ onMounted(load);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--c-s3);
+}
+
+.workspace-empty {
+  display: grid;
+  min-height: 164px;
+  padding: var(--c-s6);
+  place-items: center;
+  align-content: center;
+  border: 1px dashed var(--c-line-strong);
+  border-radius: var(--c-r-sm);
+  text-align: center;
+
+  &__icon {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    margin-bottom: var(--c-s3);
+    place-items: center;
+    border-radius: 50%;
+    background: var(--c-sunken);
+    color: var(--c-ink-500);
+  }
+
+  strong {
+    color: var(--c-ink-700);
+    font-size: var(--c-text-lg);
+    font-weight: 500;
+  }
+
+  p {
+    margin: var(--c-s1) 0 0;
+    color: var(--c-ink-500);
+    font-size: var(--c-text-md);
+  }
 }
 
 .quick-link {

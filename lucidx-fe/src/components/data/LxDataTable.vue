@@ -9,6 +9,7 @@ import {
   useVueTable,
 } from '@tanstack/vue-table';
 import type { LxSort } from '@/types/table';
+import LxIcon from '@/components/ui/LxIcon.vue';
 import type { LxColumn } from './tableTypes';
 
 const props = withDefaults(
@@ -251,7 +252,14 @@ defineOptions({ name: 'LxDataTable' });
           </tr>
           <tr v-if="!loading && tableRows.length === 0">
             <td class="lx-data-table__state" :colspan="columns.length + (selectable ? 1 : 0)">
-              {{ emptyText }}
+              <slot name="empty">
+                <div class="lx-data-table__empty">
+                  <span class="lx-data-table__empty-icon" aria-hidden="true">
+                    <LxIcon name="search" :size="18" />
+                  </span>
+                  <span>{{ emptyText }}</span>
+                </div>
+              </slot>
             </td>
           </tr>
         </tbody>
@@ -263,8 +271,9 @@ defineOptions({ name: 'LxDataTable' });
 <style scoped lang="scss">
 .lx-data-table {
   overflow: hidden;
-  border-top: 1px solid var(--c-line);
-  background: transparent;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-r-md);
+  background: var(--c-paper);
 
   &[data-density='compact'] {
     --lx-row-height: var(--c-h-row-compact);
@@ -378,6 +387,22 @@ defineOptions({ name: 'LxDataTable' });
     text-align: center;
   }
 
+  &__empty {
+    display: grid;
+    justify-items: center;
+    gap: var(--c-s2);
+  }
+
+  &__empty-icon {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--c-sunken);
+    color: var(--c-ink-500);
+  }
+
   &__skeleton {
     display: block;
     width: 72%;
@@ -391,6 +416,12 @@ defineOptions({ name: 'LxDataTable' });
       height: 15px;
       margin: auto;
     }
+  }
+}
+
+@media (pointer: coarse) {
+  .lx-data-table[data-density='compact'] {
+    --lx-row-height: var(--c-h-row);
   }
 }
 

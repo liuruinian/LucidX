@@ -24,7 +24,7 @@ import type { Role, User } from '@/types/system';
 
 defineOptions({ name: 'UserView' });
 
-const { rows, total, loading, pageNum, pageSize, load, applyFilters, changeSort } = useTable<User>({
+const { rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort } = useTable<User>({
   fetchData: getUserPage,
 });
 const keyword = ref('');
@@ -141,7 +141,9 @@ async function remove(row: User) {
   await load();
 }
 
-onMounted(load);
+onMounted(() => {
+  void load().catch(() => undefined);
+});
 </script>
 
 <template>
@@ -155,6 +157,7 @@ onMounted(load);
     </LxPageHeader>
 
     <LxFilterBar
+      :loading="loading"
       @search="applyFilters({ keyword, status })"
       @reset="
         keyword = '';
@@ -174,11 +177,17 @@ onMounted(load);
       />
     </LxFilterBar>
 
+    <div v-if="error" class="page-error" role="alert">
+      <span>用户列表加载失败，请重试。</span>
+      <LxButton size="sm" variant="secondary" @click="load">重新加载</LxButton>
+    </div>
+
     <LxDataTable
       :rows="rows"
       :columns="columns"
       :row-key="(row: User) => row.id"
       :loading="loading"
+      density="compact"
       label="用户列表"
       @sort-change="changeSort"
     >
@@ -256,6 +265,19 @@ onMounted(load);
 .table-actions {
   display: flex;
   gap: var(--c-s1);
+}
+
+.page-error {
+  display: flex;
+  padding: var(--c-s3) var(--c-s4);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--c-s3);
+  border: 1px solid color-mix(in srgb, var(--c-danger-fg) 30%, var(--c-line));
+  border-radius: var(--c-r-md);
+  background: var(--c-danger-bg);
+  color: var(--c-danger-fg);
+  font-size: var(--c-text-md);
 }
 
 .form-grid {

@@ -49,7 +49,7 @@ public class BffAuthClient {
                     return Mono.error(new BffException(HttpStatus.UNAUTHORIZED, 401,
                             "租户编码、用户名或密码不正确"));
                 })
-                .onErrorMap(error -> mapError(error, false));
+                .onErrorMap(error -> mapError(error, false, true));
     }
 
     public Mono<BffDtos.TokenResponse> exchangeCode(String code, String verifier) {
@@ -102,6 +102,10 @@ public class BffAuthClient {
     }
 
     private Throwable mapError(Throwable error, boolean refreshOperation) {
+        return mapError(error, refreshOperation, false);
+    }
+
+    private Throwable mapError(Throwable error, boolean refreshOperation, boolean internalOperation) {
         if (error instanceof BffException) return error;
         log.warn("授权服务调用失败: type={}", error.getClass().getSimpleName());
         if (error instanceof org.springframework.web.reactive.function.client.WebClientResponseException responseError) {
@@ -111,6 +115,10 @@ public class BffAuthClient {
             if (envelope != null && envelope.has("code")) {
                 int code = envelope.get("code").asInt(0);
                 if (code == 401) {
+                    if (internalOperation) {
+                        log.warn("授权服务内部认证失败: 请检查 BFF 的 INTERNAL_API_TOKEN 是否与 lucidx-auth 一致");
+                        return new BffException(HttpStatus.SERVICE_UNAVAILABLE, 1005, "登录服务暂不可用，请稍后重试");
+                    }
                     return refreshOperation
                             ? new BffException(HttpStatus.UNAUTHORIZED, 401, "登录状态已失效，请重新登录", null, true)
                             : new BffException(HttpStatus.UNAUTHORIZED, 401, "租户编码、用户名或密码不正确");

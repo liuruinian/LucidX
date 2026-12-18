@@ -1,11 +1,11 @@
 package com.lucidx.system.app.vo;
 
-import lombok.Data;
-import lombok.ToString;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.lucidx.common.permission.FieldAccess;
 import com.lucidx.common.permission.FieldPolicyCarrier;
 import com.lucidx.common.permission.SensitiveField;
+import lombok.Data;
+import lombok.ToString;
 
 import java.io.Serializable;
 import java.util.List;

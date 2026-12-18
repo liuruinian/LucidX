@@ -16,6 +16,7 @@ public final class ApisixAdminStub implements AutoCloseable {
 
     private final HttpServer server;
     private final List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
+
     private ApisixAdminStub(HttpServer server) {
         this.server = server;
     }

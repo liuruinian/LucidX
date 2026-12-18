@@ -16,6 +16,7 @@ import java.util.List;
 public class ReactiveAuditQueue {
     private final ReactiveStringRedisTemplate redis;
     private final AuditProperties properties;
+
     public ReactiveAuditQueue(ReactiveStringRedisTemplate redis, AuditProperties properties) {
         this.redis = redis;
         this.properties = properties;

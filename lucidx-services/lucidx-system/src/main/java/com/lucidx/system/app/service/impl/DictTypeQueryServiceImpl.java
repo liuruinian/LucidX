@@ -5,7 +5,6 @@ import com.lucidx.system.app.service.DictTypeQueryService;
 import com.lucidx.system.app.vo.DictTypeVO;
 import com.lucidx.system.domain.gateway.DictItemGateway;
 import com.lucidx.system.domain.gateway.DictTypeGateway;
-import com.lucidx.system.domain.model.entity.DictType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

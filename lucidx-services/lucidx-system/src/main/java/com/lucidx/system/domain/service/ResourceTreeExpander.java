@@ -2,15 +2,7 @@ package com.lucidx.system.domain.service;
 
 import com.lucidx.system.domain.model.entity.ResourceRef;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * 授权写时展开：把勾选的节点扩展成「自身 + 全部子孙」的闭包。

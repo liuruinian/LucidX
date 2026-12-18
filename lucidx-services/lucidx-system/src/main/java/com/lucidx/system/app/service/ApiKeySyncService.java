@@ -3,11 +3,7 @@ package com.lucidx.system.app.service;
 import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
-import com.lucidx.system.domain.gateway.ApiKeyBindGateway;
-import com.lucidx.system.domain.gateway.ApisixAdminPort;
-import com.lucidx.system.domain.gateway.OpenApiRouteGateway;
-import com.lucidx.system.domain.gateway.TenantGateway;
-import com.lucidx.system.domain.gateway.UserGateway;
+import com.lucidx.system.domain.gateway.*;
 import com.lucidx.system.domain.model.entity.ApiKeyBind;
 import com.lucidx.system.domain.model.entity.OpenApiRoute;
 import com.lucidx.system.domain.model.entity.Tenant;
@@ -20,13 +16,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * API-Key 访问状态同步：把“有效状态 + 已授权路由码”写入 APISIX Consumer 标签。

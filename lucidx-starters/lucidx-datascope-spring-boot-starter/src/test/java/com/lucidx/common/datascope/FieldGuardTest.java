@@ -1,7 +1,12 @@
 package com.lucidx.common.datascope;
 
-import com.lucidx.common.permission.*;
-import com.lucidx.common.tenant.*;
+import com.lucidx.common.permission.FieldAccess;
+import com.lucidx.common.permission.FieldDefinition;
+import com.lucidx.common.permission.FieldPolicySnapshot;
+import com.lucidx.common.permission.SensitiveField;
+import com.lucidx.common.tenant.IsolationMode;
+import com.lucidx.common.tenant.LxTenant;
+import com.lucidx.common.tenant.TenantContextHolder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 

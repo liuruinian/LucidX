@@ -1,11 +1,11 @@
 package com.lucidx.auth.audit;
 
-import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 
 import java.util.Map;
 

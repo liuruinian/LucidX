@@ -3,7 +3,9 @@ package com.lucidx.common.web.jackson;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
-import com.lucidx.common.permission.*;
+import com.lucidx.common.permission.FieldAccess;
+import com.lucidx.common.permission.FieldPolicyCarrier;
+import com.lucidx.common.permission.SensitiveField;
 import com.lucidx.common.web.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.Test;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -12,7 +14,7 @@ import org.springframework.validation.FieldError;
 
 import java.util.Map;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class FieldProtectionModuleTest {
     private final ObjectMapper mapper = new ObjectMapper().registerModule(new FieldProtectionModule());

@@ -1,9 +1,9 @@
 package com.lucidx.system.app;
 
-import com.lucidx.common.audit.AuditEvent;
-import com.lucidx.common.audit.AuditJson;
 import com.lucidx.common.audit.AuditActor;
 import com.lucidx.common.audit.AuditActorProvider;
+import com.lucidx.common.audit.AuditEvent;
+import com.lucidx.common.audit.AuditJson;
 import com.lucidx.common.audit.aspect.AuditAspect;
 import com.lucidx.common.audit.property.AuditProperties;
 import com.lucidx.common.core.ErrorCode;
@@ -38,9 +38,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.*;
 
 @DisplayName("审计持久化与查询端到端")
 class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {

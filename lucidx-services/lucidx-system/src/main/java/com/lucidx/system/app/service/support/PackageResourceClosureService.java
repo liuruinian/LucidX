@@ -6,11 +6,7 @@ import com.lucidx.system.domain.gateway.ResourceGateway;
 import com.lucidx.system.domain.model.entity.Resource;
 import org.springframework.stereotype.Component;
 
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * 产品包资源选择校验。

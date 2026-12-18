@@ -2,11 +2,7 @@ package com.lucidx.common.datascope;
 
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
-import com.lucidx.common.permission.FieldAccess;
-import com.lucidx.common.permission.FieldDefinition;
-import com.lucidx.common.permission.FieldMasker;
-import com.lucidx.common.permission.FieldPolicyProvider;
-import com.lucidx.common.permission.FieldPolicySnapshot;
+import com.lucidx.common.permission.*;
 import com.lucidx.common.tenant.TenantContextHolder;
 
 import java.util.Collection;

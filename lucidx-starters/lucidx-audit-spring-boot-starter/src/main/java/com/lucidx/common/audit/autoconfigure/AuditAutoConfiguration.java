@@ -1,6 +1,8 @@
 package com.lucidx.common.audit.autoconfigure;
 
-import com.lucidx.common.audit.*;
+import com.lucidx.common.audit.AuditActor;
+import com.lucidx.common.audit.AuditActorProvider;
+import com.lucidx.common.audit.AuditEventSink;
 import com.lucidx.common.audit.aspect.AuditAspect;
 import com.lucidx.common.audit.property.AuditProperties;
 import com.lucidx.common.core.ErrorCode;

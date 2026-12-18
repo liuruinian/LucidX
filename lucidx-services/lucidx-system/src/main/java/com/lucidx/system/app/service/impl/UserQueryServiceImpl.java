@@ -10,8 +10,8 @@ import com.lucidx.system.app.service.UserQueryService;
 import com.lucidx.system.app.vo.UserVO;
 import com.lucidx.system.domain.gateway.UserGateway;
 import com.lucidx.system.domain.gateway.UserMembershipGateway;
-import com.lucidx.system.domain.model.entity.UserMembershipSummary;
 import com.lucidx.system.domain.model.entity.User;
+import com.lucidx.system.domain.model.entity.UserMembershipSummary;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

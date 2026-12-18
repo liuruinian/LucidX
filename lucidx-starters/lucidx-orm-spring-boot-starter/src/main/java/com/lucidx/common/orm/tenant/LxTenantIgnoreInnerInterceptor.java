@@ -1,12 +1,11 @@
 package com.lucidx.common.orm.tenant;
 
+import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
 import org.apache.ibatis.executor.Executor;
 import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.mapping.MappedStatement;
 import org.apache.ibatis.session.ResultHandler;
 import org.apache.ibatis.session.RowBounds;
-
-import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
 
 /**
  * 让 {@link com.lucidx.common.tenant.TenantIgnore} 在运行时生效。

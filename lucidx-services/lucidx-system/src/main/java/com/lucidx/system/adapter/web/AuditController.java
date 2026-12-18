@@ -3,12 +3,15 @@ package com.lucidx.system.adapter.web;
 import com.lucidx.common.core.R;
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.app.dto.AuditPageQuery;
-import com.lucidx.system.app.vo.AuditVO;
 import com.lucidx.system.app.service.AuditService;
+import com.lucidx.system.app.vo.AuditVO;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/system/audit")

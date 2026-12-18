@@ -5,11 +5,7 @@ import com.lucidx.api.system.SystemApiConstants;
 import com.lucidx.api.system.dto.TenantInfoDTO;
 import com.lucidx.common.core.R;
 import com.lucidx.system.app.service.TenantQueryService;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * 租户内部契约实现（供 lucidx-auth 登录链路调用）。

@@ -1,4 +1,4 @@
-import {expect, type Page, test} from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 // 独立 UI 验收：所有 BFF 请求使用显式测试夹具，不连接开发业务库。
 async function fixture(page: Page, writable = true) {
@@ -64,7 +64,7 @@ async function fixture(page: Page, writable = true) {
     const path = new URL(request.url()).pathname;
     const method = request.method();
     const respond = (data: unknown, code = 0, msg = '成功') =>
-      route.fulfill({status: 200, json: {code, msg, data}});
+      route.fulfill({ status: 200, json: { code, msg, data } });
     if (path === '/bff/auth/session')
       return respond({
         profile: {
@@ -103,11 +103,11 @@ async function fixture(page: Page, writable = true) {
         },
       ]);
     if (method !== 'GET')
-      writes.push({method, path, body: method === 'DELETE' ? null : request.postDataJSON()});
+      writes.push({ method, path, body: method === 'DELETE' ? null : request.postDataJSON() });
     if (path === '/bff/api/system/organization/page')
-      return respond({records: [organization], total: '1', pageNum: 1, pageSize: 10});
+      return respond({ records: [organization], total: '1', pageNum: 1, pageSize: 10 });
     if (path === '/bff/api/system/organization' && method === 'POST') {
-      organization = {...organization, ...request.postDataJSON()};
+      organization = { ...organization, ...request.postDataJSON() };
       return respond('10');
     }
     if (path === '/bff/api/system/organization/10' && method === 'DELETE')
@@ -115,9 +115,9 @@ async function fixture(page: Page, writable = true) {
     if (path.endsWith('/organizations')) return respond([organization]);
     if (path === '/bff/api/system/department/tree') return respond([department]);
     if (path === '/bff/api/system/post/page')
-      return respond({records: [post], total: '1', pageNum: 1, pageSize: 10});
+      return respond({ records: [post], total: '1', pageNum: 1, pageSize: 10 });
     if (path === '/bff/api/system/post' && (method === 'POST' || method === 'PUT')) {
-      post = {...post, ...request.postDataJSON()};
+      post = { ...post, ...request.postDataJSON() };
       return respond(method === 'POST' ? '20' : null);
     }
     if (path === '/bff/api/system/user/page')
@@ -138,7 +138,7 @@ async function fixture(page: Page, writable = true) {
     if (path === '/bff/api/system/user/membership-options')
       return respond({
         organizations: [organization],
-        departments: [{...department, children: []}, department.children[0]],
+        departments: [{ ...department, children: [] }, department.children[0]],
         posts: [post],
       });
     if (path === '/bff/api/system/user/31/membership') {
@@ -151,7 +151,7 @@ async function fixture(page: Page, writable = true) {
     unexpected.push(`${method} ${path}`);
     await route.abort();
   });
-  return {writes, unexpected, errors};
+  return { writes, unexpected, errors };
 }
 
 function assertClean(result: Awaited<ReturnType<typeof fixture>>) {
@@ -159,33 +159,33 @@ function assertClean(result: Awaited<ReturnType<typeof fixture>>) {
   expect(result.errors).toEqual([]);
 }
 
-test('组织新建、引用拒删、部门树与用户归属的浏览器闭环', async ({page}) => {
+test('组织新建、引用拒删、部门树与用户归属的浏览器闭环', async ({ page }) => {
   const result = await fixture(page);
   await page.goto('/system/organization');
-  await expect(page.getByRole('heading', {name: '组织管理', exact: true})).toBeVisible();
-  await page.getByRole('button', {name: '新建组织', exact: true}).click();
+  await expect(page.getByRole('heading', { name: '组织管理', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '新建组织', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('组织编码', {exact: true}).fill('NEW');
-  await dialog.getByLabel('组织名称', {exact: true}).fill('浏览器测试总部');
-  await dialog.getByRole('button', {name: '保存', exact: true}).click();
+  await dialog.getByLabel('组织编码', { exact: true }).fill('NEW');
+  await dialog.getByLabel('组织名称', { exact: true }).fill('浏览器测试总部');
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.locator('tbody')).toContainText('浏览器测试总部');
-  await page.getByRole('button', {name: '删除', exact: true}).click();
-  await page.getByRole('button', {name: '确认删除', exact: true}).click();
+  await page.getByRole('button', { name: '删除', exact: true }).click();
+  await page.getByRole('button', { name: '确认删除', exact: true }).click();
   await expect(dialog.getByRole('alert')).toContainText('存在引用：研发部门');
-  await dialog.getByRole('button', {name: '取消', exact: true}).click();
-  await page.getByRole('link', {name: '部门管理', exact: true}).click();
+  await dialog.getByRole('button', { name: '取消', exact: true }).click();
+  await page.getByRole('link', { name: '部门管理', exact: true }).click();
   await expect(page.locator('tbody')).toContainText('质量部门');
-  await page.getByRole('button', {name: '收起全部', exact: true}).click();
+  await page.getByRole('button', { name: '收起全部', exact: true }).click();
   await expect(page.locator('tbody')).not.toContainText('质量部门');
-  await page.getByLabel('部门关键字', {exact: true}).fill('质量');
-  await page.getByRole('button', {name: '查询', exact: true}).click();
+  await page.getByLabel('部门关键字', { exact: true }).fill('质量');
+  await page.getByRole('button', { name: '查询', exact: true }).click();
   await expect(page.locator('tbody')).toContainText('研发部门');
   await expect(page.locator('tbody')).toContainText('质量部门');
-  await page.getByRole('link', {name: '用户管理', exact: true}).click();
-  await page.getByRole('button', {name: '组织归属', exact: true}).click();
-  await dialog.getByRole('checkbox', {name: '研发部门', exact: true}).check();
-  await dialog.getByRole('checkbox', {name: /测试工程师/}).check();
-  await dialog.getByRole('button', {name: '保存归属', exact: true}).click();
+  await page.getByRole('link', { name: '用户管理', exact: true }).click();
+  await page.getByRole('button', { name: '组织归属', exact: true }).click();
+  await dialog.getByRole('checkbox', { name: '研发部门', exact: true }).check();
+  await dialog.getByRole('checkbox', { name: /测试工程师/ }).check();
+  await dialog.getByRole('button', { name: '保存归属', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await expect(page.locator('tbody')).toContainText('研发部门');
   expect(result.writes.find((value) => value.path.endsWith('/membership'))?.body).toEqual({
@@ -196,21 +196,21 @@ test('组织新建、引用拒删、部门树与用户归属的浏览器闭环',
   assertClean(result);
 });
 
-test('岗位新建和编辑保留编码与组织身份', async ({page}) => {
+test('岗位新建和编辑保留编码与组织身份', async ({ page }) => {
   const result = await fixture(page);
   await page.goto('/system/post');
   await expect(page.locator('tbody')).toContainText('测试工程师');
-  await page.getByRole('button', {name: '新建岗位', exact: true}).click();
+  await page.getByRole('button', { name: '新建岗位', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('岗位编码', {exact: true}).fill('OPS');
-  await dialog.getByLabel('岗位名称', {exact: true}).fill('运维岗位');
-  await dialog.getByRole('button', {name: '保存', exact: true}).click();
+  await dialog.getByLabel('岗位编码', { exact: true }).fill('OPS');
+  await dialog.getByLabel('岗位名称', { exact: true }).fill('运维岗位');
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.locator('tbody')).toContainText('运维岗位');
-  await page.getByRole('button', {name: '编辑', exact: true}).click();
-  await expect(dialog.getByLabel('岗位编码', {exact: true})).toBeDisabled();
-  await expect(dialog.getByRole('combobox', {name: '所属组织', exact: true})).toBeDisabled();
-  await dialog.getByLabel('岗位名称', {exact: true}).fill('高级运维岗位');
-  await dialog.getByRole('button', {name: '保存', exact: true}).click();
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await expect(dialog.getByLabel('岗位编码', { exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('combobox', { name: '所属组织', exact: true })).toBeDisabled();
+  await dialog.getByLabel('岗位名称', { exact: true }).fill('高级运维岗位');
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.locator('tbody')).toContainText('高级运维岗位');
   expect(result.writes.find((value) => value.method === 'POST')?.body).toEqual({
     organizationId: '10',
@@ -227,36 +227,36 @@ test('岗位新建和编辑保留编码与组织身份', async ({page}) => {
   assertClean(result);
 });
 
-test('浅色、深色与窄屏归属交互无页面溢出', async ({page}) => {
+test('浅色、深色与窄屏归属交互无页面溢出', async ({ page }) => {
   const result = await fixture(page);
-  await page.setViewportSize({width: 1440, height: 900});
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/system/organization');
   await expect(page.locator('tbody')).toContainText('测试总部');
-  await page.screenshot({path: 'test-results/a1-organization-light.png', fullPage: true});
+  await page.screenshot({ path: 'test-results/a1-organization-light.png', fullPage: true });
   await page.getByTestId('theme-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.screenshot({path: 'test-results/a1-organization-dark.png', fullPage: true});
+  await page.screenshot({ path: 'test-results/a1-organization-dark.png', fullPage: true });
   await page.goto('/system/user');
-  await page.getByRole('button', {name: '组织归属', exact: true}).click();
+  await page.getByRole('button', { name: '组织归属', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('岗位不会自动授予权限角色');
-  await page.setViewportSize({width: 390, height: 844});
-  await expect(page.getByRole('button', {name: '保存归属', exact: true})).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: '保存归属', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  await page.screenshot({path: 'test-results/a1-membership-mobile.png', fullPage: true});
+  await page.screenshot({ path: 'test-results/a1-membership-mobile.png', fullPage: true });
   assertClean(result);
 });
 
-test('只读权限不出现新建、删除及归属写入口', async ({page}) => {
+test('只读权限不出现新建、删除及归属写入口', async ({ page }) => {
   const result = await fixture(page, false);
   await page.goto('/system/organization');
   await expect(page.locator('tbody')).toContainText('测试总部');
-  await expect(page.getByRole('button', {name: '新建组织', exact: true})).toHaveCount(0);
-  await expect(page.getByRole('button', {name: '删除', exact: true})).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '新建组织', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '删除', exact: true })).toHaveCount(0);
   await page.goto('/system/user');
   await expect(page.locator('tbody')).toContainText('测试成员');
-  await expect(page.getByRole('button', {name: '组织归属', exact: true})).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '组织归属', exact: true })).toHaveCount(0);
   expect(result.writes).toEqual([]);
   assertClean(result);
 });

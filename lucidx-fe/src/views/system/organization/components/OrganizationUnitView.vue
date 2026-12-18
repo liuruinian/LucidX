@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import {computed, onMounted, ref} from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import {
   deleteDepartment,
   deleteOrganization,
@@ -14,16 +14,16 @@ import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxStatusTag from '@/components/ui/LxStatusTag.vue';
-import {type LxColumn, LxDataTable} from '@/components/data';
+import { type LxColumn, LxDataTable } from '@/components/data';
 import LxFilterBar from '@/components/data/LxFilterBar.vue';
 import LxPagination from '@/components/data/LxPagination.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
 import LxEmptyState from '@/components/patterns/LxEmptyState.vue';
-import {useTable} from '@/composables/useTable';
-import type {Department, Organization} from '@/types/organization';
-import type {LxTableQuery} from '@/types/table';
-import {type DirectoryKind, directoryLabels, type DirectoryRow} from '../organizationModel';
-import {departmentIds, flattenDepartments} from '../organizationTree';
+import { useTable } from '@/composables/useTable';
+import type { Department, Organization } from '@/types/organization';
+import type { LxTableQuery } from '@/types/table';
+import { type DirectoryKind, directoryLabels, type DirectoryRow } from '../organizationModel';
+import { departmentIds, flattenDepartments } from '../organizationTree';
 import OrganizationUnitForm from './OrganizationUnitForm.vue';
 
 // 版式 2 / 动效 1 / 密度 7 / 材质 2 / 排版 2，沿用 Framed Sheet 与语义令牌。
@@ -68,7 +68,7 @@ async function fetchRows(query: LxTableQuery) {
     const result = await getPostPage(query);
     return {
       ...result,
-      records: result.records.map((row) => ({...row, code: row.postCode, name: row.postName})),
+      records: result.records.map((row) => ({ ...row, code: row.postCode, name: row.postName })),
     };
   }
   const id = String(query.filters.organizationId ?? organizationId.value);
@@ -89,24 +89,24 @@ async function fetchRows(query: LxTableQuery) {
   };
 }
 
-const table = useTable<DirectoryRow>({fetchData: fetchRows});
+const table = useTable<DirectoryRow>({ fetchData: fetchRows });
 const displayRows = computed(() =>
   props.kind === 'department'
     ? flattenDepartments(
-      tree.value,
-      expanded.value,
-      String(table.filters.value.keyword ?? ''),
-      String(table.filters.value.status ?? ''),
-    ).map((row) => ({
-      ...row,
-      code: row.departmentCode,
-      name: row.departmentName,
-      hasChildren: !!row.children.length,
-    }))
+        tree.value,
+        expanded.value,
+        String(table.filters.value.keyword ?? ''),
+        String(table.filters.value.status ?? ''),
+      ).map((row) => ({
+        ...row,
+        code: row.departmentCode,
+        name: row.departmentName,
+        hasChildren: !!row.children.length,
+      }))
     : table.rows.value,
 );
 const organizationOptions = computed(() => [
-  {value: '', label: props.kind === 'department' ? '请选择组织' : '全部组织'},
+  { value: '', label: props.kind === 'department' ? '请选择组织' : '全部组织' },
   ...organizations.value.map((row) => ({
     value: row.id,
     label: `${row.organizationName}${row.status === 'ACTIVE' ? '' : '（停用）'}`,
@@ -116,23 +116,23 @@ const selectedActive = computed(
   () => organizations.value.find((row) => row.id === organizationId.value)?.status === 'ACTIVE',
 );
 const columns = computed<LxColumn<DirectoryRow>[]>(() => [
-  {id: 'name', header: `${label.value}名称`, key: 'name', width: 'wide', slot: 'name'},
-  {id: 'code', header: '编码', key: 'code', width: 'medium', mono: true},
+  { id: 'name', header: `${label.value}名称`, key: 'name', width: 'wide', slot: 'name' },
+  { id: 'code', header: '编码', key: 'code', width: 'medium', mono: true },
   ...(props.kind === 'organization'
     ? []
     : [
-      {
-        id: 'organization',
-        header: '所属组织',
-        width: 'long' as const,
-        value: (row: DirectoryRow) =>
-          organizations.value.find((value) => value.id === row.organizationId)
-            ?.organizationName ?? '',
-      },
-    ]),
-  {id: 'sort', header: '排序', key: 'sortNo', width: 'short'},
-  {id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status'},
-  {id: 'actions', header: '操作', width: 'long', slot: 'actions'},
+        {
+          id: 'organization',
+          header: '所属组织',
+          width: 'long' as const,
+          value: (row: DirectoryRow) =>
+            organizations.value.find((value) => value.id === row.organizationId)
+              ?.organizationName ?? '',
+        },
+      ]),
+  { id: 'sort', header: '排序', key: 'sortNo', width: 'short' },
+  { id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status' },
+  { id: 'actions', header: '操作', width: 'long', slot: 'actions' },
 ]);
 const hasFilter = computed(() => !!table.filters.value.keyword || !!table.filters.value.status);
 
@@ -200,9 +200,9 @@ async function remove() {
   deleteSaving.value = true;
   deleteError.value = '';
   try {
-    await {organization: deleteOrganization, department: deleteDepartment, post: deletePost}[
+    await { organization: deleteOrganization, department: deleteDepartment, post: deletePost }[
       props.kind
-      ](deleting.value.id);
+    ](deleting.value.id);
     deleting.value = undefined;
     await refresh();
   } catch (cause) {
@@ -213,24 +213,21 @@ async function remove() {
 }
 
 onMounted(initialize);
-defineOptions({name: 'OrganizationUnitView'});
+defineOptions({ name: 'OrganizationUnitView' });
 </script>
 
 <template>
   <div class="directory-page">
     <LxPageHeader :subtitle="subtitle" :title="`${label}管理`">
-      <template #actions
-      >
+      <template #actions>
         <LxButton
           v-perm="`system:${kind}:create`"
           :disabled="kind === 'department' && !selectedActive"
           variant="primary"
           @click="openCreate"
-        >新建{{ label }}
-        </LxButton
-        >
-      </template
-      >
+          >新建{{ label }}
+        </LxButton>
+      </template>
     </LxPageHeader>
     <LxFilterBar
       :loading="table.loading.value"
@@ -266,18 +263,12 @@ defineOptions({name: 'OrganizationUnitView'});
     </LxFilterBar>
     <div v-if="optionError || table.error.value" class="directory-page__error" role="alert">
       <span>{{ optionError || `${label}加载失败，请重试` }}</span>
-      <LxButton
-        size="sm"
-        @click="initialize"
-      >重新加载
-      </LxButton
-      >
+      <LxButton size="sm" @click="initialize">重新加载 </LxButton>
     </div>
     <div v-if="kind === 'department' && organizationId" class="directory-page__tools">
       <LxButton size="sm" variant="secondary" @click="expanded = new Set(departmentIds(tree))"
-      >展开全部
-      </LxButton
-      >
+        >展开全部
+      </LxButton>
       <LxButton size="sm" variant="ghost" @click="expanded = new Set()">收起全部</LxButton>
       <span>共 {{ table.total.value }} 个部门</span>
     </div>
@@ -295,8 +286,7 @@ defineOptions({name: 'OrganizationUnitView'});
       :rows="displayRows"
       density="compact"
     >
-      <template #name="{ row }"
-      >
+      <template #name="{ row }">
         <div
           :style="{ paddingInlineStart: `calc(${row.depth ?? 0} * var(--c-s4))` }"
           class="directory-page__name"
@@ -312,33 +302,28 @@ defineOptions({name: 'OrganizationUnitView'});
           </button>
           <span>{{ row.name }}</span>
         </div>
-      </template
-      >
-      <template #status="{ row }">
-        <LxStatusTag :status="row.status"/>
       </template>
-      <template #actions="{ row }"
-      >
+      <template #status="{ row }">
+        <LxStatusTag :status="row.status" />
+      </template>
+      <template #actions="{ row }">
         <div class="directory-page__actions">
           <LxButton
             v-perm="`system:${kind}:update`"
             size="sm"
             variant="ghost"
             @click="openEdit(row)"
-          >编辑
-          </LxButton
-          >
+            >编辑
+          </LxButton>
           <LxButton
             v-perm="`system:${kind}:delete`"
             size="sm"
             variant="danger"
             @click="openDelete(row)"
-          >删除
-          </LxButton
-          >
+            >删除
+          </LxButton>
         </div>
-      </template
-      >
+      </template>
     </LxDataTable>
     <LxPagination
       v-if="kind !== 'department'"
@@ -363,18 +348,12 @@ defineOptions({name: 'OrganizationUnitView'});
     >
       <p>确认删除{{ label }}「{{ deleting?.name }}」？存在子节点或成员引用时不会删除。</p>
       <p v-if="deleteError" class="directory-page__error" role="alert">{{ deleteError }}</p>
-      <template #footer
-      >
+      <template #footer>
         <LxButton :disabled="deleteSaving" variant="ghost" @click="deleting = undefined"
-        >取消
-        </LxButton
-        >
-        <LxButton :loading="deleteSaving" variant="danger" @click="remove"
-        >确认删除
-        </LxButton
-        >
-      </template
-      >
+          >取消
+        </LxButton>
+        <LxButton :loading="deleteSaving" variant="danger" @click="remove">确认删除 </LxButton>
+      </template>
     </LxDialog>
   </div>
 </template>

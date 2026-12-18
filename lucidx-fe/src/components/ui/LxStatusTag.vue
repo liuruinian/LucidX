@@ -10,8 +10,9 @@ const props = withDefaults(
 );
 
 const tone = computed(() => {
-  if (props.status === 'ACTIVE') return 'success';
-  if (props.status === 'EXPIRED' || props.status === 'ERROR') return 'danger';
+  if (props.status === 'ACTIVE' || props.status === 'SUCCESS') return 'success';
+  if (props.status === 'EXPIRED' || props.status === 'ERROR' || props.status === 'FAILURE')
+    return 'danger';
   if (props.status === 'PENDING' || props.status === 'WARNING') return 'warning';
   return 'neutral';
 });
@@ -20,6 +21,8 @@ const text = computed(() => {
   if (props.label) return props.label;
   const labels: Record<string, string> = {
     ACTIVE: '启用',
+    SUCCESS: '成功',
+    FAILURE: '失败',
     DISABLED: '停用',
     LOCKED: '锁定',
     EXPIRED: '过期',

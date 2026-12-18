@@ -69,7 +69,6 @@ public class BffAuthController {
         return rateLimiter.check(ip, tenantCode, username)
                 .flatMap(decision -> {
                     if (!decision.permitted()) {
-                        auditLogger.record("LOGIN", tenantCode, username, null, ip, userAgent, "RATE_LIMITED", traceId);
                         return Mono.error(new BffException(HttpStatus.TOO_MANY_REQUESTS, 429,
                                 "尝试过于频繁，请稍后重试",
                                 requestService.retryAfter(decision.retryAfterSeconds()), false));
@@ -77,8 +76,11 @@ public class BffAuthController {
                     BffDtos.LoginRequest normalized = new BffDtos.LoginRequest(
                             tenantCode, username, request.password(), request.rememberIdentity());
                     return authService.login(normalized)
-                            .flatMap(result -> rateLimiter.resetAccount(tenantCode, username)
-                                    .thenReturn(responseWithSession(result, exchange)))
+                            .flatMap(result -> rateLimiter.resetAccount(tenantCode,username)
+                                    .then(auditLogger.persist("LOGIN",Long.valueOf(result.session().getTenantId()),tenantCode,username,
+                                            result.session().getUserId(),ip,userAgent,"SUCCESS",traceId))
+                                    .thenReturn(responseWithSession(result,exchange))
+                                    .onErrorResume(error -> authService.discardSession(result.sessionId()).then(Mono.error(error))))
                             .onErrorResume(error -> {
                                 if (error instanceof BffException bffException
                                         && bffException.getStatus() == HttpStatus.UNAUTHORIZED) {
@@ -100,7 +102,11 @@ public class BffAuthController {
                         ip, userAgent, "SUCCESS", traceId))
                 .doOnError(error -> auditLogger.record("LOGIN", tenantCode, username, null, ip, userAgent,
                         error instanceof BffException && ((BffException) error).getStatus() == HttpStatus.UNAUTHORIZED
-                                ? "INVALID_CREDENTIALS" : "ERROR", traceId));
+                                ? "INVALID_CREDENTIALS" : "ERROR", traceId))
+                .onErrorResume(error -> auditLogger.persist("LOGIN",null,tenantCode,username,null,ip,userAgent,
+                        error instanceof BffException bff && bff.getStatus()==HttpStatus.UNAUTHORIZED ? "INVALID_CREDENTIALS"
+                                : error instanceof BffException bff && bff.getStatus()==HttpStatus.TOO_MANY_REQUESTS ? "RATE_LIMITED" : "ERROR",traceId)
+                        .then(Mono.error(error)));
     }
 
     @GetMapping("/session")

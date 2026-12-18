@@ -1,6 +1,7 @@
 package com.lucidx.api.system;
 
 import com.lucidx.api.system.fallback.RemoteFieldPolicyServiceFallbackFactory;
+import com.lucidx.api.system.fallback.RemoteAuditServiceFallbackFactory;
 import com.lucidx.api.system.fallback.RemoteDataScopeServiceFallbackFactory;
 import com.lucidx.api.system.fallback.RemotePermissionServiceFallbackFactory;
 import com.lucidx.api.system.fallback.RemoteTenantServiceFallbackFactory;
@@ -25,18 +26,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SystemApiFallbacksTest {
 
     private static final List<Class<?>> CONTRACTS = List.of(
-            RemoteTenantService.class, RemoteUserService.class, RemotePermissionService.class, RemoteDataScopeService.class, RemoteFieldPolicyService.class);
+            RemoteTenantService.class, RemoteUserService.class, RemotePermissionService.class,
+            RemoteDataScopeService.class, RemoteFieldPolicyService.class, RemoteAuditService.class);
 
     @Test
-    @DisplayName("五个兜底工厂都能被容器创建")
+    @DisplayName("六个兜底工厂都能被容器创建")
     void shouldRegisterAllFallbackFactories() {
         try (AnnotationConfigApplicationContext context =
                      new AnnotationConfigApplicationContext(SystemApiFallbacks.class)) {
             assertThat(context.getBeansOfType(FallbackFactory.class))
-                    .hasSize(5)
+                    .hasSize(6)
                     .containsKeys("remoteTenantServiceFallbackFactory",
                             "remoteUserServiceFallbackFactory",
-                            "remotePermissionServiceFallbackFactory", "remoteDataScopeServiceFallbackFactory", "remoteFieldPolicyServiceFallbackFactory");
+                            "remotePermissionServiceFallbackFactory", "remoteDataScopeServiceFallbackFactory",
+                            "remoteFieldPolicyServiceFallbackFactory", "remoteAuditServiceFallbackFactory");
         }
     }
 
@@ -49,7 +52,8 @@ class SystemApiFallbacksTest {
                 Class<?> factoryType = contract.getAnnotation(FeignClient.class).fallbackFactory();
                 assertThat(factoryType).isIn(RemoteTenantServiceFallbackFactory.class,
                         RemoteUserServiceFallbackFactory.class, RemotePermissionServiceFallbackFactory.class,
-                        RemoteDataScopeServiceFallbackFactory.class, RemoteFieldPolicyServiceFallbackFactory.class);
+                        RemoteDataScopeServiceFallbackFactory.class, RemoteFieldPolicyServiceFallbackFactory.class,
+                        RemoteAuditServiceFallbackFactory.class);
                 assertThat((Object) context.getBean(factoryType))
                         .as("%s 声明的兜底未注册为 Bean", contract.getSimpleName())
                         .isNotNull();

@@ -28,6 +28,11 @@ spring:
       - optional:nacos:lucidx-bff.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
 
 lucidx:
+  audit:
+    source: BFF
+    durability-confirmed: ${AUDIT_REDIS_DURABILITY_CONFIRMED:false}
+    base-url: ${AUDIT_SYSTEM_BASE_URL:http://127.0.0.1:8082}
+    internal-token: ${INTERNAL_API_TOKEN:}
   bff:
     enabled: ${BFF_ENABLED:true}
     cookie-secure: ${BFF_COOKIE_SECURE:false}

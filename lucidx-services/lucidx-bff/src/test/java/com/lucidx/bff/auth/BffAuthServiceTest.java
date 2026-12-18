@@ -31,6 +31,7 @@ class BffAuthServiceTest {
     private BffLoginTransactionStore transactionStore;
     private ReactiveJwtDecoder jwtDecoder;
     private BffAuthService service;
+    private BffAuditLogger auditLogger;
     private LxBffProperties properties;
 
     @BeforeEach
@@ -46,8 +47,11 @@ class BffAuthServiceTest {
         properties.getAuth().setClientSecret("bff-secret");
         properties.getAuth().setRedirectUri("http://localhost:3001/bff/callback");
         properties.getAuth().setScope("openid profile api");
+        auditLogger = mock(BffAuditLogger.class);
+        when(auditLogger.persist(any(), any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(Mono.empty());
         service = new BffAuthService(authClient, sessionService, transactionStore, jwtDecoder,
-                mock(WebClient.class), properties, mock(BffAuditLogger.class));
+                mock(WebClient.class), properties, auditLogger);
     }
 
     @Test

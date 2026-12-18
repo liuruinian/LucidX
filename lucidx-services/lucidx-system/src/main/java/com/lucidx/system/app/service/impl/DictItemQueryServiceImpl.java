@@ -66,6 +66,7 @@ public class DictItemQueryServiceImpl implements DictItemQueryService {
     }
 
     @Override
+    @com.lucidx.common.audit.Audited(operation = "system:dict:export", targetType = "DICT_EXPORT", targetIndex = -1)
     public List<DictItemVO> listForExport(String typeCode, String keyword, String status) {
         Map<String, Boolean> systemFlags = systemFlags();
         return dictItemGateway.list(typeCode, keyword, status).stream()

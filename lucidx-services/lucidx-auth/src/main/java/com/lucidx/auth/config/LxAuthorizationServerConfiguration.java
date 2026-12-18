@@ -201,8 +201,10 @@ public class LxAuthorizationServerConfiguration {
 
     @Bean
     public OAuth2AuthorizationService oauth2AuthorizationService(StringRedisTemplate redisTemplate,
-                                                                 RegisteredClientRepository registeredClientRepository) {
-        return new RedisOAuth2AuthorizationService(redisTemplate, registeredClientRepository);
+                                                                 RegisteredClientRepository registeredClientRepository,
+                                                                 com.lucidx.auth.audit.AuthAuditService audit) {
+        return new com.lucidx.auth.audit.AuditAuthorizationService(
+                new RedisOAuth2AuthorizationService(redisTemplate, registeredClientRepository), audit);
     }
 
     @Bean

@@ -25,7 +25,8 @@ public class UserExportService {
     private final UserGateway users;
     private final FieldGuard guard;
     public UserExportService(UserGateway users, FieldGuard guard) { this.users = users; this.guard = guard; }
-    @Transactional(readOnly = true)
+    @Transactional
+    @com.lucidx.common.audit.Audited(operation = "system:user:export", targetType = "USER_EXPORT", targetIndex = -1)
     public byte[] export(String keyword, String status, List<String> requested) {
         if (TenantContextHolder.require().platformWide()) throw new ServiceException(ErrorCode.FORBIDDEN, "用户导出必须限定到具体租户");
         var policy = guard.policy(UserFields.EXPORT);

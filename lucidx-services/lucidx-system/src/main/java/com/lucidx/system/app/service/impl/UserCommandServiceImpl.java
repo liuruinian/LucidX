@@ -47,6 +47,7 @@ public class UserCommandServiceImpl implements UserCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:user:create", targetType="USER", fromResult=true)
     public long create(UserCreateCmd cmd) {
         fieldGuard.requireWritable(com.lucidx.system.domain.model.entity.UserFields.CREATE,
                 submittedFields(cmd.isEmailProvided(), cmd.isMobileProvided()));
@@ -62,6 +63,7 @@ public class UserCommandServiceImpl implements UserCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:user:update", targetType="USER")
     public void update(UserUpdateCmd cmd) {
         fieldGuard.requireWritable(com.lucidx.system.domain.model.entity.UserFields.UPDATE,
                 submittedFields(cmd.isEmailProvided(), cmd.isMobileProvided()));
@@ -80,6 +82,7 @@ public class UserCommandServiceImpl implements UserCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:user:reset-password", targetType="USER")
     public void resetPassword(long userId, UserPasswordCmd cmd) {
         User user = require(userId).changePassword(passwordEncoder.encode(cmd.getPassword()));
         userGateway.update(user);
@@ -87,6 +90,7 @@ public class UserCommandServiceImpl implements UserCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:user:bind-roles", targetType="USER")
     public void bindRoles(long userId, UserRoleCmd cmd) {
         require(userId);
         userGateway.replaceRoles(userId, cmd.getRoleIds());
@@ -96,6 +100,7 @@ public class UserCommandServiceImpl implements UserCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:user:delete", targetType="USER")
     public void delete(long userId) {
         require(userId);
         if (!memberships.lockUser(userId)) {

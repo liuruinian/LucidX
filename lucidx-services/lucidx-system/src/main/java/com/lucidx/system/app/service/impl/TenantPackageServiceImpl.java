@@ -77,6 +77,7 @@ public class TenantPackageServiceImpl implements TenantPackageService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:tenant:assign-package",targetType="TENANT",tenantFromTarget=true)
     public TenantPackagePreviewVO bind(long tenantId, TenantPackageBindCmd cmd) {
         Tenant tenant = requireTenant(tenantId);
         Tenant bound = tenant.bindPackage(cmd.getPackageId());

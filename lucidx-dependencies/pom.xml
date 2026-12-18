@@ -180,6 +180,12 @@
 
             <!-- ========== 二、自有模块版本段 ========== -->
             <dependency>
+                <groupId>com.lucidx</groupId><artifactId>lucidx-audit-spi</artifactId><version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.lucidx</groupId><artifactId>lucidx-audit-spring-boot-starter</artifactId><version>${project.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>com.lucidx</groupId>
                 <artifactId>lucidx-permission-spi</artifactId>
                 <version>${project.version}</version>

@@ -62,6 +62,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:apikey:create",targetType="APIKEY",fromResult=true)
     public ApiKeySecretVO create(ApiKeyCreateCmd cmd) {
         jsonSupport.validateExtJson(cmd.getExtJson());
         if (bindGateway.existsByCustomerCode(cmd.getCustomerCode().trim())) {
@@ -87,6 +88,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:apikey:update",targetType="APIKEY")
     public void update(ApiKeyUpdateCmd cmd) {
         jsonSupport.validateExtJson(cmd.getExtJson());
         ApiKeyBind bind = requireBind(cmd.getId());
@@ -97,6 +99,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:apikey:delete",targetType="APIKEY")
     public void delete(long id) {
         ApiKeyBind bind = requireBind(id);
         syncService.deleteConsumer(bind);
@@ -106,6 +109,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:apikey:rotate",targetType="APIKEY")
     public ApiKeySecretVO rotateSecret(long id) {
         ApiKeyBind bind = requireBind(id);
         String plaintextSecret = ApiKeyGenerator.generateSecret();
@@ -124,6 +128,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:apikey:bind",targetType="APIKEY")
     public void bind(long id, ApiKeyBindCmd cmd) {
         ApiKeyBind bind = requireBind(id);
         long tenantId = bind.getTenantId() != null ? bind.getTenantId() : TenantContextHolder.tenantId();
@@ -140,6 +145,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:apikey:unbind",targetType="APIKEY")
     public void unbind(long id) {
         ApiKeyBind bind = requireBind(id);
         ApiKeyBind updated = bind.unbind(currentOperator(), OffsetDateTime.now());
@@ -149,6 +155,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:apikey:status",targetType="APIKEY")
     public void changeStatus(long id, ApiKeyStatusCmd cmd) {
         ApiKeyBind bind = requireBind(id);
         ApiKeyBind updated = bind.changeStatus(cmd.getStatus());
@@ -158,6 +165,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:apikey:authorize",targetType="APIKEY")
     public ApiKeySyncResultVO saveRoutes(long id, ApiKeyAuthorizeCmd cmd) {
         ApiKeyBind bind = requireBind(id);
         List<Long> requested = cmd.getRouteIds() == null ? List.of()
@@ -173,6 +181,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
     }
 
     @Override
+    @com.lucidx.common.audit.Audited(operation="system:apikey:sync",targetType="APIKEY")
     public ApiKeySyncResultVO sync(long id) {
         ApiKeyBind bind = requireBind(id);
         try {

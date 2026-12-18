@@ -43,6 +43,11 @@ resilience4j:
         timeout-duration: 5s
 
 lucidx:
+  audit:
+    source: AUTH
+    durability-confirmed: ${AUDIT_REDIS_DURABILITY_CONFIRMED:false}
+    base-url: ${AUDIT_SYSTEM_BASE_URL:http://127.0.0.1:8082}
+    internal-token: ${INTERNAL_API_TOKEN:}
   auth:
     # 签发者：显式配置，反代/网关下不依赖从请求 Host 推断
     issuer: ${AUTH_ISSUER:http://127.0.0.1:8081}

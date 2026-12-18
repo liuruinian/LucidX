@@ -48,6 +48,7 @@ public class RoleCommandServiceImpl implements RoleCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:role:create", targetType="ROLE", fromResult=true)
     public long create(RoleCreateCmd cmd) {
         if (roleGateway.existsByCode(cmd.getRoleCode())) {
             throw new ServiceException(ErrorCode.CONFLICT, "角色编码已存在: " + cmd.getRoleCode());
@@ -62,6 +63,7 @@ public class RoleCommandServiceImpl implements RoleCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:role:update", targetType="ROLE")
     public void update(RoleUpdateCmd cmd) {
         writable();
         dataScopes.lock(cmd.getId());
@@ -83,6 +85,7 @@ public class RoleCommandServiceImpl implements RoleCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:role:delete", targetType="ROLE")
     public void delete(long roleId) {
         writable();
         dataScopes.lock(roleId);
@@ -94,6 +97,7 @@ public class RoleCommandServiceImpl implements RoleCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:role:assign", targetType="ROLE", countResult=true)
     public int assignResources(long roleId, List<Long> selectedIds) {
         writable();
         dataScopes.lock(roleId);

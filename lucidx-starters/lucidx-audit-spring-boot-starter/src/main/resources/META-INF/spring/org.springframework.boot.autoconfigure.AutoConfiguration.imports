@@ -1,0 +1,2 @@
+com.lucidx.common.audit.autoconfigure.AuditAutoConfiguration
+com.lucidx.common.audit.autoconfigure.AuditTransportAutoConfiguration

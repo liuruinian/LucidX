@@ -43,6 +43,7 @@ public class ProductPackageCommandServiceImpl implements ProductPackageCommandSe
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:package:create",targetType="PACKAGE",fromResult=true)
     public long create(ProductPackageCreateCmd cmd) {
         if (productPackageGateway.existsByCode(cmd.getPackageCode(), null)) {
             throw new ServiceException(ErrorCode.CONFLICT, "产品包编码已存在: " + cmd.getPackageCode());
@@ -60,6 +61,7 @@ public class ProductPackageCommandServiceImpl implements ProductPackageCommandSe
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:package:update",targetType="PACKAGE")
     public ProductPackageImpactVO update(ProductPackageUpdateCmd cmd) {
         ProductPackage existing = require(cmd.getId());
         if (productPackageGateway.existsByName(cmd.getPackageName(), existing.getId())) {
@@ -103,6 +105,7 @@ public class ProductPackageCommandServiceImpl implements ProductPackageCommandSe
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:package:delete",targetType="PACKAGE")
     public void delete(long packageId) {
         require(packageId);
         long boundTenants = tenantGateway.countByPackageId(packageId);

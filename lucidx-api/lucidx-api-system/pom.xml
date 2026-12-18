@@ -42,6 +42,10 @@
             <artifactId>lucidx-permission-spi</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>com.lucidx</groupId><artifactId>lucidx-audit-spi</artifactId>
+        </dependency>
+
         <!-- 只要契约注解与 FallbackFactory，不引 starter：谁调用谁自己引 starter -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>

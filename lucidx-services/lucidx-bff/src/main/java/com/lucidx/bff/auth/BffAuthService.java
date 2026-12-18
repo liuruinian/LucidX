@@ -95,18 +95,24 @@ public class BffAuthService {
                 });
     }
 
+    public Mono<Void> discardSession(String sessionId) { return sessionService.delete(sessionId); }
+
     public Mono<LogoutResult> logout(String sessionId) {
         return sessionService.load(sessionId)
                 .flatMap(session -> authClient.revokeRefreshToken(session.getRefreshToken())
                         .onErrorResume(error -> {
                             auditLogger.record("LOGOUT_REVOKE", session.getTenantCode(), session.getUsername(),
                                     session.getUserId(), null, null, "ERROR", null);
-                            return Mono.empty();
+                            return auditLogger.persist("LOGOUT_REVOKE",Long.valueOf(session.getTenantId()),session.getTenantCode(),session.getUsername(),
+                                    session.getUserId(),null,null,"ERROR",null);
                         })
                         .then(blacklistAccessToken(session))
                         .then(sessionService.delete(session.getSessionId()))
                         .then(sessionService.delete(sessionId))
-                        .thenReturn(new LogoutResult(true)))
+                        .then(auditLogger.persist("LOGOUT",Long.valueOf(session.getTenantId()),session.getTenantCode(),session.getUsername(),
+                                session.getUserId(),null,null,"SUCCESS",null))
+                        .thenReturn(new LogoutResult(true))
+                        .onErrorResume(error -> sessionService.delete(session.getSessionId()).then(sessionService.delete(sessionId)).then(Mono.error(error))))
                 .switchIfEmpty(Mono.fromSupplier(() -> new LogoutResult(false)));
     }
 
@@ -116,12 +122,13 @@ public class BffAuthService {
                 .headers(headers -> headers.setBearerAuth(session.getAccessToken()))
                 .retrieve()
                 .toBodilessEntity()
+                .then()
                 .onErrorResume(error -> {
                     auditLogger.record("LOGOUT_REVOKE", session.getTenantCode(), session.getUsername(),
                             session.getUserId(), null, null, "ERROR", null);
-                    return Mono.empty();
-                })
-                .then();
+                    return auditLogger.persist("LOGOUT_REVOKE",Long.valueOf(session.getTenantId()),session.getTenantCode(),session.getUsername(),
+                            session.getUserId(),null,null,"ERROR",null);
+                });
     }
 
     private Mono<SessionHandle> refreshInternal(BffSession oldSession) {
@@ -147,12 +154,15 @@ public class BffAuthService {
                                                             .then(sessionService.delete(oldSessionId))
                                                             .thenReturn(new SessionHandle(newSessionId, latest));
                                                 }))
+                                        .flatMap(result -> auditLogger.persist("REFRESH",Long.valueOf(latest.getTenantId()),latest.getTenantCode(),latest.getUsername(),
+                                                latest.getUserId(),null,null,"SUCCESS",null).thenReturn(result))
                                         .doOnSuccess(result -> auditLogger.record("REFRESH", latest.getTenantCode(),
                                                 latest.getUsername(), latest.getUserId(), null, null, "SUCCESS", null))
                                         .doOnError(error -> auditLogger.record("REFRESH", latest.getTenantCode(),
                                                 latest.getUsername(), latest.getUserId(), null, null, "ERROR", null))
-                                        .onErrorResume(error -> sessionService.delete(latest.getSessionId())
-                                                .then(Mono.error(error)));
+                                        .onErrorResume(error -> auditLogger.persist("REFRESH",Long.valueOf(latest.getTenantId()),latest.getTenantCode(),latest.getUsername(),
+                                                        latest.getUserId(),null,null,"ERROR",null).onErrorResume(auditError -> Mono.empty())
+                                                .then(sessionService.delete(latest.getSessionId())).then(Mono.error(error)));
                             })
                             .switchIfEmpty(Mono.defer(this::sessionExpired));
                     return work.doFinally(signal -> sessionService.unlock(oldSessionId, lockToken).subscribe());

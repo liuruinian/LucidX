@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 
 const props = withDefaults(
   defineProps<{
-    type?: 'text' | 'password' | 'email' | 'number' | 'tel' | 'url';
+    type?: 'text' | 'password' | 'email' | 'number' | 'tel' | 'url' | 'datetime-local';
     placeholder?: string;
     disabled?: boolean;
     invalid?: boolean;

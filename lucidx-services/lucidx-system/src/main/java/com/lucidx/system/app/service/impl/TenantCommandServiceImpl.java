@@ -37,6 +37,7 @@ public class TenantCommandServiceImpl implements TenantCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:tenant:create", targetType="TENANT", fromResult=true, tenantFromTarget=true)
     public long create(TenantCreateCmd cmd) {
         // 先查一次只是为了给出友好的重复提示；真正的唯一性由库里的部分唯一索引保证
         if (tenantGateway.existsByCode(cmd.getTenantCode())) {
@@ -61,6 +62,7 @@ public class TenantCommandServiceImpl implements TenantCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:tenant:update", targetType="TENANT", tenantFromTarget=true)
     public void update(TenantUpdateCmd cmd) {
         Tenant tenant = require(cmd.getId());
         if (cmd.getTenantName() != null && !cmd.getTenantName().isBlank()) {
@@ -75,6 +77,7 @@ public class TenantCommandServiceImpl implements TenantCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:tenant:status", targetType="TENANT", tenantFromTarget=true)
     public void changeStatus(TenantStatusCmd cmd) {
         Tenant tenant = require(cmd.getId());
         Tenant changed = tenant.changeStatus(cmd.getStatus());
@@ -88,6 +91,7 @@ public class TenantCommandServiceImpl implements TenantCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:tenant:delete", targetType="TENANT", tenantFromTarget=true)
     public void delete(long tenantId) {
         Tenant tenant = require(tenantId);
         tenant.checkDeletable();

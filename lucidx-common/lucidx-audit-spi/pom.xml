@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent><groupId>com.lucidx</groupId><artifactId>lucidx-parent</artifactId><version>0.1.0-SNAPSHOT</version><relativePath>../../lucidx-parent/pom.xml</relativePath></parent>
+    <artifactId>lucidx-audit-spi</artifactId>
+    <name>LucidX :: Common :: Audit SPI</name>
+    <description>纯 Java 审计事件、可信身份和操作声明；无 ORM、MVC 或业务 DDL</description>
+    <dependencyManagement><dependencies><dependency><groupId>com.lucidx</groupId><artifactId>lucidx-dependencies</artifactId><version>${lucidx.version}</version><type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement>
+    <dependencies><dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency><dependency><groupId>org.assertj</groupId><artifactId>assertj-core</artifactId><scope>test</scope></dependency></dependencies>
+    <build><plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-enforcer-plugin</artifactId><executions><execution><id>enforce-audit-spi-purity</id><goals><goal>enforce</goal></goals><configuration><rules><bannedDependencies><message>审计 SPI 必须保持纯 Java。</message><excludes><exclude>com.lucidx:lucidx-*-spring-boot-starter</exclude><exclude>com.lucidx:lucidx-system</exclude><exclude>org.springframework:*</exclude><exclude>org.springframework.boot:*</exclude><exclude>com.baomidou:*</exclude><exclude>org.mybatis:*</exclude><exclude>jakarta.servlet:*</exclude></excludes></bannedDependencies></rules></configuration></execution></executions></plugin></plugins></build>
+</project>

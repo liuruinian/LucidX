@@ -25,6 +25,7 @@ public class ResourceCommandServiceImpl implements ResourceCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:menu:create", targetType="MENU", fromResult=true)
     public long create(ResourceCreateCmd cmd) {
         if (cmd.getParentId() != 0L) {
             Resource parent = resourceGateway.findById(cmd.getParentId())
@@ -48,6 +49,7 @@ public class ResourceCommandServiceImpl implements ResourceCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:menu:update", targetType="MENU")
     public void update(ResourceUpdateCmd cmd) {
         Resource resource = require(cmd.getId()).update(cmd.getResourceName(), cmd.getPerms(),
                 cmd.getRoutePath(), cmd.getComponent(), cmd.getIcon(), cmd.getSortNo(),
@@ -57,6 +59,7 @@ public class ResourceCommandServiceImpl implements ResourceCommandService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:menu:delete", targetType="MENU")
     public void delete(long resourceId) {
         require(resourceId);
         if (resourceGateway.countChildren(resourceId) > 0) {

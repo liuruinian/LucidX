@@ -41,12 +41,14 @@ public class LxCredentialAuthenticator {
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final String dummyPasswordHash;
+    private final com.lucidx.auth.audit.AuthAuditService audit;
 
     public LxCredentialAuthenticator(RemoteTenantService remoteTenantService,
                                      RemoteUserService remoteUserService,
                                      RemotePermissionService remotePermissionService,
                                      PasswordEncoder passwordEncoder,
-                                     Clock clock) {
+                                     Clock clock, com.lucidx.auth.audit.AuthAuditService audit) {
+        this.audit=audit;
         this.remoteTenantService = remoteTenantService;
         this.remoteUserService = remoteUserService;
         this.remotePermissionService = remotePermissionService;
@@ -56,8 +58,10 @@ public class LxCredentialAuthenticator {
     }
 
     public AuthenticatedCredential authenticate(String tenantCode, String username, String password) {
+        Long resolvedTenant=null;
         try {
             TenantInfoDTO tenant = requireData(remoteTenantService.findByCode(tenantCode), "租户", true);
+            resolvedTenant=tenant.tenantId();
             if (!tenant.usable(OffsetDateTime.now(clock))) {
                 throw invalidCredentials();
             }
@@ -76,10 +80,15 @@ public class LxCredentialAuthenticator {
             PermissionSnapshotDTO snapshot = requireData(
                     remotePermissionService.loadSnapshot(tenant.tenantId(), user.userId()), "权限", false);
             Map<String, Object> claims = buildClaims(tenant, snapshot);
+            audit.credential(tenant.tenantId(),String.valueOf(user.userId()),tenantCode,username,true,"SUCCESS");
             return new AuthenticatedCredential(tenant, user, snapshot, claims);
         } catch (OAuth2AuthenticationException error) {
+            try { audit.credential(resolvedTenant,null,tenantCode,username,false,"INVALID_CREDENTIALS"); }
+            catch (RuntimeException auditFailure) { throw serviceUnavailable(); }
             throw error;
         } catch (Exception error) {
+            try { audit.credential(resolvedTenant,null,tenantCode,username,false,"ERROR"); }
+            catch (RuntimeException auditFailure) { log.error("AUTH_AUDIT_SOURCE_FAILED errorType={}",auditFailure.getClass().getSimpleName()); }
             log.warn("登录凭证校验失败，已失败关闭: tenantCode={}, username={}, errorType={}",
                     tenantCode, mask(username), error.getClass().getSimpleName());
             throw serviceUnavailable();

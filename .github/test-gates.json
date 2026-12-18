@@ -20,7 +20,16 @@
     "com.lucidx.common.web.jackson.FieldProtectionModuleTest",
     "com.lucidx.common.logging.logbook.SensitiveLogbookFilterTest",
     "com.lucidx.common.orm.logging.SensitiveSqlLogTest",
-    "com.lucidx.api.system.FieldPolicyContractTest"
+    "com.lucidx.api.system.FieldPolicyContractTest",
+    "com.lucidx.common.audit.AuditContractTest",
+    "com.lucidx.common.audit.AuditEventTest",
+    "com.lucidx.common.audit.AuditAspectTest",
+    "com.lucidx.common.audit.autoconfigure.AuditAutoConfigurationTest",
+    "com.lucidx.common.audit.redis.HttpAuditDeliveryTest",
+    "com.lucidx.auth.audit.AuthAuditServiceTest",
+    "com.lucidx.auth.audit.AuditAuthorizationServiceTest",
+    "com.lucidx.bff.auth.BffAuditLoggerTest",
+    "com.lucidx.bff.web.BffAuthControllerTest"
   ],
   "requiredIntegrationSuites": [
     "com.lucidx.test.support.container.LxPostgresContainerTest",
@@ -47,7 +56,9 @@
     "com.lucidx.system.app.UserMembershipServiceIntegrationTest",
     "com.lucidx.system.migration.OrganizationMigrationTest",
     "com.lucidx.system.app.DataScopeIntegrationTest",
-    "com.lucidx.system.app.FieldProtectionIntegrationTest"
+    "com.lucidx.system.app.FieldProtectionIntegrationTest",
+    "com.lucidx.system.app.AuditIntegrationTest",
+    "com.lucidx.common.audit.redis.AuditQueueIntegrationTest"
   ],
   "lineCoverage": {
     "common": 0.7,

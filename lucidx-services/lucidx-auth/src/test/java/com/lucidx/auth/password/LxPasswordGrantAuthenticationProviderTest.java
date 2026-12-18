@@ -1,5 +1,6 @@
 package com.lucidx.auth.password;
 
+import com.lucidx.auth.audit.AuthAuditService;
 import com.lucidx.auth.config.LxCredentialAuthenticator;
 import com.lucidx.api.system.RemotePermissionService;
 import com.lucidx.api.system.RemoteTenantService;
@@ -45,6 +46,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 /**
  * 密码模式签发链路：真 JwtGenerator + 真 JWKS 验签，远端契约用桩。
@@ -163,7 +165,7 @@ class LxPasswordGrantAuthenticationProviderTest {
                                                            RemoteUserService users,
                                                            RemotePermissionService permissions) {
         LxCredentialAuthenticator authenticator = new LxCredentialAuthenticator(
-                tenants, users, permissions, passwordEncoder, Clock.systemUTC());
+                tenants, users, permissions, passwordEncoder, Clock.systemUTC(), mock(AuthAuditService.class));
         return new LxPasswordGrantAuthenticationProvider(authenticator, tokenGenerator, authorizationService);
     }
 

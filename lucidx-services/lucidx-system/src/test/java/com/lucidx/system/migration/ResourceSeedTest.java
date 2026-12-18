@@ -46,12 +46,12 @@ class ResourceSeedTest {
     }
 
     @Test
-    @DisplayName("一棵树：1 DIR + 10 MENU + 44 BUTTON + 93 API")
+    @DisplayName("一棵树：1 DIR + 11 MENU + 45 BUTTON + 96 API")
     void shouldSeedWholeTree() {
         assertThat(countByType("DIR")).isEqualTo(1L);
-        assertThat(countByType("MENU")).isEqualTo(10L);
-        assertThat(countByType("BUTTON")).isEqualTo(44L);
-        assertThat(countByType("API")).isEqualTo(93L);
+        assertThat(countByType("MENU")).isEqualTo(11L);
+        assertThat(countByType("BUTTON")).isEqualTo(45L);
+        assertThat(countByType("API")).isEqualTo(96L);
     }
 
     @Test
@@ -114,6 +114,32 @@ class ResourceSeedTest {
         assertThat(scopeOf("system:department:list")).isEqualTo("T");
         assertThat(scopeOf("system:post:list")).isEqualTo("T");
         assertThat(scopeOf("system:user:assign-membership")).isEqualTo("T");
+        assertThat(scopeOf("system:audit:list")).isEqualTo("T");
+        assertThat(scopeOf("system:audit:export")).isEqualTo("T");
+    }
+
+    @Test
+    @DisplayName("审计目录独立授权：仅平台管理员自动获得，重复执行不重复授权")
+    void auditSeedShouldGrantOnlyPlatformAdminAndBeIdempotent() throws Exception {
+        jdbcTemplate.update("insert into lx_sys_role(id,tenant_id,role_code,role_name) "
+                + "values(90001,1,'ROLE_ADMIN','平台管理员') on conflict do nothing");
+        long versionBefore = jdbcTemplate.queryForObject(
+                "select session_version from lx_sys_tenant where id = 1", Long.class);
+
+        runAuditSeed();
+        runAuditSeed();
+
+        assertThat(jdbcTemplate.queryForObject(
+                "select count(*) from lx_sys_role_resource where role_id = 90001 and resource_id in (3300,3301,1930,1931,1932)",
+                Long.class)).isEqualTo(5L);
+        assertThat(jdbcTemplate.queryForObject(
+                "select session_version from lx_sys_tenant where id = 1", Long.class)).isEqualTo(versionBefore + 1);
+    }
+
+    private void runAuditSeed() throws Exception {
+        try (Connection connection = dataSource.getConnection()) {
+            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/migration/R__audit_resource_seed.sql"));
+        }
     }
 
     @Test

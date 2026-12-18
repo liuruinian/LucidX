@@ -11,14 +11,16 @@ sql/
 │   ├── V1__baseline.sql        # 最终单基线：12 张表一次建齐（原 V1~V6 已合并舍弃）
 │   ├── V2__product_package.sql # 共享库 SaaS：产品包/套餐资源双表 + 租户联系人/域名/package_id
 │   ├── V3__organization.sql    # 组织、部门、岗位及用户归属五表；存量用户保持未归属
-│   └── V4__role_data_scope.sql # DEPT_TREE 与 CUSTOM 组织/部门集合；同租户复合外键
+│   ├── V4__role_data_scope.sql # DEPT_TREE 与 CUSTOM 组织/部门集合；同租户复合外键
+│   └── V5__audit.sql           # 审计 outbox、去重凭证与事件表；不建业务外键
 ├── seed/                       # Flyway 可重复种子（校验和变化时重跑，必须幂等）
 │   ├── R__tenant_seed.sql      # 平台租户（id=1, platform, PLATFORM）
 │   ├── R__dict_seed.sql
 │   ├── R__resource_seed.sql
 │   ├── R__organization_resource_seed.sql # A1 菜单/按钮/API；平台管理员补权幂等
 │   ├── R__data_scope_resource_seed.sql # A2 角色目录 API；只显式补权平台管理员
-│   └── R__field_permission_resource_seed.sql # A3 字段能力与用户导出；企业显式授权
+│   ├── R__field_permission_resource_seed.sql # A3 字段能力与用户导出；企业显式授权
+│   └── R__audit_resource_seed.sql # A4 审计菜单/按钮/API；仅平台管理员显式补权
 └── dev/                        # 开发/演示环境手工脚本，不打包进 Flyway
     └── seed-platform-admin.sql
 ```
@@ -37,6 +39,9 @@ sql/
 - **A3 字段能力**：新增 `1206~1211` 邮箱/手机号脱敏、原文与修改能力，缺省隐藏且不可写；字段能力是 `BUTTON` 类型的受控权限，不代表独立路由。只有 `UserFields` 注册表中的能力可免于“普通操作按钮必须有同权限 API”校验，未注册的字段前缀仍会失败。
 - **A3 导出与状态**：新增 `1212` 用户导出按钮、`1920`（`GET /system/user/export`）与 `1921`（`GET /system/user/field-policy`）。资源总数为 1 DIR + 10 MENU + 44 BUTTON + 93 API。新种子只为既有平台管理员显式补权并按实际变化更新版本，企业池/角色不自动继承字段能力。
 - **A3 升级**：本批没有新增业务表或改写 V1~V4；通过正常 Flyway 流程应用新种子。原客户端提交邮箱/手机号时需要独立字段修改授权；未提交字段保留原值，伪造权限/存在标记字段会被请求校验拒绝。
+- **A4 审计**：`V5__audit.sql` 新增 `lx_sys_audit_outbox`（业务同事务 outbox）、`lx_sys_audit_receipt`（去重摘要，不随保留期清理）与 `lx_sys_audit_event`（检索正文）三张全局表；均不使用外键关联可删除业务对象或租户，由审计专用 JDBC 适配显式校验租户，不加入 MyBatis 租户忽略清单。正文按保留期清理，保留期默认 90 天。
+- **A4 资源种子**：新增审计菜单 `3300`、导出按钮 `3301` 与 3 条 API `1930~1932`；资源总数为 1 DIR + 11 MENU + 45 BUTTON + 96 API；仅既有平台管理员实际新增授权时递增会话版本，企业权限池与角色不自动继承。
+- **A4 队列前提**：Auth/BFF 审计先写入 Redis Stream `lx:{audit-<SOURCE>}:pending`， Relay 收到中心明确 ACK 后才 `XDEL`；Redis 必须启用 AOF（本地 compose 已配置 `appendonly yes` 与持久卷），并设置 `AUDIT_REDIS_DURABILITY_CONFIRMED=true`。未确认持久化或队列满时失败关闭，不静默丢审计。
 
 ## 存量开发库的历史对齐（仅旧基线整理阶段）
 

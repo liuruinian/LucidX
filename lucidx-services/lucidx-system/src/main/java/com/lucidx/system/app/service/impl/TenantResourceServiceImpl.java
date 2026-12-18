@@ -54,6 +54,7 @@ public class TenantResourceServiceImpl implements TenantResourceService {
 
     @Override
     @Transactional
+    @com.lucidx.common.audit.Audited(operation="system:tenant:grant-resources", targetType="TENANT", tenantFromTarget=true, countResult=true)
     public int grant(long tenantId, List<Long> selectedIds) {
         Tenant tenant = requireTenant(tenantId);
         List<Resource> nodes = resourceGateway.findAllNodes();

@@ -1189,3 +1189,36 @@ npm --prefix lucidx-fe run test:e2e -- user-field-ui.spec.ts role-scope-ui.spec.
 - 本批只接入已注册的用户邮箱/手机号，不宣称未注册字段、租户联系人或所有业务域自动受控。新增字段必须同时接入字段定义、DTO / 写入 / 导出和日志保护；生成器、通用导入导出与异步持久任务仍在 B / D。
 - 未修改共享业务库、旧迁移/种子或许可证，未发布/重启服务、提交 Git、触发远端 CI 或分支保护；升级仅按正常 Flyway 执行新种子，企业字段权限需显式配置。
 - 下一批：A4 持久化审计与幂等汇聚；商业发布仍须完成 A + B + C。
+
+---
+
+## 商业化推进：A4 持久化审计与幂等汇聚（2026-12-18）
+
+A4 已完成本地全量验收。本批保留 A0～A3 历史记录，仅追加审计能力、审计页与格式清理。
+
+### 实施内容
+
+- 新增纯 Java `lucidx-audit-spi`：固定事件字段与白名单元数据，只允许身份主键、对象主键、结果、时间、traceId 与安全摘要；哈希字段、数值、错误/原因码逐类校验，不接受密码、令牌、Secret 或请求载荷。`Audited` 只提供操作、目标类型与主键提取声明。
+- 新增 `lucidx-audit-spring-boot-starter`：`AuditAspect` 用独立事务模板包裹关键方法，成功事件与业务同事务提交，落库失败回滚业务；业务失败在独立事务持久化失败事件并保留根因。`ReactiveAuditQueue` / `SyncAuditPublisher` 写入 Redis Stream，Lua 检查队列上限且不裁掉未确认事件；`AuditRelay` 至少一次投递，仅在中心明确 ACK 后 `XDEL`；未确认 AOF 或满队列时失败关闭。
+- System 接入：V5 新增 `lx_sys_audit_outbox`、`lx_sys_audit_receipt`、`lx_sys_audit_event`，不建业务外键；审计专用 JDBC 适配显式校验租户与平台视图，不把审计表塞入 MyBatis 租户拦截。`AuditService` 统一处理来源/时间校验、幂等汇聚、同 ID 冲突拒绝且整批回滚、受控检索、CSV 导出与保留期清理；关键写操作与用户/字典/审计导出通过 `@Audited` 写入本地 outbox。
+- Auth / BFF 接入：Auth 在凭证校验与授权存储装饰器中写入摘要事件，Token 签发、刷新、撤销均有记录且入队失败不返回可用令牌；BFF 登录成功先确认限流复位与审计入队再返回会话，入队失败销毁已建会话，失败/限流记录仅保留摘要与原因码。Auth 与 BFF 的 Relay 分别消费各自来源的持久 Stream。
+- 资源与配置：`R__audit_resource_seed.sql` 新增审计菜单 `3300`、导出按钮 `3301` 与 API `1930~1932`，资源总数为 1 DIR + 11 MENU + 45 BUTTON + 96 API；仅平台管理员显式补权并仅在新增授权时递增会话版本。`lucidx-deploy/env.example` 增加 `AUDIT_REDIS_DURABILITY_CONFIRMED` 说明；本地 compose 维持 AOF 与持久卷，`docs/sql/README.md` 记录 V5 与队列前提。
+- 前端：新增 `types/audit.ts`、`api/audit.ts` 与 `views/system/audit`（来源/结果/操作/租户/时间筛选、详情、安全元数据、受控 CSV 导出），`LxStatusTag` 支持 SUCCESS/FAILURE，`LxInput` 支持 `datetime-local`；关闭原有 16 个 Prettier 漂移文件。
+
+### 验收结果
+
+| 检查 | 结果 |
+|---|---|
+| 完整后端 | 21 个 Reactor 项目成功；报告门禁 609 用例、0 跳过 |
+| 单元门禁 | `-Punit-tests` 444 用例、0 跳过 |
+| A4 可信链路 | 真实 PostgreSQL / Redis 验证业务成功与失败、outbox 事务回滚、汇聚幂等与冲突、跨租户查询、保留期与导出上限；Redis 验证重连仍在、满队列拒绝、AOF 未确认拒绝、ACK 丢失重试与清理 |
+| 覆盖率 | 改动 Java 行 88.8%；audit-spi 97.0%、System domain 90.2%；core 75.5%、dto 92.0%、tenant-spi 82.4%、permission-spi 99.1% |
+| 前端 | 39 文件 / 143 单测；type-check、lint（0 错误，6 条既有警告）、format:check 与 864 模块构建通过 |
+| 门禁脚本 | 36 用例及模块边界检查通过 |
+
+### 实测修正与边界
+
+- 导出方法最初保留 `@Transactional(readOnly = true)`，真实 PG 暴露「只读事务不能写 outbox」并使 A3 导出回归 500；改为读写事务后导出审计与 no-store/CSV 防护同时通过。
+- 审计写入采用业务同事务 outbox；失败审计在独立事务写入，写入失败保留原始业务异常。消费端按事件 ID 摘要去重，同 ID 不同内容拒绝覆盖并回滚整批；保留期只删正文，凭证不删。
+- Auth / BFF 的审计事件只带主体/租户/IP/UA 摘要与原因码；未认证或未确认用户降级为 UNKNOWN，不猜测身份。`AUDIT_REDIS_DURABILITY_CONFIRMED` 只能在确认 Redis AOF 与持久卷后开启，默认模板为 false。
+- 本批未迁移共享业务库、未重启或发布服务、未触发远端 CI、未执行 A4 浏览器 E2E；Git 提交按用户指示仅在本地进行。下一批：A5 标准 OIDC 企业身份接入；商业发布仍须完成 A + B + C。

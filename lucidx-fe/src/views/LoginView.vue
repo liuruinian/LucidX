@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import {computed, onBeforeUnmount, reactive, ref} from 'vue';
 import {useRoute, useRouter} from 'vue-router';
+import {startOidc} from '@/api/auth';
 import {BffApiError} from '@/api/authClient';
 import {getNavigation} from '@/api/menu';
 import LxButton from '@/components/ui/LxButton.vue';
@@ -11,6 +12,7 @@ import {refreshDynamicRoutes} from '@/router/dynamicRoutes';
 import {useAppearanceStore} from '@/stores/appearance';
 import {useAuthStore} from '@/stores/auth';
 import {useMenuStore} from '@/stores/menu';
+import {assignLocation} from '@/utils/navigation';
 
 type FieldName = 'tenantCode' | 'username' | 'password';
 
@@ -21,7 +23,10 @@ const menuStore = useMenuStore();
 const appearance = useAppearanceStore();
 const loading = ref(false);
 const submitted = ref(false);
-const errorMessage = ref('');
+const oidcEnabled = import.meta.env.VITE_OIDC_ENABLED === 'true';
+const errorMessage = ref(
+  route.query.reason === 'oidc' ? '企业登录失败，请检查账号绑定或重新登录' : '',
+);
 const capsLock = ref(false);
 const helpOpen = ref(false);
 const cooldown = ref(0);
@@ -149,6 +154,22 @@ function messageForError(error: unknown) {
   }
   if (error instanceof Error) return error.message;
   return '登录失败，请稍后重试';
+}
+
+async function enterpriseLogin() {
+  if (loading.value) return;
+  if (!validateField('tenantCode')) {
+    tenantInput.value?.focus();
+    return;
+  }
+  loading.value = true;
+  errorMessage.value = '';
+  try {
+    assignLocation(await startOidc(form.tenantCode.trim()));
+  } catch (error) {
+    errorMessage.value = messageForError(error);
+    loading.value = false;
+  }
 }
 
 async function submit() {
@@ -390,6 +411,15 @@ onBeforeUnmount(() => {
           >
             <span v-if="loading" aria-hidden="true" class="login-form__spinner"/>
             <span>{{ submitLabel }}</span>
+          </LxButton>
+          <LxButton
+            v-if="oidcEnabled"
+            :disabled="loading"
+            block
+            type="button"
+            @click="enterpriseLogin"
+          >
+            企业单点登录
           </LxButton>
         </form>
 

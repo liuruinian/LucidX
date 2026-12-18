@@ -3,6 +3,8 @@ import type {
   UserCreateInput,
   UserUpdateInput,
   UserFieldAccess,
+  OidcBinding,
+  OidcBindingInput,
   SystemPageQuery,
 } from '@/types/system';
 import {getPage} from './system';
@@ -55,4 +57,16 @@ export function bindUserRoles(id: string, roleIds: string[]) {
 
 export function deleteUser(id: string) {
   return http.delete<void>(`/system/user/${id}`);
+}
+
+export async function getUserOidcBindings(id: string): Promise<OidcBinding[]> {
+  return (await http.get(`/system/user/${id}/oidc-bindings`)) as unknown as OidcBinding[];
+}
+
+export function bindUserOidc(id: string, input: OidcBindingInput) {
+  return http.post<void>(`/system/user/${id}/oidc-bindings`, input);
+}
+
+export function unbindUserOidc(id: string, issuer: string, subject: string) {
+  return http.delete<void>(`/system/user/${id}/oidc-bindings`, {params: {issuer, subject}});
 }

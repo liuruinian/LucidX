@@ -2,10 +2,11 @@ import {createPinia} from 'pinia';
 import {flushPromises, mount} from '@vue/test-utils';
 import {createMemoryHistory, createRouter} from 'vue-router';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {getCsrf, getSession, login} from '@/api/auth';
+import {getCsrf, getSession, login, startOidc} from '@/api/auth';
 import {BffApiError} from '@/api/authClient';
 import {getNavigation} from '@/api/menu';
 import type {SessionResponse} from '@/types/auth';
+import {assignLocation} from '@/utils/navigation';
 import LoginView from './LoginView.vue';
 
 vi.mock('@/api/auth', () => ({
@@ -14,9 +15,13 @@ vi.mock('@/api/auth', () => ({
   login: vi.fn(),
   logout: vi.fn(),
   refresh: vi.fn(),
+  startOidc: vi.fn(),
 }));
 vi.mock('@/api/menu', () => ({
   getNavigation: vi.fn(),
+}));
+vi.mock('@/utils/navigation', () => ({
+  assignLocation: vi.fn(),
 }));
 
 function sessionResponse(): SessionResponse {
@@ -63,6 +68,8 @@ describe('LoginView', () => {
     window.sessionStorage.clear();
     document.documentElement.removeAttribute('data-theme');
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -223,6 +230,89 @@ describe('LoginView', () => {
     await flushPromises();
 
     expect(router.currentRoute.value.name).toBe('workspace');
+
+    wrapper.unmount();
+  });
+
+  it('hides the enterprise login entry unless OIDC is enabled', async () => {
+    const router = createTestRouter();
+    await router.push('/login');
+    const wrapper = mount(LoginView, {global: {plugins: [createPinia(), router]}});
+
+    expect(wrapper.find('button').exists()).toBe(true);
+    expect(wrapper.text()).not.toContain('企业单点登录');
+
+    wrapper.unmount();
+  });
+
+  it('starts enterprise OIDC login for the tenant and redirects to the upstream provider', async () => {
+    vi.stubEnv('VITE_OIDC_ENABLED', 'true');
+    vi.mocked(startOidc).mockResolvedValue('https://idp.example.com/authorize?state=s');
+    const router = createTestRouter();
+    await router.push('/login');
+    const wrapper = mount(LoginView, {global: {plugins: [createPinia(), router]}});
+
+    await wrapper.get('#tenant-code').setValue(' acme ');
+    const oidcButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('企业单点登录'));
+    expect(oidcButton).toBeDefined();
+    await oidcButton!.trigger('click');
+    await flushPromises();
+
+    expect(startOidc).toHaveBeenCalledWith('acme');
+    expect(assignLocation).toHaveBeenCalledWith('https://idp.example.com/authorize?state=s');
+    expect(login).not.toHaveBeenCalled();
+
+    wrapper.unmount();
+  });
+
+  it('validates the tenant before starting OIDC login', async () => {
+    vi.stubEnv('VITE_OIDC_ENABLED', 'true');
+    const router = createTestRouter();
+    await router.push('/login');
+    const wrapper = mount(LoginView, {global: {plugins: [createPinia(), router]}});
+    await wrapper.get('#tenant-code').setValue('');
+
+    const oidcButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('企业单点登录'));
+    await oidcButton!.trigger('click');
+    await flushPromises();
+
+    expect(startOidc).not.toHaveBeenCalled();
+    expect(wrapper.get('#tenant-code-error').text()).toBe('请输入租户编码');
+
+    wrapper.unmount();
+  });
+
+  it('shows the OIDC start error and keeps the form usable', async () => {
+    vi.stubEnv('VITE_OIDC_ENABLED', 'true');
+    vi.mocked(startOidc).mockRejectedValue(
+      new BffApiError(503, '企业身份服务暂不可用，请稍后重试', 503),
+    );
+    const router = createTestRouter();
+    await router.push('/login');
+    const wrapper = mount(LoginView, {global: {plugins: [createPinia(), router]}});
+
+    const oidcButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('企业单点登录'));
+    await oidcButton!.trigger('click');
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('企业身份服务暂不可用');
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined();
+
+    wrapper.unmount();
+  });
+
+  it('explains the OIDC callback failure on return to the login page', async () => {
+    const router = createTestRouter();
+    await router.push('/login?reason=oidc');
+    const wrapper = mount(LoginView, {global: {plugins: [createPinia(), router]}});
+
+    expect(wrapper.get('[role="alert"]').text()).toBe('企业登录失败，请检查账号绑定或重新登录');
 
     wrapper.unmount();
   });

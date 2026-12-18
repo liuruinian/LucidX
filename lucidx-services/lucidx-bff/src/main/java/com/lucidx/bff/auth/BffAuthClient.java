@@ -40,22 +40,47 @@ public class BffAuthClient {
     }
 
     public Mono<BffDtos.SasAuthorizationCodeResponse> issueCode(BffDtos.SasAuthorizationCodeRequest request) {
+        return postInternal("/internal/bff/authorize", request, new ParameterizedTypeReference<>() {
+        });
+    }
+
+    public Mono<String> oidcStart(BffDtos.OidcStart request) {
+        return postInternal("/internal/bff/oidc/start", request, new ParameterizedTypeReference<>() {
+        });
+    }
+
+    public Mono<BffDtos.SasAuthorizationCodeResponse> oidcCallback(BffDtos.OidcCallback request) {
+        return postInternal("/internal/bff/oidc/callback", request, new ParameterizedTypeReference<>() {
+        });
+    }
+
+    private <T> Mono<T> postInternal(String path, Object request, ParameterizedTypeReference<R<T>> type) {
         return authWebClient.post()
-            .uri("/internal/bff/authorize")
+            .uri(path)
             .header("X-Lx-Internal-Token", properties.getAuth().getInternalToken())
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(request)
             .retrieve()
-            .bodyToMono(new ParameterizedTypeReference<R<BffDtos.SasAuthorizationCodeResponse>>() {
-            })
+            .bodyToMono(type)
             .flatMap(envelope -> {
                 if (envelope.isSuccess() && envelope.data() != null) {
                     return Mono.just(envelope.data());
                 }
-                return Mono.error(new BffException(HttpStatus.UNAUTHORIZED, 401,
-                    "租户编码、用户名或密码不正确"));
+                return Mono.error(internalEnvelopeError(envelope.code(), envelope.msg()));
             })
             .onErrorMap(error -> mapError(error, false, true));
+    }
+
+    private Throwable internalEnvelopeError(int code, String message) {
+        if (code == 401) {
+            return new BffException(HttpStatus.UNAUTHORIZED, 401,
+                message == null || message.isBlank() ? "租户编码、用户名或密码不正确" : message);
+        }
+        if (code == 1001) {
+            return new BffException(HttpStatus.BAD_REQUEST, 1001,
+                message == null || message.isBlank() ? "登录请求无效" : message);
+        }
+        return new BffException(HttpStatus.SERVICE_UNAVAILABLE, 1005, "登录服务暂不可用，请稍后重试");
     }
 
     public Mono<BffDtos.TokenResponse> exchangeCode(String code, String verifier) {
@@ -120,14 +145,22 @@ public class BffAuthClient {
             JsonNode envelope = readNode(body);
             if (envelope != null && envelope.has("code")) {
                 int code = envelope.get("code").asInt(0);
+                String message = readText(body, "msg");
                 if (code == 401) {
-                    if (internalOperation) {
+                    if (internalOperation && "内部认证失败".equals(message)) {
                         log.warn("授权服务内部认证失败: 请检查 BFF 的 INTERNAL_API_TOKEN 是否与 lucidx-auth 一致");
                         return new BffException(HttpStatus.SERVICE_UNAVAILABLE, 1005, "登录服务暂不可用，请稍后重试");
                     }
-                    return refreshOperation
-                        ? new BffException(HttpStatus.UNAUTHORIZED, 401, "登录状态已失效，请重新登录", null, true)
-                        : new BffException(HttpStatus.UNAUTHORIZED, 401, "租户编码、用户名或密码不正确");
+                    if (refreshOperation) {
+                        return new BffException(HttpStatus.UNAUTHORIZED, 401, "登录状态已失效，请重新登录", null, true);
+                    }
+                    return new BffException(HttpStatus.UNAUTHORIZED, 401,
+                        internalOperation && message != null && !message.isBlank()
+                            ? message : "租户编码、用户名或密码不正确");
+                }
+                if (internalOperation && code == 1001) {
+                    return new BffException(HttpStatus.BAD_REQUEST, 1001,
+                        message == null || message.isBlank() ? "登录请求无效" : message);
                 }
                 if (code == 1005 || code >= 500) {
                     return new BffException(HttpStatus.SERVICE_UNAVAILABLE, 1005, "登录服务暂不可用，请稍后重试");

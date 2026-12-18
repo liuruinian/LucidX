@@ -21,6 +21,9 @@ import org.springframework.web.bind.annotation.RequestParam;
     fallbackFactory = RemoteUserServiceFallbackFactory.class)
 public interface RemoteUserService {
 
+    @org.springframework.web.bind.annotation.PostMapping("/oidc-binding")
+    R<Long> resolveOidc(@org.springframework.web.bind.annotation.RequestBody OidcIdentity identity);
+
     /**
      * 登录场景：租户编码 + 用户名唯一定位用户。
      *
@@ -35,4 +38,7 @@ public interface RemoteUserService {
      */
     @GetMapping("/{userId}")
     R<UserAuthSnapshotDTO> findById(@PathVariable("userId") Long userId);
+
+    record OidcIdentity(Long tenantId, String issuer, String subject) {
+    }
 }

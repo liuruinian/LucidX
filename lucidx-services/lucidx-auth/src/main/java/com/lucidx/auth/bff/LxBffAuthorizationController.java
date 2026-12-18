@@ -4,20 +4,16 @@ import com.lucidx.auth.config.LxCredentialAuthenticator;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationCode;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -74,6 +70,12 @@ public class LxBffAuthorizationController {
 
     @PostMapping
     public R<AuthorizationCodeResponse> authorize(@RequestBody AuthorizationCodeRequest request) {
+        return authorize(request, () -> credentialAuthenticator.authenticate(
+            request.tenantCode(), request.username(), request.password()));
+    }
+
+    R<AuthorizationCodeResponse> authorize(AuthorizationCodeRequest request,
+                                           java.util.function.Supplier<LxCredentialAuthenticator.AuthenticatedCredential> authenticate) {
         RegisteredClient client = registeredClientRepository.findByClientId(request.clientId());
         if (client == null || !passwordEncoder.matches(request.clientSecret(), client.getClientSecret())) {
             throw new IllegalArgumentException("客户端认证失败");
@@ -99,8 +101,7 @@ public class LxBffAuthorizationController {
             throw new IllegalArgumentException("scope 超出客户端允许范围");
         }
 
-        LxCredentialAuthenticator.AuthenticatedCredential credential = credentialAuthenticator.authenticate(
-            request.tenantCode(), request.username(), request.password());
+        var credential = authenticate.get();
         Instant issuedAt = Instant.now();
         String code = randomToken();
         OAuth2AuthorizationCode authorizationCode = new OAuth2AuthorizationCode(
@@ -134,7 +135,7 @@ public class LxBffAuthorizationController {
             .token(authorizationCode)
             .build();
         authorizationService.save(authorization);
-        return R.ok(new AuthorizationCodeResponse(code, request.redirectUri()));
+        return R.ok(new AuthorizationCodeResponse(code, request.redirectUri(), credential.user().username()));
     }
 
     @ExceptionHandler(OAuth2AuthenticationException.class)
@@ -167,6 +168,6 @@ public class LxBffAuthorizationController {
     ) {
     }
 
-    public record AuthorizationCodeResponse(String code, String redirectUri) {
+    public record AuthorizationCodeResponse(String code, String redirectUri, String username) {
     }
 }

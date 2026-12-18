@@ -53,6 +53,18 @@ lucidx:
     issuer: ${AUTH_ISSUER:http://127.0.0.1:8081}
     # 调用 system 内部契约的共享令牌（与 system 的 lucidx.system.internal.token 同源）
     internal-token: ${INTERNAL_API_TOKEN:}
+    # 企业 OIDC：仅当部署显式声明受控租户身份源时生效，默认不启用任何租户。
+    # 所有端点必须是固定 HTTPS URI，回调路径必须为 /bff/auth/oidc/callback/{tenant}。
+    # oidc:
+    #   tenants:
+    #     acme:
+    #       issuer: https://idp.example.com
+    #       authorization-uri: https://idp.example.com/authorize
+    #       token-uri: https://idp.example.com/token
+    #       jwks-uri: https://idp.example.com/jwks
+    #       redirect-uri: https://app.example.com/bff/auth/oidc/callback/acme
+    #       client-id: lucidx-bff
+    #       client-secret: ${OIDC_ACME_CLIENT_SECRET:}
     clients:
       web:
         client-id: lucidx-web

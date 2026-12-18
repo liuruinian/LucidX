@@ -41,7 +41,9 @@ sql/
 - **A3 升级**：本批没有新增业务表或改写 V1~V4；通过正常 Flyway 流程应用新种子。原客户端提交邮箱/手机号时需要独立字段修改授权；未提交字段保留原值，伪造权限/存在标记字段会被请求校验拒绝。
 - **A4 审计**：`V5__audit.sql` 新增 `lx_sys_audit_outbox`（业务同事务 outbox）、`lx_sys_audit_receipt`（去重摘要，不随保留期清理）与 `lx_sys_audit_event`（检索正文）三张全局表；均不使用外键关联可删除业务对象或租户，由审计专用 JDBC 适配显式校验租户，不加入 MyBatis 租户忽略清单。正文按保留期清理，保留期默认 90 天。
 - **A4 资源种子**：新增审计菜单 `3300`、导出按钮 `3301` 与 3 条 API `1930~1932`；资源总数为 1 DIR + 11 MENU + 45 BUTTON + 96 API；仅既有平台管理员实际新增授权时递增会话版本，企业权限池与角色不自动继承。
-- **A4 队列前提**：Auth/BFF 审计先写入 Redis Stream `lx:{audit-<SOURCE>}:pending`， Relay 收到中心明确 ACK 后才 `XDEL`；Redis 必须启用 AOF（本地 compose 已配置 `appendonly yes` 与持久卷），并设置 `AUDIT_REDIS_DURABILITY_CONFIRMED=true`。未确认持久化或队列满时失败关闭，不静默丢审计。
+- **A4 队列前提**：Auth/BFF 审计先写入 Redis Stream `lx:{audit-<SOURCE>}:pending`，Relay 收到中心明确 ACK 后才 `XDEL`；Redis 必须启用 AOF（本地 compose 已配置 `appendonly yes` 与持久卷），并设置 `AUDIT_REDIS_DURABILITY_CONFIRMED=true`。未确认持久化或队列满时失败关闭，不静默丢审计。
+- **A5 OIDC 绑定**：`V6__oidc_binding.sql` 新增 `lx_sys_oidc_binding(tenant_id, issuer, subject) -> user_id` 与用户索引，不建业务外键；删除用户由应用服务同事务清理绑定，租户删除仍受既有用户存在保护。只按受控租户、issuer、subject 精确映射本地用户，不按邮箱自动合并，不自动授予角色。
+- **历史校验和**：若既有开发库早于外部格式化提交 `905a579`，已应用迁移文件的 Flyway 校验和会与当前文件不同；核对表、索引与约束确已存在后，执行 Flyway `repair`（或更新 `flyway_schema_history` 对应版本 checksum）再启动，由 Flyway 继续应用未执行的新版本（如 V5/V6），不要删除业务数据或改动已发布迁移语义。
 
 ## 存量开发库的历史对齐（仅旧基线整理阶段）
 

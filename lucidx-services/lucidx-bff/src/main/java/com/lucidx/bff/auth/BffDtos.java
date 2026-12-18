@@ -60,7 +60,13 @@ public final class BffDtos {
     ) {
     }
 
-    public record SasAuthorizationCodeResponse(String code, String redirectUri) {
+    public record OidcStart(String tenantCode, String state, String nonce, String challenge) {
+    }
+
+    public record OidcCallback(SasAuthorizationCodeRequest local, String code, String verifier, String nonce) {
+    }
+
+    public record SasAuthorizationCodeResponse(String code, String redirectUri, String username) {
     }
 
     public record OAuth2ErrorResponse(String error, String error_description) {

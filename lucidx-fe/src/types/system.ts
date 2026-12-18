@@ -40,6 +40,17 @@ export interface User {
   postNames?: string[];
 }
 
+export interface OidcBinding {
+  issuer: string;
+  subject: string;
+  createdAt?: string;
+}
+
+export interface OidcBindingInput {
+  issuer: string;
+  subject: string;
+}
+
 export interface Role {
   id: string;
   roleCode: string;

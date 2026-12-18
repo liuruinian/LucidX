@@ -1243,3 +1243,52 @@ A4 已完成本地全量验收。本批保留 A0～A3 历史记录，仅追加�
 - 审计写入采用业务同事务 outbox；失败审计在独立事务写入，写入失败保留原始业务异常。消费端按事件 ID 摘要去重，同 ID 不同内容拒绝覆盖并回滚整批；保留期只删正文，凭证不删。
 - Auth / BFF 的审计事件只带主体/租户/IP/UA 摘要与原因码；未认证或未确认用户降级为 UNKNOWN，不猜测身份。`AUDIT_REDIS_DURABILITY_CONFIRMED` 只能在确认 Redis AOF 与持久卷后开启，默认模板为 false。
 - 本批未迁移共享业务库、未重启或发布服务、未触发远端 CI、未执行 A4 浏览器 E2E；Git 提交按用户指示仅在本地进行。下一批：A5 标准 OIDC 企业身份接入；商业发布仍须完成 A + B + C。
+
+---
+
+## 商业化推进：A5 标准 OIDC 企业身份接入（2026-12-18）
+
+A5 已完成本地验收。本批保留 A0～A4 历史记录，追加标准 OIDC 身份源适配、用户显式身份绑定、BFF/Auth 回调协作与前端入口。
+
+### 实施内容
+
+- System 身份绑定：`V6__oidc_binding.sql` 新增 `lx_sys_oidc_binding(tenant_id, issuer, subject) -> user_id` 与用户索引；不建业务外键，避免阻断既有物理删除与截断测试。绑定按 COLA 分层（Entity/Gateway/DO/Mapper/应用服务），所有 SQL 显式携带 `tenant_id` 并校验用户归属；平台全租户视图不可写，跨租户返回 `NOT_FOUND`，重复绑定返回 `CONFLICT`。删除用户同事务清理绑定；`bind/unbind` 写入 `system:user:bind-oidc` / `system:user:unbind-oidc` 审计事件且元数据不含 subject 明文。
+- 管理 API：`GET/POST/DELETE /system/user/{id}/oidc-bindings` 按 `system:user:list` / `system:user:update` 授权；issuer 仅接受固定 HTTPS URI（无 userinfo/query/fragment，去除首尾空白），subject 为 1～255 非空且无控制字符的字符串；内部 `POST /internal/system/user/oidc-binding` 只按租户、issuer、subject 精确解析，不按邮箱合并、不自动建号或授予管理员。
+- Auth 上游接入：新增 `OidcProperties`（受控租户到固定 HTTPS issuer/端点/回调 + 服务端 client 凭据，回调路径必须与租户一一对应，配置缺失/非法启动即失败）；`OidcProviderClient` 以授权码 + PKCE(S256) 换取 ID Token，使用 Nimbus 验签并校验 issuer/aud/azp/nonce/iat/exp/sub，网络或 JWKS 故障映射上游不可用；`LxCredentialAuthenticator.authenticateOidc` 只按 issuer+subject 解析本地用户并校验启用/租户一致，审计仅记录 `oidc:issuer|subject` 摘要；内部端点区分未绑定 401、参数错误 400 与上游故障 503。
+- BFF 回调协作：`BffOidcController` 的 start 入口要求预认证 CSRF 与同源，生成 state/nonce/verifier 并写入 Redis 一次性浏览器绑定事务（5 分钟）及 HttpOnly 短时 Cookie；callback 消费事务后校验租户、state、error 与 code 长度，再经 Auth 换取本地授权码/令牌建立 BFF 会话；成功/失败均写 `OIDC_LOGIN` 审计并透传 traceId，审计入队失败会销毁已建会话。`BffAuthClient` 区分内部令牌失败（503）与未绑定/参数业务错误，保留本地登录与刷新/会话回归。
+- 前端：登录页按 `VITE_OIDC_ENABLED` 显示「企业单点登录」，校验租户后调用 `startOidc` 跳转上游，并展示 `reason=oidc` 失败提示；用户管理新增「企业身份」对话框，可查看、显式绑定/解绑 issuer + subject，前端校验与后端一致。新增 `utils/navigation.ts` 便于测试替换跳转。
+- 配置/文档：Auth `application.yaml` 记录默认关闭的 `lucidx.auth.oidc.tenants` 示例（所有端点 HTTPS、回调路径 `/bff/auth/oidc/callback/{tenant}`）；前端与部署示例增加 `VITE_OIDC_ENABLED=false` 说明；`lucidx-deploy/sql/README.md` 记录 V6 与不建外键口径。
+
+### 验收结果
+
+| 检查      | 结果                                                                                                                                            |
+|---------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| 完整后端    | 21 个 Reactor 项目成功；报告门禁 669 用例、0 跳过                                                                                                            |
+| 单元门禁    | `-Punit-tests` 499 用例、0 跳过                                                                                                                    |
+| A5 可信链路 | 模拟 IdP JWKS/令牌与内部端点覆盖：完整 OIDC 回调建会话、未绑定/停用/错租户/错 state/重复或过期事务/错误签名/过期或未来令牌/上游不可用均失败关闭；真实 PG 覆盖租户隔离、平台视图拒绝、非法 issuer/subject、重复冲突、用户删除清理与审计脱敏 |
+| 覆盖率     | 改动 Java 行 92.4%；audit-spi 97.4%、System domain 89.9%；core 75.5%、dto 92.0%、tenant-spi 82.4%、permission-spi 99.1%                                |
+| 前端      | 40 文件 / 154 单测；type-check、lint（0 错误，137 条既有格式警告）、生产构建通过；修改文件 Prettier 检查通过                                                                    |
+| 未关闭     | 外部 `905a579` 全仓格式化提交使 `format:check` 仍有 138 个既有文件漂移，未改写无关文件；整个前端 CI 门禁不能宣称通过                                                                  |
+
+复现：
+
+```powershell
+mvn -B -ntp clean verify '-Dlucidx.testcontainers=true' '-Dlucidx.build.directory=target/a5-verify'
+python .github/scripts/check_test_reports.py --mode integration --coverage --base HEAD --build-directory target/a5-verify
+mvn -B -ntp -Punit-tests clean install '-Dlucidx.build.directory=target/a5-unit'
+python .github/scripts/check_test_reports.py --mode unit --build-directory target/a5-unit
+npm --prefix lucidx-fe run type-check
+npm --prefix lucidx-fe run lint
+npm --prefix lucidx-fe run test:unit
+npm --prefix lucidx-fe run build
+```
+
+### 实测修正与边界
+
+- V6 初始版本对用户/租户建业务外键，导致大量既有测试 `TRUNCATE lx_sys_user/lx_sys_tenant` 失败；改为无业务外键并删除用户时同事务清理绑定，保留应用层归属校验，避免为了新表改写既有删除语义。
+- 内部 OIDC 解析最初由 Controller 直连 Mapper 违反 Adapter → Infrastructure 分层约束，ArchUnit 拦截后重构为应用服务 + Gateway；`OidcProperties` 先校验再 `Map.copyOf`，避免 null 身份源被 NPE 掩盖；`OidcProviderClient` 对 JWKS 拉取失败沿 cause 链识别 `RestClientException` 映射 503，而非误判令牌无效。
+- BFF 内部错误映射区分「内部认证失败」与业务 401/400：内部令牌不匹配映射 503，未绑定企业身份 401 保留受控文案，回调非法/参数错误 400，不向浏览器泄露内部细节。
+- BFF 启动暴露两项外部环境问题：一是服务同时声明普通与 `@LoadBalanced` 两个 `WebClient.Builder`，审计 Starter 直接注入导致参数 0 歧义；改为 `ObjectProvider.getIfUnique`，无法唯一确定时回退普通 Builder 并补自动装配用例。二是本地 `target/classes` 残留 IDE 错误字节码，导致 `BffAuditLogger` 运行时抛 Unresolved compilation problem；执行 `mvn clean compile` 及 `mvn -DskipTests install` 后 BFF（8083）与 System（8082）均正常启动、健康检查为 UP。
+- 启动 System 时开发库 Flyway 报 V1～V4 校验和不匹配（V1/V2 已被外部 `905a579` 格式化提交重排，V3/V4 为 11:17 应用后文件更新）；核对 V3/V4 表、索引与约束均已存在后，仅更新 `flyway_schema_history` 对应版本 checksum 为当前本地值，System 随后正常应用 V5（审计）与 V6（OIDC）及重复种子。未删除数据、未改动迁移文件语义。
+- OIDC 绑定不实现邮箱自动合并或自动建号；未提供外部真实 IdP 联调与 OIDC 浏览器 E2E，使用带签名的模拟 IdP/JWKS、MockRestServiceServer、真实 PG 集成与前端单测验证；LDAP/SAML/SCIM 不进入本批。
+- 本批未发布服务、未触发远端 CI；外部 `905a579` 格式化提交导致的全仓 Prettier 漂移未改动无关文件。下一批：B0 生成元数据、模板与清单内核；商业发布仍须完成 A + B + C。

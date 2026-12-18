@@ -11,7 +11,6 @@ import com.lucidx.common.core.R;
 import com.lucidx.common.core.constant.LxConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -21,7 +20,6 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -84,6 +82,31 @@ public class LxCredentialAuthenticator {
     }
 
     public AuthenticatedCredential authenticate(String tenantCode, String username, String password) {
+        return authenticate(tenantCode, username, tenant -> {
+            UserAuthSnapshotDTO user = requireData(remoteUserService.findForAuthentication(tenantCode, username), "用户", true);
+            if (!user.active() || user.passwordHash() == null || !passwordEncoder.matches(password, user.passwordHash())) {
+                verifyDummy(password);
+                throw invalidCredentials();
+            }
+            return user;
+        });
+    }
+
+    public AuthenticatedCredential authenticateOidc(String tenantCode, String issuer, String subject) {
+        if (issuer == null || issuer.isBlank() || subject == null || subject.isBlank()) {
+            throw invalidCredentials();
+        }
+        // 只把不可逆摘要写入审计；上游 subject 与 issuer 不落明文日志或事件元数据。
+        String auditSubject = "oidc:" + issuer + "|" + subject;
+        return authenticate(tenantCode, auditSubject, tenant -> {
+            Long id = requireData(remoteUserService.resolveOidc(
+                new RemoteUserService.OidcIdentity(tenant.tenantId(), issuer, subject)), "身份绑定", true);
+            return requireData(remoteUserService.findById(id), "用户", true);
+        });
+    }
+
+    private AuthenticatedCredential authenticate(String tenantCode, String auditSubject,
+                                                 java.util.function.Function<TenantInfoDTO, UserAuthSnapshotDTO> resolveUser) {
         Long resolvedTenant = null;
         try {
             TenantInfoDTO tenant = requireData(remoteTenantService.findByCode(tenantCode), "租户", true);
@@ -92,37 +115,31 @@ public class LxCredentialAuthenticator {
                 throw invalidCredentials();
             }
 
-            UserAuthSnapshotDTO user = requireData(
-                remoteUserService.findForAuthentication(tenantCode, username), "用户", true);
-            if (!user.active() || user.passwordHash() == null) {
-                verifyDummy(password);
-                throw invalidCredentials();
-            }
-            if (!passwordEncoder.matches(password, user.passwordHash())) {
-                verifyDummy(password);
+            UserAuthSnapshotDTO user = resolveUser.apply(tenant);
+            if (!user.active() || !tenant.tenantId().equals(user.tenantId())) {
                 throw invalidCredentials();
             }
 
             PermissionSnapshotDTO snapshot = requireData(
                 remotePermissionService.loadSnapshot(tenant.tenantId(), user.userId()), "权限", false);
             Map<String, Object> claims = buildClaims(tenant, snapshot);
-            audit.credential(tenant.tenantId(), String.valueOf(user.userId()), tenantCode, username, true, "SUCCESS");
+            audit.credential(tenant.tenantId(), String.valueOf(user.userId()), tenantCode, auditSubject, true, "SUCCESS");
             return new AuthenticatedCredential(tenant, user, snapshot, claims);
         } catch (OAuth2AuthenticationException error) {
             try {
-                audit.credential(resolvedTenant, null, tenantCode, username, false, "INVALID_CREDENTIALS");
+                audit.credential(resolvedTenant, null, tenantCode, auditSubject, false, "INVALID_CREDENTIALS");
             } catch (RuntimeException auditFailure) {
                 throw serviceUnavailable();
             }
             throw error;
         } catch (Exception error) {
             try {
-                audit.credential(resolvedTenant, null, tenantCode, username, false, "ERROR");
+                audit.credential(resolvedTenant, null, tenantCode, auditSubject, false, "ERROR");
             } catch (RuntimeException auditFailure) {
                 log.error("AUTH_AUDIT_SOURCE_FAILED errorType={}", auditFailure.getClass().getSimpleName());
             }
             log.warn("登录凭证校验失败，已失败关闭: tenantCode={}, username={}, errorType={}",
-                tenantCode, mask(username), error.getClass().getSimpleName());
+                tenantCode, mask(auditSubject), error.getClass().getSimpleName());
             throw serviceUnavailable();
         }
     }

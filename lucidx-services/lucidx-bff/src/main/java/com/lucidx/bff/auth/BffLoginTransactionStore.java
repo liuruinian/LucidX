@@ -40,6 +40,23 @@ public class BffLoginTransactionStore {
         return redis.delete(PREFIX + state).then();
     }
 
+    public Mono<Void> saveOidc(String browserToken, OidcTransaction tx) {
+        return Mono.fromCallable(() -> objectMapper.writeValueAsString(tx))
+            .flatMap(json -> redis.opsForValue().set(PREFIX + "oidc:" + browserToken, json, Duration.ofMinutes(5))).then()
+            .onErrorMap(error -> new BffException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                1005, "登录事务存储暂不可用，请稍后重试"));
+    }
+
+    public Mono<OidcTransaction> consumeOidc(String browserToken) {
+        return redis.opsForValue().getAndDelete(PREFIX + "oidc:" + browserToken)
+            .flatMap(json -> Mono.fromCallable(() -> objectMapper.readValue(json, OidcTransaction.class)))
+            .onErrorMap(error -> new BffException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                1005, "登录事务存储暂不可用，请稍后重试"));
+    }
+
+    public record OidcTransaction(String tenantCode, String state, String nonce, String verifier) {
+    }
+
     public record Transaction(String verifier, String nonce, String tenantCode, String username) {
     }
 }

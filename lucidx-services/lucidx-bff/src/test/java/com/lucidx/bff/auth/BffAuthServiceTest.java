@@ -18,10 +18,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @DisplayName("BFF 认证编排")
 class BffAuthServiceTest {
@@ -55,12 +52,74 @@ class BffAuthServiceTest {
     }
 
     @Test
+    @DisplayName("OIDC 回调：用上游身份换取本地授权码，并以新 PKCE 换取令牌建立会话")
+    void finishOidcShouldExchangeCodeAndCreateSession() {
+        var tx = new BffLoginTransactionStore.OidcTransaction("platform", "up-state", "up-nonce", "up-verifier");
+        var callbackCaptor = org.mockito.ArgumentCaptor.forClass(BffDtos.OidcCallback.class);
+        var verifierCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+        when(authClient.oidcCallback(callbackCaptor.capture())).thenReturn(Mono.just(
+            new BffDtos.SasAuthorizationCodeResponse("local-code", properties.getAuth().getRedirectUri(), "alice")));
+        when(authClient.exchangeCode(org.mockito.ArgumentMatchers.eq("local-code"), verifierCaptor.capture()))
+            .thenReturn(Mono.just(tokens()));
+        when(jwtDecoder.decode(anyString())).thenReturn(Mono.just(jwt()));
+        when(sessionService.save(any())).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.finishOidc(tx, "up-code"))
+            .assertNext(result -> {
+                assertThat(result.sessionId()).hasSize(43);
+                assertThat(result.session().getCsrfToken()).hasSize(43);
+                assertThat(result.session().getUsername()).isEqualTo("alice");
+                assertThat(result.session().profile().username()).isEqualTo("alice");
+                assertThat(result.session().getAccessToken()).isEqualTo("access-token");
+            })
+            .verifyComplete();
+
+        BffDtos.OidcCallback callback = callbackCaptor.getValue();
+        String verifier = verifierCaptor.getValue();
+        assertThat(callback.code()).isEqualTo("up-code");
+        assertThat(callback.verifier()).isEqualTo("up-verifier");
+        assertThat(callback.nonce()).isEqualTo("up-nonce");
+        var local = callback.local();
+        assertThat(local.tenantCode()).isEqualTo("platform");
+        assertThat(local.username()).isNull();
+        assertThat(local.password()).isNull();
+        assertThat(local.clientId()).isEqualTo("lucidx-bff");
+        assertThat(local.clientSecret()).isEqualTo("bff-secret");
+        assertThat(local.redirectUri()).isEqualTo("http://localhost:3001/bff/callback");
+        assertThat(local.scope()).isEqualTo("openid profile api");
+        assertThat(local.state()).hasSize(43).isNotEqualTo(tx.state());
+        assertThat(local.nonce()).hasSize(43).isNotEqualTo(tx.nonce());
+        assertThat(local.codeChallengeMethod()).isEqualTo("S256");
+        assertThat(local.codeChallenge()).hasSize(43).isEqualTo(BffTokens.codeChallenge(verifier));
+        verify(sessionService).save(any());
+    }
+
+    @Test
+    @DisplayName("OIDC 未绑定身份或上游失败：不换取本地令牌、不建立会话")
+    void finishOidcFailureShouldNotOpenSession() {
+        var tx = new BffLoginTransactionStore.OidcTransaction("platform", "up-state", "up-nonce", "up-verifier");
+        when(authClient.oidcCallback(any())).thenReturn(Mono.error(
+            new BffException(HttpStatus.UNAUTHORIZED, 401, "企业身份未绑定或用户不可用")));
+
+        StepVerifier.create(service.finishOidc(tx, "up-code"))
+            .expectErrorSatisfies(error -> {
+                assertThat(error).isInstanceOf(BffException.class);
+                assertThat(((BffException) error).getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                assertThat(((BffException) error).getMessage()).isEqualTo("企业身份未绑定或用户不可用");
+            })
+            .verify();
+
+        verify(authClient, never()).exchangeCode(anyString(), anyString());
+        verify(sessionService, never()).save(any());
+    }
+
+    @Test
     void shouldCompletePkceLoginAndCreateServerSideSession() {
         when(transactionStore.save(anyString(), anyString(), anyString(), anyString(), anyString()))
             .thenReturn(Mono.empty());
         when(transactionStore.delete(anyString())).thenReturn(Mono.empty());
         when(authClient.issueCode(any())).thenReturn(Mono.just(
-            new BffDtos.SasAuthorizationCodeResponse("code-1", properties.getAuth().getRedirectUri())));
+            new BffDtos.SasAuthorizationCodeResponse("code-1", properties.getAuth().getRedirectUri(), "alice")));
         when(authClient.exchangeCode(anyString(), anyString())).thenReturn(Mono.just(tokens()));
         when(jwtDecoder.decode(anyString())).thenReturn(Mono.just(jwt()));
         when(sessionService.save(any())).thenReturn(Mono.empty());

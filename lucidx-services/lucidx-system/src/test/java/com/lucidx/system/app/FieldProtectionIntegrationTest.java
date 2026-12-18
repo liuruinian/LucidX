@@ -1,26 +1,34 @@
 package com.lucidx.system.app;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.datascope.FieldGuard;
 import com.lucidx.common.security.jwt.LxJwtAuthenticationConverter;
 import com.lucidx.common.security.property.LxSecurityProperties;
 import com.lucidx.common.security.tenant.ClaimBasedTenantResolver;
 import com.lucidx.common.security.tenant.TenantContextFilter;
-import com.lucidx.common.tenant.*;
+import com.lucidx.common.tenant.IsolationMode;
+import com.lucidx.common.tenant.LxTenant;
+import com.lucidx.common.tenant.TenantContextHolder;
 import com.lucidx.common.web.exception.GlobalExceptionHandler;
 import com.lucidx.common.web.jackson.FieldProtectionModule;
 import com.lucidx.system.adapter.web.UserController;
-import com.lucidx.system.app.dto.*;
+import com.lucidx.system.app.dto.RoleCreateCmd;
+import com.lucidx.system.app.dto.RoleUpdateCmd;
+import com.lucidx.system.app.dto.UserCreateCmd;
+import com.lucidx.system.app.dto.UserRoleCmd;
 import com.lucidx.system.app.service.*;
 import com.lucidx.system.domain.model.entity.UserFields;
-import com.nimbusds.jose.*;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
-import com.nimbusds.jwt.*;
-import org.junit.jupiter.api.*;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -31,14 +39,19 @@ import org.springframework.http.converter.json.MappingJackson2HttpMessageConvert
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
-import org.springframework.test.web.servlet.*;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.Instant;
-import java.util.*;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 /**
@@ -394,8 +407,9 @@ class FieldProtectionIntegrationTest extends AbstractPersistenceIntegrationTest 
     @EnableMethodSecurity
     static class Controllers {
         @Bean
-        UserController fieldUserController(UserCommandService commands, UserQueryService queries, UserFieldService fields, UserExportService exports) {
-            return new UserController(commands, queries, fields, exports);
+        UserController fieldUserController(UserCommandService commands, UserQueryService queries, UserFieldService fields,
+                                           UserExportService exports, com.lucidx.system.app.service.OidcBindingService oidcBindings) {
+            return new UserController(commands, queries, fields, exports, oidcBindings);
         }
     }
 }

@@ -1,7 +1,7 @@
 # LucidX 企业级源码开发平台商业化实施计划
 
 - 日期：2026-12-17
-- 状态：设计已确认；A0～A4 核心功能已完成本地验收，A5 及后续尚未开始。全仓前端格式检查已清零；GitHub 工作流尚未在远端触发。
+- 状态：设计已确认；A0～A5 核心功能已完成本地验收，B 及后续尚未开始。全仓前端格式检查受外部格式化提交 `905a579` 影响仍有既有文件漂移；GitHub 工作流尚未在远端触发。
 - 设计依据：[商业化设计](2026-12-17-LucidX-commercialization-design.md)。
 - 历史依据：[原实施计划](2026-12-14-LucidX-implementation-plan.md)、[实施进度](2026-12-14-LucidX-progress.md)。
 - 首版目标：完成 A + B + C 后发布 v1.0.0；D 为后续增强，不作为首版阻塞项。
@@ -10,7 +10,7 @@
 
 ### 1.1 本轮与后续建设范围
 
-设计形成阶段仅新增商业化设计与本文，随后用户授权按计划分批实施。已完成 A0 工程基线、A1 组织目录及用户归属、A2 数据权限执行与策略契约、A3 首批字段保护、A4 持久化审计与幂等汇聚。A0～A3 已在隔离容器和隔离浏览器接口中验收；A4 在隔离 PostgreSQL / Redis 与前端单测中验收。不修改 LICENSE、开发 / 生产业务库或远端仓库，不执行部署和产品发布。
+设计形成阶段仅新增商业化设计与本文，随后用户授权按计划分批实施。已完成 A0 工程基线、A1 组织目录及用户归属、A2 数据权限执行与策略契约、A3 首批字段保护、A4 持久化审计与幂等汇聚、A5 标准 OIDC 企业身份接入。A0～A5 均在隔离 PostgreSQL / Redis、后端测试与前端单测中验收。不修改 LICENSE、开发 / 生产业务库或远端仓库，不执行部署和产品发布。
 
 后续建设覆盖企业组织与权限内核、审计和 OIDC、生成器、文件 / 导入导出 / 通知、完整部署及商业发布证据。工作流、分布式任务、高级报表、更多身份源和数据库归 D。
 
@@ -20,7 +20,7 @@
 
 - 复用 S1～S4、现有四服务、六个 Starter、测试支撑、产品包与权限池、字典、API Key 和 BFF 安全会话。
 - 现有验收记录作为历史证据，不等于本轮或商业版本新验收。
-- A1～A4 已完成组织目录、数据权限、字段保护与持久化审计；S5 生成器、S6 完整门禁及 A5 OIDC 仍需建设。
+- A1～A5 已完成组织目录、数据权限、字段保护、持久化审计与标准 OIDC 企业身份接入；S5 生成器、S6 完整门禁仍需建设。
 - 保留 Java / Spring、COLA、Vue / Lx、PostgreSQL 16 + ROW 与现有服务间编译期隔离。
 - 以下类、模块、测试和目录中尚不存在的部分均为拟新增，实施时不覆盖工作区已有修改。
 
@@ -118,6 +118,10 @@
 - 动作：校验上游签名、issuer / audience、state / nonce 和有效期；不按同名邮箱自动合并，不自动创建管理员，不允许任意 issuer URL。
 - 验证：测试 IdP 的完整认证链路、未绑定身份、错租户、错误回调 / 签名、过期和上游不可用；失败不能建立有效会话。
 - 完成：OIDC 正式接入和本地登录回归通过；LDAP / SAML / SCIM 不进入本批。
+- A5 实现：System 新增租户内 `lx_sys_oidc_binding`（V6，不建业务外键，删除用户同事务清理绑定）与按 COLA 分层的显式管理/内部解析服务；Auth 增加受控租户 `OidcProperties`、授权码 + PKCE 的 `OidcProviderClient`（Nimbus 验签并校验 issuer/aud/azp/nonce/iat/exp/sub，上游失败失败关闭）及 `authenticateOidc`；BFF 新增一次性 Redis 事务 + 浏览器绑定 HttpOnly Cookie 的 start/callback，经 Auth 换取本地授权码/令牌建立会话并写 `OIDC_LOGIN` 摘要审计；前端登录页按 `VITE_OIDC_ENABLED` 展示企业单点登录入口，用户管理新增「企业身份」绑定对话框。
+- A5 后端证据：`mvn clean verify -Dlucidx.testcontainers=true` 21 个 Reactor 项目全部成功；报告门禁 669 用例、0 跳过；改动 Java 行覆盖率 92.4%；audit-spi 97.4%、System domain 89.9%；单元门禁 499 用例、0 跳过。真实 PG 覆盖租户隔离、平台视图拒绝、重复绑定冲突、非法 issuer/subject、用户删除清理与审计不含 subject 明文；Auth/BFF 单元测试使用模拟 IdP/JWKS 覆盖完整链路、未绑定、错租户、错 state、重放/过期事务、错误签名、过期/未来令牌与上游不可用。
+- A5 前端证据：40 文件 / 154 单测通过；type-check、lint（0 错误，137 条既有格式警告）与生产构建通过；修改文件 Prettier 检查通过。全仓 `format:check` 因外部 `905a579` 格式化提交仍有 138 个已提交文件漂移，未改写无关文件，前端 CI 门禁不能据此宣称通过。
+- A5 边界：未发布服务或触发远端 CI，未执行 OIDC 浏览器 E2E；不实现邮箱自动合并或自动建号，LDAP / SAML / SCIM 不进入本批。启动联调时修复了开发库既有 Flyway 校验和（V1～V4）并由 System 正常应用 V5/V6 迁移与种子；BFF 审计 Starter 对多个 `WebClient.Builder` 改用 `ObjectProvider.getIfUnique`，BFF/System 均已健康启动。下一批 B0。
 
 ## 3. 阶段 B：开发与公共能力闭环
 

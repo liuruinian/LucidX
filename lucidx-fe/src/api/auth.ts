@@ -13,6 +13,15 @@ export async function login(request: LoginRequest, csrfToken: string): Promise<S
   });
 }
 
+export async function startOidc(tenantCode: string): Promise<string> {
+  const {csrfToken} = await getCsrf();
+  return authClient.post(
+    '/auth/oidc/start',
+    {tenantCode},
+    {headers: {[CSRF_HEADER]: csrfToken}},
+  );
+}
+
 export async function getSession(): Promise<SessionResponse> {
   return authClient.get('/auth/session');
 }

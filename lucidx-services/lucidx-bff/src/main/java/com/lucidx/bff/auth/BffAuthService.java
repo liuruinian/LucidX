@@ -62,16 +62,29 @@ public class BffAuthService {
 
         return transactionStore.save(state, verifier, nonce, tenantCode, username)
             .then(authClient.issueCode(codeRequest))
-            .flatMap(code -> authClient.exchangeCode(code.code(), verifier)
-                .flatMap(tokens -> createSession(tokens, username)
-                    .flatMap(session -> {
-                        String sessionId = BffTokens.randomToken();
-                        session.setSessionId(sessionId);
-                        session.setCsrfToken(BffTokens.randomToken());
-                        return sessionService.save(session)
-                            .thenReturn(new LoginResult(sessionId, session));
-                    })))
+            .flatMap(code -> openSession(code.code(), verifier, username))
             .doFinally(signal -> transactionStore.delete(state).subscribe());
+    }
+
+    public Mono<LoginResult> finishOidc(BffLoginTransactionStore.OidcTransaction tx, String code) {
+        String verifier = BffTokens.randomToken();
+        var client = properties.getAuth();
+        var local = new BffDtos.SasAuthorizationCodeRequest(tx.tenantCode(), null, null,
+            client.getClientId(), client.getClientSecret(), client.getRedirectUri(), client.getScope(),
+            BffTokens.randomToken(), BffTokens.randomToken(), BffTokens.codeChallenge(verifier), "S256");
+        return authClient.oidcCallback(new BffDtos.OidcCallback(local, code, tx.verifier(), tx.nonce()))
+            .flatMap(result -> openSession(result.code(), verifier, result.username()));
+    }
+
+    private Mono<LoginResult> openSession(String code, String verifier, String username) {
+        return authClient.exchangeCode(code, verifier)
+            .flatMap(tokens -> createSession(tokens, username))
+            .flatMap(session -> {
+                String sessionId = BffTokens.randomToken();
+                session.setSessionId(sessionId);
+                session.setCsrfToken(BffTokens.randomToken());
+                return sessionService.save(session).thenReturn(new LoginResult(sessionId, session));
+            });
     }
 
     public Mono<SessionHandle> requireSession(String sessionId) {

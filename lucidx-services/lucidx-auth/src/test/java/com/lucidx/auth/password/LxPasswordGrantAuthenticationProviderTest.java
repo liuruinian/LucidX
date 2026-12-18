@@ -1,14 +1,14 @@
 package com.lucidx.auth.password;
 
-import com.lucidx.auth.audit.AuthAuditService;
-import com.lucidx.auth.config.LxCredentialAuthenticator;
 import com.lucidx.api.system.RemotePermissionService;
 import com.lucidx.api.system.RemoteTenantService;
 import com.lucidx.api.system.RemoteUserService;
 import com.lucidx.api.system.dto.PermissionSnapshotDTO;
 import com.lucidx.api.system.dto.TenantInfoDTO;
 import com.lucidx.api.system.dto.UserAuthSnapshotDTO;
+import com.lucidx.auth.audit.AuthAuditService;
 import com.lucidx.auth.config.LxAuthorizationServerConfiguration;
+import com.lucidx.auth.config.LxCredentialAuthenticator;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
 import com.nimbusds.jose.jwk.source.JWKSource;
@@ -17,7 +17,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
@@ -209,6 +208,11 @@ class LxPasswordGrantAuthenticationProviderTest {
         UserAuthSnapshotDTO dto = new UserAuthSnapshotDTO(1001L, 1L, "acme", "alice", "爱丽丝",
             passwordEncoder.encode(PASSWORD), status);
         return new RemoteUserService() {
+            @Override
+            public R<Long> resolveOidc(OidcIdentity identity) {
+                throw new UnsupportedOperationException();
+            }
+
             @Override
             public R<UserAuthSnapshotDTO> findForAuthentication(String tenantCode, String username) {
                 return R.ok(dto);

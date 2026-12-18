@@ -2,10 +2,13 @@ package com.lucidx.common.audit.autoconfigure;
 
 import com.lucidx.common.audit.property.AuditProperties;
 import com.lucidx.common.audit.redis.*;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.*;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.context.annotation.*;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Conditional;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -37,8 +40,9 @@ public class AuditTransportAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnBean(WebClient.Builder.class)
-    public AuditDelivery lxAuditDelivery(WebClient.Builder builder, AuditProperties properties) {
-        return new HttpAuditDelivery(builder, properties);
+    public AuditDelivery lxAuditDelivery(ObjectProvider<WebClient.Builder> builders, AuditProperties properties) {
+        // 服务可能同时声明普通与负载均衡 Builder；无法唯一确定时回退普通 Builder，避免启动注入歧义。
+        return new HttpAuditDelivery(builders.getIfUnique(WebClient::builder), properties);
     }
 
     @Bean

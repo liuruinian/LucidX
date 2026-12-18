@@ -22,7 +22,7 @@ import org.springframework.context.annotation.Import;
 @EnableDiscoveryClient
 @EnableFeignClients(clients = {RemoteTenantService.class, RemoteUserService.class, RemotePermissionService.class})
 @Import(SystemApiFallbacks.class)
-@EnableConfigurationProperties(LxAuthProperties.class)
+@EnableConfigurationProperties({LxAuthProperties.class, com.lucidx.auth.bff.OidcProperties.class})
 public class LxAuthApplication {
 
     public static void main(String[] args) {

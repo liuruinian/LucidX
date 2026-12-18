@@ -22,6 +22,11 @@ public class RemoteUserServiceFallbackFactory implements FallbackFactory<RemoteU
         String reason = RemoteCallFailures.describe(SystemApiConstants.SERVICE_NAME, cause);
         return new RemoteUserService() {
             @Override
+            public R<Long> resolveOidc(OidcIdentity identity) {
+                return R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
+            }
+
+            @Override
             public R<UserAuthSnapshotDTO> findForAuthentication(String tenantCode, String username) {
                 return R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
             }

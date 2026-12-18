@@ -31,10 +31,13 @@ public class UserGatewayImpl implements UserGateway {
 
     private final UserMapper userMapper;
     private final UserRoleMapper userRoleMapper;
+    private final com.lucidx.system.infrastructure.mapper.OidcBindingMapper oidcBindingMapper;
 
-    public UserGatewayImpl(UserMapper userMapper, UserRoleMapper userRoleMapper) {
+    public UserGatewayImpl(UserMapper userMapper, UserRoleMapper userRoleMapper,
+                           com.lucidx.system.infrastructure.mapper.OidcBindingMapper oidcBindingMapper) {
         this.userMapper = userMapper;
         this.userRoleMapper = userRoleMapper;
+        this.oidcBindingMapper = oidcBindingMapper;
     }
 
     @Override
@@ -111,6 +114,7 @@ public class UserGatewayImpl implements UserGateway {
             throw new ServiceException(ErrorCode.NOT_FOUND, "用户不存在或不属于当前租户: " + userId);
         }
         userRoleMapper.deleteByUserId(userId);
+        oidcBindingMapper.deleteByUser(com.lucidx.common.tenant.TenantContextHolder.require().tenantId(), userId);
     }
 
     @Override

@@ -58,14 +58,14 @@ class BaselineMigrationTest {
                 "lx_sys_dict_type", "lx_sys_dict_item", "apisix_ak_custom_binds",
                 "apisix_ak_custom_routes", "apisix_openapi_routes", "lx_sys_organization",
                 "lx_sys_department", "lx_sys_post", "lx_sys_user_department", "lx_sys_user_post",
-                "lx_sys_audit_outbox", "lx_sys_audit_receipt", "lx_sys_audit_event");
+                "lx_sys_audit_outbox", "lx_sys_audit_receipt", "lx_sys_audit_event", "lx_sys_oidc_binding");
 
         // 版本迁移为 V1 基线、V2 产品包、V3 组织目录、V4 角色数据范围、V5 审计；其余记录来自可重复种子
         assertThat(jdbcTemplate.queryForObject(
-            "select count(*) from flyway_schema_history where version is not null", Long.class)).isEqualTo(5L);
+            "select count(*) from flyway_schema_history where version is not null", Long.class)).isEqualTo(6L);
         assertThat(jdbcTemplate.queryForList(
             "select version from flyway_schema_history where version is not null order by installed_rank",
-            String.class)).containsExactly("1", "2", "3", "4", "5");
+            String.class)).containsExactly("1", "2", "3", "4", "5", "6");
     }
 
     @Test

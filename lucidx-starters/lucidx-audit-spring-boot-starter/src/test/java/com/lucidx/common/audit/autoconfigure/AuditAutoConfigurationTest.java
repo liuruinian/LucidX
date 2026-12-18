@@ -125,6 +125,18 @@ class AuditAutoConfigurationTest {
         });
     }
 
+    @Test
+    @DisplayName("存在多个 WebClient.Builder 时回退普通 Builder，避免启动注入歧义")
+    void multipleWebClientBuildersShouldFallBackToPlainBuilder() {
+        transport("BFF")
+            .withBean("secondWebClientBuilder", WebClient.Builder.class, WebClient::builder)
+            .run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).hasSingleBean(AuditDelivery.class);
+                assertThat(context).hasSingleBean(AuditRelay.class);
+            });
+    }
+
     static class NoopTransactions implements PlatformTransactionManager {
         @Override
         public TransactionStatus getTransaction(TransactionDefinition definition) {

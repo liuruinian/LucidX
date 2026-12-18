@@ -22,6 +22,7 @@ import UserFormDialog from './components/UserFormDialog.vue';
 import {useTable} from '@/composables/useTable';
 import type {Role, User} from '@/types/system';
 import UserMembershipDialog from './components/UserMembershipDialog.vue';
+import UserOidcBindingDialog from './components/UserOidcBindingDialog.vue';
 
 defineOptions({name: 'UserView'});
 
@@ -42,6 +43,8 @@ const selectedRoleIds = ref<string[]>([]);
 const roles = ref<Role[]>([]);
 const membershipOpen = ref(false);
 const membershipUser = ref<User>();
+const oidcOpen = ref(false);
+const oidcUser = ref<User>();
 
 const columns: LxColumn<User>[] = [
   {id: 'username', header: '用户名', key: 'username', width: 'medium'},
@@ -83,6 +86,11 @@ const columns: LxColumn<User>[] = [
 function openMembership(row: User) {
   membershipUser.value = row;
   membershipOpen.value = true;
+}
+
+function openOidc(row: User) {
+  oidcUser.value = row;
+  oidcOpen.value = true;
 }
 
 function openCreate() {
@@ -157,7 +165,10 @@ onMounted(() => {
 
 <template>
   <div class="user-page">
-    <LxPageHeader subtitle="维护当前租户用户、组织归属、角色绑定与密码。" title="用户管理">
+    <LxPageHeader
+      subtitle="维护当前租户用户、组织归属、企业身份、角色绑定与密码。"
+      title="用户管理"
+    >
       <template #actions>
         <LxButton
           v-perm="'system:user:export'"
@@ -165,12 +176,10 @@ onMounted(() => {
           variant="secondary"
           @click="exportVisibleUsers"
         >导出用户
-        </LxButton
-        >
+        </LxButton>
         <LxButton v-perm="'system:user:create'" variant="primary" @click="openCreate"
         >新建用户
-        </LxButton
-        >
+        </LxButton>
       </template>
     </LxPageHeader>
 
@@ -217,32 +226,30 @@ onMounted(() => {
         <div class="table-actions">
           <LxButton v-perm="'system:user:update'" size="sm" variant="ghost" @click="openEdit(row)"
           >编辑
-          </LxButton
-          >
+          </LxButton>
           <LxButton v-perm="'system:user:update'" size="sm" variant="ghost" @click="openRoles(row)"
           >角色
-          </LxButton
-          >
+          </LxButton>
           <LxButton
             v-perm="'system:user:assign-membership'"
             size="sm"
             variant="ghost"
             @click="openMembership(row)"
           >组织归属
-          </LxButton
-          >
+          </LxButton>
+          <LxButton v-perm="'system:user:update'" size="sm" variant="ghost" @click="openOidc(row)"
+          >企业身份
+          </LxButton>
           <LxButton
             v-perm="'system:user:reset-password'"
             size="sm"
             variant="ghost"
             @click="resetPassword(row)"
           >重置密码
-          </LxButton
-          >
+          </LxButton>
           <LxButton v-perm="'system:user:delete'" size="sm" variant="danger" @click="remove(row)"
           >删除
-          </LxButton
-          >
+          </LxButton>
         </div>
       </template>
     </LxDataTable>
@@ -257,6 +264,12 @@ onMounted(() => {
     <UserMembershipDialog
       v-model:open="membershipOpen"
       :user="membershipUser"
+      @saved="load().catch(() => undefined)"
+    />
+
+    <UserOidcBindingDialog
+      v-model:open="oidcOpen"
+      :user="oidcUser"
       @saved="load().catch(() => undefined)"
     />
 

@@ -2,25 +2,14 @@ package com.lucidx.system.adapter.web;
 
 import com.lucidx.common.core.R;
 import com.lucidx.common.dto.PageResult;
-import com.lucidx.system.app.dto.UserCreateCmd;
-import com.lucidx.system.app.dto.UserPageQuery;
-import com.lucidx.system.app.dto.UserPasswordCmd;
-import com.lucidx.system.app.dto.UserRoleCmd;
-import com.lucidx.system.app.dto.UserUpdateCmd;
+import com.lucidx.system.app.dto.*;
 import com.lucidx.system.app.service.UserCommandService;
 import com.lucidx.system.app.service.UserQueryService;
 import com.lucidx.system.app.vo.UserVO;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * 用户管理接口（当前租户内）。
@@ -36,12 +25,15 @@ public class UserController {
     private final UserQueryService userQueryService;
     private final com.lucidx.system.app.service.UserFieldService fields;
     private final com.lucidx.system.app.service.UserExportService exports;
+    private final com.lucidx.system.app.service.OidcBindingService oidcBindings;
 
     public UserController(UserCommandService userCommandService, UserQueryService userQueryService,
                           com.lucidx.system.app.service.UserFieldService fields,
-                          com.lucidx.system.app.service.UserExportService exports) {
+                          com.lucidx.system.app.service.UserExportService exports,
+                          com.lucidx.system.app.service.OidcBindingService oidcBindings) {
         this.fields = fields;
         this.exports = exports;
+        this.oidcBindings = oidcBindings;
         this.userCommandService = userCommandService;
         this.userQueryService = userQueryService;
     }
@@ -103,6 +95,29 @@ public class UserController {
     @PreAuthorize("hasAuthority('system:user:update')")
     public R<Void> bindRoles(@PathVariable("id") long id, @Validated @RequestBody UserRoleCmd cmd) {
         userCommandService.bindRoles(id, cmd);
+        return R.ok();
+    }
+
+    @GetMapping("/{id}/oidc-bindings")
+    @PreAuthorize("hasAuthority('system:user:list')")
+    public R<java.util.List<com.lucidx.system.app.vo.OidcBindingVO>> oidcBindings(@PathVariable("id") long id) {
+        return R.ok(oidcBindings.list(id));
+    }
+
+    @PostMapping("/{id}/oidc-bindings")
+    @PreAuthorize("hasAuthority('system:user:update')")
+    public R<Void> bindOidc(@PathVariable("id") long id,
+                            @Validated @RequestBody com.lucidx.system.app.dto.OidcBindingCmd cmd) {
+        oidcBindings.bind(id, cmd);
+        return R.ok();
+    }
+
+    @DeleteMapping("/{id}/oidc-bindings")
+    @PreAuthorize("hasAuthority('system:user:update')")
+    public R<Void> unbindOidc(@PathVariable("id") long id,
+                              @org.springframework.web.bind.annotation.RequestParam("issuer") String issuer,
+                              @org.springframework.web.bind.annotation.RequestParam("subject") String subject) {
+        oidcBindings.unbind(id, issuer, subject);
         return R.ok();
     }
 

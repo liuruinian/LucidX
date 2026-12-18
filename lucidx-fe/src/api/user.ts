@@ -1,6 +1,32 @@
-import type { User, UserCreateInput, UserUpdateInput, SystemPageQuery } from '@/types/system';
+import type {
+  User,
+  UserCreateInput,
+  UserUpdateInput,
+  UserFieldAccess,
+  SystemPageQuery,
+} from '@/types/system';
 import { getPage } from './system';
 import { http } from './http';
+
+export async function getUserFieldPolicy(
+  operation: 'system:user:create' | 'system:user:update',
+): Promise<UserFieldAccess> {
+  return (await http.get('/system/user/field-policy', {
+    params: { operation },
+  })) as unknown as UserFieldAccess;
+}
+
+export async function exportUsers(keyword: string, status: string): Promise<Blob> {
+  const result = (await http.get('/system/user/export', {
+    params: { keyword, status },
+    responseType: 'blob',
+  })) as unknown as Blob;
+  if (result.type.includes('json')) {
+    const error = JSON.parse(await result.text()) as { msg?: string };
+    throw new Error(error.msg ?? '用户导出失败，请重试');
+  }
+  return result;
+}
 
 export function getUserPage(query: SystemPageQuery) {
   return getPage<User>('/system/user/page', query);

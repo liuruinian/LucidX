@@ -40,8 +40,10 @@ public class LxLoggingAutoConfiguration {
         LogbookCreator.Builder builder = Logbook.builder()
                 .condition(new LxLogbookCondition(logbookProperties.getExcludePaths()))
                 // 认证类头一律不落盘；Cookie 同理
-                .headerFilter(HeaderFilters.removeHeaders("Authorization", "Cookie", "Set-Cookie"))
-                .headerFilter(HeaderFilters.defaultValue());
+                .headerFilter(HeaderFilters.removeHeaders("Authorization", "Cookie", "Set-Cookie", "X-Lx-Internal-Token"))
+                .headerFilter(HeaderFilters.defaultValue())
+                .bodyFilter(new com.lucidx.common.logging.logbook.SensitiveLogbookFilter())
+                .queryFilter(new com.lucidx.common.logging.logbook.SensitiveLogbookFilter());
         if (!logbookProperties.isIncludeBody()) {
             // 默认不记 body：登录/改密的请求体里是明文口令，落盘即事故
             builder.strategy(new WithoutBodyStrategy());

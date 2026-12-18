@@ -42,6 +42,12 @@
       "type": "java.lang.Boolean",
       "description": "是否把 Long 序列化为字符串，避免雪花 ID 在 JS 侧精度截断。",
       "defaultValue": true
+    },
+    {
+      "name": "lucidx.web.jackson.big-decimal-as-string",
+      "type": "java.lang.Boolean",
+      "description": "是否把 BigDecimal 序列化为精确字符串，避免金额经过 JS Number 时丢失精度。",
+      "defaultValue": true
     }
   ]
 }

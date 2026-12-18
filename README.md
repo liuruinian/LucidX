@@ -4,6 +4,8 @@ LucidX 是一个**快速开发型 SaaS 多租户微服务平台基础框架**，
 
 > 设计定稿见 `docs/plans/2026-12-14-LucidX-design.md`，技术栈基线见 `docs/plans/2026-12-14-LucidX-tech-stack-design.md`，API-Key 设计见 `docs/plans/2026-12-15-LucidX-apikey-design.md`，登录与认证安全设计见 `docs/plans/2026-12-16-LucidX-login-redesign-design.md`，实施进度见 `docs/plans/2026-12-14-LucidX-progress.md`。
 
+商业化方向已确认为面向中大型企业研发团队的源码开发平台，采用“企业核心先行”的 A/B/C/D 路线。详见 [商业化设计](docs/plans/2026-12-17-LucidX-commercialization-design.md) 与 [实施计划](docs/plans/2026-12-17-LucidX-commercialization-implementation-plan.md)；当前 A0～A3 核心功能已完成本地验收；全仓前端格式检查仍有既有漂移，不代表完整商业版已验收。
+
 ## 当前进度
 
 | 阶段 | 状态 |
@@ -47,7 +49,12 @@ LucidX 是一个**快速开发型 SaaS 多租户微服务平台基础框架**，
 | “资源管理”重命名为“菜单管理”（/system/menu + system:menu:* + V6 迁移） | 完成 |
 | SQL 脚本整理（V1~V6 合并为最终单基线 / 平台租户·字典·资源三种子 / 开发库历史对齐） | 完成 |
 | 共享库多租户 SaaS 改造（产品包管理 / 租户产品包配置 / 联系人·域名·额度 / 自动同步与超权清理 / V2 迁移） | 完成 |
-| S5 ~ S6 代码生成器 / CI 门禁 | 未开始 |
+| 商业化 A0（CI 基础 / 精确 JSON / 架构负向验证） | 已实现并完成本地验收；远端工作流尚未触发 |
+| 商业化 A1（组织 / 部门 / 岗位 / 用户主部门与兼职归属） | 已实现；真实 PG、权限代理及隔离浏览器 UI 验收通过，未迁移共享业务库 |
+| 商业化 A2（数据权限 SPI / 操作级策略 / SQL 执行 / 角色 CUSTOM 配置） | 已实现；19 模块、517 后端用例零跳过，129 前端单测与 8 条隔离 UI 验收通过 |
+| 商业化 A3（字段策略 / 用户敏感字段 / CSV 与日志保护） | 核心完成；557 后端用例零跳过、134 前端单测、14 条隔离 UI 通过；16 个既有文件格式漂移未关闭 |
+| S5 代码生成器 | 未开始，按商业化 B 阶段推进 |
+| S6 完整 E2E / 生成漂移 / 商业发布门禁 | 基础门禁已前置到 A0，完整收口在 C 阶段 |
 
 ## 模块结构
 
@@ -58,7 +65,8 @@ LucidX/
 ├── lucidx-common/
 │   ├── lucidx-core/                  R / ServiceException / ErrorCode / 常量 / 雪花 ID / trace 上下文
 │   ├── lucidx-dto/                   PageQuery / PageResult / BaseVO / BaseCmd
-│   └── lucidx-tenant-spi/            LxTenant / TenantContextHolder / @TenantIgnore / 隔离策略 SPI
+│   ├── lucidx-tenant-spi/            LxTenant / TenantContextHolder / @TenantIgnore / 隔离策略 SPI
+│   └── lucidx-permission-spi/        纯 Java 操作级策略 / DataScope 注解 / 稳定归属表映射
 ├── lucidx-api/
 │   └── lucidx-api-system/            租户/用户/权限 Feign 契约 + 认证快照 DTO + 失败关闭兜底
 ├── lucidx-tooling/
@@ -66,6 +74,7 @@ LucidX/
 ├── lucidx-starters/
 │   └── lucidx-web-spring-boot-starter/  统一异常 / traceId / XSS / Jackson 口径 / 校验分组
 │   └── lucidx-orm-spring-boot-starter/  租户行级拦截 / @TenantIgnore / 审计填充 / 隔离策略
+│   └── lucidx-datascope-spring-boot-starter/  受控业务表 SQL 权限 / 操作声明 / 读写与游标导出
 │   └── lucidx-resource-server-spring-boot-starter/  JWT 权限映射 / 租户上下文 / 401·403 统一响应
 │   └── lucidx-redis-spring-boot-starter/  租户 Key 前缀 / JSON 序列化 / 分布式锁
 │   └── lucidx-logging-spring-boot-starter/  MDC traceId·tenantCode / 结构化日志 / Logbook
@@ -86,14 +95,25 @@ LucidX/
 mvn -N install -f lucidx-parent/pom.xml
 mvn -N install -f lucidx-dependencies/pom.xml
 
-# 全量构建 + 单测 + 覆盖率
-mvn verify
+# 不依赖 Docker 的轻量构建与单测
+mvn -Punit-tests clean install
+python .github/scripts/check_test_reports.py --mode unit
+python .github/scripts/check_build_policy.py --exercise-enforcer
 
-# 需要真实 PostgreSQL 的 Testcontainers 用例（默认跳过）
-mvn verify -Dlucidx.testcontainers=true
+# 必须有 Docker 的完整 PostgreSQL / Redis 验收
+mvn clean verify '-Dlucidx.testcontainers=true'
+python .github/scripts/check_test_reports.py --mode integration --coverage --base HEAD
 ```
 
 构建自带六条硬规则的子集校验：`lucidx-core` / `lucidx-dto` / `lucidx-tenant-spi` 一旦引入 Web / ORM / 缓存框架或任一 starter，构建立即失败并打印规则名（R1 / R6）；`lucidx-system` 禁止依赖其他服务模块（R4）。
+
+A0 工作流见 [.github/workflows/ci.yml](.github/workflows/ci.yml)，包含后端轻量测试、真实数据库集成、前端检查和聚合 `A0 Gate`。报告门禁检查必需用例、失败及跳过；common/domain 行覆盖率至少 70%，改动 Java 可执行行至少 60%。脚本使用 Python 3.13 标准库，不需要额外依赖。远端分支保护需仓库管理员配置，本批未操作。
+
+普通 `mvn verify` 中部分容器测试取决于 Docker 可用性，部分需要显式属性，不能仅凭 SUCCESS 当作完整验收。本地镜像可用 `LUCIDX_PG_IMAGE`、`LUCIDX_REDIS_IMAGE` 或对应 Maven 属性配置；镜像站前缀为 `docker.xuanyuan.run/`，Testcontainers 系统镜像可通过 `TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX` 配置。
+
+如默认 `target/classes` 或 `target/test-classes` 被并发编译干扰，可用 `mvn verify '-Dlucidx.build.directory=target/a1-verify' '-Dlucidx.testcontainers=true'` 隔离构建输出，再运行 `python .github/scripts/check_test_reports.py --mode integration --coverage --base HEAD --build-directory target/a1-verify`。默认构建路径与远端 CI 不变；架构扫描同时排除常规和隔离目录中的测试夹具。
+
+JSON 默认将 Long 和 BigDecimal 输出为字符串，精确金额不得经过 JS Number 往返；旧数字请求仍兼容。`lucidx.web.jackson.big-decimal-as-string=false` 可用于经确认的兼容场景。OffsetDateTime/Instant 使用 ISO-8601，OffsetDateTime 不被上下文时区悄悄改写。
 
 ## 前端开发
 
@@ -111,11 +131,43 @@ npm run format:check
 npm run build
 ```
 
+A1 新增 `/system/organization`、`/system/department`、`/system/post` 三页；用户页支持主部门、兼职部门和岗位独立配置，岗位不自动授予角色。存量用户保持未归属，首次部署追加 V3 与独立组织资源种子；企业套餐与角色须显式授权，新资源不会静默扩权。五张新表都有租户列，不加入忽略清单。
+
+独立浏览器 UI 验收命令为 `npm run test:e2e -- organization-ui.spec.ts`，所有 BFF 请求使用测试夹具，不需要真实登录凭据；它与真实 PG / 方法安全测试互补，不替代共享环境四服务联调。
+
+`test:unit` 与 watch 入口会先规范化真实路径，避免 Windows 盘符大小写产生重复 ESM 实例；Vitest 并发按可用 CPU 限制在最多 4 个，保留测试隔离和原有超时标准。
+
 E2E 需要先启动 bff/auth/system/gateway，并设置 `E2E_PASSWORD`（必填），然后运行 `npm run test:e2e`。`E2E_TENANT_CODE` / `E2E_USERNAME` 默认 `platform` / `admin`。
 
 前端通过 `eslint-plugin-boundaries` 限制 `ui/` 直接依赖 `api/` 或 `stores/`；业务请求统一经由 `data/`、`patterns/` 与 `views/` 组织。`ui/` 已提供 `LxButton`、`LxInput`、`LxInputNumber`、`LxSelect`、`LxDialog`、`LxDrawer`、`LxSwitch`、`LxDatePicker`、`LxIcon`、`LxStatusTag`；`data/` 与 `patterns/` 已提供 `LxDataTable`、`LxPagination`、`LxFilterBar`、`LxPageHeader`、`LxEmptyState`，查询参数由 `useTable` 统一拼装。`BasicLayout`、递归侧栏、`menuStore` 与动态路由注册已接通，硬刷新会从 sessionStorage 缓存重建路由。登录、BFF Cookie 会话恢复、axios 401 单飞刷新与 `v-perm` 已接入；浏览器不再持久化 Access/Refresh Token，也不读取 OAuth2 client secret。租户、用户、角色、菜单管理、产品包管理、字典、API Key 七页均走真实后端 API；租户页支持联系人/联系电话/绑定域名/账号额度/过期时间与产品包配置，产品包管理按菜单展开资源闭包并自动同步租户权限池与超权角色授权；字典域提供独立类型/字典项双表、CSV 导入导出、批量启停/删除与 `useDict` 5 分钟缓存；API Key 页提供密钥列表与 API 路由双页签、绑定/解绑、API 授权、Secret 轮换、签名工具与受控请求调试。
 
 样式采用两阶 Design Token：组件与页面只使用 `--c-*`，`--p-*` 仅在 `styles/tokens/` 内使用；根节点 `data-theme="light|dark"` 控制明暗主题，`appearance` store 负责持久化和系统偏好初始化。当前视觉方向为 **Framed Sheet Workspace**：浅色框架、白色工作页、24px 网格、IBM Plex Sans/Mono、近黑主操作与青蓝状态强调；登录页、工作台、菜单管理页和移动导航已统一重构。
+
+## A2 数据权限接入
+
+- 业务服务同时依赖 ORM 与数据权限 Starter；通过 `DataScopeTable` Bean 注册受控表及稳定所有者列。默认列为 `tenant_id`、`owner_user_id`、`owner_dept_id`、`owner_org_id`，已有业务可以显式映射简单列名。
+- 每个访问受控表的 Mapper 方法用 `@DataScope("业务操作编码")` 声明操作，列表、详情、分页、统计、导出和写操作都必须声明。没有声明、没有可信主体/策略或无法安全处理的受控 SQL 直接拒绝；租户豁免不等于数据权限豁免。
+- System 已实现可信 `DataScopePolicyProvider`，从已验签 JWT 的用户、租户与权限版本计算当前操作策略。其他业务服务需实现同一 SPI 并使用内部 `RemoteDataScopeService` 契约，验证返回主体、租户、操作和版本，不能从客户端拼接策略或 SQL。默认提供方拒绝访问。
+- ALL 只代表当前租户、当前操作；SELF 用稳定用户主键；DEPT / DEPT_TREE 只用主部门；CUSTOM 为显式组织/部门并集，不自动包含子部门。只有实际授予当前操作的启用角色参与范围合并。
+- 首版支持单表 SELECT、UPDATE、DELETE 与 VALUES INSERT；创建补入可信归属、更新禁止转让归属，批量调用方检查影响行数。连接、子查询、CTE、UPSERT 与跨 schema 等当前不支持，明确报错。游标导出复用相同策略。
+- `lucidx.datascope.enabled` 与 `sql-enabled` 默认开启，受控业务不可关闭。未注册的系统身份/管理表、公共表保留原权限契约；当前业务示例表仅在 PG 测试中，生成业务域在 B 阶段接入，不把“所有系统表已受所有者过滤”作为已完成事实。
+- 升级追加 V4 与 `R__data_scope_resource_seed.sql`；企业角色及权限池需显式纳入 `1827` 目录 API。角色范围/状态/集合变化更新会话版本，幂等或仅改名不更新；A2 策略结果不缓存，Mapper 操作元数据缓存不包含用户权限。
+
+验收命令：`mvn -B -ntp verify '-Dlucidx.testcontainers=true' '-Dlucidx.build.directory=target/a2-verify'`，随后运行 `python .github/scripts/check_test_reports.py --mode integration --coverage --base HEAD --build-directory target/a2-verify`。本地结果为 517 用例、0 跳过，permission-spi 100%、System domain 90%、改动 Java 行 94.1%；前端执行 `npm run test:e2e -- role-scope-ui.spec.ts organization-ui.spec.ts`，8 条隔离 UI 用例通过，不替代共享环境四服务联调。
+
+## A3 敏感字段接入
+
+用户确认首批邮箱与手机号缺省隐藏且不可写。`FieldDefinition` 定义字段、脱敏类型和适用操作，`FieldAccess` 分别表示 HIDDEN / MASKED / RAW 与 writable；只有授予当前操作的启用角色参与字段能力并集，再与有效资源及企业权限池相交，不能拼接无关角色的权限。
+
+- 用户列表/详情返回已投影的 VO 和 `fieldAccess` 元数据，`SensitiveField` / `FieldPolicyCarrier` 序列化缺策略时省略字段。前端只展示允许内容并提交可写字段的实际变化；脱敏值不回传。缺省隐藏的字段不会仅靠 CSS 遮挡。
+- 提供邮箱/手机号（含 null 清空）需要独立字段修改权限，未提交保留原值。伪造 fieldAccess / 存在标记或未知请求字段在解析时拒绝。认证快照和一次性 API Key Secret 保留原专用流程。
+- `GET /system/user/export` 使用独立 `system:user:export` 权限，默认只导出该操作允许的列；显式请求隐藏列为 403，未知/重复列拒绝，1000 条上限不静默截断，CSV 防公式注入并携带 UTF-8 BOM / no-store。策略在读取及发送前复核，不缓存原文结果。
+- `FieldGuard.projectAtExecution` 可保护异步结果，执行时重新取得策略；没有身份或授权时不继承先前原文权限。本批没有建设通用异步任务或存储平台。
+- HTTP 日志固定隐藏内置敏感键及参数，未知/CSV body 省略；SQL 参数和结果行固定隐藏，错误日志不输出原始异常消息/拒绝值，DTO toString 排除敏感字段。原文读取授权不意味着日志授权。
+- 新增 1206～1211 六条字段能力、1212 导出按钮及 1920/1921 两条 API；字段能力属于显式注册表，不伪造独立 API 路由。只显式补权既有平台管理员，企业池与角色须配置；平台全租户视图及代入身份不默认获得字段原文。
+- 扩展字段必须同时接入定义、写入、序列化/导出及日志过滤，不能默认认为所有未注册业务字段已受控。字段适配开关 `lucidx.datascope.fields.enabled` 默认 true，受控服务不得关闭或绕过 FieldGuard。
+
+本地 `target/a3-verify`：19 模块、557 用例零跳过，permission-spi 99.1%、System domain 90.1%、改动 Java 行 93.8%；前端 134 单测、14 条隔离 UI、类型检查、A3 文件格式检查和 859 模块构建通过。全仓 `format:check` 仍有 16 个既有 A1/A2 文件漂移，lint 有 6 条对应既有警告；没有修改无关文件或宣称前端全量 CI 通过。详见 [A3 进度](docs/plans/2026-12-14-LucidX-progress.md)。
 
 ## 本地运行
 

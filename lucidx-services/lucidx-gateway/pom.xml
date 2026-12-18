@@ -132,6 +132,7 @@
                                     <excludes>
                                         <exclude>com.lucidx:lucidx-auth</exclude>
                                         <exclude>com.lucidx:lucidx-system</exclude>
+                                        <exclude>com.lucidx:lucidx-bff</exclude>
                                         <exclude>com.lucidx:lucidx-module-*</exclude>
                                     </excludes>
                                 </bannedDependencies>

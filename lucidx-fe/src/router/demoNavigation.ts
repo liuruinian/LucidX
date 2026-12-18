@@ -89,6 +89,21 @@ export function loadDemoNavigation(): Promise<NavNode[]> {
           visible: true,
           perms: 'system:package:list',
         },
+        ...(['organization', 'department', 'post'] as const).map((kind, index) => ({
+          id: String(index + 8),
+          parentId: '1',
+          resourceType: 'MENU' as const,
+          resourceCode: `system:${kind}:list`,
+          resourceName: { organization: '组织管理', department: '部门管理', post: '岗位管理' }[
+            kind
+          ],
+          routePath: `/system/${kind}`,
+          component: `system/${kind}/index`,
+          icon: { organization: 'building', department: 'tree', post: 'users' }[kind],
+          sortNo: index + 7,
+          visible: true,
+          perms: `system:${kind}:list`,
+        })),
       ],
     },
   ]);

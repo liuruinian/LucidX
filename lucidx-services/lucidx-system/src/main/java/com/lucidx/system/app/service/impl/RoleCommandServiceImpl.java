@@ -32,12 +32,15 @@ public class RoleCommandServiceImpl implements RoleCommandService {
 
     private static final Logger log = LoggerFactory.getLogger(RoleCommandServiceImpl.class);
 
+    private final com.lucidx.system.app.service.RoleDataScopeService dataScopes;
     private final RoleGateway roleGateway;
     private final TenantGateway tenantGateway;
     private final com.lucidx.system.domain.gateway.ResourceGateway resourceGateway;
 
     public RoleCommandServiceImpl(RoleGateway roleGateway, TenantGateway tenantGateway,
-                                  com.lucidx.system.domain.gateway.ResourceGateway resourceGateway) {
+                                  com.lucidx.system.domain.gateway.ResourceGateway resourceGateway,
+                                  com.lucidx.system.app.service.RoleDataScopeService dataScopes) {
+        this.dataScopes = dataScopes;
         this.roleGateway = roleGateway;
         this.tenantGateway = tenantGateway;
         this.resourceGateway = resourceGateway;
@@ -51,24 +54,38 @@ public class RoleCommandServiceImpl implements RoleCommandService {
         }
         Role role = Role.create(IdGenerator.nextId(), cmd.getRoleCode(), cmd.getRoleName(),
                 cmd.getDataScope());
+        writable();
         roleGateway.insert(role);
+        dataScopes.save(role, cmd.getScopeOrganizationIds(), cmd.getScopeDepartmentIds());
         return role.getId();
     }
 
     @Override
     @Transactional
     public void update(RoleUpdateCmd cmd) {
-        Role role = require(cmd.getId())
-                .updateProfile(cmd.getRoleName(), cmd.getDataScope());
+        writable();
+        dataScopes.lock(cmd.getId());
+        Role old = require(cmd.getId());
+        Role role = old.updateProfile(cmd.getRoleName(), cmd.getDataScope() == null ? old.getDataScope() : cmd.getDataScope());
         if (cmd.getStatus() != null) {
             role = role.changeStatus(cmd.getStatus());
         }
-        roleGateway.update(role);
+        boolean scopeChanged = false;
+        if (!"CUSTOM".equals(role.getDataScope()) || cmd.getScopeOrganizationIds() != null || cmd.getScopeDepartmentIds() != null) {
+            scopeChanged = dataScopes.save(role, cmd.getScopeOrganizationIds(), cmd.getScopeDepartmentIds());
+        }
+        if (!old.getRoleName().equals(role.getRoleName()) || !old.getDataScope().equals(role.getDataScope())
+                || !old.getStatus().equals(role.getStatus())) roleGateway.update(role);
+        if (!old.getDataScope().equals(role.getDataScope()) || !old.getStatus().equals(role.getStatus()) || scopeChanged) {
+            tenantGateway.bumpSessionVersion(TenantContextHolder.require().tenantId());
+        }
     }
 
     @Override
     @Transactional
     public void delete(long roleId) {
+        writable();
+        dataScopes.lock(roleId);
         require(roleId).checkDeletable();
         roleGateway.deleteById(roleId);
         // 角色没了，权限必然发生变化：递增会话版本让旧令牌失效
@@ -78,6 +95,8 @@ public class RoleCommandServiceImpl implements RoleCommandService {
     @Override
     @Transactional
     public int assignResources(long roleId, List<Long> selectedIds) {
+        writable();
+        dataScopes.lock(roleId);
         require(roleId);
         Set<Long> expanded = expand(selectedIds);
         Set<Long> existing = roleGateway.findResourceIds(roleId);
@@ -111,6 +130,12 @@ public class RoleCommandServiceImpl implements RoleCommandService {
                     "单角色授权资源数超过上限 " + MAX_RESOURCES_PER_ROLE + "，请检查资源树粒度");
         }
         return expanded;
+    }
+
+    private void writable() {
+        if (TenantContextHolder.require().platformWide()) {
+            throw new ServiceException(ErrorCode.CROSS_TENANT_DENIED, "平台全租户视图只读，请先代入目标租户");
+        }
     }
 
     private Role require(long roleId) {

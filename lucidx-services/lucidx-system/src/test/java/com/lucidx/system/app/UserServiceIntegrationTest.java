@@ -46,7 +46,7 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     @BeforeEach
     void cleanUp() {
         jdbcTemplate.execute("truncate table lx_sys_user_role");
-        jdbcTemplate.execute("truncate table lx_sys_user");
+        jdbcTemplate.execute("truncate table lx_sys_user_department, lx_sys_user_post, lx_sys_user");
         // bindRoles 会递增租户会话版本，需要租户行存在
         ensureTenant(9001L, "tenant-a");
         ensureTenant(9002L, "tenant-b");
@@ -85,15 +85,14 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     }
 
     @Test
-    @DisplayName("修改资料：昵称/邮箱/手机号覆盖，状态可停用")
+    @DisplayName("修改基本资料保留未提交的敏感字段，状态可停用")
     void updateShouldOverwriteProfile() {
         long userId = as(TENANT_A, () -> userCommandService.create(userCmd("alice", "Passw0rd!")));
 
         var cmd = new com.lucidx.system.app.dto.UserUpdateCmd();
         cmd.setId(userId);
+        jdbcTemplate.update("update lx_sys_user set email='alice@example.com', mobile='13800000000' where id=?", userId);
         cmd.setNickname("爱丽丝");
-        cmd.setEmail("alice@example.com");
-        cmd.setMobile("13800000000");
         cmd.setStatus("DISABLED");
         as(TENANT_A, () -> {
             userCommandService.update(cmd);
@@ -102,7 +101,9 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 
         UserVO detail = as(TENANT_A, () -> userQueryService.detail(userId));
         assertThat(detail.getNickname()).isEqualTo("爱丽丝");
-        assertThat(detail.getEmail()).isEqualTo("alice@example.com");
+        assertThat(detail.getEmail()).isNull();
+        assertThat(jdbcTemplate.queryForObject("select email from lx_sys_user where id=?", String.class, userId)).isEqualTo("alice@example.com");
+        assertThat(jdbcTemplate.queryForObject("select mobile from lx_sys_user where id=?", String.class, userId)).isEqualTo("13800000000");
         assertThat(detail.getStatus()).isEqualTo(LxConstants.STATUS_DISABLED);
     }
 

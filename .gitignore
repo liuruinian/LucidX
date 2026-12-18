@@ -84,6 +84,10 @@ coverage/
 eslintcache
 .oxlintcache
 
+# CI 门禁脚本缓存
+__pycache__/
+*.py[cod]
+
 # Playwright
 test-results/
 playwright-report/

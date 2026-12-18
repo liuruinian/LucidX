@@ -42,7 +42,7 @@ class RoleServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 
     /** 角色菜单闭包：1 MENU + 4 BUTTON + 7 API */
     private static final Set<Long> ROLE_MENU_CLOSURE =
-            Set.of(1300L, 1301L, 1302L, 1303L, 1304L, 1820L, 1821L, 1822L, 1823L, 1824L, 1825L, 1826L);
+            Set.of(1300L, 1301L, 1302L, 1303L, 1304L, 1820L, 1821L, 1822L, 1823L, 1824L, 1825L, 1826L, 1827L);
 
     @Autowired
     private RoleCommandService roleCommandService;
@@ -53,7 +53,7 @@ class RoleServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     @BeforeEach
     void cleanUp() {
         jdbcTemplate.execute("truncate table lx_sys_role_resource");
-        jdbcTemplate.execute("truncate table lx_sys_role");
+        jdbcTemplate.execute("truncate table lx_sys_role_scope_organization, lx_sys_role_scope_department, lx_sys_role");
         ensureTenant(9001L, "tenant-a");
         ensureTenant(9002L, "tenant-b");
     }

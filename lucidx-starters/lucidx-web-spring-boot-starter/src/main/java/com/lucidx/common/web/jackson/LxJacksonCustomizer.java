@@ -7,6 +7,8 @@ import com.lucidx.common.web.property.LxWebProperties;
 import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 
+import java.math.BigDecimal;
+
 /**
  * 统一 JSON 序列化口径：
  * <ul>
@@ -27,10 +29,15 @@ public class LxJacksonCustomizer implements Jackson2ObjectMapperBuilderCustomize
     public void customize(Jackson2ObjectMapperBuilder builder) {
         builder.featuresToDisable(
                 DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
-                SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE,
+                SerializationFeature.WRITE_DATES_AS_TIMESTAMPS,
+                SerializationFeature.WRITE_DATES_WITH_CONTEXT_TIME_ZONE);
         if (properties.isLongAsString()) {
             builder.serializerByType(Long.class, ToStringSerializer.instance);
             builder.serializerByType(Long.TYPE, ToStringSerializer.instance);
+        }
+        if (properties.isBigDecimalAsString()) {
+            builder.serializerByType(BigDecimal.class, ToStringSerializer.instance);
         }
     }
 }

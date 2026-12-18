@@ -1,0 +1,22 @@
+{
+  "properties": [
+    {
+      "name": "lucidx.datascope.fields.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "启用独立字段保护适配；受控业务依赖 FieldGuard，不得通过关闭适配绕过保护。"
+    },
+    {
+      "name": "lucidx.datascope.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "启用数据权限适配，关闭仅用于非受控应用。"
+    },
+    {
+      "name": "lucidx.datascope.sql-enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "启用 SQL 权限拦截，受控业务服务必须保持启用。"
+    }
+  ]
+}

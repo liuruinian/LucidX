@@ -13,8 +13,8 @@
     "lint": "eslint . && oxlint",
     "lint:fix": "eslint . --fix && prettier --write .",
     "format:check": "prettier --check .",
-    "test:unit": "vitest run",
-    "test:unit:watch": "vitest",
+    "test:unit": "node scripts/run-vitest.mjs run",
+    "test:unit:watch": "node scripts/run-vitest.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "preview": "vite preview"

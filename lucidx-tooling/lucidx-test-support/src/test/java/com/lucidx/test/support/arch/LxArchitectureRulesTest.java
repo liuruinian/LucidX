@@ -1,6 +1,8 @@
 package com.lucidx.test.support.arch;
 
+import com.lucidx.common.core.fixture.BadFrameworkCommon;
 import com.lucidx.common.demo.autoconfigure.DemoAutoConfiguration;
+import com.lucidx.test.support.fixture.arch.bad.domain.BadWebDomain;
 import com.lucidx.test.support.fixture.autoconfig.WrongAutoConfiguration;
 import com.lucidx.test.support.fixture.mapper.BadMapper;
 import com.lucidx.test.support.fixture.mapper.GoodMapper;
@@ -65,11 +67,34 @@ class LxArchitectureRulesTest {
     @Test
     @DisplayName("common 无框架模块当前不含 Web/ORM/缓存框架依赖")
     void commonPackagesShouldStayFrameworkFree() {
-        JavaClasses classes = IMPORTER.importPackages(
-                "com.lucidx.common.core", "com.lucidx.common.dto", "com.lucidx.common.tenant");
+        JavaClasses classes = new ClassFileImporter()
+                .withImportOption(new LxProductionClassesOnly())
+                .importPackages("com.lucidx.common.core", "com.lucidx.common.dto", "com.lucidx.common.tenant");
 
         assertThatCode(() -> LxArchitectureRules.COMMON_MUST_STAY_FRAMEWORK_FREE.check(classes))
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("common 引用 Spring 框架类型的负向夹具必须失败")
+    void commonDependingOnFrameworkShouldFail() {
+        JavaClasses classes = IMPORTER.importClasses(BadFrameworkCommon.class);
+
+        assertThatThrownBy(() -> LxArchitectureRules.COMMON_MUST_STAY_FRAMEWORK_FREE.check(classes))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("BadFrameworkCommon")
+                .hasMessageContaining("ApplicationContextRunner");
+    }
+
+    @Test
+    @DisplayName("领域引用 Web 类型的负向夹具必须失败")
+    void domainDependingOnWebShouldFail() {
+        JavaClasses classes = IMPORTER.importClasses(BadWebDomain.class);
+
+        assertThatThrownBy(() -> LxArchitectureRules.DOMAIN_MUST_NOT_DEPEND_ON_WEB.check(classes))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("BadWebDomain")
+                .hasMessageContaining("RestTemplate");
     }
 
     @Test

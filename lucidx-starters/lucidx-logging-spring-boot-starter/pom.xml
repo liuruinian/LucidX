@@ -40,6 +40,15 @@
             <artifactId>lucidx-tenant-spi</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-permission-spi</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+
         <!-- 日志与自动装配底座；不带 web，servlet 相关依赖由使用方提供 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -101,6 +110,7 @@
                                         <exclude>com.lucidx:lucidx-gateway</exclude>
                                         <exclude>com.lucidx:lucidx-auth</exclude>
                                         <exclude>com.lucidx:lucidx-system</exclude>
+                                        <exclude>com.lucidx:lucidx-bff</exclude>
                                         <exclude>com.lucidx:lucidx-module-*</exclude>
                                     </excludes>
                                 </bannedDependencies>

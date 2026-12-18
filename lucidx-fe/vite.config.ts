@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { fileURLToPath, URL } from 'node:url';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vitest/config';
@@ -34,6 +35,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // 限制同时创建的 jsdom 环境，保留测试隔离并避免高并发冷加载超时。
+    maxWorkers: Math.max(1, Math.min(4, availableParallelism())),
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
   },
 });

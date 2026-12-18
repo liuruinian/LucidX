@@ -36,9 +36,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("产品包与租户套餐端到端")
 class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 
-    /** 用户菜单闭包：1 MENU + 4 BUTTON + 7 API */
+    /** 用户菜单闭包：1 MENU + 5 BUTTON + 10 API */
     private static final Set<Long> USER_CLOSURE =
-            Set.of(1200L, 1201L, 1202L, 1203L, 1204L, 1810L, 1811L, 1812L, 1813L, 1814L, 1815L, 1816L);
+            Set.of(1200L, 1201L, 1202L, 1203L, 1204L, 1205L, 1810L, 1811L, 1812L, 1813L, 1814L, 1815L, 1816L,
+                    1917L, 1918L, 1919L, 1206L, 1207L, 1208L, 1209L, 1210L, 1211L, 1212L, 1920L, 1921L);
 
     /** 角色菜单闭包：1 MENU + 4 BUTTON + 7 API */
     private static final Set<Long> ROLE_CLOSURE =
@@ -73,7 +74,7 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
         jdbcTemplate.execute("truncate table lx_sys_product_package");
         jdbcTemplate.execute("truncate table lx_sys_user_role");
         jdbcTemplate.execute("truncate table lx_sys_role_resource");
-        jdbcTemplate.execute("truncate table lx_sys_role");
+        jdbcTemplate.execute("truncate table lx_sys_role_scope_organization, lx_sys_role_scope_department, lx_sys_role");
         jdbcTemplate.execute("truncate table lx_sys_tenant_resource");
         ensureTenant(1L, "platform", "平台租户", "PLATFORM");
         ensureTenant(9401L, "pkg-tenant-a", "租户A", "ENTERPRISE");

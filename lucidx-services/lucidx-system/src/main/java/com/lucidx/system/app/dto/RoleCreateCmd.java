@@ -21,6 +21,12 @@ public class RoleCreateCmd {
     private String roleName;
 
     /** ALL / SELF / DEPT / CUSTOM，缺省 SELF */
-    @Pattern(regexp = "(?i)ALL|SELF|DEPT|CUSTOM", message = "数据范围只能是 ALL / SELF / DEPT / CUSTOM")
+    @Pattern(regexp = "(?i)ALL|SELF|DEPT|DEPT_TREE|CUSTOM", message = "数据范围只能是 ALL / SELF / DEPT / DEPT_TREE / CUSTOM")
     private String dataScope;
+
+    @Size(max = 100, message = "自定义组织最多 100 项")
+    private java.util.List<Long> scopeOrganizationIds;
+
+    @Size(max = 100, message = "自定义部门最多 100 项")
+    private java.util.List<Long> scopeDepartmentIds;
 }

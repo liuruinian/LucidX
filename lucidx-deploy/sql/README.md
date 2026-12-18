@@ -9,11 +9,16 @@ sql/
 ├── README.md
 ├── migration/                  # Flyway 版本迁移（按顺序执行，只追加不修改）
 │   ├── V1__baseline.sql        # 最终单基线：12 张表一次建齐（原 V1~V6 已合并舍弃）
-│   └── V2__product_package.sql # 共享库 SaaS：产品包/套餐资源双表 + 租户联系人/域名/package_id
+│   ├── V2__product_package.sql # 共享库 SaaS：产品包/套餐资源双表 + 租户联系人/域名/package_id
+│   ├── V3__organization.sql    # 组织、部门、岗位及用户归属五表；存量用户保持未归属
+│   └── V4__role_data_scope.sql # DEPT_TREE 与 CUSTOM 组织/部门集合；同租户复合外键
 ├── seed/                       # Flyway 可重复种子（校验和变化时重跑，必须幂等）
 │   ├── R__tenant_seed.sql      # 平台租户（id=1, platform, PLATFORM）
 │   ├── R__dict_seed.sql
-│   └── R__resource_seed.sql
+│   ├── R__resource_seed.sql
+│   ├── R__organization_resource_seed.sql # A1 菜单/按钮/API；平台管理员补权幂等
+│   ├── R__data_scope_resource_seed.sql # A2 角色目录 API；只显式补权平台管理员
+│   └── R__field_permission_resource_seed.sql # A3 字段能力与用户导出；企业显式授权
 └── dev/                        # 开发/演示环境手工脚本，不打包进 Flyway
     └── seed-platform-admin.sql
 ```
@@ -25,8 +30,17 @@ sql/
 - **dev/**：仅用于本机开发、演示或排障的引导脚本，不进入 `classpath:db/migration`；不要放生产必需的变更。
 - 需要新增全局表时，同时更新 `lucidx-system/src/main/resources/application.yaml` 的 `lucidx.tenant.ignore-tables` 与 `SystemBootstrapConfigTest`。
 - 表结构使用物理删除，不再使用逻辑删除列。
+- **A1 组织目录**：V3 的五张表都有 `tenant_id`，不加入 `ignore-tables`；DO 不显式声明租户字段，关系写入由拦截器补充。复合外键拒绝跨租户绑定，用户删除级联清理归属；组织/部门/岗位被引用时阻断删除。主部门条件唯一索引属于业务约束，不是逻辑删除索引。
+- **A1 资源种子**：独立脚本新增 3 个菜单、10 个按钮和 20 条 API；不自动扩展企业套餐或企业角色。仅既有平台管理员实际新增授权时递增会话版本，重复执行不递增。
+- **A2 数据范围**：V4 的两张关系表都有 `tenant_id`，不加入忽略清单；复合外键阻止跨租户指定角色、组织或部门。角色物理删除级联清理 CUSTOM 范围，组织/部门被范围引用时拒绝删除。CUSTOM 不保存 SQL，不自动展开部门子树。
+- **A2 资源种子**：新增 `1827`（`GET /system/role/scope-options`，`system:role:list`），资源总数为 1 DIR + 10 MENU + 37 BUTTON + 91 API。存量企业权限池和角色需显式授权，原迁移与种子不被改写。
+- **A3 字段能力**：新增 `1206~1211` 邮箱/手机号脱敏、原文与修改能力，缺省隐藏且不可写；字段能力是 `BUTTON` 类型的受控权限，不代表独立路由。只有 `UserFields` 注册表中的能力可免于“普通操作按钮必须有同权限 API”校验，未注册的字段前缀仍会失败。
+- **A3 导出与状态**：新增 `1212` 用户导出按钮、`1920`（`GET /system/user/export`）与 `1921`（`GET /system/user/field-policy`）。资源总数为 1 DIR + 10 MENU + 44 BUTTON + 93 API。新种子只为既有平台管理员显式补权并按实际变化更新版本，企业池/角色不自动继承字段能力。
+- **A3 升级**：本批没有新增业务表或改写 V1~V4；通过正常 Flyway 流程应用新种子。原客户端提交邮箱/手机号时需要独立字段修改授权；未提交字段保留原值，伪造权限/存在标记字段会被请求校验拒绝。
 
-## 存量开发库的历史对齐
+## 存量开发库的历史对齐（仅旧基线整理阶段）
+
+以下为早期 V1 基线整理的历史操作，**不得在已执行当前 V2 产品包、V3 组织目录或 V4 数据范围的数据库上重跑**。当前升级只追加版本并正常校验，不删除合法迁移历史。
 
 开发库此前若执行过旧版 `V1~V6` 增量迁移，在脚本合并为单基线 `V1` 后，需要先执行一次 Flyway `repair` 对齐 `V1` 的校验和，再清理历史表中已舍弃版本记录：
 
@@ -43,7 +57,7 @@ WHERE version IS NOT NULL AND version <> '1';
 
 ```powershell
 # 底层通过 Testcontainers 验证迁移与种子（Docker 可用）
-mvn -pl lucidx-services/lucidx-system "-Dlucidx.testcontainers=true" "-Dtest=BaselineMigrationTest,TenantSeedTest,DictMigrationTest,ApiKeyMigrationTest,ResourceSeedTest" test
+mvn -pl lucidx-services/lucidx-system "-Dlucidx.testcontainers=true" "-Dtest=BaselineMigrationTest,TenantSeedTest,DictMigrationTest,ApiKeyMigrationTest,OrganizationMigrationTest,ResourceSeedTest" test
 
 # 开发/演示环境手工初始化平台管理员（仅 dev）
 psql -h <host> -U postgres -d lucidx -f lucidx-deploy/sql/dev/seed-platform-admin.sql

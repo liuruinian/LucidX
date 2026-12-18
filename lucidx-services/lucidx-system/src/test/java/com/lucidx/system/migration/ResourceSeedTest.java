@@ -46,12 +46,12 @@ class ResourceSeedTest {
     }
 
     @Test
-    @DisplayName("一棵树：1 DIR + 7 MENU + 27 BUTTON + 70 API")
+    @DisplayName("一棵树：1 DIR + 10 MENU + 44 BUTTON + 93 API")
     void shouldSeedWholeTree() {
         assertThat(countByType("DIR")).isEqualTo(1L);
-        assertThat(countByType("MENU")).isEqualTo(7L);
-        assertThat(countByType("BUTTON")).isEqualTo(27L);
-        assertThat(countByType("API")).isEqualTo(70L);
+        assertThat(countByType("MENU")).isEqualTo(10L);
+        assertThat(countByType("BUTTON")).isEqualTo(44L);
+        assertThat(countByType("API")).isEqualTo(93L);
     }
 
     @Test
@@ -70,18 +70,34 @@ class ResourceSeedTest {
     }
 
     @Test
-    @DisplayName("权限口径统一：每个按钮的 perms 都能找到同 perms 的 API 行")
+    @DisplayName("操作权限与 API 同源，字段能力必须属于受控字段注册表")
     void everyButtonPermissionShouldHaveApiRow() {
+        List<String> fieldPermissions = com.lucidx.system.domain.model.entity.UserFields.DEFINITIONS.stream()
+                .flatMap(def -> java.util.stream.Stream.of(def.rawPermission(), def.maskedPermission(), def.writePermission())).toList();
+        String placeholders = fieldPermissions.stream().map(value -> "?").collect(java.util.stream.Collectors.joining(","));
         Long buttonsWithoutApi = jdbcTemplate.queryForObject(
                 "select count(*) from lx_sys_resource b "
                         + "where b.resource_type = 'BUTTON' and b.perms is not null "
+                        + "and b.perms not in (" + placeholders + ") "
                         + "and not exists (select 1 from lx_sys_resource a "
                         + "  where a.resource_type = 'API' and a.perms = b.perms)",
-                Long.class);
+                Long.class, fieldPermissions.toArray());
 
         assertThat(buttonsWithoutApi)
-                .as("有按钮无接口权限是设计 2.5 要避免的结构性问题")
+                .as("未注册为字段能力的操作按钮必须有对应 API")
                 .isZero();
+        for (String permission : fieldPermissions) {
+            assertThat(jdbcTemplate.queryForObject("select count(*) from lx_sys_resource "
+                    + "where perms=? and resource_type='BUTTON' and scope='T' and parent_id=1200", Long.class, permission)).isEqualTo(1L);
+        }
+    }
+
+    @Test
+    void unregisteredFieldCapabilityCannotBypassApiConsistencyGate() {
+        jdbcTemplate.update("insert into lx_sys_resource(id,parent_id,resource_type,scope,resource_code,resource_name,perms) "
+                + "values(999991,1200,'BUTTON','T','it:unregistered-field','未注册字段能力','system:user:field:rogue:raw')");
+        org.assertj.core.api.Assertions.assertThatThrownBy(this::everyButtonPermissionShouldHaveApiRow)
+                .isInstanceOf(AssertionError.class);
     }
 
     @Test
@@ -94,6 +110,10 @@ class ResourceSeedTest {
         assertThat(scopeOf("system:dict:list")).isEqualTo("T");
         assertThat(scopeOf("system:apikey:list")).isEqualTo("T");
         assertThat(scopeOf("system:package:list")).isEqualTo("P");
+        assertThat(scopeOf("system:organization:list")).isEqualTo("T");
+        assertThat(scopeOf("system:department:list")).isEqualTo("T");
+        assertThat(scopeOf("system:post:list")).isEqualTo("T");
+        assertThat(scopeOf("system:user:assign-membership")).isEqualTo("T");
     }
 
     @Test

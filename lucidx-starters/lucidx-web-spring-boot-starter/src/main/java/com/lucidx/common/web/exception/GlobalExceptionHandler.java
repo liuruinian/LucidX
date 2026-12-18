@@ -4,6 +4,7 @@ import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.core.context.TraceContext;
+import com.lucidx.common.permission.SensitiveLogSanitizer;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +51,16 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<R<Void>> handleAccessDenied(org.springframework.security.access.AccessDeniedException ignored) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(withTrace(R.fail(ErrorCode.FORBIDDEN)));
+    }
+
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    public ResponseEntity<R<Void>> handleAuthentication(org.springframework.security.core.AuthenticationException ignored) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(withTrace(R.fail(ErrorCode.UNAUTHORIZED)));
+    }
+
     @ExceptionHandler(ServiceException.class)
     public ResponseEntity<R<Void>> handleServiceException(ServiceException e) {
         HttpStatus status = switch (e.getCode()) {
@@ -59,11 +70,12 @@ public class GlobalExceptionHandler {
             default -> HttpStatus.OK;
         };
         if (status.is5xxServerError()) {
-            log.error("业务异常(5xx) code={} msg={}", e.getCode(), e.getMessage(), e);
+            log.error("业务异常(5xx) code={} msg={} traceId={} location={}", e.getCode(),
+                    SensitiveLogSanitizer.message(e.getMessage()), TraceContext.get(), SensitiveLogSanitizer.exceptionSummary(e));
         } else {
-            log.debug("业务异常 code={} msg={}", e.getCode(), e.getMessage());
+            log.debug("业务异常 code={} msg={}", e.getCode(), SensitiveLogSanitizer.message(e.getMessage()));
         }
-        return ResponseEntity.status(status).body(withTrace(R.fail(e)));
+        return ResponseEntity.status(status).body(withTrace(R.<Void>fail(e.getCode(), SensitiveLogSanitizer.message(e.getMessage()))));
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, BindException.class})
@@ -92,7 +104,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<R<Void>> handleMissingOrMismatch(Exception e) {
-        return badRequest(e.getMessage());
+        return badRequest("参数缺失或类型不正确");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -121,17 +133,20 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<R<Void>> handleUnexpected(Exception e) {
-        log.error("未捕获异常 traceId={}", TraceContext.get(), e);
+        log.error("未捕获异常 traceId={} location={}", TraceContext.get(), SensitiveLogSanitizer.exceptionSummary(e));
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(withTrace(R.fail(ErrorCode.SYSTEM_ERROR)));
     }
 
     private ResponseEntity<R<Void>> badRequest(String detail) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(withTrace(R.fail(ErrorCode.PARAM_INVALID, detail)));
+                .body(withTrace(R.fail(ErrorCode.PARAM_INVALID, SensitiveLogSanitizer.message(detail))));
     }
 
     private String describeFieldError(FieldError fieldError) {
+        if (SensitiveLogSanitizer.sensitiveKey(fieldError.getField())) {
+            return "受保护字段 " + fieldError.getField() + " 格式或值不正确";
+        }
         return fieldError.getField() + ": " + fieldError.getDefaultMessage();
     }
 

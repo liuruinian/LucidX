@@ -35,10 +35,11 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
     private static final LxTenant TENANT_A = LxTenant.of(9001L, "tenant-a", IsolationMode.ROW, 0L);
     private static final LxTenant PLATFORM = LxTenant.platformWide(1L, "platform", 0L);
 
-    /** 用户菜单闭包：1 MENU + 4 BUTTON + 7 API */
+    /** 用户菜单闭包：1 MENU + 5 BUTTON + 10 API */
     private static final Set<Long> USER_MENU_CLOSURE =
-            Set.of(1200L, 1201L, 1202L, 1203L, 1204L,
-                    1810L, 1811L, 1812L, 1813L, 1814L, 1815L, 1816L);
+            Set.of(1200L, 1201L, 1202L, 1203L, 1204L, 1205L,
+                    1810L, 1811L, 1812L, 1813L, 1814L, 1815L, 1816L, 1917L, 1918L, 1919L,
+                                        1206L, 1207L, 1208L, 1209L, 1210L, 1211L, 1212L, 1920L, 1921L);
 
     @Autowired
     private ResourceCommandService resourceCommandService;

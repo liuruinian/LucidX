@@ -51,8 +51,8 @@ class PermissionSnapshotIntegrationTest extends AbstractPersistenceIntegrationTe
         jdbcTemplate.execute("truncate table lx_sys_user_role");
         jdbcTemplate.execute("truncate table lx_sys_role_resource");
         jdbcTemplate.execute("truncate table lx_sys_tenant_resource");
-        jdbcTemplate.execute("truncate table lx_sys_role");
-        jdbcTemplate.execute("truncate table lx_sys_user");
+        jdbcTemplate.execute("truncate table lx_sys_role_scope_organization, lx_sys_role_scope_department, lx_sys_role");
+        jdbcTemplate.execute("truncate table lx_sys_user_department, lx_sys_user_post, lx_sys_user");
         ensureTenant(9001L, "tenant-a", "ENTERPRISE");
         ensureTenant(9002L, "tenant-b", "ENTERPRISE");
         ensureTenant(1L, "platform", "PLATFORM");
@@ -77,7 +77,9 @@ class PermissionSnapshotIntegrationTest extends AbstractPersistenceIntegrationTe
         assertThat(snapshot.roles()).containsExactly("ROLE_OPS");
         assertThat(snapshot.permissions()).containsExactlyInAnyOrder(
                 "system:user:list", "system:user:create", "system:user:update",
-                "system:user:delete", "system:user:reset-password");
+                "system:user:delete", "system:user:reset-password", "system:user:assign-membership", "system:user:export",
+                                "system:user:field:email:raw", "system:user:field:email:masked", "system:user:field:email:write",
+                                "system:user:field:mobile:raw", "system:user:field:mobile:masked", "system:user:field:mobile:write");
         assertThat(snapshot.sessionVersionOrZero()).isEqualTo(tenantVersion(9001L));
         assertThat(snapshot.tenantCode()).isEqualTo("tenant-a");
 

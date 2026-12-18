@@ -76,6 +76,10 @@
             <groupId>com.lucidx</groupId>
             <artifactId>lucidx-logging-spring-boot-starter</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-datascope-spring-boot-starter</artifactId>
+        </dependency>
         <!-- 内部契约：本服务既是实现方，也是 auth 的提供方 -->
         <dependency>
             <groupId>com.lucidx</groupId>
@@ -169,6 +173,7 @@
                                     <excludes>
                                         <exclude>com.lucidx:lucidx-gateway</exclude>
                                         <exclude>com.lucidx:lucidx-auth</exclude>
+                                        <exclude>com.lucidx:lucidx-bff</exclude>
                                         <exclude>com.lucidx:lucidx-module-*</exclude>
                                     </excludes>
                                 </bannedDependencies>

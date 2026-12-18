@@ -828,16 +828,10 @@ onBeforeUnmount(() => {
             { value: 'DISABLED', label: '停用' },
           ]"
         />
-        <LxButton
-          variant="secondary"
-          :loading="routeTable.loading.value"
-          @click="applyRouteFilters"
+        <LxButton variant="secondary" :loading="routeTable.loading.value" @click="applyRouteFilters"
           >查询</LxButton
         >
-        <LxButton
-          variant="ghost"
-          :disabled="routeTable.loading.value"
-          @click="resetRouteFilters"
+        <LxButton variant="ghost" :disabled="routeTable.loading.value" @click="resetRouteFilters"
           >重置</LxButton
         >
         <span class="ak-toolbar__count">共 {{ routeTable.total.value }} 条</span>

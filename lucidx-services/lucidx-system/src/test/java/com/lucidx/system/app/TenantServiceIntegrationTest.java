@@ -89,7 +89,8 @@ class TenantServiceIntegrationTest {
     @BeforeEach
     void cleanTable() {
         // 物理清空：租户表是全局限定表，测试之间不共享任何状态
-        jdbcTemplate.execute("truncate table lx_sys_tenant");
+        jdbcTemplate.execute("truncate table lx_sys_role_scope_organization, lx_sys_role_scope_department, lx_sys_user_department, lx_sys_user_post, lx_sys_department, "
+                        + "lx_sys_post, lx_sys_organization, lx_sys_tenant");
     }
 
     @Test

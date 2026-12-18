@@ -17,6 +17,7 @@ import com.lucidx.common.orm.tenant.LxTenantLineHandler;
 import com.lucidx.common.tenant.IsolationStrategy;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -41,6 +42,12 @@ import java.util.List;
 @ConditionalOnProperty(prefix = "lucidx.orm", name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties({LxOrmProperties.class, LxTenantProperties.class})
 public class LxOrmAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean(name = "lxSensitiveSqlLoggingCustomizer")
+    public com.baomidou.mybatisplus.autoconfigure.ConfigurationCustomizer lxSensitiveSqlLoggingCustomizer() {
+        return configuration -> configuration.setLogImpl(com.lucidx.common.orm.logging.SensitiveSqlLog.class);
+    }
 
     @Bean
     @ConditionalOnMissingBean
@@ -82,7 +89,8 @@ public class LxOrmAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public MybatisPlusInterceptor lxMybatisPlusInterceptor(TenantLineHandler tenantLineHandler,
-                                                          LxOrmProperties properties) {
+                                                          LxOrmProperties properties,
+                                                          ObjectProvider<InnerInterceptor> extensions) {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
         List<InnerInterceptor> innerInterceptors = new ArrayList<>(3);
         // 三段顺序都不能变：
@@ -91,6 +99,8 @@ public class LxOrmAutoConfiguration {
         // 3) 最后做分页改写，否则 count(*) 会绕过租户条件
         innerInterceptors.add(new LxTenantIgnoreInnerInterceptor());
         innerInterceptors.add(new TenantLineInnerInterceptor(tenantLineHandler));
+        // 数据权限等消费者扩展固定在租户之后、分页之前，不引入 Starter 相互依赖。
+        extensions.orderedStream().forEach(innerInterceptors::add);
         if (properties.isPaginationEnabled()) {
             innerInterceptors.add(new PaginationInnerInterceptor(DbType.POSTGRE_SQL));
         }

@@ -24,6 +24,7 @@ import { toast } from '@/composables/useToast';
 import { useTable } from '@/composables/useTable';
 import type { Resource, Role, RoleDiff } from '@/types/system';
 import RoleResourceTree from './components/RoleResourceTree.vue';
+import RoleDataScopeFields from './components/RoleDataScopeFields.vue';
 import {
   collectRoleExpandableIds,
   collectRoleNodeIds,
@@ -36,14 +37,27 @@ import {
 
 defineOptions({ name: 'RoleView' });
 
-const { rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort } = useTable<Role>({
-  fetchData: getRolePage,
-});
+const { rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort } =
+  useTable<Role>({
+    fetchData: getRolePage,
+  });
 const keyword = ref('');
 const status = ref('');
 const dialogOpen = ref(false);
 const saving = ref(false);
 const editingId = ref<string | null>(null);
+const detailLoading = ref(false);
+const detailReady = ref(true);
+const scopeReady = ref(false);
+const formError = ref('');
+let editRequest = 0;
+const scopeLabels: Record<string, string> = {
+  ALL: '当前租户全部',
+  SELF: '本人',
+  DEPT: '主部门',
+  DEPT_TREE: '主部门及子部门',
+  CUSTOM: '指定组织与部门',
+};
 
 const assignOpen = ref(false);
 const assigning = ref(false);
@@ -81,6 +95,8 @@ function emptyForm() {
     roleCode: '',
     roleName: '',
     dataScope: 'SELF',
+    scopeOrganizationIds: [] as string[],
+    scopeDepartmentIds: [] as string[],
     status: 'ACTIVE',
   };
 }
@@ -103,23 +119,63 @@ const columns: LxColumn<Role>[] = [
 ];
 
 function openCreate() {
+  editRequest++;
+  formError.value = '';
+  detailLoading.value = false;
+  detailReady.value = true;
   editingId.value = null;
   Object.assign(form, emptyForm());
   dialogOpen.value = true;
 }
 
-function openEdit(row: Role) {
+async function openEdit(row: Role) {
+  const current = ++editRequest;
   editingId.value = row.id;
-  Object.assign(form, {
-    roleCode: row.roleCode,
-    roleName: row.roleName,
-    dataScope: row.dataScope,
-    status: row.status,
-  });
+  formError.value = '';
+  detailLoading.value = true;
+  detailReady.value = false;
+  Object.assign(form, emptyForm(), row);
   dialogOpen.value = true;
+  try {
+    const detail = await getRole(row.id);
+    if (current !== editRequest || !dialogOpen.value) return;
+    Object.assign(form, detail, {
+      scopeOrganizationIds: [...(detail.scopeOrganizationIds ?? [])],
+      scopeDepartmentIds: [...(detail.scopeDepartmentIds ?? [])],
+    });
+    detailReady.value = true;
+  } catch (cause) {
+    if (current === editRequest)
+      formError.value = cause instanceof Error ? cause.message : '角色详情加载失败，请关闭后重试';
+  } finally {
+    if (current === editRequest) detailLoading.value = false;
+  }
 }
+watch(dialogOpen, (value) => {
+  if (!value) editRequest++;
+});
 
 async function save() {
+  if (
+    saving.value ||
+    detailLoading.value ||
+    !detailReady.value ||
+    (form.dataScope === 'CUSTOM' && !scopeReady.value)
+  )
+    return;
+  formError.value = '';
+  if (
+    !form.roleName.trim() ||
+    form.roleName.length > 64 ||
+    (!editingId.value && !/^[A-Z][A-Z0-9_]{2,63}$/.test(form.roleCode))
+  ) {
+    formError.value = '请输入有效角色名称与编码。编码为大写字母开头、3 至 64 位字母数字或下划线。';
+    return;
+  }
+  const custom = {
+    scopeOrganizationIds: form.dataScope === 'CUSTOM' ? [...form.scopeOrganizationIds] : [],
+    scopeDepartmentIds: form.dataScope === 'CUSTOM' ? [...form.scopeDepartmentIds] : [],
+  };
   saving.value = true;
   try {
     if (editingId.value) {
@@ -127,6 +183,7 @@ async function save() {
         id: editingId.value,
         roleName: form.roleName,
         dataScope: form.dataScope,
+        ...custom,
         status: form.status,
       });
       toast('角色已更新', { type: 'success' });
@@ -135,11 +192,14 @@ async function save() {
         roleCode: form.roleCode,
         roleName: form.roleName,
         dataScope: form.dataScope,
+        ...custom,
       });
       toast('角色已创建', { type: 'success' });
     }
     dialogOpen.value = false;
     await load();
+  } catch (cause) {
+    formError.value = cause instanceof Error ? cause.message : '角色保存失败，请重试';
   } finally {
     saving.value = false;
   }
@@ -333,7 +393,7 @@ onBeforeUnmount(clearPreviewTimer);
     >
       <template #dataScope="{ row }">
         <span class="scope-tag">
-          {{ row.dataScope === 'SELF' ? '本人' : row.dataScope === 'TENANT' ? '本租户' : '全部' }}
+          {{ scopeLabels[row.dataScope] ?? '未知范围' }}
         </span>
       </template>
       <template #status="{ row }">
@@ -360,7 +420,14 @@ onBeforeUnmount(clearPreviewTimer);
     </LxDataTable>
     <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load" />
 
-    <LxDialog v-model:open="dialogOpen" :title="editingId ? '编辑角色' : '新建角色'" width="560px">
+    <LxDialog
+      v-model:open="dialogOpen"
+      :title="editingId ? '编辑角色' : '新建角色'"
+      width="560px"
+      :dismissible="!saving"
+    >
+      <div v-if="formError" class="form-error" role="alert">{{ formError }}</div>
+      <p v-if="detailLoading" role="status">正在加载角色数据范围…</p>
       <form class="form-grid" @submit.prevent="save">
         <label>角色编码<LxInput v-model="form.roleCode" :disabled="!!editingId" /></label>
         <label>角色名称<LxInput v-model="form.roleName" /></label>
@@ -369,12 +436,20 @@ onBeforeUnmount(clearPreviewTimer);
             v-model="form.dataScope"
             label="数据范围"
             :options="[
-              { value: 'SELF', label: 'SELF' },
-              { value: 'DEPT', label: 'DEPT' },
-              { value: 'ALL', label: 'ALL' },
-              { value: 'CUSTOM', label: 'CUSTOM' },
+              { value: 'SELF', label: '本人' },
+              { value: 'DEPT', label: '主部门' },
+              { value: 'DEPT_TREE', label: '主部门及子部门' },
+              { value: 'ALL', label: '当前租户全部' },
+              { value: 'CUSTOM', label: '指定组织与部门' },
             ]"
         /></label>
+        <RoleDataScopeFields
+          v-if="form.dataScope === 'CUSTOM' && !detailLoading && detailReady"
+          v-model:organizations="form.scopeOrganizationIds"
+          v-model:departments="form.scopeDepartmentIds"
+          @ready="scopeReady = $event"
+        />
+        <p>数据范围仅作用于该角色已获授权的操作。主部门范围不包含兼职部门，全部范围不跨租户。</p>
         <label v-if="editingId"
           >状态<LxSelect
             v-model="form.status"
@@ -387,7 +462,13 @@ onBeforeUnmount(clearPreviewTimer);
       </form>
       <template #footer>
         <LxButton variant="ghost" @click="dialogOpen = false">取消</LxButton>
-        <LxButton variant="primary" :loading="saving" @click="save">保存</LxButton>
+        <LxButton
+          variant="primary"
+          :loading="saving"
+          :disabled="detailLoading || !detailReady || (form.dataScope === 'CUSTOM' && !scopeReady)"
+          @click="save"
+          >保存</LxButton
+        >
       </template>
     </LxDialog>
 

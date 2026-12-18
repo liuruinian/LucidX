@@ -19,14 +19,25 @@ export interface Tenant {
   packageName?: string | null;
 }
 
+export interface FieldAccess {
+  read: 'HIDDEN' | 'MASKED' | 'RAW';
+  writable: boolean;
+}
+
+export type UserFieldAccess = Partial<Record<'email' | 'mobile', FieldAccess>>;
+
 export interface User {
   id: string;
   username: string;
   nickname?: string;
-  email?: string;
-  mobile?: string;
+  email?: string | null;
+  mobile?: string | null;
+  fieldAccess?: UserFieldAccess;
   status: string;
   roleIds?: string[];
+  primaryDepartmentId?: string | null;
+  primaryDepartmentName?: string | null;
+  postNames?: string[];
 }
 
 export interface Role {
@@ -37,6 +48,8 @@ export interface Role {
   protectedRole: boolean;
   status: string;
   resourceIds?: string[];
+  scopeOrganizationIds?: string[];
+  scopeDepartmentIds?: string[];
 }
 
 export interface Resource {
@@ -168,8 +181,8 @@ export interface UserCreateInput {
   username: string;
   password: string;
   nickname?: string;
-  email?: string;
-  mobile?: string;
+  email?: string | null;
+  mobile?: string | null;
 }
 
 export type UserUpdateInput = Pick<UserCreateInput, 'nickname' | 'email' | 'mobile'> & {
@@ -181,9 +194,14 @@ export interface RoleCreateInput {
   roleCode: string;
   roleName: string;
   dataScope: string;
+  scopeOrganizationIds?: string[];
+  scopeDepartmentIds?: string[];
 }
 
-export type RoleUpdateInput = Pick<RoleCreateInput, 'roleName' | 'dataScope'> & {
+export type RoleUpdateInput = Pick<
+  RoleCreateInput,
+  'roleName' | 'dataScope' | 'scopeOrganizationIds' | 'scopeDepartmentIds'
+> & {
   id: string;
   status: string;
 };

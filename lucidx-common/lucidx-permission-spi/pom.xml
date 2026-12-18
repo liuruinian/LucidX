@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.lucidx</groupId>
+        <artifactId>lucidx-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../../lucidx-parent/pom.xml</relativePath>
+    </parent>
+    <artifactId>lucidx-permission-spi</artifactId>
+    <name>LucidX :: Common :: Permission SPI</name>
+    <description>纯 Java 数据权限声明与不可变策略契约，不依赖 Web、ORM 或 Spring</description>
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-dependencies</artifactId>
+                <version>${lucidx.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>enforce-permission-spi-purity</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <message>权限 SPI 必须保持纯 Java，不允许框架或服务实现依赖。</message>
+                                    <excludes>
+                                        <exclude>com.lucidx:lucidx-*-spring-boot-starter</exclude>
+                                        <exclude>com.lucidx:lucidx-system</exclude>
+                                        <exclude>org.springframework:*</exclude>
+                                        <exclude>org.springframework.boot:*</exclude>
+                                        <exclude>com.baomidou:*</exclude>
+                                        <exclude>org.mybatis:*</exclude>
+                                        <exclude>jakarta.servlet:*</exclude>
+                                    </excludes>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

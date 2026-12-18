@@ -44,7 +44,7 @@ class BaselineMigrationTest {
     }
 
     @Test
-    @DisplayName("空库执行成功，十四张表齐全")
+    @DisplayName("空库执行成功，十九张表齐全")
     void shouldMigrateEmptyDatabase() {
         flyway.clean();
 
@@ -56,14 +56,15 @@ class BaselineMigrationTest {
                         "lx_sys_role_resource", "lx_sys_user_role", "lx_sys_tenant_resource",
                         "lx_sys_product_package", "lx_sys_product_package_resource",
                         "lx_sys_dict_type", "lx_sys_dict_item", "apisix_ak_custom_binds",
-                        "apisix_ak_custom_routes", "apisix_openapi_routes");
+                        "apisix_ak_custom_routes", "apisix_openapi_routes", "lx_sys_organization",
+                        "lx_sys_department", "lx_sys_post", "lx_sys_user_department", "lx_sys_user_post");
 
-        // 版本迁移只有 V1 基线与 V2 产品包；其余执行记录来自可重复种子
+        // 版本迁移为 V1 基线、V2 产品包与 V3 组织目录；其余记录来自可重复种子
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from flyway_schema_history where version is not null", Long.class)).isEqualTo(2L);
+                "select count(*) from flyway_schema_history where version is not null", Long.class)).isEqualTo(4L);
         assertThat(jdbcTemplate.queryForList(
                 "select version from flyway_schema_history where version is not null order by installed_rank",
-                String.class)).containsExactly("1", "2");
+                String.class)).containsExactly("1", "2", "3", "4");
     }
 
     @Test
@@ -80,7 +81,7 @@ class BaselineMigrationTest {
     }
 
     @Test
-    @DisplayName("唯一索引均为普通索引，不再是部分索引")
+    @DisplayName("编码等既有唯一索引为普通索引，主部门条件唯一另行验收")
     void uniqueIndexesShouldNotBePartial() {
         flyway.clean();
         flyway.migrate();
@@ -90,9 +91,10 @@ class BaselineMigrationTest {
                         + "and indexname in ('uk_lx_tenant_code','uk_lx_user','uk_lx_resource_code','uk_lx_role',"
                         + "'uk_lx_package_code','uk_lx_package_name',"
                         + "'uk_lx_dict_type_code','uk_lx_dict_item_type_value','uk_apisix_app_key',"
-                        + "'uk_apisix_customer_tenant','uk_openapi_route_key')",
+                        + "'uk_apisix_customer_tenant','uk_openapi_route_key','uk_lx_user_tenant_id',"
+                        + "'uk_lx_organization_code','uk_lx_department_code','uk_lx_post_code')",
                 String.class);
-        assertThat(indexDefs).hasSize(11).allSatisfy(indexDef -> assertThat(indexDef).doesNotContain("WHERE"));
+        assertThat(indexDefs).hasSize(15).allSatisfy(indexDef -> assertThat(indexDef).doesNotContain("WHERE"));
     }
 
     @Test

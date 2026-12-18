@@ -115,12 +115,23 @@ public class LxWebProperties {
          */
         private boolean longAsString = true;
 
+        /** 精确十进制默认输出字符串，避免金额经过 JS Number 时丢失精度。 */
+        private boolean bigDecimalAsString = true;
+
         public boolean isLongAsString() {
             return longAsString;
         }
 
         public void setLongAsString(boolean longAsString) {
             this.longAsString = longAsString;
+        }
+
+        public boolean isBigDecimalAsString() {
+            return bigDecimalAsString;
+        }
+
+        public void setBigDecimalAsString(boolean bigDecimalAsString) {
+            this.bigDecimalAsString = bigDecimalAsString;
         }
     }
 }

@@ -1,0 +1,2 @@
+com.lucidx.common.datascope.autoconfigure.LxDataScopeAutoConfiguration
+com.lucidx.common.datascope.autoconfigure.LxFieldPermissionAutoConfiguration

@@ -1,0 +1,136 @@
+name: LucidX A0 Quality Gates
+
+on:
+  pull_request:
+  push:
+    branches: [ main, master ]
+    paths:
+      - "**/pom.xml"
+      - "**/src/**"
+      - "lucidx-fe/**"
+      - ".github/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a0-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MAVEN_OPTS: -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8
+  TZ: UTC
+
+jobs:
+  backend_unit:
+    name: 后端单测与架构边界
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: 验证门禁自身及模块策略
+        run: |
+          python -m unittest discover -s .github/scripts -p 'test_*.py'
+          python .github/scripts/check_build_policy.py
+      - name: 安装构建元数据
+        run: |
+          mvn -B -ntp -N install -f lucidx-parent/pom.xml
+          mvn -B -ntp -N install -f lucidx-dependencies/pom.xml
+      - name: 构建并执行不依赖容器的测试
+        run: mvn -B -ntp -Punit-tests clean install
+      - name: 校验真实用例与 Enforcer 负向场景
+        run: |
+          python .github/scripts/check_test_reports.py --mode unit
+          python .github/scripts/check_build_policy.py --exercise-enforcer
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-unit-reports
+          path: |
+            **/target/surefire-reports/**
+            **/target/site/jacoco/**
+
+  backend_integration:
+    name: 真实 PostgreSQL 与完整后端验收
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: 验证 Docker 必需条件
+        run: docker info
+      - name: 安装构建元数据
+        run: |
+          mvn -B -ntp -N install -f lucidx-parent/pom.xml
+          mvn -B -ntp -N install -f lucidx-dependencies/pom.xml
+      - name: 执行完整真实数据库与 Redis 测试
+        run: mvn -B -ntp clean verify -Dlucidx.testcontainers=true
+      - name: 禁止跳过测试并检查覆盖率
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python .github/scripts/check_test_reports.py --mode integration --coverage --base "$BASE_SHA"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-integration-reports
+          path: |
+            **/target/surefire-reports/**
+            **/target/site/jacoco/**
+
+  frontend:
+    name: 前端类型、规范、单测与构建
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: lucidx-fe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: lucidx-fe/package-lock.json
+      - run: npm ci
+      - run: npm run type-check
+      - run: npm run lint
+      - run: npm run test:unit
+      - run: npm run format:check
+      - run: npm run build
+
+  a0_gate:
+    name: A0 Gate
+    if: always()
+    needs: [ backend_unit, backend_integration, frontend ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: 确认全部基础门禁成功
+        env:
+          UNIT_RESULT: ${{ needs.backend_unit.result }}
+          INTEGRATION_RESULT: ${{ needs.backend_integration.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+        run: |
+          for result in "$UNIT_RESULT" "$INTEGRATION_RESULT" "$FRONTEND_RESULT"; do
+            if [ "$result" != success ]; then
+              echo "A0 基础门禁未全部通过：$result"
+              exit 1
+            fi
+          done

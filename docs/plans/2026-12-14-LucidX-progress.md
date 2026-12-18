@@ -1007,3 +1007,185 @@ E2E 凭据只从环境变量读取：`E2E_PASSWORD` 必填，`E2E_TENANT_CODE` /
 - 运行态：Nacos 6 个 Data ID 已发布并回读校验一致；BFF/auth/gateway/system 与 Vite 联调正常。
 
 下一步：S5 代码生成器（core 元数据层与类型映射）。
+
+---
+
+## 商业化推进：A0 工程基线（完成，2026-12-17）
+
+依据 `2026-12-17-LucidX-commercialization-design.md` 与配套实施计划，用户授权进入分批实施，本批完成 A0；前述 v0.1 记录保留为历史证据。
+
+### 实施内容
+
+- 新增 `.github/workflows/ci.yml`：后端轻量单测、真实 PostgreSQL / Redis 完整集成、前端检查及聚合 `A0 Gate`；PR 全量触发，避免必需检查因路径过滤而长期等待。
+- 新增无第三方依赖的 Python 构建策略与报告门禁：检查模块边界、启动类位置、必需用例、实际测试执行、失败 / 跳过、common/domain 70% 和改动 Java 60% 覆盖率。
+- Parent 增加 `unit-tests` profile，明确排除容器测试；完整验收显式启用 Testcontainers，不能靠默认 SUCCESS 证明真实集成已执行。
+- 为 API 契约、Auth / Gateway / System 及六个 Starter 的依赖禁用清单补齐 BFF；四个独立临时工程验证真实 Maven Enforcer 的 R6 / R2 / R4 失败行为，不改生产 POM 注入测试依赖。
+- Web Starter 默认将 BigDecimal 输出为精确字符串，提供独立兼容开关；保留已有 Long 字符串契约，日期使用 ISO-8601 且 OffsetDateTime 不被上下文时区悄悄改写。
+- 补齐序列化、配置绑定和真实 Jackson 自动装配下的 MockMvc HTTP 往返；新增 common / domain 的架构负向夹具，并在正向导入中排除测试夹具。
+- PostgreSQL 镜像解析支持兼容替代镜像，修复镜像站前缀的类型识别；本地真实容器验收使用 `docker.xuanyuan.run/` 镜像与隔离测试库，不连接开发业务库。
+- 前端测试入口统一真实路径，修复 Windows `E:` / `e:` 导致重复 ESM 实例、全部测试收集失败；并发按 CPU 限制至最多 4 个，不放宽断言、隔离或超时。
+- 修正 API Key / 角色 / 用户三个既有页面的纯格式漂移，不改变页面逻辑；同步 README 和商业化文档状态。
+
+### 验收证据
+
+| 验证 | 结果 |
+|---|---|
+| 门禁脚本自身回归 | 34 个用例通过；覆盖缺报告、零执行、失败、跳过、计数异常、嵌套用例、标准 JaCoCo DTD 与覆盖率失败 |
+| 模块策略与 Enforcer | 策略通过；4 个真实 Maven 负向场景均按预期失败 |
+| `mvn -Punit-tests clean install` | 17 模块成功，报告门禁确认 314 用例、0 跳过 |
+| 真实容器完整后端 `clean verify` | 17 模块成功，报告门禁确认 409 用例、0 跳过 |
+| 覆盖率 | core 81.1%、dto 92.0%、tenant-spi 82.4%、System domain 88.6%，改动 Java 可执行行 100% |
+| 前端 `type-check / lint / test:unit / format:check / build` | 全通过；32 文件 / 110 用例，835 模块构建成功 |
+| 前端入口负向验证 | 无匹配测试时子进程退出码 1 正确透传，不能误报成功 |
+
+报告兼容性处理有严格边界：仅接受 Surefire 将本类嵌套用例平铺但外层计数只统计自身方法的情况；其他计数不一致仍失败。JaCoCo 只允许移除标准外部 DTD 声明，不加载外部资源，其他 DTD / 实体仍拒绝。
+
+### 边界与下一步
+
+- 工作流定义、命令和门禁已本地验证；GitHub Actions 尚未在远端触发，分支保护需要仓库管理员配置，本批未操作。
+- 本批未提交 Git、未发布或重启业务服务、未修改开发 / 生产业务库，也未重复执行浏览器 E2E 或渗透扫描。
+- A0 完成不等于 S6 商业发布收口完成；生成器漂移、完整业务 E2E、生产部署和发布验收仍按 B / C 阶段推进。
+- 下一批：A1 组织、部门、岗位与用户归属；A1 及后续能力尚未开始。
+
+---
+
+## 商业化推进：A1 组织目录与用户归属（完成本地验收，2026-12-17）
+
+按商业化设计与实施计划完成本批；保留此前 A0 及 v0.1 的历史验收记录。
+
+### 实施内容
+
+- 新增 `V3__organization.sql`：组织、部门、岗位、用户部门、用户岗位五张租户表；存量用户保持未归属，非空归属必须指定一个主部门。主部门条件唯一索引与跨租户复合外键兜底，用户删除级联清理关系。
+- 新增完整 COLA 目录领域、Gateway / DO / Mapper、应用命令 / 查询服务及接口；组织编码在租户内唯一，部门与岗位编码在组织内唯一，均大小写不敏感；编码及所属组织不允许编辑。
+- 部门树与用户归属写入共用组织行锁，同一事务内复查层级与引用；限制树深度、防循环及跨组织上级，成员写入按组织 ID 锁定后锁用户，测试覆盖并发移动与重复绑定。
+- 新增主部门、兼职部门及岗位独立归属接口；岗位仅是组织结构，不授予角色。有效归属、层级或状态变化更新会话版本，重复提交不无故失效；用户列表批量读取主部门 / 岗位摘要，避免逐行查询。
+- 组织、部门、岗位存在子节点或成员引用时阻断物理删除并给出引用明细；租户存在组织时阻断删除。有归属用户删除后级联清理关系，并更新会话版本。
+- 新增 `R__organization_resource_seed.sql`：3 个租户可用菜单、10 个按钮和 20 条 API；资源总数为 1 DIR + 10 MENU + 37 BUTTON + 90 API。新增资源不自动扩展企业套餐或企业角色，既有平台管理员实际补权时幂等更新会话版本。
+- 新增组织、部门、岗位三页与用户组织归属弹窗，继续使用 Lx / useTable / Framed Sheet / 两阶语义令牌；具备加载、空态、失败重试、引用拒删、树展开与剪枝筛选、主部门和岗位关联、权限入口及移动端支持。
+- 更新迁移、旧权限池 / 套餐 / 权限快照的精确资源期望，保留交集、回收和租户隔离断言；补齐 A1 方法安全、领域与真实 PG 回归，并加入门禁必需套件。
+
+### 验收结果
+
+| 验证 | 结果 |
+|---|---|
+| 完整后端构建 | 17 模块成功；报告门禁确认 456 用例、0 跳过 |
+| A1 可信边界 | 真实 PG 覆盖 V2→V3、跨租户外键、主部门唯一、引用删除、并发树移动、归属幂等与角色不扩权；真实 Spring 方法安全代理验证接口权限 |
+| 覆盖率 | core 75.5%、dto 92.0%、tenant-spi 82.4%、System domain 89.5%，改动 Java 行覆盖率 91.8%，均达门槛 |
+| 前端检查 | type-check / lint / test:unit / format:check / build 全通过；35 文件、125 单测，853 模块构建成功 |
+| 浏览器 UI | Playwright Chromium 4 passed；组织新建/引用拒删、部门树筛选、岗位新建/身份不可变、用户归属、只读权限、明暗主题与 390px 窄屏 |
+| 门禁自检 | Python 36 用例通过，含隔离构建目录与越界拒绝；模块策略通过 |
+
+浏览器 UI 用例对全部 BFF 请求使用显式测试夹具，不连接共享业务库；与真实 PostgreSQL 及方法安全验收互补，不能代替共享环境四服务联调。截图在 `lucidx-fe/test-results/a1-organization-light.png`、`a1-organization-dark.png`、`a1-membership-mobile.png`。
+
+### 验收中的问题与处理
+
+- 全量回归最初有 3 处旧资源数量 / 权限集合断言未计入组织归属资源，已按新增 1 按钮 + 3 API 精确修订，不放宽隔离或权限池断言。
+- 岗位新建时“全部组织”的空筛选值阻止了默认组织初始化；已正确回落到首个启用组织，新增单测与浏览器回归。
+- 本地默认测试字节码出现与源码不一致的继承关系及无包名类型引用，导致 JUnit 发现失败；隔离 Maven 输出到 `target/a1-verify` 后完整验收通过。未改变 IDE 设置，未跳过失败。
+- 增加可选 `lucidx.build.directory`，默认仍为 target；报告脚本以 `--build-directory` 读取同一批产物。ArchUnit 默认测试目录识别不覆盖额外目录层级，新增 `LxProductionClassesOnly` 在保留标准过滤基础上排除任意路径下的 test-classes，正负夹具与目录过滤用例均通过。
+
+### 交付边界与下一批
+
+- 本批未修改共享开发 / 生产业务库，未发布或重启业务服务，未提交 Git，未触发远端 CI / 分支保护。
+- 部署需在正常服务启动迁移流程中应用 V3 与新种子；企业角色 / 套餐显式授权后才可访问新增功能。不得重跑早期 V1 整理时删除迁移历史的操作。
+- A2：数据权限实际执行与策略契约，为下一批；组织归属已建立，但当前角色数据范围仍是字段预留。
+
+---
+
+## 商业化推进：A2 数据权限执行与策略契约（完成本地验收，2026-12-18）
+
+保留 A0、A1 与早期版本的历史记录；本批按已确认的商业化 A2 范围实施。
+
+### 实施内容
+
+- 新增纯 Java `lucidx-permission-spi`：五种范围枚举、不可变操作策略快照、可信策略提供方、受控表归属描述及 Mapper 操作注解；不依赖 Spring / MVC / ORM。
+- 新增独立数据权限 Starter，纳入聚合 POM / BOM / Enforcer；自动装配位于 `com.lucidx.common.datascope.autoconfigure`，通过通用 InnerInterceptor 扩展接线，Starter 之间不互相依赖。
+- 固定顺序为「租户豁免判断 → 租户 → 数据权限 → 分页」；受控表无操作声明、无可信策略或主体/租户/版本不匹配时拒绝。SQL 的业务条件与数据范围相交，ALL 仍加当前租户条件，TenantIgnore 不豁免数据权限。
+- 单表列表、详情、分页、统计、更新、删除、批量与游标导出共用策略。VALUES 创建保留 JDBC 参数顺序，服务端补租户及稳定所有者；客户端提交归属列或更新转让归属明确拒绝。不支持的连接、子查询、CTE、UPSERT、跨 schema 等语句拒绝而非放行。
+- System 操作快照只聚合启用且授予当前操作的角色，并与资源有效性、企业权限池和有效组织目录求交；DEPT / DEPT_TREE 只用主部门，兼职需显式 CUSTOM。策略结果不缓存，每次核对版本，避免旧范围滞留。
+- V4 新增 CUSTOM 组织/部门双关系表，均有 tenant_id 与同租户复合外键。角色创建、更新、详情接通集合；组织/部门范围引用加入删除保护。范围、状态或集合变化更新会话版本，重复提交和仅改名不递增。
+- 前端继续使用 Vue / Lx / 现有语义令牌；五种范围显示准确，CUSTOM 显式选择组织及部门，不联动子部门；详情加载和目录错误阻止保存，具备重试、权限入口和窄屏适配。
+- 新增角色目录 API 的独立资源种子 `1827`，权限为 `system:role:list`；不自动扩展企业权限池或角色。新必需测试接入 A0 报告门禁。
+
+### 验收结果
+
+| 检查 | 结果 |
+|---|---|
+| 完整后端 | 19 模块成功；报告门禁 517 用例、0 跳过 |
+| A2 核心 PG 链路 | 14 用例通过；真实 PostgreSQL、签名 JWT / 唯一权限转换器及 TenantContextFilter，无关 ALL、主部门/兼职、子树/CUSTOM、分页统计、写入及批量、游标、旧版本与不支持 SQL 均覆盖 |
+| Starter / 契约 / 领域 | 四件套、纯 SPI、SQL 改写、Mapper 缺声明、快照 JSON 精确 ID、失败关闭与真实方法安全代理通过 |
+| 覆盖率 | permission-spi 100%、System domain 90.0%、改动 Java 行 94.1%；core 75.5%、dto 92.0%、tenant-spi 82.4%，均达门槛 |
+| 门禁脚本 | 36 用例及模块边界检查通过 |
+| 前端 | 36 文件 / 129 单测；type-check / lint / format:check / build 通过，856 模块构建成功 |
+| 浏览器 | 8 条隔离接口 UI 用例通过，包含 A1 回归、CUSTOM 回显/独立选择、DEPT_TREE 切换、错误重试、只读及 390px 深色截图 |
+
+复现命令：
+
+```powershell
+mvn -B -ntp verify '-Dlucidx.testcontainers=true' '-Dlucidx.build.directory=target/a2-verify'
+python .github/scripts/check_test_reports.py --mode integration --coverage --base HEAD --build-directory target/a2-verify
+python -m unittest discover -s .github/scripts -p 'test_*.py'
+python .github/scripts/check_build_policy.py
+npm --prefix lucidx-fe run test:unit
+npm --prefix lucidx-fe run test:e2e -- role-scope-ui.spec.ts organization-ui.spec.ts
+```
+
+### 实测修正与交付边界
+
+- 策略提供方依赖 MyBatis 网关，会与 SqlSessionFactory 初始化形成循环；改用 ObjectProvider 在 SQL 执行时解析提供方，真实应用上下文与四件套通过。未启用循环依赖或关闭权限。
+- MyBatis queryCursor 不经过普通 Executor.query，在 prepare 阶段兜底并以不可伪造的 BoundSql 标记避免分页/count 重复改写；真实游标导出用例通过。
+- JSQLParser 能解析 `???` 作为表达式，解析失败用例改用真实语法错误；保留失败关闭断言。完整构建不跳过失败，使用 `target/a2-verify` 隔离产物。
+- 尚无生成业务域；系统管理/身份表和公共表不强套所有者模型。业务须显式注册 DataScopeTable 并对全部 Mapper 路径声明操作；示例归属表仅为测试夹具，不进入生产迁移。
+- 本批未迁移共享业务库、重启或发布业务服务、提交 Git、触发远端 CI / 分支保护；V1～V3 及既有种子不被改写。部署按正常 Flyway 流程追加 V4 / 新种子，企业显式授权后可使用目录端点。
+- 下一批：A3 敏感字段读写与导出保护；商业发布仍须完成 A + B + C。
+
+---
+
+## 商业化推进：A3 敏感字段读写与导出保护（核心本地验收完成，2026-12-18）
+
+用户确认首批用户邮箱、手机号缺省隐藏；原文、脱敏与修改权限分别显式授权。本批保持 A0～A2 历史记录，未将全仓格式漂移伪报为通过。
+
+### 实施内容
+
+- 权限 SPI 扩展 `FieldDefinition`、`FieldAccess`、`FieldPolicySnapshot`、`FieldPolicyProvider`、`FieldPolicyResolver`、`SensitiveField` / `FieldPolicyCarrier`、`FieldMasker` 和安全诊断摘要；纯 Java，不依赖 MVC / ORM。
+- 数据权限 Starter 独立装配 `FieldGuard`，缺省隐藏/不可写，策略延迟解析避免装配循环；DTO、CSV、异步结果共享投影，异步调用在执行时重新取得策略。Web 与 ORM / 日志适配只依赖纯 SPI，不建立 Starter 相互依赖。
+- System 以现有租户、用户、角色、资源和权限池计算操作级字段快照；仅当前操作的启用角色参与字段能力合并。版本与授权在独立可重复读事务中读取，策略不缓存，旧版本拒绝；缺少用户角色的凭证、平台全租户视图、代入身份不默认获得原文权限。
+- User 列表/详情在返回前清除或脱敏原文，并以 Jackson 模块兜底省略缺策略字段。元数据只包含显示级别及可写状态，不接受客户端回传策略。
+- UserCreateCmd / UserUpdateCmd 区分未提交与显式 null；提供无权字段时明确 403，未知/伪造元数据字段在解析阶段 400。只改基本资料不会清空原有敏感字段，DTO toString 排除邮箱、手机号与密码。
+- 新增 `GET /system/user/export`：独立操作授权、服务端列白名单、1000 条上限、策略复核、CSV 公式防护、UTF-8 BOM 与 no-store。没有创建存储明文结果的异步平台。
+- HTTP 日志固定隐藏内置敏感键与参数，CSV/未知 body 整体省略；SQL 日志隐藏参数和结果行，错误返回及异常摘要不携带拒绝值或原始异常消息。即使当前操作者有原文读取权限，日志也不继承该权限。
+- 新增内部 `RemoteFieldPolicyService` 与失败关闭兜底，既有认证快照/密码哈希与一次性 API Key Secret 保留专用安全路径。
+- 新增 `R__field_permission_resource_seed.sql`：6 条字段能力、用户导出按钮、导出和字段状态两条 API，共 7 BUTTON + 2 API；全局资源为 1 DIR + 10 MENU + 44 BUTTON + 93 API。字段能力按显式注册表区分独立路由，普通操作/API 校验及未注册能力负向用例保留，不创建虚假字段 API。
+- 前端抽出 UserFormDialog，加载失败阻止保存并可重试；隐藏/只读/盲写状态依据后端元数据，只有允许字段的实际变更会提交；脱敏值不作为原文回传，支持显式清空和 CSV 下载。继续使用 Lx 与现有明暗/窄屏体系。
+
+### 验收结果
+
+| 检查 | 结果 |
+|---|---|
+| 完整后端 | 19 模块成功；报告门禁 557 用例、0 跳过 |
+| A3 可信链路 | 17 条真实 PG、签名 JWT / 唯一权限转换、租户过滤、真实方法安全及原始 HTTP JSON/CSV 验证通过，含角色不拼接扩权、null/伪造请求、旧版本/回收、SQL TRACE 保护和导出上限 |
+| 公共适配 | 字段四件套、SPI、序列化、错误响应、实际开启 body 的 Logbook、安全 SQL 日志与精确 JSON 契约通过 |
+| 覆盖率 | permission-spi 99.1%、System domain 90.1%、改动 Java 行 93.8%；core 75.5%、dto 92.0%、tenant-spi 82.4%，均过门槛 |
+| 前端 | 37 文件 / 134 单测；type-check、lint（0 错误，6 条既有格式警告）、A3 文件格式检查与 859 模块构建通过 |
+| 浏览器 | 14 条隔离 UI 用例通过，包含 A1/A2 回归、A3 六场景、CSV 下载、撤权错误与 390px 深色截图 |
+| 门禁脚本 | 36 用例及模块依赖边界检查通过 |
+| 尚未关闭 | 全仓 format:check 有 16 个既有 A1/A2 文件格式漂移；未改无关文件，整个前端 CI / 商业发布门禁不能宣称通过 |
+
+复现：
+
+```powershell
+mvn -B -ntp verify '-Dlucidx.testcontainers=true' '-Dlucidx.build.directory=target/a3-verify'
+python .github/scripts/check_test_reports.py --mode integration --coverage --base HEAD --build-directory target/a3-verify
+npm --prefix lucidx-fe run test:unit
+npm --prefix lucidx-fe run test:e2e -- user-field-ui.spec.ts role-scope-ui.spec.ts organization-ui.spec.ts
+```
+
+### 实测修正与边界
+
+- 伪造 emailProvided / fieldAccess 被 DTO 的未知字段校验先行拒绝为 400；单纯提供无权敏感字段为 403，均不写入。未减弱权限断言或跳过失败。
+- 方法安全的拒绝需按 403 收敛，补齐安全异常映射，避免被通用异常 Advice 收成 500；不启用另一套安全链。
+- 字段能力不是独立操作路由，资源一致性门禁只对白名单定义的能力区别处理，并补上未注册前缀仍失败的负向场景。
+- 密码输入增加独立 aria-label，避免显示密码按钮使输入可访问名称歧义；浏览器用例保持原断言及超时后通过。
+- 本批只接入已注册的用户邮箱/手机号，不宣称未注册字段、租户联系人或所有业务域自动受控。新增字段必须同时接入字段定义、DTO / 写入 / 导出和日志保护；生成器、通用导入导出与异步持久任务仍在 B / D。
+- 未修改共享业务库、旧迁移/种子或许可证，未发布/重启服务、提交 Git、触发远端 CI 或分支保护；升级仅按正常 Flyway 执行新种子，企业字段权限需显式配置。
+- 下一批：A4 持久化审计与幂等汇聚；商业发布仍须完成 A + B + C。

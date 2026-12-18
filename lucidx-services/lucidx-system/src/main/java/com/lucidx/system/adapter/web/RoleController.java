@@ -35,10 +35,21 @@ public class RoleController {
 
     private final RoleCommandService roleCommandService;
     private final RoleQueryService roleQueryService;
+    private final com.lucidx.system.app.service.OrganizationQueryService organizations;
 
-    public RoleController(RoleCommandService roleCommandService, RoleQueryService roleQueryService) {
+    public RoleController(RoleCommandService roleCommandService, RoleQueryService roleQueryService,
+                          com.lucidx.system.app.service.OrganizationQueryService organizations) {
+        this.organizations = organizations;
         this.roleCommandService = roleCommandService;
         this.roleQueryService = roleQueryService;
+    }
+
+    @GetMapping("/scope-options")
+    @PreAuthorize("hasAuthority('system:role:list')")
+    public R<com.lucidx.system.app.vo.OrganizationDirectoryVO> scopeOptions() {
+        var directory = organizations.directory();
+        return R.ok(new com.lucidx.system.app.vo.OrganizationDirectoryVO(
+                directory.organizations(), directory.departments(), java.util.List.of()));
     }
 
     @GetMapping("/page")

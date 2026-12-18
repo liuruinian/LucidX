@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import {
   bindUserRoles,
-  createUser,
   deleteUser,
   getUser,
   getUserPage,
   resetUserPassword,
-  updateUser,
+  exportUsers,
 } from '@/api/user';
 import { getRolePage } from '@/api/role';
 import LxButton from '@/components/ui/LxButton.vue';
@@ -19,90 +18,100 @@ import { LxDataTable, type LxColumn } from '@/components/data';
 import LxFilterBar from '@/components/data/LxFilterBar.vue';
 import LxPagination from '@/components/data/LxPagination.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
+import UserFormDialog from './components/UserFormDialog.vue';
 import { useTable } from '@/composables/useTable';
 import type { Role, User } from '@/types/system';
+import UserMembershipDialog from './components/UserMembershipDialog.vue';
 
 defineOptions({ name: 'UserView' });
 
-const { rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort } = useTable<User>({
-  fetchData: getUserPage,
-});
+const { rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort } =
+  useTable<User>({
+    fetchData: getUserPage,
+  });
 const keyword = ref('');
 const status = ref('');
 const dialogOpen = ref(false);
-const saving = ref(false);
-const editingId = ref<string | null>(null);
+const editingUser = ref<User>();
+const exporting = ref(false);
+const exportError = ref('');
 const roleDialogOpen = ref(false);
 const roleSaving = ref(false);
 const roleUserId = ref<string | null>(null);
 const selectedRoleIds = ref<string[]>([]);
 const roles = ref<Role[]>([]);
-
-function emptyForm() {
-  return {
-    username: '',
-    password: '',
-    nickname: '',
-    email: '',
-    mobile: '',
-    status: 'ACTIVE',
-  };
-}
-
-const form = reactive(emptyForm());
+const membershipOpen = ref(false);
+const membershipUser = ref<User>();
 
 const columns: LxColumn<User>[] = [
   { id: 'username', header: '用户名', key: 'username', width: 'medium' },
   { id: 'nickname', header: '昵称', key: 'nickname', width: 'medium' },
-  { id: 'email', header: '邮箱', key: 'email', width: 'long' },
-  { id: 'mobile', header: '手机号', key: 'mobile', width: 'medium' },
+  {
+    id: 'email',
+    header: '邮箱',
+    width: 'long',
+    value: (row) =>
+      row.fieldAccess?.email?.read && row.fieldAccess.email.read !== 'HIDDEN'
+        ? (row.email ?? '未填写')
+        : '无查看权限',
+  },
+  {
+    id: 'mobile',
+    header: '手机号',
+    width: 'medium',
+    value: (row) =>
+      row.fieldAccess?.mobile?.read && row.fieldAccess.mobile.read !== 'HIDDEN'
+        ? (row.mobile ?? '未填写')
+        : '无查看权限',
+  },
+  {
+    id: 'department',
+    header: '主部门',
+    width: 'medium',
+    value: (row) => row.primaryDepartmentName ?? '未归属',
+  },
+  {
+    id: 'posts',
+    header: '岗位',
+    width: 'long',
+    value: (row) => row.postNames?.join('、') || '未绑定',
+  },
   { id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status' },
   { id: 'actions', header: '操作', width: 'wide', slot: 'actions' },
 ];
 
+function openMembership(row: User) {
+  membershipUser.value = row;
+  membershipOpen.value = true;
+}
+
 function openCreate() {
-  editingId.value = null;
-  Object.assign(form, emptyForm());
+  editingUser.value = undefined;
   dialogOpen.value = true;
 }
 
 function openEdit(row: User) {
-  editingId.value = row.id;
-  Object.assign(form, {
-    username: row.username,
-    password: '',
-    nickname: row.nickname ?? '',
-    email: row.email ?? '',
-    mobile: row.mobile ?? '',
-    status: row.status,
-  });
+  editingUser.value = row;
   dialogOpen.value = true;
 }
 
-async function save() {
-  saving.value = true;
+async function exportVisibleUsers() {
+  if (exporting.value) return;
+  exporting.value = true;
+  exportError.value = '';
   try {
-    if (editingId.value) {
-      await updateUser({
-        id: editingId.value,
-        nickname: form.nickname,
-        email: form.email,
-        mobile: form.mobile,
-        status: form.status,
-      });
-    } else {
-      await createUser({
-        username: form.username,
-        password: form.password,
-        nickname: form.nickname,
-        email: form.email,
-        mobile: form.mobile,
-      });
-    }
-    dialogOpen.value = false;
-    await load();
+    const blob = await exportUsers(keyword.value, status.value);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'users.csv';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (cause) {
+    exportError.value =
+      cause instanceof Error ? cause.message : '用户导出失败，请检查导出权限后重试';
   } finally {
-    saving.value = false;
+    exporting.value = false;
   }
 }
 
@@ -148,14 +157,22 @@ onMounted(() => {
 
 <template>
   <div class="user-page">
-    <LxPageHeader title="用户管理" subtitle="维护当前租户用户、角色绑定与密码。">
+    <LxPageHeader title="用户管理" subtitle="维护当前租户用户、组织归属、角色绑定与密码。">
       <template #actions>
+        <LxButton
+          v-perm="'system:user:export'"
+          :loading="exporting"
+          variant="secondary"
+          @click="exportVisibleUsers"
+          >导出用户</LxButton
+        >
         <LxButton v-perm="'system:user:create'" variant="primary" @click="openCreate"
           >新建用户</LxButton
         >
       </template>
     </LxPageHeader>
 
+    <p v-if="exportError" class="page-error" role="alert">{{ exportError }}</p>
     <LxFilterBar
       :loading="loading"
       @search="applyFilters({ keyword, status })"
@@ -203,6 +220,13 @@ onMounted(() => {
             >角色</LxButton
           >
           <LxButton
+            v-perm="'system:user:assign-membership'"
+            size="sm"
+            variant="ghost"
+            @click="openMembership(row)"
+            >组织归属</LxButton
+          >
+          <LxButton
             v-perm="'system:user:reset-password'"
             size="sm"
             variant="ghost"
@@ -217,28 +241,17 @@ onMounted(() => {
     </LxDataTable>
     <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load" />
 
-    <LxDialog v-model:open="dialogOpen" :title="editingId ? '编辑用户' : '新建用户'" width="620px">
-      <form class="form-grid" @submit.prevent="save">
-        <label>用户名<LxInput v-model="form.username" :disabled="!!editingId" /></label>
-        <label v-if="!editingId">密码<LxInput v-model="form.password" type="password" /></label>
-        <label>昵称<LxInput v-model="form.nickname" /></label>
-        <label>邮箱<LxInput v-model="form.email" type="email" /></label>
-        <label>手机号<LxInput v-model="form.mobile" /></label>
-        <label v-if="editingId"
-          >状态<LxSelect
-            v-model="form.status"
-            label="用户状态"
-            :options="[
-              { value: 'ACTIVE', label: '启用' },
-              { value: 'DISABLED', label: '停用' },
-            ]"
-        /></label>
-      </form>
-      <template #footer>
-        <LxButton variant="ghost" @click="dialogOpen = false">取消</LxButton>
-        <LxButton variant="primary" :loading="saving" @click="save">保存</LxButton>
-      </template>
-    </LxDialog>
+    <UserFormDialog
+      v-model:open="dialogOpen"
+      :user="editingUser"
+      @saved="load().catch(() => undefined)"
+    />
+
+    <UserMembershipDialog
+      v-model:open="membershipOpen"
+      :user="membershipUser"
+      @saved="load().catch(() => undefined)"
+    />
 
     <LxDialog v-model:open="roleDialogOpen" title="绑定角色" width="520px">
       <div class="role-list">
@@ -280,23 +293,12 @@ onMounted(() => {
   font-size: var(--c-text-md);
 }
 
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--c-s4);
-}
-
-.form-grid label,
 .role-option {
   display: flex;
   align-items: center;
   gap: var(--c-s2);
   color: var(--c-ink-700);
   font-size: var(--c-text-sm);
-}
-
-.form-grid label {
-  display: grid;
 }
 
 .role-list {
@@ -306,11 +308,5 @@ onMounted(() => {
 
 .muted {
   color: var(--c-ink-500);
-}
-
-@media (max-width: 767px) {
-  .form-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 </style>

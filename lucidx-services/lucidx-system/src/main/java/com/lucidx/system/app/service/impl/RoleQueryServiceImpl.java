@@ -23,9 +23,11 @@ import java.util.Set;
 public class RoleQueryServiceImpl implements RoleQueryService {
 
     private final RoleGateway roleGateway;
+    private final com.lucidx.system.domain.gateway.RoleDataScopeGateway dataScopes;
 
-    public RoleQueryServiceImpl(RoleGateway roleGateway) {
+    public RoleQueryServiceImpl(RoleGateway roleGateway, com.lucidx.system.domain.gateway.RoleDataScopeGateway dataScopes) {
         this.roleGateway = roleGateway;
+        this.dataScopes = dataScopes;
     }
 
     @Override
@@ -40,6 +42,9 @@ public class RoleQueryServiceImpl implements RoleQueryService {
     public RoleVO detail(long roleId) {
         RoleVO vo = RoleAssembler.toVO(require(roleId));
         vo.setResourceIds(List.copyOf(roleGateway.findResourceIds(roleId)));
+        var scope = dataScopes.find(roleId);
+        vo.setScopeOrganizationIds(scope.organizationIds());
+        vo.setScopeDepartmentIds(scope.departmentIds());
         return vo;
     }
 

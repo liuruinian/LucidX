@@ -80,9 +80,13 @@ public final class LxPostgresContainer {
         return DEFAULT_IMAGE;
     }
 
+    static DockerImageName resolveDockerImageName() {
+        return DockerImageName.parse(resolveImage()).asCompatibleSubstituteFor("postgres");
+    }
+
     private static PostgreSQLContainer<?> createContainer() {
         // 测试库只做功能验证，关掉 fsync 等刷盘参数可显著缩短建库时间
-        return new PostgreSQLContainer<>(DockerImageName.parse(resolveImage()))
+        return new PostgreSQLContainer<>(resolveDockerImageName())
                 .withDatabaseName(DATABASE)
                 .withUsername(USERNAME)
                 .withPassword(PASSWORD)

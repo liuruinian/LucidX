@@ -34,6 +34,8 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <project.build.outputTimestamp>2026-12-14T00:00:00Z</project.build.outputTimestamp>
+        <!-- 本地验收可隔离输出，避免 IDE 并发编译覆盖 Maven 测试字节码 -->
+        <lucidx.build.directory>target</lucidx.build.directory>
 
         <!-- 技术栈基线（禁止子模块自行指定版本） -->
         <spring-boot.version>3.5.16</spring-boot.version>
@@ -94,6 +96,7 @@
     </distributionManagement>
 
     <build>
+        <directory>${project.basedir}/${lucidx.build.directory}</directory>
         <pluginManagement>
             <plugins>
                 <plugin>
@@ -260,6 +263,36 @@
     </build>
 
     <profiles>
+        <profile>
+            <id>unit-tests</id>
+            <properties>
+                <lucidx.testcontainers>false</lucidx.testcontainers>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <systemPropertyVariables>
+                                <lucidx.testcontainers>${lucidx.testcontainers}</lucidx.testcontainers>
+                            </systemPropertyVariables>
+                            <excludes>
+                                <exclude>**/*$*</exclude>
+                                <exclude>**/*IntegrationTest.java</exclude>
+                                <exclude>**/*MigrationTest.java</exclude>
+                                <exclude>**/*SeedTest.java</exclude>
+                                <exclude>**/*TenantIsolationTest.java</exclude>
+                                <exclude>**/LxPostgresContainerTest.java</exclude>
+                                <exclude>**/TenantTableConsistencyTest.java</exclude>
+                                <exclude>**/RedisOAuth2AuthorizationServiceTest.java</exclude>
+                                <exclude>**/RedisTokenBlacklistTest.java</exclude>
+                            </excludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <!-- 私仓部署凭据：settings.xml 中 servers 段 id 必须与 distributionManagement 一致 -->
         <profile>
             <id>deploy-internal</id>

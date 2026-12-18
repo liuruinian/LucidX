@@ -9,9 +9,13 @@ import com.lucidx.system.app.dto.UserPageQuery;
 import com.lucidx.system.app.service.UserQueryService;
 import com.lucidx.system.app.vo.UserVO;
 import com.lucidx.system.domain.gateway.UserGateway;
+import com.lucidx.system.domain.gateway.UserMembershipGateway;
+import com.lucidx.system.domain.model.entity.UserMembershipSummary;
 import com.lucidx.system.domain.model.entity.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 /**
  * 用户读用例实现。
@@ -21,23 +25,36 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserQueryServiceImpl implements UserQueryService {
 
     private final UserGateway userGateway;
+    private final UserMembershipGateway memberships;
+    private final com.lucidx.system.app.service.UserFieldService fields;
 
-    public UserQueryServiceImpl(UserGateway userGateway) {
+    public UserQueryServiceImpl(UserGateway userGateway, UserMembershipGateway memberships,
+                                com.lucidx.system.app.service.UserFieldService fields) {
+        this.fields = fields;
         this.userGateway = userGateway;
+        this.memberships = memberships;
     }
 
     @Override
     public PageResult<UserVO> page(UserPageQuery query) {
         PageResult<User> result = userGateway.page(query.getKeyword(), query.getStatus(),
                 query.getPageNum(), query.getPageSize());
-        return PageResult.of(result.records().stream().map(UserAssembler::toVO).toList(),
-                result.total(), result.pageNum(), result.pageSize());
+        var summaries = memberships.summaries(result.records().stream().map(User::getId).toList());
+        List<UserVO> records = result.records().stream().map(UserAssembler::toVO).toList();
+        var metadata = fields.readMetadata();
+        records.forEach(value -> {
+            applyMembership(value, summaries.getOrDefault(value.getId(), UserMembershipSummary.empty()));
+            fields.project(value, metadata);
+        });
+        return PageResult.of(records, result.total(), result.pageNum(), result.pageSize());
     }
 
     @Override
     public UserVO detail(long userId) {
         UserVO vo = UserAssembler.toVO(require(userId));
         vo.setRoleIds(userGateway.findRoleIds(userId));
+        applyMembership(vo, memberships.summaries(List.of(userId)).getOrDefault(userId, UserMembershipSummary.empty()));
+        fields.project(vo, fields.readMetadata());
         return vo;
     }
 
@@ -55,6 +72,12 @@ public class UserQueryServiceImpl implements UserQueryService {
         return userGateway.findAuthById(userId)
                 .map(UserAssembler::toAuthSnapshot)
                 .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "用户不存在: " + userId));
+    }
+
+    private void applyMembership(UserVO vo, UserMembershipSummary summary) {
+        vo.setPrimaryDepartmentId(summary.primaryDepartmentId());
+        vo.setPrimaryDepartmentName(summary.primaryDepartmentName());
+        vo.setPostNames(summary.postNames());
     }
 
     private User require(long userId) {

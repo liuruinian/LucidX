@@ -9,6 +9,7 @@ import com.lucidx.system.app.dto.TenantUpdateCmd;
 import com.lucidx.system.app.event.TenantAccessChangedEvent;
 import com.lucidx.system.app.service.TenantCommandService;
 import com.lucidx.system.domain.gateway.TenantGateway;
+import com.lucidx.system.domain.gateway.OrganizationGateway;
 import com.lucidx.system.domain.model.entity.Tenant;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -25,10 +26,13 @@ public class TenantCommandServiceImpl implements TenantCommandService {
 
     private final TenantGateway tenantGateway;
     private final ApplicationEventPublisher eventPublisher;
+    private final OrganizationGateway organizations;
 
-    public TenantCommandServiceImpl(TenantGateway tenantGateway, ApplicationEventPublisher eventPublisher) {
+    public TenantCommandServiceImpl(TenantGateway tenantGateway, ApplicationEventPublisher eventPublisher,
+                                    OrganizationGateway organizations) {
         this.tenantGateway = tenantGateway;
         this.eventPublisher = eventPublisher;
+        this.organizations = organizations;
     }
 
     @Override
@@ -87,6 +91,11 @@ public class TenantCommandServiceImpl implements TenantCommandService {
     public void delete(long tenantId) {
         Tenant tenant = require(tenantId);
         tenant.checkDeletable();
+        var references = organizations.listByTenant(tenantId);
+        if (!references.isEmpty()) {
+            throw new ServiceException(ErrorCode.OPERATION_REJECTED,
+                    "租户仍包含组织，请先清理：" + references.stream().map(value -> value.name()).toList());
+        }
         tenantGateway.deleteById(tenantId);
         eventPublisher.publishEvent(new TenantAccessChangedEvent(tenantId));
     }

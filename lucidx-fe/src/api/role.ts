@@ -5,8 +5,13 @@ import type {
   RoleUpdateInput,
   SystemPageQuery,
 } from '@/types/system';
+import type { OrganizationDirectory } from '@/types/organization';
 import { getPage } from './system';
 import { http } from './http';
+
+export async function getRoleScopeOptions(): Promise<OrganizationDirectory> {
+  return (await http.get('/system/role/scope-options')) as unknown as OrganizationDirectory;
+}
 
 export function getRolePage(query: SystemPageQuery) {
   return getPage<Role>('/system/role/page', query);

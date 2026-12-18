@@ -17,6 +17,16 @@ import org.springframework.context.annotation.Configuration;
 public class SystemApiFallbacks {
 
     @Bean
+    public com.lucidx.api.system.fallback.RemoteFieldPolicyServiceFallbackFactory remoteFieldPolicyServiceFallbackFactory() {
+        return new com.lucidx.api.system.fallback.RemoteFieldPolicyServiceFallbackFactory();
+    }
+
+    @Bean
+    public com.lucidx.api.system.fallback.RemoteDataScopeServiceFallbackFactory remoteDataScopeServiceFallbackFactory() {
+        return new com.lucidx.api.system.fallback.RemoteDataScopeServiceFallbackFactory();
+    }
+
+    @Bean
     public RemoteTenantServiceFallbackFactory remoteTenantServiceFallbackFactory() {
         return new RemoteTenantServiceFallbackFactory();
     }

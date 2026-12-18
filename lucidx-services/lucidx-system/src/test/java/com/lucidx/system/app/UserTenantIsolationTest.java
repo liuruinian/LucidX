@@ -25,7 +25,7 @@ class UserTenantIsolationTest extends AbstractPersistenceIntegrationTest {
     @BeforeEach
     void cleanUp() {
         jdbcTemplate.execute("truncate table lx_sys_user_role");
-        jdbcTemplate.execute("truncate table lx_sys_user");
+        jdbcTemplate.execute("truncate table lx_sys_user_department, lx_sys_user_post, lx_sys_user");
     }
 
     @Nested

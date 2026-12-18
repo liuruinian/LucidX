@@ -30,4 +30,8 @@ public class RoleVO implements Serializable {
 
     /** 已授权资源主键（写时展开后的快照）；详情接口才返回 */
     private List<Long> resourceIds;
+
+    /** CUSTOM 明确选中的集合，详情接口返回；不隐式选择子节点。 */
+    private List<Long> scopeOrganizationIds;
+    private List<Long> scopeDepartmentIds;
 }

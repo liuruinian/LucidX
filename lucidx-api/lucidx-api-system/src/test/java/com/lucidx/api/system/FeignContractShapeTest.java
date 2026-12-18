@@ -34,10 +34,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class FeignContractShapeTest {
 
     private static final List<Class<?>> CONTRACTS = List.of(
-            RemoteTenantService.class, RemoteUserService.class, RemotePermissionService.class);
+            RemoteTenantService.class, RemoteUserService.class, RemotePermissionService.class, RemoteDataScopeService.class, RemoteFieldPolicyService.class);
 
     @Test
-    @DisplayName("三个契约都指向 lucidx-system 的内部路径")
+    @DisplayName("五个契约都指向 lucidx-system 的内部路径")
     void allContractsShouldPointToInternalPathOfSystem() {
         CONTRACTS.forEach(contract -> {
             FeignClient client = contract.getAnnotation(FeignClient.class);

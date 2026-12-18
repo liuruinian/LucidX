@@ -181,6 +181,16 @@
             <!-- ========== 二、自有模块版本段 ========== -->
             <dependency>
                 <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-permission-spi</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-datascope-spring-boot-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.lucidx</groupId>
                 <artifactId>lucidx-core</artifactId>
                 <version>${project.version}</version>
             </dependency>

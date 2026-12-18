@@ -12,6 +12,7 @@ import com.lucidx.system.app.event.UserAccessChangedEvent;
 import com.lucidx.system.app.service.UserCommandService;
 import com.lucidx.system.domain.gateway.TenantGateway;
 import com.lucidx.system.domain.gateway.UserGateway;
+import com.lucidx.system.domain.gateway.UserMembershipGateway;
 import com.lucidx.system.domain.model.entity.User;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -30,18 +31,25 @@ public class UserCommandServiceImpl implements UserCommandService {
     private final TenantGateway tenantGateway;
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher eventPublisher;
+    private final UserMembershipGateway memberships;
+    private final com.lucidx.common.datascope.FieldGuard fieldGuard;
 
     public UserCommandServiceImpl(UserGateway userGateway, TenantGateway tenantGateway,
-                                  PasswordEncoder passwordEncoder, ApplicationEventPublisher eventPublisher) {
+                                  PasswordEncoder passwordEncoder, ApplicationEventPublisher eventPublisher,
+                                  UserMembershipGateway memberships, com.lucidx.common.datascope.FieldGuard fieldGuard) {
+        this.fieldGuard = fieldGuard;
         this.userGateway = userGateway;
         this.tenantGateway = tenantGateway;
         this.passwordEncoder = passwordEncoder;
         this.eventPublisher = eventPublisher;
+        this.memberships = memberships;
     }
 
     @Override
     @Transactional
     public long create(UserCreateCmd cmd) {
+        fieldGuard.requireWritable(com.lucidx.system.domain.model.entity.UserFields.CREATE,
+                submittedFields(cmd.isEmailProvided(), cmd.isMobileProvided()));
         if (userGateway.existsByUsername(cmd.getUsername())) {
             throw new ServiceException(ErrorCode.CONFLICT, "用户名已存在: " + cmd.getUsername());
         }
@@ -55,9 +63,12 @@ public class UserCommandServiceImpl implements UserCommandService {
     @Override
     @Transactional
     public void update(UserUpdateCmd cmd) {
+        fieldGuard.requireWritable(com.lucidx.system.domain.model.entity.UserFields.UPDATE,
+                submittedFields(cmd.isEmailProvided(), cmd.isMobileProvided()));
         User user = require(cmd.getId());
         String previousStatus = user.getStatus();
-        user = user.updateProfile(cmd.getNickname(), cmd.getEmail(), cmd.getMobile());
+        user = user.updateProfile(cmd.getNickname(), cmd.isEmailProvided() ? cmd.getEmail() : user.getEmail(),
+                cmd.isMobileProvided() ? cmd.getMobile() : user.getMobile());
         if (cmd.getStatus() != null) {
             user = user.changeStatus(cmd.getStatus());
         }
@@ -87,8 +98,20 @@ public class UserCommandServiceImpl implements UserCommandService {
     @Transactional
     public void delete(long userId) {
         require(userId);
+        if (!memberships.lockUser(userId)) {
+            throw new ServiceException(ErrorCode.NOT_FOUND, "用户已删除或不属于当前租户");
+        }
+        boolean hadMembership = !memberships.find(userId).departmentIds().isEmpty();
         userGateway.deleteById(userId);
+        if (hadMembership) tenantGateway.bumpSessionVersion(TenantContextHolder.require().tenantId());
         eventPublisher.publishEvent(new UserAccessChangedEvent(userId));
+    }
+
+    private java.util.List<String> submittedFields(boolean email, boolean mobile) {
+        var fields = new java.util.ArrayList<String>();
+        if (email) fields.add(com.lucidx.system.domain.model.entity.UserFields.EMAIL.permissionPrefix());
+        if (mobile) fields.add(com.lucidx.system.domain.model.entity.UserFields.MOBILE.permissionPrefix());
+        return fields;
     }
 
     private User require(long userId) {

@@ -51,6 +51,12 @@ public class LxWebAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    public com.lucidx.common.web.jackson.FieldProtectionModule lxFieldProtectionModule() {
+        return new com.lucidx.common.web.jackson.FieldProtectionModule();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
     public Jackson2ObjectMapperBuilderCustomizer lxJacksonCustomizer(LxWebProperties properties) {
         return new LxJacksonCustomizer(properties.getJackson());
     }

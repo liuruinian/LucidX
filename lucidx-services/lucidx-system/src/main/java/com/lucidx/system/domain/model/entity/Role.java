@@ -16,7 +16,7 @@ import java.util.Set;
 public class Role {
 
     /** 数据范围取值（v0.1 只落到字段，v0.3 由数据权限引擎消费） */
-    public static final Set<String> DATA_SCOPES = Set.of("ALL", "SELF", "DEPT", "CUSTOM");
+    public static final Set<String> DATA_SCOPES = Set.of("ALL", "SELF", "DEPT", "DEPT_TREE", "CUSTOM");
 
     private final Long id;
     private final String roleCode;

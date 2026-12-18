@@ -1,5 +1,5 @@
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {enableAutoUnmount, flushPromises, mount} from '@vue/test-utils';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import * as api from '@/api/organization';
 import UserMembershipDialog from './UserMembershipDialog.vue';
 
@@ -12,7 +12,7 @@ enableAutoUnmount(afterEach);
 beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',
-    vi.fn(() => ({ observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() })),
+    vi.fn(() => ({observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn()})),
   );
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -20,7 +20,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(api.getMembershipDirectory).mockResolvedValue({
     organizations: [
-      { id: '10', organizationCode: 'HQ', organizationName: '总部', sortNo: 0, status: 'ACTIVE' },
+      {id: '10', organizationCode: 'HQ', organizationName: '总部', sortNo: 0, status: 'ACTIVE'},
     ],
     departments: [
       {
@@ -55,10 +55,10 @@ beforeEach(() => {
 
 async function render() {
   const wrapper = mount(UserMembershipDialog, {
-    props: { open: false, user: { id: '31', username: 'alice', status: 'ACTIVE' } },
+    props: {open: false, user: {id: '31', username: 'alice', status: 'ACTIVE'}},
     attachTo: document.body,
   });
-  await wrapper.setProps({ open: true });
+  await wrapper.setProps({open: true});
   await flushPromises();
   return wrapper;
 }

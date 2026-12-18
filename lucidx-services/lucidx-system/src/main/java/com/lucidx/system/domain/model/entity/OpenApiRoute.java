@@ -70,24 +70,24 @@ public class OpenApiRoute {
                                       List<UpstreamNode> upstreamNodes, String hostHeader,
                                       boolean aclEnabled, String remark) {
         return new OpenApiRoute(
-                Objects.requireNonNull(id, "id 不能为空"),
-                normalizeRouteKey(routeKey),
-                normalizeRouteName(routeName),
-                normalizeOptional(module, "模块", 64),
-                normalizeMethod(httpMethod),
-                normalizeUri(uri),
-                normalizeHosts(hosts),
-                normalizeNodes(upstreamNodes),
-                normalizeOptional(hostHeader, "上游 Host", 256),
-                aclEnabled,
-                "ACTIVE",
-                normalizeOptional(remark, "备注", 500),
-                "PENDING",
-                null,
-                null,
-                0L,
-                null,
-                null
+            Objects.requireNonNull(id, "id 不能为空"),
+            normalizeRouteKey(routeKey),
+            normalizeRouteName(routeName),
+            normalizeOptional(module, "模块", 64),
+            normalizeMethod(httpMethod),
+            normalizeUri(uri),
+            normalizeHosts(hosts),
+            normalizeNodes(upstreamNodes),
+            normalizeOptional(hostHeader, "上游 Host", 256),
+            aclEnabled,
+            "ACTIVE",
+            normalizeOptional(remark, "备注", 500),
+            "PENDING",
+            null,
+            null,
+            0L,
+            null,
+            null
         );
     }
 
@@ -98,19 +98,98 @@ public class OpenApiRoute {
                                        OffsetDateTime lastSyncAt, long version, OffsetDateTime createdAt,
                                        OffsetDateTime updatedAt) {
         return new OpenApiRoute(id, routeKey, routeName, module, httpMethod, uri, hosts, upstreamNodes,
-                hostHeader, aclEnabled, status, remark, syncStatus, syncMessage, lastSyncAt, version,
-                createdAt, updatedAt);
+            hostHeader, aclEnabled, status, remark, syncStatus, syncMessage, lastSyncAt, version,
+            createdAt, updatedAt);
+    }
+
+    private static String normalizeRouteKey(String value) {
+        String normalized = value == null ? "" : value.trim();
+        if (!ROUTE_KEY_PATTERN.matcher(normalized).matches()) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID,
+                "路由标识必须是小写字母开头、仅含小写字母/数字/下划线，长度 2~64");
+        }
+        return normalized;
+    }
+
+    private static String normalizeRouteName(String value) {
+        String normalized = value == null ? "" : value.trim();
+        if (normalized.isEmpty() || normalized.length() > 128) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "路由名称不能为空且不超过 128 字符");
+        }
+        return normalized;
+    }
+
+    private static String normalizeMethod(String value) {
+        String normalized = value == null ? "" : value.trim().toUpperCase();
+        if (!METHODS.contains(normalized)) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "HTTP 方法只能是 GET/POST/PUT/DELETE/PATCH");
+        }
+        return normalized;
+    }
+
+    private static String normalizeUri(String value) {
+        String normalized = value == null ? "" : value.trim();
+        if (!normalized.startsWith("/") || normalized.length() > 256) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "路由路径必须以 / 开头且不超过 256 字符");
+        }
+        return normalized;
+    }
+
+    private static List<String> normalizeHosts(List<String> hosts) {
+        if (hosts == null) {
+            return List.of();
+        }
+        return hosts.stream()
+            .filter(Objects::nonNull)
+            .map(String::trim)
+            .filter(host -> !host.isEmpty())
+            .distinct()
+            .toList();
+    }
+
+    private static List<UpstreamNode> normalizeNodes(List<UpstreamNode> nodes) {
+        if (nodes == null || nodes.isEmpty()) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "至少需要一个上游节点");
+        }
+        return nodes.stream().map(node -> {
+            if (node == null || node.host() == null || node.host().isBlank()) {
+                throw new ServiceException(ErrorCode.PARAM_INVALID, "上游节点 host 不能为空");
+            }
+            if (node.port() < 1 || node.port() > 65535) {
+                throw new ServiceException(ErrorCode.PARAM_INVALID, "上游节点端口必须在 1~65535");
+            }
+            if (node.weight() < 1 || node.weight() > 1000) {
+                throw new ServiceException(ErrorCode.PARAM_INVALID, "上游节点权重必须在 1~1000");
+            }
+            return new UpstreamNode(node.host().trim(), node.port(), node.weight());
+        }).distinct().toList();
+    }
+
+    private static String normalizeOptional(String value, String label, int maxLength) {
+        String normalized = value == null ? "" : value.trim();
+        if (normalized.length() > maxLength) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, label + "不能超过 " + maxLength + " 字符");
+        }
+        return normalized;
+    }
+
+    private static String normalizeSyncMessage(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String normalized = value.trim();
+        return normalized.length() > 500 ? normalized.substring(0, 500) : normalized;
     }
 
     public OpenApiRoute update(String newRouteName, String newModule, String newHttpMethod, String newUri,
                                List<String> newHosts, List<UpstreamNode> newUpstreamNodes,
                                String newHostHeader, boolean newAclEnabled, String newRemark) {
         return new OpenApiRoute(id, routeKey, normalizeRouteName(newRouteName),
-                normalizeOptional(newModule, "模块", 64), normalizeMethod(newHttpMethod), normalizeUri(newUri),
-                normalizeHosts(newHosts), normalizeNodes(newUpstreamNodes),
-                normalizeOptional(newHostHeader, "上游 Host", 256), newAclEnabled, status,
-                normalizeOptional(newRemark, "备注", 500), "PENDING", null, null, version,
-                createdAt, updatedAt);
+            normalizeOptional(newModule, "模块", 64), normalizeMethod(newHttpMethod), normalizeUri(newUri),
+            normalizeHosts(newHosts), normalizeNodes(newUpstreamNodes),
+            normalizeOptional(newHostHeader, "上游 Host", 256), newAclEnabled, status,
+            normalizeOptional(newRemark, "备注", 500), "PENDING", null, null, version,
+            createdAt, updatedAt);
     }
 
     public OpenApiRoute changeStatus(String targetStatus) {
@@ -119,14 +198,14 @@ public class OpenApiRoute {
             throw new ServiceException(ErrorCode.PARAM_INVALID, "路由状态只能是 ACTIVE 或 DISABLED");
         }
         return new OpenApiRoute(id, routeKey, routeName, module, httpMethod, uri, hosts, upstreamNodes,
-                hostHeader, aclEnabled, normalized, remark, "PENDING", null, null, version,
-                createdAt, updatedAt);
+            hostHeader, aclEnabled, normalized, remark, "PENDING", null, null, version,
+            createdAt, updatedAt);
     }
 
     public OpenApiRoute withSyncState(String newSyncStatus, String newSyncMessage, OffsetDateTime at) {
         return new OpenApiRoute(id, routeKey, routeName, module, httpMethod, uri, hosts, upstreamNodes,
-                hostHeader, aclEnabled, status, remark, newSyncStatus, normalizeSyncMessage(newSyncMessage),
-                at, version, createdAt, updatedAt);
+            hostHeader, aclEnabled, status, remark, newSyncStatus, normalizeSyncMessage(newSyncMessage),
+            at, version, createdAt, updatedAt);
     }
 
     public boolean activeForSync() {
@@ -207,84 +286,5 @@ public class OpenApiRoute {
 
     public OffsetDateTime getUpdatedAt() {
         return updatedAt;
-    }
-
-    private static String normalizeRouteKey(String value) {
-        String normalized = value == null ? "" : value.trim();
-        if (!ROUTE_KEY_PATTERN.matcher(normalized).matches()) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID,
-                    "路由标识必须是小写字母开头、仅含小写字母/数字/下划线，长度 2~64");
-        }
-        return normalized;
-    }
-
-    private static String normalizeRouteName(String value) {
-        String normalized = value == null ? "" : value.trim();
-        if (normalized.isEmpty() || normalized.length() > 128) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "路由名称不能为空且不超过 128 字符");
-        }
-        return normalized;
-    }
-
-    private static String normalizeMethod(String value) {
-        String normalized = value == null ? "" : value.trim().toUpperCase();
-        if (!METHODS.contains(normalized)) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "HTTP 方法只能是 GET/POST/PUT/DELETE/PATCH");
-        }
-        return normalized;
-    }
-
-    private static String normalizeUri(String value) {
-        String normalized = value == null ? "" : value.trim();
-        if (!normalized.startsWith("/") || normalized.length() > 256) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "路由路径必须以 / 开头且不超过 256 字符");
-        }
-        return normalized;
-    }
-
-    private static List<String> normalizeHosts(List<String> hosts) {
-        if (hosts == null) {
-            return List.of();
-        }
-        return hosts.stream()
-                .filter(Objects::nonNull)
-                .map(String::trim)
-                .filter(host -> !host.isEmpty())
-                .distinct()
-                .toList();
-    }
-
-    private static List<UpstreamNode> normalizeNodes(List<UpstreamNode> nodes) {
-        if (nodes == null || nodes.isEmpty()) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "至少需要一个上游节点");
-        }
-        return nodes.stream().map(node -> {
-            if (node == null || node.host() == null || node.host().isBlank()) {
-                throw new ServiceException(ErrorCode.PARAM_INVALID, "上游节点 host 不能为空");
-            }
-            if (node.port() < 1 || node.port() > 65535) {
-                throw new ServiceException(ErrorCode.PARAM_INVALID, "上游节点端口必须在 1~65535");
-            }
-            if (node.weight() < 1 || node.weight() > 1000) {
-                throw new ServiceException(ErrorCode.PARAM_INVALID, "上游节点权重必须在 1~1000");
-            }
-            return new UpstreamNode(node.host().trim(), node.port(), node.weight());
-        }).distinct().toList();
-    }
-
-    private static String normalizeOptional(String value, String label, int maxLength) {
-        String normalized = value == null ? "" : value.trim();
-        if (normalized.length() > maxLength) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, label + "不能超过 " + maxLength + " 字符");
-        }
-        return normalized;
-    }
-
-    private static String normalizeSyncMessage(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        String normalized = value.trim();
-        return normalized.length() > 500 ? normalized.substring(0, 500) : normalized;
     }
 }

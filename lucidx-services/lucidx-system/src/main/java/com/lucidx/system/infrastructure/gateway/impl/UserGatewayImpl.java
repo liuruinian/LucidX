@@ -45,7 +45,7 @@ public class UserGatewayImpl implements UserGateway {
     @Override
     public Optional<User> findByIdAndTenant(long userId, long tenantId) {
         return Optional.ofNullable(userMapper.selectByIdAndTenant(userId, tenantId))
-                .map(UserConverter::toDomain);
+            .map(UserConverter::toDomain);
     }
 
     @Override
@@ -54,8 +54,8 @@ public class UserGatewayImpl implements UserGateway {
             return Optional.empty();
         }
         return Optional.ofNullable(userMapper.selectOne(Wrappers.<UserDO>lambdaQuery()
-                .eq(UserDO::getUsername, username)
-                .last("limit 1"))).map(UserConverter::toDomain);
+            .eq(UserDO::getUsername, username)
+            .last("limit 1"))).map(UserConverter::toDomain);
     }
 
     @Override
@@ -66,14 +66,14 @@ public class UserGatewayImpl implements UserGateway {
     @Override
     public PageResult<User> page(String keyword, String status, int pageNum, int pageSize) {
         Page<UserDO> page = userMapper.selectPage(new Page<>(pageNum, pageSize),
-                Wrappers.<UserDO>lambdaQuery()
-                        // 大小写不敏感搜索：{0} 是参数占位符，不拼接字符串
-                        .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
-                                .apply("lower(username) like lower({0})", "%" + keyword + "%")
-                                .or()
-                                .apply("lower(nickname) like lower({0})", "%" + keyword + "%"))
-                        .eq(status != null && !status.isBlank(), UserDO::getStatus, status)
-                        .orderByDesc(UserDO::getCreatedAt));
+            Wrappers.<UserDO>lambdaQuery()
+                // 大小写不敏感搜索：{0} 是参数占位符，不拼接字符串
+                .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
+                    .apply("lower(username) like lower({0})", "%" + keyword + "%")
+                    .or()
+                    .apply("lower(nickname) like lower({0})", "%" + keyword + "%"))
+                .eq(status != null && !status.isBlank(), UserDO::getStatus, status)
+                .orderByDesc(UserDO::getCreatedAt));
         List<User> records = page.getRecords().stream().map(UserConverter::toDomain).toList();
         return PageResult.of(records, page.getTotal(), pageNum, pageSize);
     }
@@ -92,12 +92,12 @@ public class UserGatewayImpl implements UserGateway {
     public void update(User user) {
         UserDO patch = new UserDO();
         int rows = userMapper.update(patch, Wrappers.<UserDO>lambdaUpdate()
-                .eq(UserDO::getId, user.getId())
-                .set(UserDO::getNickname, user.getNickname())
-                .set(UserDO::getEmail, user.getEmail())
-                .set(UserDO::getMobile, user.getMobile())
-                .set(UserDO::getStatus, user.getStatus())
-                .set(UserDO::getPasswordHash, user.getPasswordHash()));
+            .eq(UserDO::getId, user.getId())
+            .set(UserDO::getNickname, user.getNickname())
+            .set(UserDO::getEmail, user.getEmail())
+            .set(UserDO::getMobile, user.getMobile())
+            .set(UserDO::getStatus, user.getStatus())
+            .set(UserDO::getPasswordHash, user.getPasswordHash()));
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "用户不存在或不属于当前租户: " + user.getId());
         }

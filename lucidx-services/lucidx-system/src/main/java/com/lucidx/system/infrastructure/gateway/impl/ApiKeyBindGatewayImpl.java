@@ -49,14 +49,14 @@ public class ApiKeyBindGatewayImpl implements ApiKeyBindGateway {
     @Override
     public boolean existsByCustomerCode(String customerCode) {
         return bindMapper.exists(Wrappers.<ApiKeyBindDO>lambdaQuery()
-                .eq(ApiKeyBindDO::getCustomerCode, customerCode));
+            .eq(ApiKeyBindDO::getCustomerCode, customerCode));
     }
 
     @Override
     public PageResult<ApiKeyBind> page(String keyword, Integer status, Integer bindStatus,
                                        int pageNum, int pageSize) {
         IPage<ApiKeyBindRow> page = bindMapper.selectBindPage(new Page<>(pageNum, pageSize),
-                keyword, status, bindStatus);
+            keyword, status, bindStatus);
         List<ApiKeyBind> records = page.getRecords().stream().map(ApiKeyBindConverter::toDomain).toList();
         return PageResult.of(records, page.getTotal(), pageNum, pageSize);
     }
@@ -89,15 +89,15 @@ public class ApiKeyBindGatewayImpl implements ApiKeyBindGateway {
             patch.setExtJson(bind.getExtJson());
         }
         int rows = bindMapper.update(patch, Wrappers.<ApiKeyBindDO>lambdaUpdate()
-                .eq(ApiKeyBindDO::getId, bind.getId())
-                .eq(ApiKeyBindDO::getVersion, bind.getVersion())
-                .set(ApiKeyBindDO::getUserId, bind.getUserId())
-                .set(ApiKeyBindDO::getBindTime, bind.getBindTime())
-                .set(ApiKeyBindDO::getUnbindTime, bind.getUnbindTime())
-                .set(ApiKeyBindDO::getSyncMessage, bind.getSyncMessage())
-                .set(ApiKeyBindDO::getLastSyncAt, bind.getLastSyncAt())
-                .set(bind.getExtJson() == null, ApiKeyBindDO::getExtJson, null)
-                .setSql("version = version + 1"));
+            .eq(ApiKeyBindDO::getId, bind.getId())
+            .eq(ApiKeyBindDO::getVersion, bind.getVersion())
+            .set(ApiKeyBindDO::getUserId, bind.getUserId())
+            .set(ApiKeyBindDO::getBindTime, bind.getBindTime())
+            .set(ApiKeyBindDO::getUnbindTime, bind.getUnbindTime())
+            .set(ApiKeyBindDO::getSyncMessage, bind.getSyncMessage())
+            .set(ApiKeyBindDO::getLastSyncAt, bind.getLastSyncAt())
+            .set(bind.getExtJson() == null, ApiKeyBindDO::getExtJson, null)
+            .setSql("version = version + 1"));
         if (rows == 0) {
             throw new ServiceException(ErrorCode.CONFLICT, "API-Key 已被其他操作修改，请刷新后重试");
         }
@@ -106,8 +106,8 @@ public class ApiKeyBindGatewayImpl implements ApiKeyBindGateway {
     @Override
     public void delete(ApiKeyBind bind) {
         int rows = bindMapper.delete(Wrappers.<ApiKeyBindDO>lambdaQuery()
-                .eq(ApiKeyBindDO::getId, bind.getId())
-                .eq(ApiKeyBindDO::getVersion, bind.getVersion()));
+            .eq(ApiKeyBindDO::getId, bind.getId())
+            .eq(ApiKeyBindDO::getVersion, bind.getVersion()));
         if (rows == 0) {
             throw new ServiceException(ErrorCode.CONFLICT, "API-Key 已被其他操作修改，请刷新后重试");
         }
@@ -116,10 +116,10 @@ public class ApiKeyBindGatewayImpl implements ApiKeyBindGateway {
     @Override
     public void updateSyncStatus(long id, String syncStatus, String message, OffsetDateTime at) {
         bindMapper.update(null, Wrappers.<ApiKeyBindDO>lambdaUpdate()
-                .eq(ApiKeyBindDO::getId, id)
-                .set(ApiKeyBindDO::getSyncStatus, syncStatus)
-                .set(ApiKeyBindDO::getSyncMessage, message)
-                .set(ApiKeyBindDO::getLastSyncAt, at));
+            .eq(ApiKeyBindDO::getId, id)
+            .set(ApiKeyBindDO::getSyncStatus, syncStatus)
+            .set(ApiKeyBindDO::getSyncMessage, message)
+            .set(ApiKeyBindDO::getLastSyncAt, at));
     }
 
     @Override

@@ -24,11 +24,11 @@ final class DictTypeConverter {
 
     static DictType toDomain(DictTypeDO dataObject) {
         return DictType.restore(
-                dataObject.getId(),
-                dataObject.getTypeCode(),
-                dataObject.getTypeName(),
-                dataObject.getDescription(),
-                Boolean.TRUE.equals(dataObject.getSystemFlag()),
-                dataObject.getStatus());
+            dataObject.getId(),
+            dataObject.getTypeCode(),
+            dataObject.getTypeName(),
+            dataObject.getDescription(),
+            Boolean.TRUE.equals(dataObject.getSystemFlag()),
+            dataObject.getStatus());
     }
 }

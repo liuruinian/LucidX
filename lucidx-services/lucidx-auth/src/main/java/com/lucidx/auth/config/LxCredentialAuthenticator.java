@@ -48,7 +48,7 @@ public class LxCredentialAuthenticator {
                                      RemotePermissionService remotePermissionService,
                                      PasswordEncoder passwordEncoder,
                                      Clock clock, com.lucidx.auth.audit.AuthAuditService audit) {
-        this.audit=audit;
+        this.audit = audit;
         this.remoteTenantService = remoteTenantService;
         this.remoteUserService = remoteUserService;
         this.remotePermissionService = remotePermissionService;
@@ -57,17 +57,43 @@ public class LxCredentialAuthenticator {
         this.dummyPasswordHash = passwordEncoder.encode("lucidx-dummy-password");
     }
 
+    private static Map<String, Object> buildClaims(TenantInfoDTO tenant, PermissionSnapshotDTO snapshot) {
+        Map<String, Object> claims = new LinkedHashMap<>();
+        claims.put(LxConstants.CLAIM_TENANT_ID, tenant.tenantId());
+        claims.put(LxConstants.CLAIM_TENANT_CODE, tenant.tenantCode());
+        claims.put(LxConstants.CLAIM_ISOLATION, tenant.isolationMode());
+        claims.put(LxConstants.CLAIM_PERMISSIONS, snapshot.permissions());
+        claims.put(LxConstants.CLAIM_ROLES, snapshot.roles());
+        claims.put(LxConstants.CLAIM_TSV, snapshot.sessionVersionOrZero());
+        return claims;
+    }
+
+    private static OAuth2AuthenticationException invalidCredentials() {
+        return new OAuth2AuthenticationException(new OAuth2Error(
+            OAuth2ErrorCodes.INVALID_GRANT, "租户编码、用户名或密码不正确", null));
+    }
+
+    private static OAuth2AuthenticationException serviceUnavailable() {
+        return new OAuth2AuthenticationException(new OAuth2Error(
+            OAuth2ErrorCodes.SERVER_ERROR, "登录服务暂不可用，请稍后重试", null));
+    }
+
+    private static String mask(String value) {
+        if (value == null || value.isBlank()) return "-";
+        return value.length() <= 2 ? value.charAt(0) + "***" : value.charAt(0) + "***" + value.charAt(value.length() - 1);
+    }
+
     public AuthenticatedCredential authenticate(String tenantCode, String username, String password) {
-        Long resolvedTenant=null;
+        Long resolvedTenant = null;
         try {
             TenantInfoDTO tenant = requireData(remoteTenantService.findByCode(tenantCode), "租户", true);
-            resolvedTenant=tenant.tenantId();
+            resolvedTenant = tenant.tenantId();
             if (!tenant.usable(OffsetDateTime.now(clock))) {
                 throw invalidCredentials();
             }
 
             UserAuthSnapshotDTO user = requireData(
-                    remoteUserService.findForAuthentication(tenantCode, username), "用户", true);
+                remoteUserService.findForAuthentication(tenantCode, username), "用户", true);
             if (!user.active() || user.passwordHash() == null) {
                 verifyDummy(password);
                 throw invalidCredentials();
@@ -78,19 +104,25 @@ public class LxCredentialAuthenticator {
             }
 
             PermissionSnapshotDTO snapshot = requireData(
-                    remotePermissionService.loadSnapshot(tenant.tenantId(), user.userId()), "权限", false);
+                remotePermissionService.loadSnapshot(tenant.tenantId(), user.userId()), "权限", false);
             Map<String, Object> claims = buildClaims(tenant, snapshot);
-            audit.credential(tenant.tenantId(),String.valueOf(user.userId()),tenantCode,username,true,"SUCCESS");
+            audit.credential(tenant.tenantId(), String.valueOf(user.userId()), tenantCode, username, true, "SUCCESS");
             return new AuthenticatedCredential(tenant, user, snapshot, claims);
         } catch (OAuth2AuthenticationException error) {
-            try { audit.credential(resolvedTenant,null,tenantCode,username,false,"INVALID_CREDENTIALS"); }
-            catch (RuntimeException auditFailure) { throw serviceUnavailable(); }
+            try {
+                audit.credential(resolvedTenant, null, tenantCode, username, false, "INVALID_CREDENTIALS");
+            } catch (RuntimeException auditFailure) {
+                throw serviceUnavailable();
+            }
             throw error;
         } catch (Exception error) {
-            try { audit.credential(resolvedTenant,null,tenantCode,username,false,"ERROR"); }
-            catch (RuntimeException auditFailure) { log.error("AUTH_AUDIT_SOURCE_FAILED errorType={}",auditFailure.getClass().getSimpleName()); }
+            try {
+                audit.credential(resolvedTenant, null, tenantCode, username, false, "ERROR");
+            } catch (RuntimeException auditFailure) {
+                log.error("AUTH_AUDIT_SOURCE_FAILED errorType={}", auditFailure.getClass().getSimpleName());
+            }
             log.warn("登录凭证校验失败，已失败关闭: tenantCode={}, username={}, errorType={}",
-                    tenantCode, mask(username), error.getClass().getSimpleName());
+                tenantCode, mask(username), error.getClass().getSimpleName());
             throw serviceUnavailable();
         }
     }
@@ -119,37 +151,11 @@ public class LxCredentialAuthenticator {
         passwordEncoder.matches(password == null ? "" : password, dummyPasswordHash);
     }
 
-    private static Map<String, Object> buildClaims(TenantInfoDTO tenant, PermissionSnapshotDTO snapshot) {
-        Map<String, Object> claims = new LinkedHashMap<>();
-        claims.put(LxConstants.CLAIM_TENANT_ID, tenant.tenantId());
-        claims.put(LxConstants.CLAIM_TENANT_CODE, tenant.tenantCode());
-        claims.put(LxConstants.CLAIM_ISOLATION, tenant.isolationMode());
-        claims.put(LxConstants.CLAIM_PERMISSIONS, snapshot.permissions());
-        claims.put(LxConstants.CLAIM_ROLES, snapshot.roles());
-        claims.put(LxConstants.CLAIM_TSV, snapshot.sessionVersionOrZero());
-        return claims;
-    }
-
-    private static OAuth2AuthenticationException invalidCredentials() {
-        return new OAuth2AuthenticationException(new OAuth2Error(
-                OAuth2ErrorCodes.INVALID_GRANT, "租户编码、用户名或密码不正确", null));
-    }
-
-    private static OAuth2AuthenticationException serviceUnavailable() {
-        return new OAuth2AuthenticationException(new OAuth2Error(
-                OAuth2ErrorCodes.SERVER_ERROR, "登录服务暂不可用，请稍后重试", null));
-    }
-
-    private static String mask(String value) {
-        if (value == null || value.isBlank()) return "-";
-        return value.length() <= 2 ? value.charAt(0) + "***" : value.charAt(0) + "***" + value.charAt(value.length() - 1);
-    }
-
     public record AuthenticatedCredential(
-            TenantInfoDTO tenant,
-            UserAuthSnapshotDTO user,
-            PermissionSnapshotDTO snapshot,
-            Map<String, Object> claims
+        TenantInfoDTO tenant,
+        UserAuthSnapshotDTO user,
+        PermissionSnapshotDTO snapshot,
+        Map<String, Object> claims
     ) {
     }
 }

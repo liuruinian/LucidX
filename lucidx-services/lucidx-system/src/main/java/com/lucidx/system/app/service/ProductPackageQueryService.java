@@ -20,6 +20,8 @@ public interface ProductPackageQueryService {
 
     List<ProductPackageOptionVO> options();
 
-    /** 产品包变更影响预览（只读，不落库） */
+    /**
+     * 产品包变更影响预览（只读，不落库）
+     */
     ProductPackageImpactVO previewImpact(ProductPackageImpactCmd cmd);
 }

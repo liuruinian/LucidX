@@ -45,19 +45,19 @@ public class ResourceGatewayImpl implements ResourceGateway {
     @Override
     public List<ResourceRef> findAll() {
         return resourceMapper.selectResourceRows().stream()
-                .map(row -> new ResourceRef(row.getId(), row.getParentId(), row.getResourceType(), row.getStatus()))
-                .toList();
+            .map(row -> new ResourceRef(row.getId(), row.getParentId(), row.getResourceType(), row.getStatus()))
+            .toList();
     }
 
     @Override
     public List<Resource> findAllNodes() {
         return resourceMapper.selectList(Wrappers.<ResourceDO>lambdaQuery()
-                        .orderByAsc(ResourceDO::getParentId)
-                        .orderByAsc(ResourceDO::getSortNo)
-                        .orderByAsc(ResourceDO::getId))
-                .stream()
-                .map(ResourceConverter::toDomain)
-                .toList();
+                .orderByAsc(ResourceDO::getParentId)
+                .orderByAsc(ResourceDO::getSortNo)
+                .orderByAsc(ResourceDO::getId))
+            .stream()
+            .map(ResourceConverter::toDomain)
+            .toList();
     }
 
     @Override
@@ -68,7 +68,7 @@ public class ResourceGatewayImpl implements ResourceGateway {
     @Override
     public boolean existsByCode(String resourceCode) {
         return resourceMapper.exists(Wrappers.<ResourceDO>lambdaQuery()
-                .eq(ResourceDO::getResourceCode, resourceCode));
+            .eq(ResourceDO::getResourceCode, resourceCode));
     }
 
     @Override
@@ -84,17 +84,17 @@ public class ResourceGatewayImpl implements ResourceGateway {
     public void update(Resource resource) {
         ResourceDO patch = new ResourceDO();
         int rows = resourceMapper.update(patch, Wrappers.<ResourceDO>lambdaUpdate()
-                .eq(ResourceDO::getId, resource.getId())
-                .set(ResourceDO::getResourceName, resource.getResourceName())
-                .set(ResourceDO::getPerms, resource.getPerms())
-                .set(ResourceDO::getRoutePath, resource.getRoutePath())
-                .set(ResourceDO::getComponent, resource.getComponent())
-                .set(ResourceDO::getIcon, resource.getIcon())
-                .set(ResourceDO::getSortNo, resource.getSortNo())
-                .set(ResourceDO::getVisible, resource.isVisible())
-                .set(ResourceDO::getHttpMethod, resource.getHttpMethod())
-                .set(ResourceDO::getApiPattern, resource.getApiPattern())
-                .set(ResourceDO::getStatus, resource.getStatus()));
+            .eq(ResourceDO::getId, resource.getId())
+            .set(ResourceDO::getResourceName, resource.getResourceName())
+            .set(ResourceDO::getPerms, resource.getPerms())
+            .set(ResourceDO::getRoutePath, resource.getRoutePath())
+            .set(ResourceDO::getComponent, resource.getComponent())
+            .set(ResourceDO::getIcon, resource.getIcon())
+            .set(ResourceDO::getSortNo, resource.getSortNo())
+            .set(ResourceDO::getVisible, resource.isVisible())
+            .set(ResourceDO::getHttpMethod, resource.getHttpMethod())
+            .set(ResourceDO::getApiPattern, resource.getApiPattern())
+            .set(ResourceDO::getStatus, resource.getStatus()));
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "资源不存在: " + resource.getId());
         }
@@ -115,7 +115,7 @@ public class ResourceGatewayImpl implements ResourceGateway {
     @Override
     public long countChildren(long resourceId) {
         return resourceMapper.selectCount(Wrappers.<ResourceDO>lambdaQuery()
-                .eq(ResourceDO::getParentId, resourceId));
+            .eq(ResourceDO::getParentId, resourceId));
     }
 
     @Override
@@ -134,10 +134,10 @@ public class ResourceGatewayImpl implements ResourceGateway {
             return List.of();
         }
         return resourceMapper.selectList(Wrappers.<ResourceDO>lambdaQuery()
-                        .select(ResourceDO::getId)
-                        .in(ResourceDO::getId, ids))
-                .stream()
-                .map(ResourceDO::getId)
-                .toList();
+                .select(ResourceDO::getId)
+                .in(ResourceDO::getId, ids))
+            .stream()
+            .map(ResourceDO::getId)
+            .toList();
     }
 }

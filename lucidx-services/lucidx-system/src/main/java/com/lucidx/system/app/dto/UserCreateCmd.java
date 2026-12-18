@@ -19,10 +19,12 @@ public class UserCreateCmd {
 
     @NotBlank(message = "用户名不能为空")
     @Pattern(regexp = "^[A-Za-z0-9][A-Za-z0-9_.@-]{2,63}$",
-            message = "用户名必须是 3~64 位字母、数字或 . _ @ -，且以字母或数字开头")
+        message = "用户名必须是 3~64 位字母、数字或 . _ @ -，且以字母或数字开头")
     private String username;
 
-    /** 明文口令；服务端不保存、不回显 */
+    /**
+     * 明文口令；服务端不保存、不回显
+     */
     @NotBlank(message = "密码不能为空")
     @Size(min = 8, max = 64, message = "密码长度 8~64")
     @ToString.Exclude
@@ -38,18 +40,24 @@ public class UserCreateCmd {
 
     @JsonIgnore
     private boolean emailProvided;
-
-    public void setEmail(String email) { this.email = email; this.emailProvided = true; }
-
     @Size(max = 32, message = "手机号不超过 32 字符")
     @ToString.Exclude
     private String mobile;
-
     @JsonIgnore
     private boolean mobileProvided;
 
-    public void setMobile(String mobile) { this.mobile = mobile; this.mobileProvided = true; }
+    public void setEmail(String email) {
+        this.email = email;
+        this.emailProvided = true;
+    }
+
+    public void setMobile(String mobile) {
+        this.mobile = mobile;
+        this.mobileProvided = true;
+    }
 
     @JsonAnySetter
-    public void rejectUnknown(String key, Object value) { throw new IllegalArgumentException("不支持的用户请求字段"); }
+    public void rejectUnknown(String key, Object value) {
+        throw new IllegalArgumentException("不支持的用户请求字段");
+    }
 }

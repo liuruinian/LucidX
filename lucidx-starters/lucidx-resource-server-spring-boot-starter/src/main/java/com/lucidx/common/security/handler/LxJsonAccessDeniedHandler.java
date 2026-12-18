@@ -33,6 +33,6 @@ public class LxJsonAccessDeniedHandler implements AccessDeniedHandler {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         objectMapper.writeValue(response.getOutputStream(),
-                R.fail(ErrorCode.FORBIDDEN).withTraceId(TraceContext.get()));
+            R.fail(ErrorCode.FORBIDDEN).withTraceId(TraceContext.get()));
     }
 }

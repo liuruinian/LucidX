@@ -14,7 +14,7 @@ import java.util.List;
 public interface ProductPackageResourceMapper {
 
     @Select("select resource_id from lx_sys_product_package_resource "
-            + "where package_id = #{packageId} order by resource_id")
+        + "where package_id = #{packageId} order by resource_id")
     List<Long> selectResourceIds(@Param("packageId") long packageId);
 
     @Delete("delete from lx_sys_product_package_resource where package_id = #{packageId}")
@@ -27,11 +27,11 @@ public interface ProductPackageResourceMapper {
     long countByResourceId(@Param("resourceId") long resourceId);
 
     @Insert("<script>"
-            + "insert into lx_sys_product_package_resource (package_id, resource_id) values "
-            + "<foreach collection='resourceIds' item='resourceId' separator=','>"
-            + "(#{packageId}, #{resourceId})"
-            + "</foreach>"
-            + " on conflict do nothing"
-            + "</script>")
+        + "insert into lx_sys_product_package_resource (package_id, resource_id) values "
+        + "<foreach collection='resourceIds' item='resourceId' separator=','>"
+        + "(#{packageId}, #{resourceId})"
+        + "</foreach>"
+        + " on conflict do nothing"
+        + "</script>")
     int insertBatch(@Param("packageId") long packageId, @Param("resourceIds") Collection<Long> resourceIds);
 }

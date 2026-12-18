@@ -27,7 +27,7 @@ public final class ResourceTreeExpander {
     }
 
     /**
-     * @param all        整棵资源树（可含禁用节点，禁用的仍会被展开，避免授权后菜单突然消失）
+     * @param all         整棵资源树（可含禁用节点，禁用的仍会被展开，避免授权后菜单突然消失）
      * @param selectedIds 用户勾选的节点；不存在的 ID 被忽略
      * @return 闭包，保持插入顺序，便于日志与差集展示
      */

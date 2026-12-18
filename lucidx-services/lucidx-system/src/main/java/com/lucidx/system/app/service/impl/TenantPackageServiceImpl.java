@@ -42,12 +42,34 @@ public class TenantPackageServiceImpl implements TenantPackageService {
         this.tenantPoolSynchronizer = tenantPoolSynchronizer;
     }
 
+    private static TenantPackagePreviewVO toPreviewVO(long tenantId, ProductPackage targetPackage,
+                                                      Set<Long> packageResources, TenantPoolChange change) {
+        TenantPackagePreviewVO vo = new TenantPackagePreviewVO();
+        vo.setTenantId(tenantId);
+        vo.setPackageId(targetPackage == null ? null : targetPackage.getId());
+        vo.setPackageName(targetPackage == null ? null : targetPackage.getPackageName());
+        vo.setPackageResourceIds(sorted(packageResources));
+        vo.setAddedResources(sorted(change.added()));
+        vo.setRemovedResources(sorted(change.removed()));
+        vo.setAddedCount(change.added().size());
+        vo.setRemovedCount(change.removed().size());
+        vo.setEffectivePoolCount(change.effectivePool().size());
+        vo.setRoleGrantsToRevoke(change.cleanup().deletedRows());
+        vo.setRolesAffected(change.cleanup().affectedRoles());
+        vo.setSessionInvalidated(change.sessionInvalidated());
+        return vo;
+    }
+
+    private static List<Long> sorted(Set<Long> ids) {
+        return List.copyOf(new TreeSet<>(ids));
+    }
+
     @Override
     @Transactional(readOnly = true)
     public TenantPackageConfigVO config(long tenantId) {
         Tenant tenant = requireTenant(tenantId);
         ProductPackage productPackage = tenant.getPackageId() == null ? null
-                : productPackageGateway.findById(tenant.getPackageId()).orElse(null);
+            : productPackageGateway.findById(tenant.getPackageId()).orElse(null);
         TenantPackageConfigVO vo = new TenantPackageConfigVO();
         vo.setTenantId(tenant.getId());
         vo.setTenantCode(tenant.getTenantCode());
@@ -70,20 +92,20 @@ public class TenantPackageServiceImpl implements TenantPackageService {
         }
         ProductPackage targetPackage = resolvePackage(cmd.getPackageId());
         Set<Long> packageResources = targetPackage == null ? Set.of()
-                : productPackageGateway.findResourceIds(targetPackage.getId());
+            : productPackageGateway.findResourceIds(targetPackage.getId());
         TenantPoolChange change = tenantPoolSynchronizer.previewPackageChange(tenantId, packageResources);
         return toPreviewVO(tenantId, targetPackage, packageResources, change);
     }
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:tenant:assign-package",targetType="TENANT",tenantFromTarget=true)
+    @com.lucidx.common.audit.Audited(operation = "system:tenant:assign-package", targetType = "TENANT", tenantFromTarget = true)
     public TenantPackagePreviewVO bind(long tenantId, TenantPackageBindCmd cmd) {
         Tenant tenant = requireTenant(tenantId);
         Tenant bound = tenant.bindPackage(cmd.getPackageId());
         ProductPackage targetPackage = resolvePackage(cmd.getPackageId());
         Set<Long> packageResources = targetPackage == null ? Set.of()
-                : productPackageGateway.findResourceIds(targetPackage.getId());
+            : productPackageGateway.findResourceIds(targetPackage.getId());
         TenantPoolChange change = tenantPoolSynchronizer.applyPackageChange(tenantId, packageResources);
         if (!Objects.equals(tenant.getPackageId(), bound.getPackageId())) {
             tenantGateway.updatePackageId(tenantId, bound.getPackageId());
@@ -96,33 +118,11 @@ public class TenantPackageServiceImpl implements TenantPackageService {
             return null;
         }
         return productPackageGateway.findById(packageId)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "产品包不存在: " + packageId));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "产品包不存在: " + packageId));
     }
 
     private Tenant requireTenant(long tenantId) {
         return tenantGateway.findById(tenantId)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId));
-    }
-
-    private static TenantPackagePreviewVO toPreviewVO(long tenantId, ProductPackage targetPackage,
-                                                      Set<Long> packageResources, TenantPoolChange change) {
-        TenantPackagePreviewVO vo = new TenantPackagePreviewVO();
-        vo.setTenantId(tenantId);
-        vo.setPackageId(targetPackage == null ? null : targetPackage.getId());
-        vo.setPackageName(targetPackage == null ? null : targetPackage.getPackageName());
-        vo.setPackageResourceIds(sorted(packageResources));
-        vo.setAddedResources(sorted(change.added()));
-        vo.setRemovedResources(sorted(change.removed()));
-        vo.setAddedCount(change.added().size());
-        vo.setRemovedCount(change.removed().size());
-        vo.setEffectivePoolCount(change.effectivePool().size());
-        vo.setRoleGrantsToRevoke(change.cleanup().deletedRows());
-        vo.setRolesAffected(change.cleanup().affectedRoles());
-        vo.setSessionInvalidated(change.sessionInvalidated());
-        return vo;
-    }
-
-    private static List<Long> sorted(Set<Long> ids) {
-        return List.copyOf(new TreeSet<>(ids));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId));
     }
 }

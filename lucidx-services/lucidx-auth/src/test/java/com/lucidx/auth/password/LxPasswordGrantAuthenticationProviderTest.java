@@ -64,6 +64,27 @@ class LxPasswordGrantAuthenticationProviderTest {
     private OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator;
     private RegisteredClient client;
 
+    private static RemoteTenantService tenant(String status) {
+        TenantInfoDTO dto = new TenantInfoDTO(1L, "acme", "ACME", "ENTERPRISE", "ROW", null, null,
+            status, OffsetDateTime.now().plusDays(30), 0L);
+        return new RemoteTenantService() {
+            @Override
+            public R<TenantInfoDTO> findByCode(String tenantCode) {
+                return R.ok(dto);
+            }
+
+            @Override
+            public R<TenantInfoDTO> findById(Long tenantId) {
+                return R.ok(dto);
+            }
+        };
+    }
+
+    private static PermissionSnapshotDTO snapshot() {
+        return new PermissionSnapshotDTO(1001L, 1L, "acme",
+            List.of("ROLE_OPS"), List.of("system:user:list", "system:user:create"), 3L);
+    }
+
     @BeforeEach
     void setUp() {
         configuration = new LxAuthorizationServerConfiguration();
@@ -72,14 +93,14 @@ class LxPasswordGrantAuthenticationProviderTest {
         authorizationService = new InMemoryOAuth2AuthorizationService();
         tokenGenerator = configuration.lxTokenGenerator(jwkSource);
         client = RegisteredClient.withId("client-1")
-                .clientId("lucidx-web")
-                .clientSecret(passwordEncoder.encode("secret"))
-                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
-                .authorizationGrantType(LxPasswordGrantAuthenticationToken.PASSWORD_GRANT_TYPE)
-                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
-                .scope("api")
-                .scope("profile")
-                .build();
+            .clientId("lucidx-web")
+            .clientSecret(passwordEncoder.encode("secret"))
+            .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+            .authorizationGrantType(LxPasswordGrantAuthenticationToken.PASSWORD_GRANT_TYPE)
+            .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
+            .scope("api")
+            .scope("profile")
+            .build();
         AuthorizationServerContextHolder.setContext(new TestServerContext());
     }
 
@@ -95,7 +116,7 @@ class LxPasswordGrantAuthenticationProviderTest {
         LxPasswordGrantAuthenticationProvider provider = provider(tenant("ACTIVE"), user("ACTIVE"), snapshot());
 
         OAuth2AccessTokenAuthenticationToken result =
-                (OAuth2AccessTokenAuthenticationToken) provider.authenticate(grant("api"));
+            (OAuth2AccessTokenAuthenticationToken) provider.authenticate(grant("api"));
 
         assertThat(result.getAccessToken()).isNotNull();
         assertThat(result.getRefreshToken()).isNotNull();
@@ -107,12 +128,12 @@ class LxPasswordGrantAuthenticationProviderTest {
         assertThat(jwt.getClaimAsString("tenant_code")).isEqualTo("acme");
         assertThat(jwt.getClaimAsString("isolation")).isEqualTo("ROW");
         assertThat(jwt.getClaimAsStringList("permissions"))
-                .containsExactlyInAnyOrder("system:user:list", "system:user:create");
+            .containsExactlyInAnyOrder("system:user:list", "system:user:create");
         assertThat(jwt.getClaimAsStringList("roles")).containsExactly("ROLE_OPS");
         assertThat(((Number) jwt.getClaim("tsv")).longValue()).isEqualTo(3L);
 
         OAuth2Authorization saved = authorizationService.findByToken(
-                result.getRefreshToken().getTokenValue(), null);
+            result.getRefreshToken().getTokenValue(), null);
         assertThat(saved).isNotNull();
         assertThat(saved.getPrincipalName()).isEqualTo("1001");
         assertThat((Object) saved.getAttribute("lx_claims")).isInstanceOf(Map.class);
@@ -125,9 +146,9 @@ class LxPasswordGrantAuthenticationProviderTest {
         LxPasswordGrantAuthenticationToken token = grant("api", "wrong");
 
         assertThatThrownBy(() -> provider.authenticate(token))
-                .isInstanceOf(OAuth2AuthenticationException.class)
-                .satisfies(e -> assertThat(((OAuth2AuthenticationException) e).getError().getErrorCode())
-                        .isEqualTo("invalid_grant"));
+            .isInstanceOf(OAuth2AuthenticationException.class)
+            .satisfies(e -> assertThat(((OAuth2AuthenticationException) e).getError().getErrorCode())
+                .isEqualTo("invalid_grant"));
     }
 
     @Test
@@ -136,8 +157,8 @@ class LxPasswordGrantAuthenticationProviderTest {
         LxPasswordGrantAuthenticationProvider provider = provider(tenant("DISABLED"), user("ACTIVE"), snapshot());
 
         assertThatThrownBy(() -> provider.authenticate(grant("api")))
-                .isInstanceOf(OAuth2AuthenticationException.class)
-                .hasMessageContaining("租户");
+            .isInstanceOf(OAuth2AuthenticationException.class)
+            .hasMessageContaining("租户");
     }
 
     @Test
@@ -145,12 +166,12 @@ class LxPasswordGrantAuthenticationProviderTest {
     void remoteFailureShouldFailClosed() {
         RemotePermissionService failing = (tenantId, userId) -> R.fail(ErrorCode.REMOTE_CALL_FAILED, "system down");
         LxPasswordGrantAuthenticationProvider provider =
-                provider(tenant("ACTIVE"), user("ACTIVE"), failing);
+            provider(tenant("ACTIVE"), user("ACTIVE"), failing);
 
         assertThatThrownBy(() -> provider.authenticate(grant("api")))
-                .isInstanceOf(OAuth2AuthenticationException.class)
-                .satisfies(e -> assertThat(((OAuth2AuthenticationException) e).getError().getErrorCode())
-                        .isEqualTo("server_error"));
+            .isInstanceOf(OAuth2AuthenticationException.class)
+            .satisfies(e -> assertThat(((OAuth2AuthenticationException) e).getError().getErrorCode())
+                .isEqualTo("server_error"));
         assertThat(authorizationService.findByToken("anything", null)).isNull();
     }
 
@@ -165,7 +186,7 @@ class LxPasswordGrantAuthenticationProviderTest {
                                                            RemoteUserService users,
                                                            RemotePermissionService permissions) {
         LxCredentialAuthenticator authenticator = new LxCredentialAuthenticator(
-                tenants, users, permissions, passwordEncoder, Clock.systemUTC(), mock(AuthAuditService.class));
+            tenants, users, permissions, passwordEncoder, Clock.systemUTC(), mock(AuthAuditService.class));
         return new LxPasswordGrantAuthenticationProvider(authenticator, tokenGenerator, authorizationService);
     }
 
@@ -175,7 +196,7 @@ class LxPasswordGrantAuthenticationProviderTest {
 
     private LxPasswordGrantAuthenticationToken grant(String scope, String password) {
         OAuth2ClientAuthenticationToken clientPrincipal = new OAuth2ClientAuthenticationToken(
-                client, ClientAuthenticationMethod.CLIENT_SECRET_BASIC, "secret");
+            client, ClientAuthenticationMethod.CLIENT_SECRET_BASIC, "secret");
         Map<String, Object> params = new HashMap<>();
         params.put(LxPasswordGrantAuthenticationToken.PARAM_USERNAME, "alice");
         params.put(LxPasswordGrantAuthenticationToken.PARAM_PASSWORD, password);
@@ -184,25 +205,9 @@ class LxPasswordGrantAuthenticationProviderTest {
         return new LxPasswordGrantAuthenticationToken(clientPrincipal, params);
     }
 
-    private static RemoteTenantService tenant(String status) {
-        TenantInfoDTO dto = new TenantInfoDTO(1L, "acme", "ACME", "ENTERPRISE", "ROW", null, null,
-                status, OffsetDateTime.now().plusDays(30), 0L);
-        return new RemoteTenantService() {
-            @Override
-            public R<TenantInfoDTO> findByCode(String tenantCode) {
-                return R.ok(dto);
-            }
-
-            @Override
-            public R<TenantInfoDTO> findById(Long tenantId) {
-                return R.ok(dto);
-            }
-        };
-    }
-
     private RemoteUserService user(String status) {
         UserAuthSnapshotDTO dto = new UserAuthSnapshotDTO(1001L, 1L, "acme", "alice", "爱丽丝",
-                passwordEncoder.encode(PASSWORD), status);
+            passwordEncoder.encode(PASSWORD), status);
         return new RemoteUserService() {
             @Override
             public R<UserAuthSnapshotDTO> findForAuthentication(String tenantCode, String username) {
@@ -216,12 +221,9 @@ class LxPasswordGrantAuthenticationProviderTest {
         };
     }
 
-    private static PermissionSnapshotDTO snapshot() {
-        return new PermissionSnapshotDTO(1001L, 1L, "acme",
-                List.of("ROLE_OPS"), List.of("system:user:list", "system:user:create"), 3L);
-    }
-
-    /** 测试用授权服务器上下文：只需要 issuer */
+    /**
+     * 测试用授权服务器上下文：只需要 issuer
+     */
     private class TestServerContext implements AuthorizationServerContext {
 
         @Override

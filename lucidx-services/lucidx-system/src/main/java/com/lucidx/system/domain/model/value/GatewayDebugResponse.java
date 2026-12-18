@@ -7,9 +7,9 @@ import java.util.Map;
  * APISIX 网关调试响应。
  */
 public record GatewayDebugResponse(
-        int status,
-        long elapsedMs,
-        Map<String, List<String>> headers,
-        String body
+    int status,
+    long elapsedMs,
+    Map<String, List<String>> headers,
+    String body
 ) {
 }

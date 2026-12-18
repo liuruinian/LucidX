@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue';
+import {computed, ref, watch} from 'vue';
 import {
   getMembershipDirectory,
   getUserMembership,
@@ -10,17 +10,17 @@ import LxDialog from '@/components/ui/LxDialog.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxTreeSelect from '@/components/data/LxTreeSelect.vue';
 import LxEmptyState from '@/components/patterns/LxEmptyState.vue';
-import type { OrganizationDirectory } from '@/types/organization';
-import type { User } from '@/types/system';
-import { departmentActive, membershipTree } from '../../organization/organizationTree';
+import type {OrganizationDirectory} from '@/types/organization';
+import type {User} from '@/types/system';
+import {departmentActive, membershipTree} from '../../organization/organizationTree';
 
 const props = defineProps<{ user?: User }>();
-const open = defineModel<boolean>('open', { default: false });
+const open = defineModel<boolean>('open', {default: false});
 const emit = defineEmits<{ saved: [] }>();
 const loading = ref(false);
 const saving = ref(false);
 const error = ref('');
-const directory = ref<OrganizationDirectory>({ organizations: [], departments: [], posts: [] });
+const directory = ref<OrganizationDirectory>({organizations: [], departments: [], posts: []});
 const departments = ref<string[]>([]);
 const posts = ref<string[]>([]);
 const primary = ref('');
@@ -117,7 +117,7 @@ async function save() {
   }
 }
 
-defineOptions({ name: 'UserMembershipDialog' });
+defineOptions({name: 'UserMembershipDialog'});
 </script>
 
 <template>
@@ -132,7 +132,7 @@ defineOptions({ name: 'UserMembershipDialog' });
       {{ error }}
       <LxButton v-if="!loadedFor" size="sm" @click="load">重试</LxButton>
     </div>
-    <LxEmptyState v-if="loading" mode="loading" />
+    <LxEmptyState v-if="loading" mode="loading"/>
     <div v-else-if="loadedFor" class="membership-grid">
       <section aria-label="部门归属" class="membership-panel">
         <h3>部门归属</h3>
@@ -169,7 +169,7 @@ defineOptions({ name: 'UserMembershipDialog' });
             type="checkbox"
           />
           <span
-            >{{
+          >{{
               directory.organizations.find((value) => value.id === post.organizationId)
                 ?.organizationName
             }}
@@ -185,9 +185,9 @@ defineOptions({ name: 'UserMembershipDialog' });
       </p>
     </div>
     <template #footer>
-      <LxButton :disabled="saving" variant="ghost" @click="open = false">取消 </LxButton>
+      <LxButton :disabled="saving" variant="ghost" @click="open = false">取消</LxButton>
       <LxButton :disabled="loading || !loadedFor" :loading="saving" variant="primary" @click="save"
-        >保存归属
+      >保存归属
       </LxButton>
     </template>
   </LxDialog>

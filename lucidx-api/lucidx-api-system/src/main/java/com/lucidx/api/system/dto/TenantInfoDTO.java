@@ -24,19 +24,21 @@ import java.time.OffsetDateTime;
  * @param sessionVersion 会话版本，写入 JWT 的 {@code tsv}
  */
 public record TenantInfoDTO(
-        Long tenantId,
-        String tenantCode,
-        String tenantName,
-        String tenantType,
-        String isolationMode,
-        String schemaName,
-        String dsKey,
-        String status,
-        OffsetDateTime expireAt,
-        Long sessionVersion
+    Long tenantId,
+    String tenantCode,
+    String tenantName,
+    String tenantType,
+    String isolationMode,
+    String schemaName,
+    String dsKey,
+    String status,
+    OffsetDateTime expireAt,
+    Long sessionVersion
 ) {
 
-    /** 平台租户：唯一允许出现跨租户只读视图的租户类型 */
+    /**
+     * 平台租户：唯一允许出现跨租户只读视图的租户类型
+     */
     public boolean platform() {
         return "PLATFORM".equalsIgnoreCase(tenantType);
     }
@@ -49,18 +51,22 @@ public record TenantInfoDTO(
         return expireAt != null && !expireAt.isAfter(now);
     }
 
-    /** 能否签发令牌：状态生效且未过期，两者缺一不可 */
+    /**
+     * 能否签发令牌：状态生效且未过期，两者缺一不可
+     */
     public boolean usable(OffsetDateTime now) {
         return active() && !expired(now);
     }
 
-    /** 会话版本缺失时按 0 处理，避免历史数据导致所有令牌被判为失效 */
+    /**
+     * 会话版本缺失时按 0 处理，避免历史数据导致所有令牌被判为失效
+     */
     public long sessionVersionOrZero() {
         return sessionVersion == null ? 0L : sessionVersion;
     }
 
     public TenantDescriptor toDescriptor() {
         return new TenantDescriptor(tenantId, tenantCode,
-                IsolationMode.fromCode(isolationMode), schemaName, dsKey);
+            IsolationMode.fromCode(isolationMode), schemaName, dsKey);
     }
 }

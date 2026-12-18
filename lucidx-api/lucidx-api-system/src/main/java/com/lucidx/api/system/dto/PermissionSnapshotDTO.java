@@ -17,12 +17,12 @@ import java.util.List;
  * @param sessionVersion 租户会话版本，随权限变更递增
  */
 public record PermissionSnapshotDTO(
-        Long userId,
-        Long tenantId,
-        String tenantCode,
-        List<String> roles,
-        List<String> permissions,
-        Long sessionVersion
+    Long userId,
+    Long tenantId,
+    String tenantCode,
+    List<String> roles,
+    List<String> permissions,
+    Long sessionVersion
 ) {
 
     public PermissionSnapshotDTO {

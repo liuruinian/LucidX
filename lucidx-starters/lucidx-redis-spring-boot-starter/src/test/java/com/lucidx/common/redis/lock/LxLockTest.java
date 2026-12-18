@@ -66,9 +66,9 @@ class LxLockTest {
         when(rLock.tryLock(anyLong(), anyLong(), any(TimeUnit.class))).thenReturn(false);
 
         assertThatThrownBy(() -> lock.execute("k", () -> "ok"))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
         verify(rLock, never()).unlock();
     }
 
@@ -115,7 +115,7 @@ class LxLockTest {
         when(rLock.tryLock(anyLong(), anyLong(), any(TimeUnit.class))).thenThrow(new InterruptedException());
 
         assertThatThrownBy(() -> lock.execute("k", () -> "ok"))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
         assertThat(Thread.interrupted()).as("中断标记必须被恢复").isTrue();
     }
 

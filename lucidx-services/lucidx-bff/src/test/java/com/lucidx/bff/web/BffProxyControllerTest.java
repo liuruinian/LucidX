@@ -1,11 +1,7 @@
 package com.lucidx.bff.web;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.lucidx.bff.auth.BffAuthService;
-import com.lucidx.bff.auth.BffException;
-import com.lucidx.bff.auth.BffRequestService;
-import com.lucidx.bff.auth.BffSession;
-import com.lucidx.bff.auth.BffSessionService;
+import com.lucidx.bff.auth.*;
 import com.lucidx.bff.config.LxBffProperties;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
@@ -28,10 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class BffProxyControllerTest {
 
@@ -60,19 +53,19 @@ class BffProxyControllerTest {
 
             BffAuthService authService = mock(BffAuthService.class);
             when(authService.refreshIfNeeded("session-id"))
-                    .thenReturn(Mono.just(new BffAuthService.SessionHandle("session-id", session)));
+                .thenReturn(Mono.just(new BffAuthService.SessionHandle("session-id", session)));
             BffProxyController controller = new BffProxyController(
-                    authService,
-                    mock(BffSessionService.class),
-                    mock(BffRequestService.class),
-                    WebClient.create(),
-                    properties,
-                    new ObjectMapper());
+                authService,
+                mock(BffSessionService.class),
+                mock(BffRequestService.class),
+                WebClient.create(),
+                properties,
+                new ObjectMapper());
 
             MockServerWebExchange exchange = MockServerWebExchange.from(
-                    MockServerHttpRequest.get("/bff/api/system/tenant/page")
-                            .cookie(new HttpCookie("lx_session", "session-id"))
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer browser-token"));
+                MockServerHttpRequest.get("/bff/api/system/tenant/page")
+                    .cookie(new HttpCookie("lx_session", "session-id"))
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer browser-token"));
 
             ResponseEntity<byte[]> response = controller.proxy(exchange).block(Duration.ofSeconds(5));
 
@@ -95,25 +88,25 @@ class BffProxyControllerTest {
 
         BffAuthService authService = mock(BffAuthService.class);
         when(authService.refreshIfNeeded("session-id"))
-                .thenReturn(Mono.just(new BffAuthService.SessionHandle("session-id", session)));
+            .thenReturn(Mono.just(new BffAuthService.SessionHandle("session-id", session)));
         BffRequestService requestService = mock(BffRequestService.class);
         doThrow(new BffException(HttpStatus.FORBIDDEN, 403, "CSRF 校验失败"))
-                .when(requestService).requireCsrf(any(), eq("csrf-token"));
+            .when(requestService).requireCsrf(any(), eq("csrf-token"));
         BffProxyController controller = new BffProxyController(
-                authService,
-                mock(BffSessionService.class),
-                requestService,
-                WebClient.create(),
-                properties,
-                new ObjectMapper());
+            authService,
+            mock(BffSessionService.class),
+            requestService,
+            WebClient.create(),
+            properties,
+            new ObjectMapper());
         MockServerWebExchange exchange = MockServerWebExchange.from(
-                MockServerHttpRequest.post("/bff/api/system/tenant/page")
-                        .cookie(new HttpCookie("lx_session", "session-id")));
+            MockServerHttpRequest.post("/bff/api/system/tenant/page")
+                .cookie(new HttpCookie("lx_session", "session-id")));
 
         assertThatThrownBy(() -> controller.proxy(exchange).block(Duration.ofSeconds(5)))
-                .isInstanceOf(BffException.class)
-                .extracting(error -> ((BffException) error).getStatus())
-                .isEqualTo(HttpStatus.FORBIDDEN);
+            .isInstanceOf(BffException.class)
+            .extracting(error -> ((BffException) error).getStatus())
+            .isEqualTo(HttpStatus.FORBIDDEN);
         verify(requestService).requireCsrf(any(), eq("csrf-token"));
     }
 
@@ -125,21 +118,21 @@ class BffProxyControllerTest {
         session.setAccessToken("session-access-token");
         BffAuthService authService = mock(BffAuthService.class);
         when(authService.refreshIfNeeded("session-id"))
-                .thenReturn(Mono.just(new BffAuthService.SessionHandle("session-id", session)));
+            .thenReturn(Mono.just(new BffAuthService.SessionHandle("session-id", session)));
         BffProxyController controller = new BffProxyController(
-                authService,
-                mock(BffSessionService.class),
-                mock(BffRequestService.class),
-                WebClient.create(),
-                properties,
-                new ObjectMapper());
+            authService,
+            mock(BffSessionService.class),
+            mock(BffRequestService.class),
+            WebClient.create(),
+            properties,
+            new ObjectMapper());
         MockServerWebExchange exchange = MockServerWebExchange.from(
-                MockServerHttpRequest.get("/bff/api/internal/system")
-                        .cookie(new HttpCookie("lx_session", "session-id")));
+            MockServerHttpRequest.get("/bff/api/internal/system")
+                .cookie(new HttpCookie("lx_session", "session-id")));
 
         assertThatThrownBy(() -> controller.proxy(exchange).block(Duration.ofSeconds(5)))
-                .isInstanceOf(BffException.class)
-                .extracting(error -> ((BffException) error).getStatus())
-                .isEqualTo(HttpStatus.NOT_FOUND);
+            .isInstanceOf(BffException.class)
+            .extracting(error -> ((BffException) error).getStatus())
+            .isEqualTo(HttpStatus.NOT_FOUND);
     }
 }

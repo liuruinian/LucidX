@@ -17,7 +17,9 @@ import org.testcontainers.utility.DockerImageName;
  */
 public final class LxPostgresContainer {
 
-    /** 默认镜像，与本地 compose 保持一致 */
+    /**
+     * 默认镜像，与本地 compose 保持一致
+     */
     public static final String DEFAULT_IMAGE = "postgres:16-alpine";
 
     private static final String IMAGE_PROPERTY = "lucidx.testcontainers.image";
@@ -87,13 +89,13 @@ public final class LxPostgresContainer {
     private static PostgreSQLContainer<?> createContainer() {
         // 测试库只做功能验证，关掉 fsync 等刷盘参数可显著缩短建库时间
         return new PostgreSQLContainer<>(resolveDockerImageName())
-                .withDatabaseName(DATABASE)
-                .withUsername(USERNAME)
-                .withPassword(PASSWORD)
-                .withCommand(
-                        "postgres",
-                        "-c", "fsync=off",
-                        "-c", "synchronous_commit=off",
-                        "-c", "full_page_writes=off");
+            .withDatabaseName(DATABASE)
+            .withUsername(USERNAME)
+            .withPassword(PASSWORD)
+            .withCommand(
+                "postgres",
+                "-c", "fsync=off",
+                "-c", "synchronous_commit=off",
+                "-c", "full_page_writes=off");
     }
 }

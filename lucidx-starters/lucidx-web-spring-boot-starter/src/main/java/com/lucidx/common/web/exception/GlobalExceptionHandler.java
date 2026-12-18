@@ -71,7 +71,7 @@ public class GlobalExceptionHandler {
         };
         if (status.is5xxServerError()) {
             log.error("业务异常(5xx) code={} msg={} traceId={} location={}", e.getCode(),
-                    SensitiveLogSanitizer.message(e.getMessage()), TraceContext.get(), SensitiveLogSanitizer.exceptionSummary(e));
+                SensitiveLogSanitizer.message(e.getMessage()), TraceContext.get(), SensitiveLogSanitizer.exceptionSummary(e));
         } else {
             log.debug("业务异常 code={} msg={}", e.getCode(), SensitiveLogSanitizer.message(e.getMessage()));
         }
@@ -81,24 +81,24 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({MethodArgumentNotValidException.class, BindException.class})
     public ResponseEntity<R<Void>> handleBindException(BindException e) {
         String detail = e.getBindingResult().getFieldErrors().stream()
-                .map(this::describeFieldError)
-                .collect(Collectors.joining("; "));
+            .map(this::describeFieldError)
+            .collect(Collectors.joining("; "));
         return badRequest(detail.isBlank() ? ErrorCode.PARAM_INVALID.getMessage() : detail);
     }
 
     @ExceptionHandler(HandlerMethodValidationException.class)
     public ResponseEntity<R<Void>> handleHandlerMethodValidation(HandlerMethodValidationException e) {
         String detail = e.getAllErrors().stream()
-                .map(MessageSourceResolvable::getDefaultMessage)
-                .collect(Collectors.joining("; "));
+            .map(MessageSourceResolvable::getDefaultMessage)
+            .collect(Collectors.joining("; "));
         return badRequest(detail.isBlank() ? ErrorCode.PARAM_INVALID.getMessage() : detail);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<R<Void>> handleConstraintViolation(ConstraintViolationException e) {
         String detail = e.getConstraintViolations().stream()
-                .map(violation -> violation.getPropertyPath() + ": " + violation.getMessage())
-                .collect(Collectors.joining("; "));
+            .map(violation -> violation.getPropertyPath() + ": " + violation.getMessage())
+            .collect(Collectors.joining("; "));
         return badRequest(detail.isBlank() ? ErrorCode.PARAM_INVALID.getMessage() : detail);
     }
 
@@ -116,31 +116,31 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<R<Void>> handleNoResource(NoResourceFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(withTrace(R.fail(ErrorCode.NOT_FOUND, "接口不存在: " + e.getResourcePath())));
+            .body(withTrace(R.fail(ErrorCode.NOT_FOUND, "接口不存在: " + e.getResourcePath())));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<R<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
-                .body(withTrace(R.fail(ErrorCode.PARAM_INVALID, "不支持的请求方法: " + e.getMethod())));
+            .body(withTrace(R.fail(ErrorCode.PARAM_INVALID, "不支持的请求方法: " + e.getMethod())));
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<R<Void>> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException e) {
         return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
-                .body(withTrace(R.fail(ErrorCode.PARAM_INVALID, "不支持的 Content-Type: " + e.getContentType())));
+            .body(withTrace(R.fail(ErrorCode.PARAM_INVALID, "不支持的 Content-Type: " + e.getContentType())));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<R<Void>> handleUnexpected(Exception e) {
         log.error("未捕获异常 traceId={} location={}", TraceContext.get(), SensitiveLogSanitizer.exceptionSummary(e));
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(withTrace(R.fail(ErrorCode.SYSTEM_ERROR)));
+            .body(withTrace(R.fail(ErrorCode.SYSTEM_ERROR)));
     }
 
     private ResponseEntity<R<Void>> badRequest(String detail) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(withTrace(R.fail(ErrorCode.PARAM_INVALID, SensitiveLogSanitizer.message(detail))));
+            .body(withTrace(R.fail(ErrorCode.PARAM_INVALID, SensitiveLogSanitizer.message(detail))));
     }
 
     private String describeFieldError(FieldError fieldError) {

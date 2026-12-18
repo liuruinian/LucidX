@@ -1,9 +1,9 @@
-import { createPinia } from 'pinia';
-import { flushPromises, mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDictItem, getDictPage, getDictTypeTree } from '@/api/dict';
-import { vPerm } from '@/directives/permission';
-import { useAuthStore } from '@/stores/auth';
+import {createPinia} from 'pinia';
+import {flushPromises, mount} from '@vue/test-utils';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {createDictItem, getDictPage, getDictTypeTree} from '@/api/dict';
+import {vPerm} from '@/directives/permission';
+import {useAuthStore} from '@/stores/auth';
 import DictView from './index.vue';
 
 vi.mock('@/api/dict', () => ({
@@ -79,7 +79,7 @@ describe('DictView', () => {
 
     const wrapper = mount(DictView, {
       attachTo: document.body,
-      global: { plugins: [pinia], directives: { perm: vPerm } },
+      global: {plugins: [pinia], directives: {perm: vPerm}},
     });
     await flushPromises();
 
@@ -108,7 +108,7 @@ describe('DictView', () => {
     await flushPromises();
 
     expect(createDictItem).toHaveBeenCalledWith(
-      expect.objectContaining({ typeCode: 'tenant_status', label: '待处理', value: 'PENDING' }),
+      expect.objectContaining({typeCode: 'tenant_status', label: '待处理', value: 'PENDING'}),
     );
     wrapper.unmount();
   });

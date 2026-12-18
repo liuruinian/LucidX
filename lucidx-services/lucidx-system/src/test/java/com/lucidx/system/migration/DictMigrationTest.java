@@ -29,16 +29,16 @@ class DictMigrationTest {
     @BeforeEach
     void setUp() {
         SimpleDriverDataSource dataSource = new SimpleDriverDataSource(
-                new org.postgresql.Driver(),
-                LxPostgresContainer.jdbcUrl(),
-                LxPostgresContainer.username(),
-                LxPostgresContainer.password());
+            new org.postgresql.Driver(),
+            LxPostgresContainer.jdbcUrl(),
+            LxPostgresContainer.username(),
+            LxPostgresContainer.password());
         jdbcTemplate = new JdbcTemplate(dataSource);
         flyway = Flyway.configure()
-                .dataSource(dataSource)
-                .locations("classpath:db/migration")
-                .cleanDisabled(false)
-                .load();
+            .dataSource(dataSource)
+            .locations("classpath:db/migration")
+            .cleanDisabled(false)
+            .load();
         flyway.clean();
         flyway.migrate();
     }
@@ -47,31 +47,31 @@ class DictMigrationTest {
     @DisplayName("两张字典表与内置种子齐全")
     void shouldCreateTablesAndSeedBuiltins() {
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from information_schema.tables where table_schema = current_schema() "
-                        + "and table_name in ('lx_sys_dict_type','lx_sys_dict_item')", Long.class))
-                .isEqualTo(2L);
+            "select count(*) from information_schema.tables where table_schema = current_schema() "
+                + "and table_name in ('lx_sys_dict_type','lx_sys_dict_item')", Long.class))
+            .isEqualTo(2L);
         assertThat(jdbcTemplate.queryForObject("select count(*) from lx_sys_dict_type", Long.class))
-                .isEqualTo(2L);
+            .isEqualTo(2L);
         assertThat(jdbcTemplate.queryForObject("select count(*) from lx_sys_dict_item", Long.class))
-                .isEqualTo(4L);
+            .isEqualTo(4L);
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from lx_sys_dict_type where system_flag = true", Long.class))
-                .isEqualTo(2L);
+            "select count(*) from lx_sys_dict_type where system_flag = true", Long.class))
+            .isEqualTo(2L);
     }
 
     @Test
     @DisplayName("类型编码与同类型值唯一，物理删除后可复用")
     void uniqueConstraintsShouldAllowReuseAfterPhysicalDelete() {
         assertThatThrownBy(() -> jdbcTemplate.update(
-                "insert into lx_sys_dict_type(id,type_code,type_name) values (1,'tenant_status','重复')"))
-                .hasMessageContaining("uk_lx_dict_type_code");
+            "insert into lx_sys_dict_type(id,type_code,type_name) values (1,'tenant_status','重复')"))
+            .hasMessageContaining("uk_lx_dict_type_code");
 
         jdbcTemplate.update("delete from lx_sys_dict_type where type_code = 'tenant_status'");
         jdbcTemplate.update("insert into lx_sys_dict_type(id,type_code,type_name) values (2,'tenant_status','新租户状态')");
 
         assertThatThrownBy(() -> jdbcTemplate.update(
-                "insert into lx_sys_dict_item(id,type_code,label,value) values (3,'data_scope','全部','ALL')"))
-                .hasMessageContaining("uk_lx_dict_item_type_value");
+            "insert into lx_sys_dict_item(id,type_code,label,value) values (3,'data_scope','全部','ALL')"))
+            .hasMessageContaining("uk_lx_dict_item_type_value");
 
         jdbcTemplate.update("delete from lx_sys_dict_item where type_code = 'data_scope' and value = 'ALL'");
         jdbcTemplate.update("insert into lx_sys_dict_item(id,type_code,label,value) values (4,'data_scope','全部','ALL')");

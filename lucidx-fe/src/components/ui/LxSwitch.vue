@@ -1,26 +1,26 @@
-<script setup lang="ts">
-import { SwitchRoot, SwitchThumb } from 'reka-ui';
+<script lang="ts" setup>
+import {SwitchRoot, SwitchThumb} from 'reka-ui';
 
 withDefaults(
   defineProps<{
     label: string;
     disabled?: boolean;
   }>(),
-  { disabled: false },
+  {disabled: false},
 );
 
-const model = defineModel<boolean>({ default: false });
+const model = defineModel<boolean>({default: false});
 
-defineOptions({ name: 'LxSwitch' });
+defineOptions({name: 'LxSwitch'});
 </script>
 
 <template>
-  <SwitchRoot v-model="model" :disabled="disabled" :aria-label="label" class="lx-switch">
-    <SwitchThumb class="lx-switch__thumb" />
+  <SwitchRoot v-model="model" :aria-label="label" :disabled="disabled" class="lx-switch">
+    <SwitchThumb class="lx-switch__thumb"/>
   </SwitchRoot>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .lx-switch {
   display: inline-flex;
   width: 36px;
@@ -32,9 +32,8 @@ defineOptions({ name: 'LxSwitch' });
   border-radius: var(--c-r-pill);
   background: var(--c-sunken);
   cursor: pointer;
-  transition:
-    background-color var(--c-dur-fast) var(--c-ease),
-    border-color var(--c-dur-fast) var(--c-ease);
+  transition: background-color var(--c-dur-fast) var(--c-ease),
+  border-color var(--c-dur-fast) var(--c-ease);
 
   &:focus-visible {
     outline: 2px solid var(--c-brand-500);

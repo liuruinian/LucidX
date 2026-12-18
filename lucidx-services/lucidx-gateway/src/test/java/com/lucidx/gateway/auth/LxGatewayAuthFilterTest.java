@@ -30,13 +30,50 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LxGatewayAuthFilterTest {
 
     private static final List<String> PUBLIC_PATHS = List.of(
-            "/oauth2/**", "/bff/**", "/login", "/actuator/health/**", "/error");
+        "/oauth2/**", "/bff/**", "/login", "/actuator/health/**", "/error");
 
     private final AtomicBoolean chainInvoked = new AtomicBoolean(false);
     private final WebFilterChain chain = exchange -> {
         chainInvoked.set(true);
         return Mono.empty();
     };
+
+    private static ReactiveJwtDecoder stubDecoder() {
+        return token -> {
+            if ("good-token".equals(token)) {
+                return Mono.just(jwt("jti-ok"));
+            }
+            if ("blocked-token".equals(token)) {
+                return Mono.just(jwt("jti-blocked"));
+            }
+            return Mono.error(new JwtException("bad token"));
+        };
+    }
+
+    private static Jwt jwt(String jti) {
+        Instant now = Instant.now();
+        return Jwt.withTokenValue("token-" + jti)
+            .header("alg", "RS256")
+            .claim("jti", jti)
+            .subject("10001")
+            .issuedAt(now)
+            .expiresAt(now.plusSeconds(3600))
+            .build();
+    }
+
+    private static LxTokenBlacklist blacklist(Set<String> blocked) {
+        return new LxTokenBlacklist() {
+            @Override
+            public Mono<Boolean> isBlacklisted(String jti) {
+                return Mono.just(blocked.contains(jti));
+            }
+
+            @Override
+            public Mono<Void> blacklist(String jti, Duration ttl) {
+                return Mono.empty();
+            }
+        };
+    }
 
     @Test
     @DisplayName("公开路径直接放行，不要求令牌")
@@ -61,8 +98,8 @@ class LxGatewayAuthFilterTest {
         assertThat(chainInvoked).isFalse();
         assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(exchange.getResponse().getBodyAsString().block())
-                .contains("\"code\":401")
-                .contains("未认证");
+            .contains("\"code\":401")
+            .contains("未认证");
     }
 
     @Test
@@ -71,12 +108,12 @@ class LxGatewayAuthFilterTest {
         LxGatewayAuthFilter filter = filter(stubDecoder(), blacklist(Set.of()));
 
         MockServerWebExchange basic = MockServerWebExchange.from(MockServerHttpRequest.get("/system/user/page")
-                .header(HttpHeaders.AUTHORIZATION, "Basic abc"));
+            .header(HttpHeaders.AUTHORIZATION, "Basic abc"));
         filter.filter(basic, chain).block();
         assertThat(basic.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
         MockServerWebExchange empty = MockServerWebExchange.from(MockServerHttpRequest.get("/system/user/page")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer   "));
+            .header(HttpHeaders.AUTHORIZATION, "Bearer   "));
         filter.filter(empty, chain).block();
         assertThat(empty.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
@@ -86,7 +123,7 @@ class LxGatewayAuthFilterTest {
     void invalidTokenShouldBeRejected() {
         LxGatewayAuthFilter filter = filter(stubDecoder(), blacklist(Set.of()));
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/system/user/page")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer forged-token"));
+            .header(HttpHeaders.AUTHORIZATION, "Bearer forged-token"));
 
         filter.filter(exchange, chain).block();
 
@@ -107,7 +144,7 @@ class LxGatewayAuthFilterTest {
 
         for (int i = 0; i < 3; i++) {
             MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/system/user/page")
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer good-token"));
+                .header(HttpHeaders.AUTHORIZATION, "Bearer good-token"));
             filter.filter(exchange, chain).block();
         }
 
@@ -120,7 +157,7 @@ class LxGatewayAuthFilterTest {
     void blacklistedTokenShouldBeRejected() {
         LxGatewayAuthFilter filter = filter(stubDecoder(), blacklist(Set.of("jti-blocked")));
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/system/user/page")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer blocked-token"));
+            .header(HttpHeaders.AUTHORIZATION, "Bearer blocked-token"));
 
         filter.filter(exchange, chain).block();
 
@@ -134,8 +171,8 @@ class LxGatewayAuthFilterTest {
     void internalPathShouldBeHidden() {
         LxGatewayAuthFilter filter = filter(stubDecoder(), blacklist(Set.of()));
         MockServerWebExchange exchange = MockServerWebExchange.from(
-                MockServerHttpRequest.get("/internal/system/user/auth")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer good-token"));
+            MockServerHttpRequest.get("/internal/system/user/auth")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer good-token"));
 
         filter.filter(exchange, chain).block();
 
@@ -146,46 +183,9 @@ class LxGatewayAuthFilterTest {
 
     private LxGatewayAuthFilter filter(ReactiveJwtDecoder decoder, LxTokenBlacklist blacklist) {
         Cache<String, Jwt> cache = Caffeine.newBuilder()
-                .maximumSize(100)
-                .expireAfterWrite(Duration.ofSeconds(60))
-                .build();
+            .maximumSize(100)
+            .expireAfterWrite(Duration.ofSeconds(60))
+            .build();
         return new LxGatewayAuthFilter(PUBLIC_PATHS, decoder, blacklist, cache);
-    }
-
-    private static ReactiveJwtDecoder stubDecoder() {
-        return token -> {
-            if ("good-token".equals(token)) {
-                return Mono.just(jwt("jti-ok"));
-            }
-            if ("blocked-token".equals(token)) {
-                return Mono.just(jwt("jti-blocked"));
-            }
-            return Mono.error(new JwtException("bad token"));
-        };
-    }
-
-    private static Jwt jwt(String jti) {
-        Instant now = Instant.now();
-        return Jwt.withTokenValue("token-" + jti)
-                .header("alg", "RS256")
-                .claim("jti", jti)
-                .subject("10001")
-                .issuedAt(now)
-                .expiresAt(now.plusSeconds(3600))
-                .build();
-    }
-
-    private static LxTokenBlacklist blacklist(Set<String> blocked) {
-        return new LxTokenBlacklist() {
-            @Override
-            public Mono<Boolean> isBlacklisted(String jti) {
-                return Mono.just(blocked.contains(jti));
-            }
-
-            @Override
-            public Mono<Void> blacklist(String jti, Duration ttl) {
-                return Mono.empty();
-            }
-        };
     }
 }

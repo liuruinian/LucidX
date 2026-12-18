@@ -85,18 +85,18 @@ public class ApiKeySyncService {
             return List.of();
         }
         return routeGateway.listActive().stream()
-                .filter(OpenApiRoute::isAclEnabled)
-                .filter(route -> authorized.contains(route.getId()))
-                .map(OpenApiRoute::getRouteKey)
-                .sorted(Comparator.naturalOrder())
-                .toList();
+            .filter(OpenApiRoute::isAclEnabled)
+            .filter(route -> authorized.contains(route.getId()))
+            .map(OpenApiRoute::getRouteKey)
+            .sorted(Comparator.naturalOrder())
+            .toList();
     }
 
     public Map<String, String> buildLabels(ApiKeyBind bind, List<String> effectiveRoutes) {
         Map<String, String> labels = new LinkedHashMap<>();
         labels.put("lucidx-managed", "true");
         labels.put("lucidx-tenant-id", String.valueOf(bind.getTenantId() != null
-                ? bind.getTenantId() : TenantContextHolder.tenantId()));
+            ? bind.getTenantId() : TenantContextHolder.tenantId()));
         labels.put("lucidx-bind-id", String.valueOf(bind.getId()));
         labels.put("lucidx-customer-code", bind.getCustomerCode());
         labels.put(ROUTES_LABEL, effectiveRoutes.isEmpty() ? NONE_ROUTE : String.join(",", effectiveRoutes));
@@ -181,15 +181,15 @@ public class ApiKeySyncService {
                 syncBind(bind);
             } catch (RuntimeException e) {
                 bindGateway.updateSyncStatus(bind.getId(), "FAILED", truncate(e.getMessage()),
-                        OffsetDateTime.now());
+                    OffsetDateTime.now());
                 log.warn("API-Key 消费者同步失败 bindId={} appKey={}: {}", bind.getId(), bind.getAppKey(),
-                        e.getMessage());
+                    e.getMessage());
             }
         });
     }
 
     @Scheduled(fixedDelayString = "${lucidx.apikey.reconcile-interval-ms:60000}",
-            initialDelayString = "${lucidx.apikey.reconcile-initial-delay-ms:30000}")
+        initialDelayString = "${lucidx.apikey.reconcile-initial-delay-ms:30000}")
     public void reconcileScheduled() {
         if (!reconcileEnabled || apisixAdminKey == null || apisixAdminKey.isBlank()) {
             return;

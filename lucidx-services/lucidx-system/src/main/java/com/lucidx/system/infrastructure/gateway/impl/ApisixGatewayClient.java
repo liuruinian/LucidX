@@ -25,7 +25,7 @@ import java.util.Set;
 public class ApisixGatewayClient implements ApisixGatewayPort {
 
     private static final Set<String> BLOCKED_HEADERS = Set.of(
-            "host", "connection", "content-length", "transfer-encoding", "upgrade", "te", "trailer");
+        "host", "connection", "content-length", "transfer-encoding", "upgrade", "te", "trailer");
     private static final int MAX_BODY_CHARS = 64 * 1024;
 
     private final ApiKeyProperties properties;
@@ -34,9 +34,9 @@ public class ApisixGatewayClient implements ApisixGatewayPort {
     public ApisixGatewayClient(ApiKeyProperties properties) {
         this.properties = properties;
         this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(5))
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
+            .connectTimeout(Duration.ofSeconds(5))
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .build();
     }
 
     @Override
@@ -55,8 +55,8 @@ public class ApisixGatewayClient implements ApisixGatewayPort {
         }
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder()
-                    .uri(URI.create(base + normalizedPath))
-                    .timeout(Duration.ofSeconds(15));
+                .uri(URI.create(base + normalizedPath))
+                .timeout(Duration.ofSeconds(15));
             if (headers != null) {
                 headers.forEach((name, value) -> {
                     if (name == null || value == null || BLOCKED_HEADERS.contains(name.toLowerCase(Locale.ROOT))) {
@@ -66,13 +66,13 @@ public class ApisixGatewayClient implements ApisixGatewayPort {
                 });
             }
             HttpRequest.BodyPublisher publisher = (body == null || body.isEmpty())
-                    ? HttpRequest.BodyPublishers.noBody()
-                    : HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8);
+                ? HttpRequest.BodyPublishers.noBody()
+                : HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8);
             builder.method(normalizedMethod, publisher);
 
             long started = System.nanoTime();
             HttpResponse<String> response = httpClient.send(builder.build(),
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             long elapsedMs = (System.nanoTime() - started) / 1_000_000;
             String responseBody = response.body() == null ? "" : response.body();
             if (responseBody.length() > MAX_BODY_CHARS) {

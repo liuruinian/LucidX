@@ -1,5 +1,5 @@
-<script setup lang="ts">
-import { computed } from 'vue';
+<script lang="ts" setup>
+import {computed} from 'vue';
 import LxButton from '@/components/ui/LxButton.vue';
 
 const props = withDefaults(
@@ -43,19 +43,19 @@ const detail = computed(
     }[props.mode],
 );
 
-defineOptions({ name: 'LxEmptyState' });
+defineOptions({name: 'LxEmptyState'});
 </script>
 
 <template>
-  <div class="lx-empty-state" :data-mode="mode" :data-compact="compact || undefined">
+  <div :data-compact="compact || undefined" :data-mode="mode" class="lx-empty-state">
     <template v-if="mode === 'loading'">
-      <div class="lx-empty-state__skeleton" aria-hidden="true">
-        <span v-for="index in 5" :key="index" />
+      <div aria-hidden="true" class="lx-empty-state__skeleton">
+        <span v-for="index in 5" :key="index"/>
       </div>
       <p class="lx-empty-state__sr-only">加载中</p>
     </template>
     <template v-else>
-      <span class="lx-empty-state__icon" aria-hidden="true" />
+      <span aria-hidden="true" class="lx-empty-state__icon"/>
       <p v-if="heading" class="lx-empty-state__title">{{ heading }}</p>
       <p v-if="detail" class="lx-empty-state__detail">{{ detail }}</p>
       <LxButton v-if="mode === 'error'" size="sm" @click="emit('retry')">重试</LxButton>
@@ -66,7 +66,7 @@ defineOptions({ name: 'LxEmptyState' });
   </div>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .lx-empty-state {
   display: flex;
   padding: var(--c-s12) var(--c-s6);

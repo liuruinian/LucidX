@@ -27,7 +27,9 @@ import java.util.Set;
 @Service
 public class RoleCommandServiceImpl implements RoleCommandService {
 
-    /** G2 风险闸门：单角色展开后行数上限，超过即认为树形设计出了问题 */
+    /**
+     * G2 风险闸门：单角色展开后行数上限，超过即认为树形设计出了问题
+     */
     static final int MAX_RESOURCES_PER_ROLE = 2000;
 
     private static final Logger log = LoggerFactory.getLogger(RoleCommandServiceImpl.class);
@@ -48,13 +50,13 @@ public class RoleCommandServiceImpl implements RoleCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:role:create", targetType="ROLE", fromResult=true)
+    @com.lucidx.common.audit.Audited(operation = "system:role:create", targetType = "ROLE", fromResult = true)
     public long create(RoleCreateCmd cmd) {
         if (roleGateway.existsByCode(cmd.getRoleCode())) {
             throw new ServiceException(ErrorCode.CONFLICT, "角色编码已存在: " + cmd.getRoleCode());
         }
         Role role = Role.create(IdGenerator.nextId(), cmd.getRoleCode(), cmd.getRoleName(),
-                cmd.getDataScope());
+            cmd.getDataScope());
         writable();
         roleGateway.insert(role);
         dataScopes.save(role, cmd.getScopeOrganizationIds(), cmd.getScopeDepartmentIds());
@@ -63,7 +65,7 @@ public class RoleCommandServiceImpl implements RoleCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:role:update", targetType="ROLE")
+    @com.lucidx.common.audit.Audited(operation = "system:role:update", targetType = "ROLE")
     public void update(RoleUpdateCmd cmd) {
         writable();
         dataScopes.lock(cmd.getId());
@@ -77,7 +79,7 @@ public class RoleCommandServiceImpl implements RoleCommandService {
             scopeChanged = dataScopes.save(role, cmd.getScopeOrganizationIds(), cmd.getScopeDepartmentIds());
         }
         if (!old.getRoleName().equals(role.getRoleName()) || !old.getDataScope().equals(role.getDataScope())
-                || !old.getStatus().equals(role.getStatus())) roleGateway.update(role);
+            || !old.getStatus().equals(role.getStatus())) roleGateway.update(role);
         if (!old.getDataScope().equals(role.getDataScope()) || !old.getStatus().equals(role.getStatus()) || scopeChanged) {
             tenantGateway.bumpSessionVersion(TenantContextHolder.require().tenantId());
         }
@@ -85,7 +87,7 @@ public class RoleCommandServiceImpl implements RoleCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:role:delete", targetType="ROLE")
+    @com.lucidx.common.audit.Audited(operation = "system:role:delete", targetType = "ROLE")
     public void delete(long roleId) {
         writable();
         dataScopes.lock(roleId);
@@ -97,7 +99,7 @@ public class RoleCommandServiceImpl implements RoleCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:role:assign", targetType="ROLE", countResult=true)
+    @com.lucidx.common.audit.Audited(operation = "system:role:assign", targetType = "ROLE", countResult = true)
     public int assignResources(long roleId, List<Long> selectedIds) {
         writable();
         dataScopes.lock(roleId);
@@ -111,7 +113,7 @@ public class RoleCommandServiceImpl implements RoleCommandService {
         roleGateway.replaceResources(roleId, expanded);
         tenantGateway.bumpSessionVersion(TenantContextHolder.require().tenantId());
         log.info("角色授权完成 roleId={}, selected={}, expanded={}", roleId,
-                selectedIds == null ? 0 : selectedIds.size(), expanded.size());
+            selectedIds == null ? 0 : selectedIds.size(), expanded.size());
         return expanded.size();
     }
 
@@ -131,7 +133,7 @@ public class RoleCommandServiceImpl implements RoleCommandService {
         Set<Long> expanded = ResourceTreeExpander.expand(resourceGateway.findAll(), selectedIds);
         if (expanded.size() > MAX_RESOURCES_PER_ROLE) {
             throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                    "单角色授权资源数超过上限 " + MAX_RESOURCES_PER_ROLE + "，请检查资源树粒度");
+                "单角色授权资源数超过上限 " + MAX_RESOURCES_PER_ROLE + "，请检查资源树粒度");
         }
         return expanded;
     }
@@ -144,6 +146,6 @@ public class RoleCommandServiceImpl implements RoleCommandService {
 
     private Role require(long roleId) {
         return roleGateway.findById(roleId)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "角色不存在: " + roleId));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "角色不存在: " + roleId));
     }
 }

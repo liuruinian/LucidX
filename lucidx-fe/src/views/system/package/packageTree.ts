@@ -1,4 +1,4 @@
-import type { Resource } from '@/types/system';
+import type {Resource} from '@/types/system';
 
 export interface PackagePreviewNode {
   id: string;
@@ -26,7 +26,7 @@ function compareResources(left: Resource, right: Resource): number {
   if (typeDiff !== 0) return typeDiff;
   const sortDiff = (left.sortNo ?? 0) - (right.sortNo ?? 0);
   if (sortDiff !== 0) return sortDiff;
-  return left.id.localeCompare(right.id, undefined, { numeric: true });
+  return left.id.localeCompare(right.id, undefined, {numeric: true});
 }
 
 /** 产品包可选树：展示全部企业可用资源（DIR / MENU / BUTTON / API）；同级按目录/菜单/按钮/接口分组；平台专属资源及其子树不进入套餐选择 */
@@ -35,7 +35,7 @@ export function filterPackageTree(nodes: Resource[]): Resource[] {
   for (const node of nodes) {
     if (node.scope !== 'T') continue;
     const children = node.children ? filterPackageTree(node.children) : [];
-    result.push({ ...node, children: children.length ? children : undefined });
+    result.push({...node, children: children.length ? children : undefined});
   }
   return result.sort(compareResources);
 }
@@ -235,7 +235,7 @@ export interface SelectionBreakdown {
 
 export function selectionBreakdown(nodes: Resource[], selectedIds: string[]): SelectionBreakdown {
   const selected = new Set(selectedIds);
-  const result: SelectionBreakdown = { menu: 0, button: 0, api: 0, total: 0 };
+  const result: SelectionBreakdown = {menu: 0, button: 0, api: 0, total: 0};
   const walk = (list: Resource[]) => {
     for (const node of list) {
       if (selected.has(node.id)) {

@@ -39,8 +39,32 @@ public class LxTenantLineHandler implements TenantLineHandler {
     public LxTenantLineHandler(LxTenantProperties properties) {
         this.tenantIdColumn = properties.getTenantIdColumn();
         this.ignoreTables = properties.getIgnoreTables().stream()
-                .map(LxTenantLineHandler::normalize)
-                .collect(Collectors.toUnmodifiableSet());
+            .map(LxTenantLineHandler::normalize)
+            .collect(Collectors.toUnmodifiableSet());
+    }
+
+    /**
+     * 去掉引号、库名前缀与大小写差异：{@code "public"."lx_sys_user"} → {@code lx_sys_user}。
+     */
+    static String normalize(String tableName) {
+        if (tableName == null) {
+            return "";
+        }
+        String normalized = tableName.replace("\"", "").replace("`", "").trim();
+        int dot = normalized.lastIndexOf('.');
+        if (dot >= 0) {
+            normalized = normalized.substring(dot + 1);
+        }
+        return normalized.toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * 显式拒绝需要在无租户上下文中执行的调用方：把错误暴露在这里，
+     * 比让它静默查全表容易排查得多。
+     */
+    static ServiceException missingTenant() {
+        return new ServiceException(ErrorCode.TENANT_REQUIRED,
+            "执行 SQL 时没有租户上下文：请确认 TenantContextFilter 已生效，或对该查询显式声明 @TenantIgnore");
     }
 
     @Override
@@ -77,33 +101,9 @@ public class LxTenantLineHandler implements TenantLineHandler {
     }
 
     /**
-     * 去掉引号、库名前缀与大小写差异：{@code "public"."lx_sys_user"} → {@code lx_sys_user}。
-     */
-    static String normalize(String tableName) {
-        if (tableName == null) {
-            return "";
-        }
-        String normalized = tableName.replace("\"", "").replace("`", "").trim();
-        int dot = normalized.lastIndexOf('.');
-        if (dot >= 0) {
-            normalized = normalized.substring(dot + 1);
-        }
-        return normalized.toLowerCase(Locale.ROOT);
-    }
-
-    /**
      * 供测试与启动自检使用：当前生效的忽略表清单。
      */
     public Set<String> ignoreTables() {
         return ignoreTables;
-    }
-
-    /**
-     * 显式拒绝需要在无租户上下文中执行的调用方：把错误暴露在这里，
-     * 比让它静默查全表容易排查得多。
-     */
-    static ServiceException missingTenant() {
-        return new ServiceException(ErrorCode.TENANT_REQUIRED,
-                "执行 SQL 时没有租户上下文：请确认 TenantContextFilter 已生效，或对该查询显式声明 @TenantIgnore");
     }
 }

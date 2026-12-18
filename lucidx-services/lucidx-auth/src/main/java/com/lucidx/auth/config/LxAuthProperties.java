@@ -13,10 +13,14 @@ import java.util.Map;
 @ConfigurationProperties(prefix = "lucidx.auth")
 public class LxAuthProperties {
 
-    /** 令牌签发者（issuer）。显式配置：反代/网关下不能依赖从请求 Host 推断 */
+    /**
+     * 令牌签发者（issuer）。显式配置：反代/网关下不能依赖从请求 Host 推断
+     */
     private String issuer = "http://127.0.0.1:8081";
 
-    /** 调用 system 内部契约的共享令牌（X-Lx-Internal-Token） */
+    /**
+     * 调用 system 内部契约的共享令牌（X-Lx-Internal-Token）
+     */
     private String internalToken;
 
     /**
@@ -49,15 +53,21 @@ public class LxAuthProperties {
         this.clients = clients == null ? new LinkedHashMap<>() : clients;
     }
 
-    /** 单个客户端配置 */
+    /**
+     * 单个客户端配置
+     */
     public static class Client {
 
         private String clientId;
 
-        /** 未带 {id} 前缀的密钥会用 PasswordEncoder 编码后存储 */
+        /**
+         * 未带 {id} 前缀的密钥会用 PasswordEncoder 编码后存储
+         */
         private String clientSecret;
 
-        /** 支持：authorization_code / refresh_token / client_credentials / password */
+        /**
+         * 支持：authorization_code / refresh_token / client_credentials / password
+         */
         private List<String> grantTypes = new ArrayList<>();
 
         private List<String> redirectUris = new ArrayList<>();
@@ -66,7 +76,9 @@ public class LxAuthProperties {
 
         private List<String> scopes = new ArrayList<>();
 
-        /** 授权码流是否强制 PKCE；默认开启 */
+        /**
+         * 授权码流是否强制 PKCE；默认开启
+         */
         private boolean requireProofKey = true;
 
         public String getClientId() {

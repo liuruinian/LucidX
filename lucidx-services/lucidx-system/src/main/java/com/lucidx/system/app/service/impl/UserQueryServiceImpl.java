@@ -38,7 +38,7 @@ public class UserQueryServiceImpl implements UserQueryService {
     @Override
     public PageResult<UserVO> page(UserPageQuery query) {
         PageResult<User> result = userGateway.page(query.getKeyword(), query.getStatus(),
-                query.getPageNum(), query.getPageSize());
+            query.getPageNum(), query.getPageSize());
         var summaries = memberships.summaries(result.records().stream().map(User::getId).toList());
         List<UserVO> records = result.records().stream().map(UserAssembler::toVO).toList();
         var metadata = fields.readMetadata();
@@ -62,16 +62,16 @@ public class UserQueryServiceImpl implements UserQueryService {
     public UserAuthSnapshotDTO snapshotForAuthentication(String tenantCode, String username) {
         // 企业编码错与密码错必须区分：这里返回 1002，让 auth 能给出"企业不存在"的提示
         return userGateway.findAuthByTenantCode(tenantCode, username)
-                .map(UserAssembler::toAuthSnapshot)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND,
-                        "用户不存在: " + tenantCode + "/" + username));
+            .map(UserAssembler::toAuthSnapshot)
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND,
+                "用户不存在: " + tenantCode + "/" + username));
     }
 
     @Override
     public UserAuthSnapshotDTO snapshotById(long userId) {
         return userGateway.findAuthById(userId)
-                .map(UserAssembler::toAuthSnapshot)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "用户不存在: " + userId));
+            .map(UserAssembler::toAuthSnapshot)
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "用户不存在: " + userId));
     }
 
     private void applyMembership(UserVO vo, UserMembershipSummary summary) {
@@ -82,6 +82,6 @@ public class UserQueryServiceImpl implements UserQueryService {
 
     private User require(long userId) {
         return userGateway.findById(userId)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "用户不存在: " + userId));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "用户不存在: " + userId));
     }
 }

@@ -22,17 +22,17 @@ public class BffLoginTransactionStore {
     public Mono<Void> save(String state, String verifier, String nonce, String tenantCode, String username) {
         Transaction transaction = new Transaction(verifier, nonce, tenantCode, username);
         return Mono.fromCallable(() -> objectMapper.writeValueAsString(transaction))
-                .flatMap(json -> redis.opsForValue().set(PREFIX + state, json, Duration.ofMinutes(2)).then())
-                .onErrorMap(error -> new BffException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
-                        1005, "登录事务存储暂不可用，请稍后重试"));
+            .flatMap(json -> redis.opsForValue().set(PREFIX + state, json, Duration.ofMinutes(2)).then())
+            .onErrorMap(error -> new BffException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                1005, "登录事务存储暂不可用，请稍后重试"));
     }
 
     public Mono<Transaction> load(String state) {
         if (state == null || state.isBlank()) return Mono.empty();
         return redis.opsForValue().get(PREFIX + state)
-                .flatMap(json -> Mono.fromCallable(() -> objectMapper.readValue(json, Transaction.class)))
-                .onErrorMap(error -> new BffException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
-                        1005, "登录事务存储暂不可用，请稍后重试"));
+            .flatMap(json -> Mono.fromCallable(() -> objectMapper.readValue(json, Transaction.class)))
+            .onErrorMap(error -> new BffException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                1005, "登录事务存储暂不可用，请稍后重试"));
     }
 
     public Mono<Void> delete(String state) {

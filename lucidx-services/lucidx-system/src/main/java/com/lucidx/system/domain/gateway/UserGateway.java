@@ -20,7 +20,9 @@ public interface UserGateway {
 
     Optional<User> findById(long userId);
 
-    /** 按主键 + 归属租户精确查询：平台全租户视图下绑定用户时也不能跨租户 */
+    /**
+     * 按主键 + 归属租户精确查询：平台全租户视图下绑定用户时也不能跨租户
+     */
     Optional<User> findByIdAndTenant(long userId, long tenantId);
 
     Optional<User> findByUsername(String username);
@@ -33,17 +35,25 @@ public interface UserGateway {
 
     void update(User user);
 
-    /** 物理删除用户，并清理其角色绑定关系 */
+    /**
+     * 物理删除用户，并清理其角色绑定关系
+     */
     void deleteById(long userId);
 
-    /** 登录：企业编码 + 用户名唯一确定用户，跨租户 */
+    /**
+     * 登录：企业编码 + 用户名唯一确定用户，跨租户
+     */
     Optional<UserAuth> findAuthByTenantCode(String tenantCode, String username);
 
-    /** 刷新令牌/会话核对：按主键跨租户取认证投影 */
+    /**
+     * 刷新令牌/会话核对：按主键跨租户取认证投影
+     */
     Optional<UserAuth> findAuthById(long userId);
 
     List<Long> findRoleIds(long userId);
 
-    /** 覆盖式替换角色绑定（先删后插），并发下以最后一次为准 */
+    /**
+     * 覆盖式替换角色绑定（先删后插），并发下以最后一次为准
+     */
     void replaceRoles(long userId, List<Long> roleIds);
 }

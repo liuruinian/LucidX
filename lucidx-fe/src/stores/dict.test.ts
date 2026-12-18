@@ -1,5 +1,5 @@
-import { createPinia, setActivePinia } from 'pinia';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {createPinia, setActivePinia} from 'pinia';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   batchDeleteDictItems,
   changeDictItemStatus,
@@ -12,8 +12,8 @@ import {
   updateDictItem,
   updateDictType,
 } from '@/api/dict';
-import type { DictItem, DictType } from '@/types/system';
-import { useDictStore } from './dict';
+import type {DictItem, DictType} from '@/types/system';
+import {useDictStore} from './dict';
 
 vi.mock('@/api/dict', () => ({
   batchDeleteDictItems: vi.fn(),
@@ -108,9 +108,9 @@ describe('dict store', () => {
 
   it('updates types and items through APIs', async () => {
     const store = useDictStore();
-    await store.updateType({ id: '1', typeName: '新租户状态', status: 'ACTIVE' });
+    await store.updateType({id: '1', typeName: '新租户状态', status: 'ACTIVE'});
     await store.updateItem(
-      { id: '10', label: '已启用', value: 'ACTIVE', sortNo: 2, status: 'ACTIVE' },
+      {id: '10', label: '已启用', value: 'ACTIVE', sortNo: 2, status: 'ACTIVE'},
       'tenant_status',
     );
     expect(updateDictType).toHaveBeenCalledWith({

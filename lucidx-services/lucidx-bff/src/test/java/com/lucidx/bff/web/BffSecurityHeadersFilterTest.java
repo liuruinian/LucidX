@@ -18,7 +18,7 @@ class BffSecurityHeadersFilterTest {
         LxBffProperties properties = new LxBffProperties();
         properties.setCookieSecure(true);
         MockServerWebExchange exchange = MockServerWebExchange.from(
-                MockServerHttpRequest.get("/bff/auth/session"));
+            MockServerHttpRequest.get("/bff/auth/session"));
         WebFilterChain chain = mock(WebFilterChain.class);
         when(chain.filter(exchange)).thenReturn(Mono.empty());
 

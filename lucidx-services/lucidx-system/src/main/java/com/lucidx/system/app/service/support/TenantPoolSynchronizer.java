@@ -36,6 +36,17 @@ public class TenantPoolSynchronizer {
         this.tenantGateway = tenantGateway;
     }
 
+    private static Set<Long> union(Collection<Long> first, Collection<Long> second) {
+        Set<Long> result = new LinkedHashSet<>();
+        if (first != null) {
+            result.addAll(first);
+        }
+        if (second != null) {
+            result.addAll(second);
+        }
+        return result;
+    }
+
     public TenantPoolChange previewPackageChange(long tenantId, Collection<Long> newPackageResources) {
         Set<Long> currentPool = tenantResourceGateway.findResourceIds(tenantId);
         Set<Long> manual = tenantResourceGateway.findManualResourceIds(tenantId);
@@ -80,16 +91,5 @@ public class TenantPoolSynchronizer {
         RoleResourceCleanup cleanup = roleGateway.countResourcesOutsidePool(tenantId, nextPool);
         boolean sessionInvalidated = !currentPool.equals(nextPool) || cleanup.changed();
         return new TenantPoolChange(added, removed, nextPool, cleanup, sessionInvalidated);
-    }
-
-    private static Set<Long> union(Collection<Long> first, Collection<Long> second) {
-        Set<Long> result = new LinkedHashSet<>();
-        if (first != null) {
-            result.addAll(first);
-        }
-        if (second != null) {
-            result.addAll(second);
-        }
-        return result;
     }
 }

@@ -30,7 +30,7 @@ public final class EntityDataObjectConsistency {
         List<String> problems = compare(entityType, dataObjectType);
         if (!problems.isEmpty()) {
             throw new AssertionError(("Entity/DataObject 字段类型不一致：%s <-> %s%n%s")
-                    .formatted(entityType.getName(), dataObjectType.getName(), String.join(System.lineSeparator(), problems)));
+                .formatted(entityType.getName(), dataObjectType.getName(), String.join(System.lineSeparator(), problems)));
         }
     }
 
@@ -42,11 +42,11 @@ public final class EntityDataObjectConsistency {
         Map<String, Class<?>> entityFields = instanceFieldTypes(entityType);
         Map<String, Class<?>> dataObjectFields = instanceFieldTypes(dataObjectType);
         entityFields.keySet().stream()
-                .filter(name -> !dataObjectFields.containsKey(name))
-                .forEach(name -> problems.add("DataObject 缺少字段: " + name));
+            .filter(name -> !dataObjectFields.containsKey(name))
+            .forEach(name -> problems.add("DataObject 缺少字段: " + name));
         if (!problems.isEmpty()) {
             throw new AssertionError(("Entity/DataObject 不一致：%s <-> %s%n%s")
-                    .formatted(entityType.getName(), dataObjectType.getName(), String.join(System.lineSeparator(), problems)));
+                .formatted(entityType.getName(), dataObjectType.getName(), String.join(System.lineSeparator(), problems)));
         }
     }
 
@@ -61,7 +61,7 @@ public final class EntityDataObjectConsistency {
             Class<?> dataObjectFieldType = dataObjectFields.get(name);
             if (dataObjectFieldType != null && !dataObjectFieldType.equals(entityFieldType)) {
                 problems.add("字段 %s: entity=%s, dataObject=%s".formatted(
-                        name, entityFieldType.getSimpleName(), dataObjectFieldType.getSimpleName()));
+                    name, entityFieldType.getSimpleName(), dataObjectFieldType.getSimpleName()));
             }
         });
         return problems;

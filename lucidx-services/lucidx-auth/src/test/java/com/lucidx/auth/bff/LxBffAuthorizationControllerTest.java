@@ -50,29 +50,29 @@ class LxBffAuthorizationControllerTest {
         authorizationService = new InMemoryOAuth2AuthorizationService();
         authenticator = mock(LxCredentialAuthenticator.class);
         RegisteredClient client = RegisteredClient.withId("bff-client-1")
-                .clientId("lucidx-bff")
-                .clientSecret(passwordEncoder.encode("bff-secret"))
-                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
-                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
-                .redirectUri("http://localhost:3001/bff/callback")
-                .scope("openid")
-                .scope("profile")
-                .scope("api")
-                .clientSettings(ClientSettings.builder().requireProofKey(true).build())
-                .build();
+            .clientId("lucidx-bff")
+            .clientSecret(passwordEncoder.encode("bff-secret"))
+            .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+            .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+            .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
+            .redirectUri("http://localhost:3001/bff/callback")
+            .scope("openid")
+            .scope("profile")
+            .scope("api")
+            .clientSettings(ClientSettings.builder().requireProofKey(true).build())
+            .build();
         controller = new LxBffAuthorizationController(
-                new InMemoryRegisteredClientRepository(client), passwordEncoder, authenticator, authorizationService);
+            new InMemoryRegisteredClientRepository(client), passwordEncoder, authenticator, authorizationService);
 
         TenantInfoDTO tenant = new TenantInfoDTO(1L, "platform", "平台租户", "PLATFORM", "ROW",
-                null, null, "ACTIVE", OffsetDateTime.now().plusDays(1), 0L);
+            null, null, "ACTIVE", OffsetDateTime.now().plusDays(1), 0L);
         UserAuthSnapshotDTO user = new UserAuthSnapshotDTO(1001L, 1L, "platform", "admin", "管理员",
-                passwordEncoder.encode("Passw0rd!"), "ACTIVE");
+            passwordEncoder.encode("Passw0rd!"), "ACTIVE");
         PermissionSnapshotDTO snapshot = new PermissionSnapshotDTO(1001L, 1L, "platform",
-                List.of("ROLE_ADMIN"), List.of("*"), 0L);
+            List.of("ROLE_ADMIN"), List.of("*"), 0L);
         when(authenticator.authenticate(anyString(), anyString(), anyString()))
-                .thenReturn(new LxCredentialAuthenticator.AuthenticatedCredential(tenant, user, snapshot,
-                        Map.of("tenant_id", 1L, "tenant_code", "platform", "permissions", List.of("*"))));
+            .thenReturn(new LxCredentialAuthenticator.AuthenticatedCredential(tenant, user, snapshot,
+                Map.of("tenant_id", 1L, "tenant_code", "platform", "permissions", List.of("*"))));
     }
 
     @Test
@@ -84,7 +84,7 @@ class LxBffAuthorizationControllerTest {
         assertThat(response.isSuccess()).isTrue();
         assertThat(response.data().code()).hasSize(43);
         OAuth2Authorization authorization = authorizationService.findByToken(
-                response.data().code(), new OAuth2TokenType("code"));
+            response.data().code(), new OAuth2TokenType("code"));
         assertThat(authorization).isNotNull();
         assertThat((Object) authorization.getAttribute("code_challenge")).isEqualTo(challenge);
         assertThat((Object) authorization.getAttribute("code_challenge_method")).isEqualTo("S256");
@@ -92,34 +92,34 @@ class LxBffAuthorizationControllerTest {
         assertThat((Object) authorization.getAttribute("nonce")).isEqualTo("nonce-1");
         assertThat((Object) authorization.getAttribute("lx_claims")).isInstanceOf(Map.class);
         OAuth2AuthorizationRequest authorizationRequest = authorization.getAttribute(
-                OAuth2AuthorizationRequest.class.getName());
+            OAuth2AuthorizationRequest.class.getName());
         assertThat(authorizationRequest.getRedirectUri()).isEqualTo("http://localhost:3001/bff/callback");
         assertThat(authorizationRequest.getAdditionalParameters()).containsEntry("code_challenge", challenge)
-                .containsEntry("code_challenge_method", "S256");
+            .containsEntry("code_challenge_method", "S256");
     }
 
     @Test
     @DisplayName("客户端密钥错误或非 S256 PKCE 被拒绝")
     void shouldRejectBadClientOrPkce() {
         assertThatThrownBy(() -> controller.authorize(request("a".repeat(43), "wrong")))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("客户端认证失败");
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("客户端认证失败");
         assertThatThrownBy(() -> controller.authorize(request("short")))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("S256");
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("S256");
     }
 
     @Test
     @DisplayName("凭证错误映射为 401 通用文案")
     void shouldMapCredentialFailureToGenericUnauthorized() {
         when(authenticator.authenticate(anyString(), anyString(), anyString()))
-                .thenThrow(new OAuth2AuthenticationException(new OAuth2Error(
-                        OAuth2ErrorCodes.INVALID_GRANT, "租户编码、用户名或密码不正确", null)));
+            .thenThrow(new OAuth2AuthenticationException(new OAuth2Error(
+                OAuth2ErrorCodes.INVALID_GRANT, "租户编码、用户名或密码不正确", null)));
 
         assertThatThrownBy(() -> controller.authorize(request("a".repeat(43))))
-                .isInstanceOf(OAuth2AuthenticationException.class);
+            .isInstanceOf(OAuth2AuthenticationException.class);
         var response = controller.handleAuthenticationError(new OAuth2AuthenticationException(
-                new OAuth2Error(OAuth2ErrorCodes.INVALID_GRANT, "内部细节", null)));
+            new OAuth2Error(OAuth2ErrorCodes.INVALID_GRANT, "内部细节", null)));
         assertThat(response.getStatusCode().value()).isEqualTo(401);
         assertThat(response.getBody().msg()).doesNotContain("内部细节");
     }
@@ -130,8 +130,8 @@ class LxBffAuthorizationControllerTest {
 
     private LxBffAuthorizationController.AuthorizationCodeRequest request(String challenge, String secret) {
         return new LxBffAuthorizationController.AuthorizationCodeRequest(
-                "platform", "admin", "Passw0rd!", "lucidx-bff", secret,
-                "http://localhost:3001/bff/callback", "openid profile api",
-                "state-1", "nonce-1", challenge, "S256");
+            "platform", "admin", "Passw0rd!", "lucidx-bff", secret,
+            "http://localhost:3001/bff/callback", "openid profile api",
+            "state-1", "nonce-1", challenge, "S256");
     }
 }

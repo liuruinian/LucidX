@@ -35,20 +35,35 @@ class RoleServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     private static final LxTenant TENANT_A = LxTenant.of(9001L, "tenant-a", IsolationMode.ROW, 0L);
     private static final LxTenant TENANT_B = LxTenant.of(9002L, "tenant-b", IsolationMode.ROW, 0L);
 
-    /** 租户菜单闭包：1 MENU + 4 BUTTON + 11 API（含配置产品包按钮及租户套餐 3 个接口） */
+    /**
+     * 租户菜单闭包：1 MENU + 4 BUTTON + 11 API（含配置产品包按钮及租户套餐 3 个接口）
+     */
     private static final Set<Long> TENANT_MENU_CLOSURE =
-            Set.of(1100L, 1101L, 1102L, 1103L, 1104L,
-                    1800L, 1801L, 1802L, 1803L, 1804L, 1805L, 1806L, 1807L, 1808L, 1809L, 1817L);
+        Set.of(1100L, 1101L, 1102L, 1103L, 1104L,
+            1800L, 1801L, 1802L, 1803L, 1804L, 1805L, 1806L, 1807L, 1808L, 1809L, 1817L);
 
-    /** 角色菜单闭包：1 MENU + 4 BUTTON + 7 API */
+    /**
+     * 角色菜单闭包：1 MENU + 4 BUTTON + 7 API
+     */
     private static final Set<Long> ROLE_MENU_CLOSURE =
-            Set.of(1300L, 1301L, 1302L, 1303L, 1304L, 1820L, 1821L, 1822L, 1823L, 1824L, 1825L, 1826L, 1827L);
+        Set.of(1300L, 1301L, 1302L, 1303L, 1304L, 1820L, 1821L, 1822L, 1823L, 1824L, 1825L, 1826L, 1827L);
 
     @Autowired
     private RoleCommandService roleCommandService;
 
     @Autowired
     private RoleQueryService roleQueryService;
+
+    private static <T> T as(LxTenant tenant, Supplier<T> action) {
+        return TenantContextHolder.callWith(tenant, action);
+    }
+
+    private static RoleCreateCmd roleCmd(String code, String name) {
+        RoleCreateCmd cmd = new RoleCreateCmd();
+        cmd.setRoleCode(code);
+        cmd.setRoleName(name);
+        return cmd;
+    }
 
     @BeforeEach
     void cleanUp() {
@@ -118,24 +133,24 @@ class RoleServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         as(TENANT_A, () -> roleCommandService.create(roleCmd("ROLE_OPS", "运营")));
 
         assertThatThrownBy(() -> as(TENANT_A,
-                () -> roleCommandService.create(roleCmd("ROLE_OPS", "运营二号"))))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.CONFLICT.getCode());
+            () -> roleCommandService.create(roleCmd("ROLE_OPS", "运营二号"))))
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.CONFLICT.getCode());
     }
 
     @Test
     @DisplayName("受保护角色不可删除")
     void protectedRoleShouldNotBeDeleted() {
         jdbcTemplate.update("insert into lx_sys_role (id, tenant_id, role_code, role_name, data_scope, "
-                + "protected, status) values (9301, 9001, 'ROLE_ADMIN', '管理员', 'ALL', true, 'ACTIVE')");
+            + "protected, status) values (9301, 9001, 'ROLE_ADMIN', '管理员', 'ALL', true, 'ACTIVE')");
 
         assertThatThrownBy(() -> as(TENANT_A, () -> {
             roleCommandService.delete(9301L);
             return null;
         })).isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
     }
 
     @Test
@@ -151,7 +166,7 @@ class RoleServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         });
 
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from lx_sys_role_resource where role_id = ?", Long.class, roleId)).isZero();
+            "select count(*) from lx_sys_role_resource where role_id = ?", Long.class, roleId)).isZero();
         assertThat(tenantVersion(9001L)).isEqualTo(versionBefore + 1);
 
         long recreated = as(TENANT_A, () -> roleCommandService.create(roleCmd("ROLE_OPS", "运营")));
@@ -164,13 +179,13 @@ class RoleServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         long roleA = as(TENANT_A, () -> roleCommandService.create(roleCmd("ROLE_OPS", "运营")));
 
         assertThatThrownBy(() -> as(TENANT_B, () -> roleQueryService.detail(roleA)))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.NOT_FOUND.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.NOT_FOUND.getCode());
 
         assertThatThrownBy(() -> as(TENANT_B,
-                () -> roleCommandService.assignResources(roleA, List.of(1100L))))
-                .isInstanceOf(ServiceException.class);
+            () -> roleCommandService.assignResources(roleA, List.of(1100L))))
+            .isInstanceOf(ServiceException.class);
         assertThat(storedResourceIds(roleA)).isEmpty();
     }
 
@@ -190,27 +205,16 @@ class RoleServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 
     private Set<Long> storedResourceIds(long roleId) {
         return Set.copyOf(jdbcTemplate.queryForList(
-                "select resource_id from lx_sys_role_resource where role_id = ?", Long.class, roleId));
+            "select resource_id from lx_sys_role_resource where role_id = ?", Long.class, roleId));
     }
 
     private long tenantVersion(long tenantId) {
         return jdbcTemplate.queryForObject(
-                "select session_version from lx_sys_tenant where id = ?", Long.class, tenantId);
+            "select session_version from lx_sys_tenant where id = ?", Long.class, tenantId);
     }
 
     private void ensureTenant(long id, String code) {
         jdbcTemplate.update("insert into lx_sys_tenant (id, tenant_code, tenant_name) values (?, ?, ?) "
-                + "on conflict (id) do nothing", id, code, code);
-    }
-
-    private static <T> T as(LxTenant tenant, Supplier<T> action) {
-        return TenantContextHolder.callWith(tenant, action);
-    }
-
-    private static RoleCreateCmd roleCmd(String code, String name) {
-        RoleCreateCmd cmd = new RoleCreateCmd();
-        cmd.setRoleCode(code);
-        cmd.setRoleName(name);
-        return cmd;
+            + "on conflict (id) do nothing", id, code, code);
     }
 }

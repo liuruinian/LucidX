@@ -1,5 +1,5 @@
-<script setup lang="ts">
-import { ref } from 'vue';
+<script lang="ts" setup>
+import {ref} from 'vue';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
@@ -12,7 +12,7 @@ const selected = ref('MENU');
 
 <template>
   <div class="design-view">
-    <LxPageHeader title="设计系统" subtitle="Framed Sheet Workspace 的色彩、排版与组件规范。" />
+    <LxPageHeader subtitle="Framed Sheet Workspace 的色彩、排版与组件规范。" title="设计系统"/>
 
     <section class="design-section">
       <div class="design-section__heading">
@@ -40,23 +40,23 @@ const selected = ref('MENU');
           <LxButton variant="danger">危险操作</LxButton>
         </div>
         <div class="preview-row preview-row--fields">
-          <LxInput v-model="inputValue" label="项目名称" />
+          <LxInput v-model="inputValue" label="项目名称"/>
           <LxSelect
             v-model="selected"
-            label="资源类型"
             :options="[
               { value: 'DIR', label: '目录' },
               { value: 'MENU', label: '菜单' },
               { value: 'BUTTON', label: '按钮' },
               { value: 'API', label: '接口' },
             ]"
+            label="资源类型"
           />
         </div>
         <div class="preview-row">
-          <LxStatusTag status="ACTIVE" />
-          <LxStatusTag status="DISABLED" />
-          <LxStatusTag status="PENDING" />
-          <LxStatusTag status="EXPIRED" />
+          <LxStatusTag status="ACTIVE"/>
+          <LxStatusTag status="DISABLED"/>
+          <LxStatusTag status="PENDING"/>
+          <LxStatusTag status="EXPIRED"/>
         </div>
       </div>
     </section>
@@ -79,7 +79,7 @@ const selected = ref('MENU');
   </div>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .design-view {
   display: grid;
   gap: var(--c-s8);

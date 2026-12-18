@@ -4,20 +4,29 @@ import com.lucidx.common.permission.*;
 import com.lucidx.common.tenant.*;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+
 import java.util.List;
 import java.util.Map;
+
 import static org.assertj.core.api.Assertions.*;
 
 class FieldGuardTest {
-    @AfterEach void clear() { TenantContextHolder.clear(); }
-    @Test void noPolicyDoesNotSilentlyPermitWrites() {
+    @AfterEach
+    void clear() {
+        TenantContextHolder.clear();
+    }
+
+    @Test
+    void noPolicyDoesNotSilentlyPermitWrites() {
         var guard = new FieldGuard(FieldPolicySnapshot::deny);
         assertThatThrownBy(() -> guard.requireWritable("user:update", List.of("email"))).hasMessageContaining("无权修改");
         assertThatCode(() -> guard.requireWritable("user:update", List.of())).doesNotThrowAnyException();
         assertThatThrownBy(() -> new FieldGuard(op -> null).policy("user:update")).hasMessageContaining("缺失");
         assertThatThrownBy(() -> new FieldGuard(op -> FieldPolicySnapshot.deny("other:op")).policy("user:update")).hasMessageContaining("不匹配");
     }
-    @Test void identityAndVersionMustMatchBeforeRawAccess() {
+
+    @Test
+    void identityAndVersionMustMatchBeforeRawAccess() {
         var policy = new FieldPolicySnapshot(1L, 2L, 3L, "user:read", Map.of("user:email", new FieldAccess(FieldAccess.Read.RAW, true)));
         var guard = new FieldGuard(op -> policy);
         TenantContextHolder.set(LxTenant.of(1L, "test", IsolationMode.ROW, 3));
@@ -28,16 +37,20 @@ class FieldGuardTest {
         TenantContextHolder.set(LxTenant.platformWide(1L, "platform", 3));
         assertThatThrownBy(() -> guard.policy("user:read")).hasMessageContaining("不匹配");
     }
-    @Test void asyncProjectionUsesPolicyAtExecutionAndDropsHiddenKeys() {
+
+    @Test
+    void asyncProjectionUsesPolicyAtExecutionAndDropsHiddenKeys() {
         var definition = new FieldDefinition("email", "user:email", SensitiveField.Mask.EMAIL, java.util.Set.of("user:read"));
-        Map<String,Object> original = Map.of("email", "private@example.org", "id", "17");
+        Map<String, Object> original = Map.of("email", "private@example.org", "id", "17");
         var guard = new FieldGuard(FieldPolicySnapshot::deny);
         assertThat(guard.projectAtExecution(original, List.of(definition), "user:read")).containsExactlyEntriesOf(Map.of("id", "17"));
         assertThat(original).containsEntry("email", "private@example.org");
         var masked = new FieldPolicySnapshot(1L, 2L, 3L, "user:read", Map.of("user:email", new FieldAccess(FieldAccess.Read.MASKED, false)));
         assertThat(guard.project(original, List.of(definition), masked)).containsEntry("email", "p***@***");
     }
-    @Test void csvEncodingPreservesIdsAndPreventsFormulaInjection() {
+
+    @Test
+    void csvEncodingPreservesIdsAndPreventsFormulaInjection() {
         assertThat(ProtectedCsv.cell("=SUM(1,2)")).startsWith("\"'=SUM");
         assertThat(ProtectedCsv.cell(" \t+1")).startsWith("\"' ");
         assertThat(ProtectedCsv.cell("\nline")).startsWith("\"'\n");

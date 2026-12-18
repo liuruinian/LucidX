@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
-          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+<settings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xmlns="http://maven.apache.org/SETTINGS/1.0.0"
           xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 http://maven.apache.org/xsd/settings-1.0.0.xsd">
     <mirrors>
         <mirror>
@@ -21,16 +21,16 @@
         <profile>
             <id>rdc</id>
             <properties>
-                
+
                 <altReleaseDeploymentRepository>
                     2221454-release-XmnpoA::default::https://packages.aliyun.com/62665b2e594c6cca64846cdb/maven/2221454-release-xmnpoa
                 </altReleaseDeploymentRepository>
-                
-                
+
+
                 <altSnapshotDeploymentRepository>
                     2221454-release-XmnpoA::default::https://packages.aliyun.com/62665b2e594c6cca64846cdb/maven/2221454-release-xmnpoa
                 </altSnapshotDeploymentRepository>
-                
+
             </properties>
             <repositories>
                 <repository>

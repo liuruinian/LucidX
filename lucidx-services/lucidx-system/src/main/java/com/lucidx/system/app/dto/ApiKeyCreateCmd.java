@@ -39,6 +39,8 @@ public class ApiKeyCreateCmd {
     @Size(max = 500, message = "备注不超过 500 字符")
     private String remark;
 
-    /** 可选 JSON 对象字符串，最多 8192 字节 */
+    /**
+     * 可选 JSON 对象字符串，最多 8192 字节
+     */
     private String extJson;
 }

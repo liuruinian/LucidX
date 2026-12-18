@@ -8,54 +8,54 @@ LucidX 是一个**快速开发型 SaaS 多租户微服务平台基础框架**，
 
 ## 当前进度
 
-| 阶段 | 状态 |
-|---|---|
-| T0 仓库初始化（编辑规范 / 编排 / 私仓） | 完成 |
-| S1 骨架（parent + BOM + core / dto / tenant-spi + Enforcer） | 完成 |
-| S1-6 组合启动闸门（JDK 21 + Boot 3.5.16 + Nacos 3.2.4） | 通过 |
-| S2-1 `lucidx-test-support`（Testcontainers / 租户隔离三断言 / ArchUnit / Entity-DO 一致性） | 完成 |
-| S2-2 `lucidx-web-spring-boot-starter`（统一异常 / traceId / XSS / Jackson 口径 / 校验分组） | 完成 |
-| S2-3 `lucidx-orm-spring-boot-starter`（租户拦截 / `@TenantIgnore` / 审计填充 / 行级隔离） | 完成 |
-| S2-4 `lucidx-resource-server-spring-boot-starter`（安全链 / JWT 权限映射 / 租户过滤器 / 401-403 JSON） | 完成 |
-| S2-5 `lucidx-redis-spring-boot-starter`（租户 Key 前缀 / JSON 序列化 / 分布式锁） | 完成 |
-| S2-6 `lucidx-logging-spring-boot-starter`（MDC traceId·tenantCode / 结构化日志 / Logbook） | 完成 |
-| S2-7 `lucidx-gateway-spring-boot-starter`（按租户限流 / 伪造头剥离 / 灰度标记） | 完成 |
-| S2-8 租户表与 ignore-tables 一致性自检 | 完成 |
-| S2-9 ArchUnit 全量接入 | 完成 |
-| S3-1 `V1__baseline.sql`（七张表 + 部分唯一索引） | 完成 |
-| S3-2 平台基础资源树种子（现为 1 DIR + 6 MENU + 23 BUTTON + 60 API） | 完成 |
-| S3-3 `lucidx-api-system`（三个 Feign 契约 + 快照 DTO + 失败关闭兜底） | 完成 |
-| S3-4 `lucidx-system` 骨架（COLA 四层 / Flyway 启动迁移 / 内部接口鉴权） | 完成 |
-| S3-5 租户域（聚合 + 网关 + 用例 + `/system/tenant` + 内部契约实现） | 完成 |
-| S3-6 用户域（BCrypt 密码 / 角色绑定 / 隔离三断言 / 内部登录快照） | 完成 |
-| S3-7 角色域（写时展开 / 差集预览 / G2 闸门 / V2 迁移） | 完成 |
-| S3-8 资源域（树 CRUD / 权限池 / 按 JWT 过滤的导航树） | 完成 |
-| S3-9 认证服务（SAS 1.5.8 / 密码+授权码+客户端凭证+刷新 / Redis 授权存储） | 完成 |
-| S3-10 网关服务（JWT 验签 / Caffeine+Redis 黑名单 / 按租户限流） | 完成 |
-| S4-1 前端工程初始化（Vite 8 / Vue 3.5 / TS 6 / 分层边界 / Vitest） | 完成 |
-| S4-2 设计令牌（primitive / semantic / light-dark / reset / appearance） | 完成 |
-| S4-3 `ui/` 组件体系（Reka UI + 8 个 `Lx*` 组件 + Vitest） | 完成 |
-| S4-4 `data/` + `patterns/` + `useTable`（TanStack Table / 分页 / 筛选 / 页面头 / 空态） | 完成 |
-| S4-5 布局与动态路由（BasicLayout / 侧栏 / menuStore / 缓存重建 / catch-all） | 完成 |
-| S4-6 登录与请求层（登录页 / auth store / axios / 401 单飞 / v-perm） | 完成 |
-| S4-7 五个业务页（租户/用户/角色/资源/字典 + 角色资源树） | 完成 |
-| S4-8 Playwright E2E（登录导航 / 租户角色用户全链路） | 完成 |
-| 登录与认证安全重装（独立 BFF / PKCE / HttpOnly Cookie / Redis 会话 / 限流审计） | 完成 |
-| UI 视觉重构（Framed Sheet Workspace / IBM Plex / light-dark / 响应式） | 完成 |
-| 字典域完整落地（双表 / COLA / CRUD / 批量 / CSV / useDict） | 完成 |
-| API-Key 模块（三表 / Secret AES-GCM / APISIX HMAC + ACL / 路由同步 / 调试） | 完成 |
-| 全局物理删除改造（V5 迁移 / 移除 del_flag / DO·Starter·SQL·测试收敛） | 完成 |
-| 菜单管理体验优化（原资源管理：树表展开折叠 / 剪枝筛选 / 类型感知表单 / nav visible 过滤） | 完成 |
-| “资源管理”重命名为“菜单管理”（/system/menu + system:menu:* + V6 迁移） | 完成 |
-| SQL 脚本整理（V1~V6 合并为最终单基线 / 平台租户·字典·资源三种子 / 开发库历史对齐） | 完成 |
-| 共享库多租户 SaaS 改造（产品包管理 / 租户产品包配置 / 联系人·域名·额度 / 自动同步与超权清理 / V2 迁移） | 完成 |
-| 商业化 A0（CI 基础 / 精确 JSON / 架构负向验证） | 已实现并完成本地验收；远端工作流尚未触发 |
-| 商业化 A1（组织 / 部门 / 岗位 / 用户主部门与兼职归属） | 已实现；真实 PG、权限代理及隔离浏览器 UI 验收通过，未迁移共享业务库 |
-| 商业化 A2（数据权限 SPI / 操作级策略 / SQL 执行 / 角色 CUSTOM 配置） | 已实现；19 模块、517 后端用例零跳过，129 前端单测与 8 条隔离 UI 验收通过 |
-| 商业化 A3（字段策略 / 用户敏感字段 / CSV 与日志保护） | 核心完成；557 后端用例零跳过、134 前端单测、14 条隔离 UI 通过；16 个既有文件格式漂移未关闭 |
-| 商业化 A4（统一审计 / 业务同事务 outbox / 持久队列与幂等汇聚 / 审计查询导出页） | 完成：V5 三表与审计独立授权种子；全量后端 609 用例零跳过、改动行覆盖 88.8%，单元门禁 444 用例；前端 39 文件 / 143 单测、格式检查与构建通过；未迁移共享业务库或触发远端 CI |
-| S5 代码生成器 | 未开始，按商业化 B 阶段推进 |
-| S6 完整 E2E / 生成漂移 / 商业发布门禁 | 基础门禁已前置到 A0，完整收口在 C 阶段 |
+| 阶段                                                                                       | 状态                                                                                                    |
+|------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| T0 仓库初始化（编辑规范 / 编排 / 私仓）                                                                 | 完成                                                                                                    |
+| S1 骨架（parent + BOM + core / dto / tenant-spi + Enforcer）                                 | 完成                                                                                                    |
+| S1-6 组合启动闸门（JDK 21 + Boot 3.5.16 + Nacos 3.2.4）                                          | 通过                                                                                                    |
+| S2-1 `lucidx-test-support`（Testcontainers / 租户隔离三断言 / ArchUnit / Entity-DO 一致性）          | 完成                                                                                                    |
+| S2-2 `lucidx-web-spring-boot-starter`（统一异常 / traceId / XSS / Jackson 口径 / 校验分组）          | 完成                                                                                                    |
+| S2-3 `lucidx-orm-spring-boot-starter`（租户拦截 / `@TenantIgnore` / 审计填充 / 行级隔离）              | 完成                                                                                                    |
+| S2-4 `lucidx-resource-server-spring-boot-starter`（安全链 / JWT 权限映射 / 租户过滤器 / 401-403 JSON） | 完成                                                                                                    |
+| S2-5 `lucidx-redis-spring-boot-starter`（租户 Key 前缀 / JSON 序列化 / 分布式锁）                     | 完成                                                                                                    |
+| S2-6 `lucidx-logging-spring-boot-starter`（MDC traceId·tenantCode / 结构化日志 / Logbook）      | 完成                                                                                                    |
+| S2-7 `lucidx-gateway-spring-boot-starter`（按租户限流 / 伪造头剥离 / 灰度标记）                          | 完成                                                                                                    |
+| S2-8 租户表与 ignore-tables 一致性自检                                                            | 完成                                                                                                    |
+| S2-9 ArchUnit 全量接入                                                                       | 完成                                                                                                    |
+| S3-1 `V1__baseline.sql`（七张表 + 部分唯一索引）                                                    | 完成                                                                                                    |
+| S3-2 平台基础资源树种子（现为 1 DIR + 6 MENU + 23 BUTTON + 60 API）                                   | 完成                                                                                                    |
+| S3-3 `lucidx-api-system`（三个 Feign 契约 + 快照 DTO + 失败关闭兜底）                                  | 完成                                                                                                    |
+| S3-4 `lucidx-system` 骨架（COLA 四层 / Flyway 启动迁移 / 内部接口鉴权）                                  | 完成                                                                                                    |
+| S3-5 租户域（聚合 + 网关 + 用例 + `/system/tenant` + 内部契约实现）                                       | 完成                                                                                                    |
+| S3-6 用户域（BCrypt 密码 / 角色绑定 / 隔离三断言 / 内部登录快照）                                              | 完成                                                                                                    |
+| S3-7 角色域（写时展开 / 差集预览 / G2 闸门 / V2 迁移）                                                    | 完成                                                                                                    |
+| S3-8 资源域（树 CRUD / 权限池 / 按 JWT 过滤的导航树）                                                    | 完成                                                                                                    |
+| S3-9 认证服务（SAS 1.5.8 / 密码+授权码+客户端凭证+刷新 / Redis 授权存储）                                      | 完成                                                                                                    |
+| S3-10 网关服务（JWT 验签 / Caffeine+Redis 黑名单 / 按租户限流）                                          | 完成                                                                                                    |
+| S4-1 前端工程初始化（Vite 8 / Vue 3.5 / TS 6 / 分层边界 / Vitest）                                    | 完成                                                                                                    |
+| S4-2 设计令牌（primitive / semantic / light-dark / reset / appearance）                        | 完成                                                                                                    |
+| S4-3 `ui/` 组件体系（Reka UI + 8 个 `Lx*` 组件 + Vitest）                                         | 完成                                                                                                    |
+| S4-4 `data/` + `patterns/` + `useTable`（TanStack Table / 分页 / 筛选 / 页面头 / 空态）             | 完成                                                                                                    |
+| S4-5 布局与动态路由（BasicLayout / 侧栏 / menuStore / 缓存重建 / catch-all）                            | 完成                                                                                                    |
+| S4-6 登录与请求层（登录页 / auth store / axios / 401 单飞 / v-perm）                                  | 完成                                                                                                    |
+| S4-7 五个业务页（租户/用户/角色/资源/字典 + 角色资源树）                                                       | 完成                                                                                                    |
+| S4-8 Playwright E2E（登录导航 / 租户角色用户全链路）                                                    | 完成                                                                                                    |
+| 登录与认证安全重装（独立 BFF / PKCE / HttpOnly Cookie / Redis 会话 / 限流审计）                             | 完成                                                                                                    |
+| UI 视觉重构（Framed Sheet Workspace / IBM Plex / light-dark / 响应式）                            | 完成                                                                                                    |
+| 字典域完整落地（双表 / COLA / CRUD / 批量 / CSV / useDict）                                           | 完成                                                                                                    |
+| API-Key 模块（三表 / Secret AES-GCM / APISIX HMAC + ACL / 路由同步 / 调试）                          | 完成                                                                                                    |
+| 全局物理删除改造（V5 迁移 / 移除 del_flag / DO·Starter·SQL·测试收敛）                                      | 完成                                                                                                    |
+| 菜单管理体验优化（原资源管理：树表展开折叠 / 剪枝筛选 / 类型感知表单 / nav visible 过滤）                                  | 完成                                                                                                    |
+| “资源管理”重命名为“菜单管理”（/system/menu + system:menu:* + V6 迁移）                                   | 完成                                                                                                    |
+| SQL 脚本整理（V1~V6 合并为最终单基线 / 平台租户·字典·资源三种子 / 开发库历史对齐）                                       | 完成                                                                                                    |
+| 共享库多租户 SaaS 改造（产品包管理 / 租户产品包配置 / 联系人·域名·额度 / 自动同步与超权清理 / V2 迁移）                          | 完成                                                                                                    |
+| 商业化 A0（CI 基础 / 精确 JSON / 架构负向验证）                                                         | 已实现并完成本地验收；远端工作流尚未触发                                                                                  |
+| 商业化 A1（组织 / 部门 / 岗位 / 用户主部门与兼职归属）                                                        | 已实现；真实 PG、权限代理及隔离浏览器 UI 验收通过，未迁移共享业务库                                                                 |
+| 商业化 A2（数据权限 SPI / 操作级策略 / SQL 执行 / 角色 CUSTOM 配置）                                         | 已实现；19 模块、517 后端用例零跳过，129 前端单测与 8 条隔离 UI 验收通过                                                         |
+| 商业化 A3（字段策略 / 用户敏感字段 / CSV 与日志保护）                                                        | 核心完成；557 后端用例零跳过、134 前端单测、14 条隔离 UI 通过；16 个既有文件格式漂移未关闭                                                |
+| 商业化 A4（统一审计 / 业务同事务 outbox / 持久队列与幂等汇聚 / 审计查询导出页）                                        | 完成：V5 三表与审计独立授权种子；全量后端 609 用例零跳过、改动行覆盖 88.8%，单元门禁 444 用例；前端 39 文件 / 143 单测、格式检查与构建通过；未迁移共享业务库或触发远端 CI |
+| S5 代码生成器                                                                                 | 未开始，按商业化 B 阶段推进                                                                                       |
+| S6 完整 E2E / 生成漂移 / 商业发布门禁                                                                | 基础门禁已前置到 A0，完整收口在 C 阶段                                                                                |
 
 ## 模块结构
 
@@ -214,17 +214,17 @@ cd lucidx-deploy; docker compose up -d; docker compose ps
 
 中文乱码在 Windows 上几乎总是「某处按 GBK 解了一次」造成。各环节的强制约定如下，新增工具/脚本必须对齐：
 
-| 环节 | 规则 | 落点 |
-|---|---|---|
-| 源文件 | 一律 UTF-8 无 BOM，换行 LF | `.editorconfig`（`charset = utf-8`）+ `.gitattributes` |
-| 读取文件 | 禁止裸用 `Get-Content -Raw`（PS 5.1 按 ANSI/GBK 解码）；用 `[IO.File]::ReadAllText($p, [Text.Encoding]::UTF8)` | `Publish-NacosConfig.ps1` |
-| HTTP 表单 | 用 `[Uri]::EscapeDataString`（按 UTF-8 百分号编码）+ 以 `byte[]` 发送 + `charset=UTF-8` | `Publish-NacosConfig.ps1` |
-| HTTP 响应 | 显式 `WebClient.Encoding = UTF8`，不依赖响应头与控制台代码页 | `Publish-NacosConfig.ps1` |
-| 写回校验 | 发布后回读配置并与本地做**逐字节比对**，不等即失败 | `Publish-NacosConfig.ps1` |
-| `.ps1` 脚本 | 只写 ASCII（PS 5.1 把无 BOM 的 UTF-8 脚本按 ANSI 解析，注释里的中文会破坏引号配对） | 全部 `*.ps1` |
-| JVM / 构建 | `-Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8`；Maven `sourceEncoding=UTF-8`、`-encoding` | `lucidx-parent/pom.xml` |
-| 数据库 | 库编码 UTF8（`POSTGRES_INITDB_ARGS`），JDBC 默认 UTF-8 | `docker-compose.yaml` |
-| 静态检查 | 提交前跑一遍编码扫描（BOM / 非法 UTF-8 / U+FFFD / 二次编码残留） | `lucidx-deploy/scripts/Test-TextEncoding.ps1` |
+| 环节        | 规则                                                                                                  | 落点                                                   |
+|-----------|-----------------------------------------------------------------------------------------------------|------------------------------------------------------|
+| 源文件       | 一律 UTF-8 无 BOM，换行 LF                                                                                | `.editorconfig`（`charset = utf-8`）+ `.gitattributes` |
+| 读取文件      | 禁止裸用 `Get-Content -Raw`（PS 5.1 按 ANSI/GBK 解码）；用 `[IO.File]::ReadAllText($p, [Text.Encoding]::UTF8)` | `Publish-NacosConfig.ps1`                            |
+| HTTP 表单   | 用 `[Uri]::EscapeDataString`（按 UTF-8 百分号编码）+ 以 `byte[]` 发送 + `charset=UTF-8`                         | `Publish-NacosConfig.ps1`                            |
+| HTTP 响应   | 显式 `WebClient.Encoding = UTF8`，不依赖响应头与控制台代码页                                                        | `Publish-NacosConfig.ps1`                            |
+| 写回校验      | 发布后回读配置并与本地做**逐字节比对**，不等即失败                                                                         | `Publish-NacosConfig.ps1`                            |
+| `.ps1` 脚本 | 只写 ASCII（PS 5.1 把无 BOM 的 UTF-8 脚本按 ANSI 解析，注释里的中文会破坏引号配对）                                           | 全部 `*.ps1`                                           |
+| JVM / 构建  | `-Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8`；Maven `sourceEncoding=UTF-8`、`-encoding`           | `lucidx-parent/pom.xml`                              |
+| 数据库       | 库编码 UTF8（`POSTGRES_INITDB_ARGS`），JDBC 默认 UTF-8                                                      | `docker-compose.yaml`                                |
+| 静态检查      | 提交前跑一遍编码扫描（BOM / 非法 UTF-8 / U+FFFD / 二次编码残留）                                                        | `lucidx-deploy/scripts/Test-TextEncoding.ps1`        |
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\lucidx-deploy\scripts\Test-TextEncoding.ps1

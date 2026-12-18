@@ -1,9 +1,9 @@
 <script lang="ts" setup>
 import OrganizationUnitView from '../organization/components/OrganizationUnitView.vue';
 
-defineOptions({ name: 'PostView' });
+defineOptions({name: 'PostView'});
 </script>
 
 <template>
-  <OrganizationUnitView kind="post" />
+  <OrganizationUnitView kind="post"/>
 </template>

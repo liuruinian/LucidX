@@ -43,10 +43,10 @@ class GlobalExceptionHandlerFormatTest {
 
         LxWebProperties properties = new LxWebProperties();
         mockMvc = MockMvcBuilders.standaloneSetup(new DemoController())
-                .setControllerAdvice(new GlobalExceptionHandler())
-                .setValidator(validator)
-                .addFilters(new TraceIdFilter(properties.getTrace()))
-                .build();
+            .setControllerAdvice(new GlobalExceptionHandler())
+            .setValidator(validator)
+            .addFilters(new TraceIdFilter(properties.getTrace()))
+            .build();
     }
 
     @AfterEach
@@ -58,56 +58,56 @@ class GlobalExceptionHandlerFormatTest {
     @DisplayName("业务异常：HTTP 200 + 业务码 + 提示 + traceId")
     void businessExceptionShouldReturnRWithBusinessCode() throws Exception {
         mockMvc.perform(get("/demo/conflict"))
-                .andExpect(status().isOk())
-                .andExpect(header().exists("X-Lx-Trace-Id"))
-                .andExpect(jsonPath("$.code").value(ErrorCode.CONFLICT.getCode()))
-                .andExpect(jsonPath("$.msg").value("角色编码已存在"))
-                .andExpect(jsonPath("$.traceId").isNotEmpty())
-                .andExpect(jsonPath("$.data").doesNotExist());
+            .andExpect(status().isOk())
+            .andExpect(header().exists("X-Lx-Trace-Id"))
+            .andExpect(jsonPath("$.code").value(ErrorCode.CONFLICT.getCode()))
+            .andExpect(jsonPath("$.msg").value("角色编码已存在"))
+            .andExpect(jsonPath("$.traceId").isNotEmpty())
+            .andExpect(jsonPath("$.data").doesNotExist());
     }
 
     @Test
     @DisplayName("无权限：HTTP 403 + code 403")
     void forbiddenShouldReturn403() throws Exception {
         mockMvc.perform(get("/demo/forbidden"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(403));
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value(403));
     }
 
     @Test
     @DisplayName("缺参数：HTTP 400 + code 1001")
     void missingParameterShouldReturnParamInvalid() throws Exception {
         mockMvc.perform(get("/demo/param"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ErrorCode.PARAM_INVALID.getCode()));
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value(ErrorCode.PARAM_INVALID.getCode()));
     }
 
     @Test
     @DisplayName("校验失败：HTTP 400 + 字段名出现在提示里")
     void validationFailureShouldMentionField() throws Exception {
         mockMvc.perform(post("/demo/validate")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ErrorCode.PARAM_INVALID.getCode()))
-                .andExpect(jsonPath("$.msg").value(org.hamcrest.Matchers.containsString("name")));
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value(ErrorCode.PARAM_INVALID.getCode()))
+            .andExpect(jsonPath("$.msg").value(org.hamcrest.Matchers.containsString("name")));
     }
 
     @Test
     @DisplayName("未捕获异常：HTTP 500 + code 500，且不泄漏堆栈")
     void unexpectedExceptionShouldNotLeakStackTrace() throws Exception {
         mockMvc.perform(get("/demo/boom"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.code").value(ErrorCode.SYSTEM_ERROR.getCode()))
-                .andExpect(jsonPath("$.msg").value(ErrorCode.SYSTEM_ERROR.getMessage()));
+            .andExpect(status().isInternalServerError())
+            .andExpect(jsonPath("$.code").value(ErrorCode.SYSTEM_ERROR.getCode()))
+            .andExpect(jsonPath("$.msg").value(ErrorCode.SYSTEM_ERROR.getMessage()));
     }
 
     @Test
     @DisplayName("上游 traceId 透传：请求头进来，响应头与响应体都用同一个")
     void incomingTraceIdShouldBePropagated() throws Exception {
         mockMvc.perform(get("/demo/conflict").header("X-Lx-Trace-Id", "upstream-trace-001"))
-                .andExpect(header().string("X-Lx-Trace-Id", "upstream-trace-001"))
-                .andExpect(jsonPath("$.traceId").value("upstream-trace-001"));
+            .andExpect(header().string("X-Lx-Trace-Id", "upstream-trace-001"))
+            .andExpect(jsonPath("$.traceId").value("upstream-trace-001"));
     }
 
     @Test

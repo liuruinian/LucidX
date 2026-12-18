@@ -37,13 +37,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LxGatewayRouteRefreshTest {
 
     private final ReactiveWebApplicationContextRunner runner = new ReactiveWebApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(
-                    SslAutoConfiguration.class,
-                    WebFluxAutoConfiguration.class,
-                    GatewayAutoConfiguration.class,
-                    LxGatewayAutoConfiguration.class))
-            .withPropertyValues("spring.cloud.gateway.server.webflux.routes=")
-            .withUserConfiguration(TestRouteRepositoryConfiguration.class);
+        .withConfiguration(AutoConfigurations.of(
+            SslAutoConfiguration.class,
+            WebFluxAutoConfiguration.class,
+            GatewayAutoConfiguration.class,
+            LxGatewayAutoConfiguration.class))
+        .withPropertyValues("spring.cloud.gateway.server.webflux.routes=")
+        .withUserConfiguration(TestRouteRepositoryConfiguration.class);
 
     @Test
     @DisplayName("Repository 更新并发布 RefreshRoutesEvent 后，RouteLocator 使用新 URI")
@@ -62,17 +62,17 @@ class LxGatewayRouteRefreshTest {
             context.publishEvent(new RefreshRoutesEvent(context));
 
             assertThat(routeUris(routeLocator))
-                    .as("发布 RefreshRoutesEvent 后必须立即使用新路由定义")
-                    .containsExactly("http://localhost:28081");
+                .as("发布 RefreshRoutesEvent 后必须立即使用新路由定义")
+                .containsExactly("http://localhost:28081");
         });
     }
 
     private List<String> routeUris(RouteLocator routeLocator) {
         return routeLocator.getRoutes()
-                .map(Route::getUri)
-                .map(URI::toString)
-                .collectList()
-                .block();
+            .map(Route::getUri)
+            .map(URI::toString)
+            .collectList()
+            .block();
     }
 
     private RouteDefinition definition(String id, String uri) {

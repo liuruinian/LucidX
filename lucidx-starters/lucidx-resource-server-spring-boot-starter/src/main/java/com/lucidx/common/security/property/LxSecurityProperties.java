@@ -15,34 +15,54 @@ import java.util.List;
 @ConfigurationProperties(prefix = "lucidx.security")
 public class LxSecurityProperties {
 
-    /** 总开关 */
+    /**
+     * 总开关
+     */
     private boolean enabled = true;
 
-    /** 免认证路径（Ant 风格），默认只放健康检查与错误页 */
+    /**
+     * 免认证路径（Ant 风格），默认只放健康检查与错误页
+     */
     private List<String> permitAll = new ArrayList<>(List.of("/actuator/health/**", "/actuator/info", "/error"));
 
-    /** 平台超管代入企业时携带的请求头 */
+    /**
+     * 平台超管代入企业时携带的请求头
+     */
     private String tenantHeader = LxConstants.HEADER_TENANT_ID;
 
-    /** permissions 的 claim 名 */
+    /**
+     * permissions 的 claim 名
+     */
     private String permissionsClaim = LxConstants.CLAIM_PERMISSIONS;
 
-    /** roles 的 claim 名 */
+    /**
+     * roles 的 claim 名
+     */
     private String rolesClaim = LxConstants.CLAIM_ROLES;
 
-    /** tenant_id 的 claim 名 */
+    /**
+     * tenant_id 的 claim 名
+     */
     private String tenantIdClaim = LxConstants.CLAIM_TENANT_ID;
 
-    /** tenant_code 的 claim 名 */
+    /**
+     * tenant_code 的 claim 名
+     */
     private String tenantCodeClaim = LxConstants.CLAIM_TENANT_CODE;
 
-    /** 隔离模式的 claim 名 */
+    /**
+     * 隔离模式的 claim 名
+     */
     private String isolationClaim = LxConstants.CLAIM_ISOLATION;
 
-    /** 会话版本的 claim 名 */
+    /**
+     * 会话版本的 claim 名
+     */
     private String sessionVersionClaim = LxConstants.CLAIM_TSV;
 
-    /** 超管代入时真实操作者的 claim 名 */
+    /**
+     * 超管代入时真实操作者的 claim 名
+     */
     private String actingByClaim = LxConstants.CLAIM_ACTING_BY;
 
     public boolean isEnabled() {

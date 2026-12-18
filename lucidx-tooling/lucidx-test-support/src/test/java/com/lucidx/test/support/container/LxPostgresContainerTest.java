@@ -27,7 +27,7 @@ class LxPostgresContainerTest {
     @DisplayName("容器可启动、可执行 DDL/DML，且中文往返无损坏")
     void shouldRunSqlAndKeepChineseIntact() throws Exception {
         try (Connection connection = DriverManager.getConnection(
-                LxPostgresContainer.jdbcUrl(), LxPostgresContainer.username(), LxPostgresContainer.password());
+            LxPostgresContainer.jdbcUrl(), LxPostgresContainer.username(), LxPostgresContainer.password());
              Statement statement = connection.createStatement()) {
 
             statement.execute("drop table if exists t_lx_smoke");

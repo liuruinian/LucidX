@@ -16,23 +16,23 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * public schema，共用 schema 会互相删表。</p>
  */
 @SpringBootTest(classes = SystemPersistenceTestApplication.class,
-        webEnvironment = SpringBootTest.WebEnvironment.NONE,
-        properties = {
-                "spring.flyway.enabled=true",
-                "spring.flyway.locations=classpath:db/migration",
-                "spring.flyway.schemas=lx_system_test",
-                "spring.flyway.create-schemas=true",
-                "spring.datasource.hikari.maximum-pool-size=4",
-                // 不连真实 Nacos：测试配置由本注解与 DynamicPropertySource 提供
-                "spring.cloud.nacos.config.enabled=false",
-                "spring.cloud.nacos.discovery.enabled=false",
-                "spring.cloud.nacos.server-addr=127.0.0.1:1",
-                "spring.cloud.nacos.config.import-check.enabled=false",
-                "lucidx.tenant.ignore-tables=lx_sys_tenant,lx_sys_resource,lx_sys_role_resource,"
-                        + "lx_sys_user_role,lx_sys_tenant_resource,lx_sys_product_package,"
-                        + "lx_sys_product_package_resource,lx_sys_dict_type,lx_sys_dict_item,"
-                        + "apisix_ak_custom_routes,apisix_openapi_routes"
-        })
+    webEnvironment = SpringBootTest.WebEnvironment.NONE,
+    properties = {
+        "spring.flyway.enabled=true",
+        "spring.flyway.locations=classpath:db/migration",
+        "spring.flyway.schemas=lx_system_test",
+        "spring.flyway.create-schemas=true",
+        "spring.datasource.hikari.maximum-pool-size=4",
+        // 不连真实 Nacos：测试配置由本注解与 DynamicPropertySource 提供
+        "spring.cloud.nacos.config.enabled=false",
+        "spring.cloud.nacos.discovery.enabled=false",
+        "spring.cloud.nacos.server-addr=127.0.0.1:1",
+        "spring.cloud.nacos.config.import-check.enabled=false",
+        "lucidx.tenant.ignore-tables=lx_sys_tenant,lx_sys_resource,lx_sys_role_resource,"
+            + "lx_sys_user_role,lx_sys_tenant_resource,lx_sys_product_package,"
+            + "lx_sys_product_package_resource,lx_sys_dict_type,lx_sys_dict_item,"
+            + "apisix_ak_custom_routes,apisix_openapi_routes"
+    })
 @Testcontainers(disabledWithoutDocker = true)
 public abstract class AbstractPersistenceIntegrationTest {
 

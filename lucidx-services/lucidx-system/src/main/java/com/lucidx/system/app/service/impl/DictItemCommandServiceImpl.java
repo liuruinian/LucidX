@@ -36,10 +36,10 @@ public class DictItemCommandServiceImpl implements DictItemCommandService {
         requireType(cmd.getTypeCode());
         if (dictItemGateway.findByTypeAndValue(cmd.getTypeCode(), cmd.getValue()).isPresent()) {
             throw new ServiceException(ErrorCode.CONFLICT,
-                    "字典项值已存在: " + cmd.getTypeCode() + "=" + cmd.getValue());
+                "字典项值已存在: " + cmd.getTypeCode() + "=" + cmd.getValue());
         }
         DictItem dictItem = DictItem.create(IdGenerator.nextId(), cmd.getTypeCode(), cmd.getLabel(),
-                cmd.getValue(), cmd.getSortNo(), cmd.getRemark());
+            cmd.getValue(), cmd.getSortNo(), cmd.getRemark());
         dictItemGateway.insert(dictItem);
         return dictItem.getId();
     }
@@ -50,13 +50,13 @@ public class DictItemCommandServiceImpl implements DictItemCommandService {
         DictItem current = require(cmd.getId());
         DictType type = requireType(current.getTypeCode());
         dictItemGateway.findByTypeAndValue(current.getTypeCode(), cmd.getValue())
-                .filter(existing -> !existing.getId().equals(current.getId()))
-                .ifPresent(existing -> {
-                    throw new ServiceException(ErrorCode.CONFLICT,
-                            "字典项值已存在: " + current.getTypeCode() + "=" + cmd.getValue());
-                });
+            .filter(existing -> !existing.getId().equals(current.getId()))
+            .ifPresent(existing -> {
+                throw new ServiceException(ErrorCode.CONFLICT,
+                    "字典项值已存在: " + current.getTypeCode() + "=" + cmd.getValue());
+            });
         DictItem updated = current.update(cmd.getLabel(), cmd.getValue(), cmd.getSortNo(),
-                cmd.getRemark(), type.isSystemFlag());
+            cmd.getRemark(), type.isSystemFlag());
         if (cmd.getStatus() != null && !cmd.getStatus().isBlank()) {
             updated = updated.changeStatus(cmd.getStatus());
         }
@@ -94,12 +94,12 @@ public class DictItemCommandServiceImpl implements DictItemCommandService {
 
     private DictItem require(long id) {
         return dictItemGateway.findById(id)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典项不存在: " + id));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典项不存在: " + id));
     }
 
     private DictType requireType(String typeCode) {
         return dictTypeGateway.findByCode(typeCode)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典类型不存在: " + typeCode));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典类型不存在: " + typeCode));
     }
 
     private List<Long> distinct(List<Long> ids) {

@@ -47,9 +47,9 @@ class LxTenantLineHandlerTest {
 
         assertThat(handler.ignoreTable("t_demo_order")).isFalse();
         assertThatThrownBy(handler::getTenantId)
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.TENANT_REQUIRED.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.TENANT_REQUIRED.getCode());
     }
 
     @Test

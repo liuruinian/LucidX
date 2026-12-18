@@ -3,6 +3,7 @@ package com.lucidx.system.app.dto;
 import com.lucidx.common.dto.PageQuery;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
 import java.time.Instant;
 
 @Data

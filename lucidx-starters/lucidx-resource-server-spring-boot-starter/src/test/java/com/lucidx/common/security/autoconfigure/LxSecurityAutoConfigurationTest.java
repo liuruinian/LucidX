@@ -21,13 +21,15 @@ import static org.mockito.Mockito.mock;
 @DisplayName("resource-server 自动装配四件套")
 class LxSecurityAutoConfigurationTest {
 
-    /** 安全链自身需要 HttpSecurity（由 @EnableWebSecurity 提供）与 JwtDecoder（由业务提供验签配置） */
+    /**
+     * 安全链自身需要 HttpSecurity（由 @EnableWebSecurity 提供）与 JwtDecoder（由业务提供验签配置）
+     */
     private final WebApplicationContextRunner webRunner = new WebApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(LxSecurityAutoConfiguration.class))
-            .withBean(ObjectMapper.class, ObjectMapper::new)
-            .withBean(JwtDecoder.class, () -> token -> {
-                throw new BadJwtException("stub decoder");
-            });
+        .withConfiguration(AutoConfigurations.of(LxSecurityAutoConfiguration.class))
+        .withBean(ObjectMapper.class, ObjectMapper::new)
+        .withBean(JwtDecoder.class, () -> token -> {
+            throw new BadJwtException("stub decoder");
+        });
 
     @Test
     @DisplayName("有 web 环境时装配安全链、权限映射、租户解析、租户过滤器与 401/403 处理器")
@@ -47,23 +49,23 @@ class LxSecurityAutoConfigurationTest {
     @DisplayName("缺少 web 环境时不装配")
     void shouldNotAssembleWithoutServletWebContext() {
         new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(LxSecurityAutoConfiguration.class))
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context).doesNotHaveBean(TenantContextFilter.class);
-                    assertThat(context).doesNotHaveBean(LxTenantResolver.class);
-                });
+            .withConfiguration(AutoConfigurations.of(LxSecurityAutoConfiguration.class))
+            .run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).doesNotHaveBean(TenantContextFilter.class);
+                assertThat(context).doesNotHaveBean(LxTenantResolver.class);
+            });
     }
 
     @Test
     @DisplayName("enabled=false 时整体不装配")
     void shouldNotAssembleWhenDisabled() {
         webRunner.withPropertyValues("lucidx.security.enabled=false")
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context).doesNotHaveBean(TenantContextFilter.class);
-                    assertThat(context).doesNotHaveBean(LxJwtAuthenticationConverter.class);
-                });
+            .run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).doesNotHaveBean(TenantContextFilter.class);
+                assertThat(context).doesNotHaveBean(LxJwtAuthenticationConverter.class);
+            });
     }
 
     @Test
@@ -72,6 +74,6 @@ class LxSecurityAutoConfigurationTest {
         LxTenantResolver custom = mock(LxTenantResolver.class);
 
         webRunner.withBean(LxTenantResolver.class, () -> custom)
-                .run(context -> assertThat(context.getBean(LxTenantResolver.class)).isSameAs(custom));
+            .run(context -> assertThat(context.getBean(LxTenantResolver.class)).isSameAs(custom));
     }
 }

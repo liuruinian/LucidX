@@ -15,7 +15,7 @@ class DictCsvCodecTest {
     @Test
     void parseShouldHandleBomQuotesCommaAndNewline() {
         String csv = "\uFEFFtypeCode,label,value,sortNo,status,remark\r\n"
-                + "order_status,\"待支付, 已下单\",PENDING,1,ACTIVE,\"第一行\r\n第二行\"\r\n";
+            + "order_status,\"待支付, 已下单\",PENDING,1,ACTIVE,\"第一行\r\n第二行\"\r\n";
         List<String[]> rows = DictCsvCodec.parse(csv.getBytes(StandardCharsets.UTF_8));
 
         assertThat(rows).hasSize(1);
@@ -38,8 +38,8 @@ class DictCsvCodecTest {
     void invalidHeaderShouldBeRejected() {
         String csv = "type,label,value,sortNo,status,remark\n";
         assertThatThrownBy(() -> DictCsvCodec.parse(csv.getBytes(StandardCharsets.UTF_8)))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.PARAM_INVALID.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.PARAM_INVALID.getCode());
     }
 }

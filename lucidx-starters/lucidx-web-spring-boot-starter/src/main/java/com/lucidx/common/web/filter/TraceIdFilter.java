@@ -24,10 +24,14 @@ import java.util.UUID;
  */
 public class TraceIdFilter extends OncePerRequestFilter implements Ordered {
 
-    /** 与设计 2.2 的过滤器顺序一致 */
+    /**
+     * 与设计 2.2 的过滤器顺序一致
+     */
     public static final int ORDER = -300;
 
-    /** 外部传入的 traceId 只接受这个长度内的值，防止被塞进超长头 */
+    /**
+     * 外部传入的 traceId 只接受这个长度内的值，防止被塞进超长头
+     */
     private static final int MAX_TRACE_ID_LENGTH = 64;
 
     private final LxWebProperties.Trace properties;
@@ -38,7 +42,7 @@ public class TraceIdFilter extends OncePerRequestFilter implements Ordered {
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
-            throws ServletException, IOException {
+        throws ServletException, IOException {
         String traceId = resolveTraceId(request);
         TraceContext.set(traceId);
         MDC.put(LxConstants.MDC_TRACE_ID, traceId);

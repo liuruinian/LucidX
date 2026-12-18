@@ -1,4 +1,4 @@
-<script setup lang="ts">
+<script lang="ts" setup>
 import LxButton from '@/components/ui/LxButton.vue';
 
 withDefaults(
@@ -16,25 +16,25 @@ withDefaults(
 
 const emit = defineEmits<{ search: []; reset: [] }>();
 
-defineOptions({ name: 'LxFilterBar' });
+defineOptions({name: 'LxFilterBar'});
 </script>
 
 <template>
-  <form class="lx-filter-bar" aria-label="列表筛选" @submit.prevent="emit('search')">
+  <form aria-label="列表筛选" class="lx-filter-bar" @submit.prevent="emit('search')">
     <div class="lx-filter-bar__fields">
-      <slot />
+      <slot/>
     </div>
     <div class="lx-filter-bar__actions">
-      <slot name="actions" />
-      <LxButton type="submit" variant="primary" :loading="loading">{{ submitText }}</LxButton>
-      <LxButton type="button" variant="ghost" :disabled="loading" @click="emit('reset')">
+      <slot name="actions"/>
+      <LxButton :loading="loading" type="submit" variant="primary">{{ submitText }}</LxButton>
+      <LxButton :disabled="loading" type="button" variant="ghost" @click="emit('reset')">
         {{ resetText }}
       </LxButton>
     </div>
   </form>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .lx-filter-bar {
   display: flex;
   padding: var(--c-s3) var(--c-s4);

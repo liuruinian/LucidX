@@ -33,9 +33,9 @@ class LxArchitectureRulesTest {
         JavaClasses classes = IMPORTER.importPackages("com.lucidx.test.support.fixture.arch.bad");
 
         assertThatThrownBy(() -> LxArchitectureRules.LAYERING.check(classes))
-                .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("BadAdapter")
-                .hasMessageContaining("BadRepository");
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("BadAdapter")
+            .hasMessageContaining("BadRepository");
     }
 
     @Test
@@ -43,12 +43,12 @@ class LxArchitectureRulesTest {
     void crossTenantQueryWithoutAnnotationShouldFail() {
         JavaClasses badClasses = IMPORTER.importClasses(BadMapper.class);
         assertThatThrownBy(() -> LxArchitectureRules.CROSS_TENANT_QUERY_MUST_BE_ANNOTATED.check(badClasses))
-                .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("BadMapper");
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("BadMapper");
 
         JavaClasses goodClasses = IMPORTER.importClasses(GoodMapper.class);
         assertThatCode(() -> LxArchitectureRules.CROSS_TENANT_QUERY_MUST_BE_ANNOTATED.check(goodClasses))
-                .doesNotThrowAnyException();
+            .doesNotThrowAnyException();
     }
 
     @Test
@@ -56,23 +56,23 @@ class LxArchitectureRulesTest {
     void autoconfigureInBusinessPackageShouldFail() {
         JavaClasses wrongClasses = IMPORTER.importClasses(WrongAutoConfiguration.class);
         assertThatThrownBy(() -> LxArchitectureRules.AUTOCONFIGURE_CLASSES_MUST_BE_ISOLATED.check(wrongClasses))
-                .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("WrongAutoConfiguration");
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("WrongAutoConfiguration");
 
         JavaClasses okClasses = IMPORTER.importClasses(DemoAutoConfiguration.class);
         assertThatCode(() -> LxArchitectureRules.AUTOCONFIGURE_CLASSES_MUST_BE_ISOLATED.check(okClasses))
-                .doesNotThrowAnyException();
+            .doesNotThrowAnyException();
     }
 
     @Test
     @DisplayName("common 无框架模块当前不含 Web/ORM/缓存框架依赖")
     void commonPackagesShouldStayFrameworkFree() {
         JavaClasses classes = new ClassFileImporter()
-                .withImportOption(new LxProductionClassesOnly())
-                .importPackages("com.lucidx.common.core", "com.lucidx.common.dto", "com.lucidx.common.tenant");
+            .withImportOption(new LxProductionClassesOnly())
+            .importPackages("com.lucidx.common.core", "com.lucidx.common.dto", "com.lucidx.common.tenant");
 
         assertThatCode(() -> LxArchitectureRules.COMMON_MUST_STAY_FRAMEWORK_FREE.check(classes))
-                .doesNotThrowAnyException();
+            .doesNotThrowAnyException();
     }
 
     @Test
@@ -81,9 +81,9 @@ class LxArchitectureRulesTest {
         JavaClasses classes = IMPORTER.importClasses(BadFrameworkCommon.class);
 
         assertThatThrownBy(() -> LxArchitectureRules.COMMON_MUST_STAY_FRAMEWORK_FREE.check(classes))
-                .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("BadFrameworkCommon")
-                .hasMessageContaining("ApplicationContextRunner");
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("BadFrameworkCommon")
+            .hasMessageContaining("ApplicationContextRunner");
     }
 
     @Test
@@ -92,9 +92,9 @@ class LxArchitectureRulesTest {
         JavaClasses classes = IMPORTER.importClasses(BadWebDomain.class);
 
         assertThatThrownBy(() -> LxArchitectureRules.DOMAIN_MUST_NOT_DEPEND_ON_WEB.check(classes))
-                .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("BadWebDomain")
-                .hasMessageContaining("RestTemplate");
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("BadWebDomain")
+            .hasMessageContaining("RestTemplate");
     }
 
     @Test

@@ -31,16 +31,16 @@ class BaselineMigrationTest {
     @BeforeEach
     void setUp() {
         SimpleDriverDataSource dataSource = new SimpleDriverDataSource(
-                new org.postgresql.Driver(),
-                LxPostgresContainer.jdbcUrl(),
-                LxPostgresContainer.username(),
-                LxPostgresContainer.password());
+            new org.postgresql.Driver(),
+            LxPostgresContainer.jdbcUrl(),
+            LxPostgresContainer.username(),
+            LxPostgresContainer.password());
         jdbcTemplate = new JdbcTemplate(dataSource);
         flyway = Flyway.configure()
-                .dataSource(dataSource)
-                .locations("classpath:db/migration")
-                .cleanDisabled(false)
-                .load();
+            .dataSource(dataSource)
+            .locations("classpath:db/migration")
+            .cleanDisabled(false)
+            .load();
     }
 
     @Test
@@ -52,20 +52,20 @@ class BaselineMigrationTest {
 
         assertThat(result.migrationsExecuted).isGreaterThanOrEqualTo(1);
         assertThat(tableNames())
-                .contains("lx_sys_tenant", "lx_sys_user", "lx_sys_resource", "lx_sys_role",
-                        "lx_sys_role_resource", "lx_sys_user_role", "lx_sys_tenant_resource",
-                        "lx_sys_product_package", "lx_sys_product_package_resource",
-                        "lx_sys_dict_type", "lx_sys_dict_item", "apisix_ak_custom_binds",
-                        "apisix_ak_custom_routes", "apisix_openapi_routes", "lx_sys_organization",
-                        "lx_sys_department", "lx_sys_post", "lx_sys_user_department", "lx_sys_user_post",
-                        "lx_sys_audit_outbox", "lx_sys_audit_receipt", "lx_sys_audit_event");
+            .contains("lx_sys_tenant", "lx_sys_user", "lx_sys_resource", "lx_sys_role",
+                "lx_sys_role_resource", "lx_sys_user_role", "lx_sys_tenant_resource",
+                "lx_sys_product_package", "lx_sys_product_package_resource",
+                "lx_sys_dict_type", "lx_sys_dict_item", "apisix_ak_custom_binds",
+                "apisix_ak_custom_routes", "apisix_openapi_routes", "lx_sys_organization",
+                "lx_sys_department", "lx_sys_post", "lx_sys_user_department", "lx_sys_user_post",
+                "lx_sys_audit_outbox", "lx_sys_audit_receipt", "lx_sys_audit_event");
 
         // 版本迁移为 V1 基线、V2 产品包、V3 组织目录、V4 角色数据范围、V5 审计；其余记录来自可重复种子
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from flyway_schema_history where version is not null", Long.class)).isEqualTo(5L);
+            "select count(*) from flyway_schema_history where version is not null", Long.class)).isEqualTo(5L);
         assertThat(jdbcTemplate.queryForList(
-                "select version from flyway_schema_history where version is not null order by installed_rank",
-                String.class)).containsExactly("1", "2", "3", "4", "5");
+            "select version from flyway_schema_history where version is not null order by installed_rank",
+            String.class)).containsExactly("1", "2", "3", "4", "5");
     }
 
     @Test
@@ -75,9 +75,9 @@ class BaselineMigrationTest {
         flyway.migrate();
 
         Long count = jdbcTemplate.queryForObject(
-                "select count(*) from information_schema.columns "
-                        + "where table_schema = current_schema() and column_name = 'del_flag'",
-                Long.class);
+            "select count(*) from information_schema.columns "
+                + "where table_schema = current_schema() and column_name = 'del_flag'",
+            Long.class);
         assertThat(count).isZero();
     }
 
@@ -88,13 +88,13 @@ class BaselineMigrationTest {
         flyway.migrate();
 
         List<String> indexDefs = jdbcTemplate.queryForList(
-                "select indexdef from pg_indexes where schemaname = current_schema() "
-                        + "and indexname in ('uk_lx_tenant_code','uk_lx_user','uk_lx_resource_code','uk_lx_role',"
-                        + "'uk_lx_package_code','uk_lx_package_name',"
-                        + "'uk_lx_dict_type_code','uk_lx_dict_item_type_value','uk_apisix_app_key',"
-                        + "'uk_apisix_customer_tenant','uk_openapi_route_key','uk_lx_user_tenant_id',"
-                        + "'uk_lx_organization_code','uk_lx_department_code','uk_lx_post_code')",
-                String.class);
+            "select indexdef from pg_indexes where schemaname = current_schema() "
+                + "and indexname in ('uk_lx_tenant_code','uk_lx_user','uk_lx_resource_code','uk_lx_role',"
+                + "'uk_lx_package_code','uk_lx_package_name',"
+                + "'uk_lx_dict_type_code','uk_lx_dict_item_type_value','uk_apisix_app_key',"
+                + "'uk_apisix_customer_tenant','uk_openapi_route_key','uk_lx_user_tenant_id',"
+                + "'uk_lx_organization_code','uk_lx_department_code','uk_lx_post_code')",
+            String.class);
         assertThat(indexDefs).hasSize(15).allSatisfy(indexDef -> assertThat(indexDef).doesNotContain("WHERE"));
     }
 
@@ -117,15 +117,15 @@ class BaselineMigrationTest {
 
         insertTenant(101L, "T001");
         assertThatThrownBy(() -> insertTenant(102L, "T001"))
-                .as("租户编码重复必须被唯一索引拒绝")
-                .hasMessageContaining("uk_lx_tenant_code");
+            .as("租户编码重复必须被唯一索引拒绝")
+            .hasMessageContaining("uk_lx_tenant_code");
 
         // 物理删除后编码可以被新租户复用
         jdbcTemplate.update("delete from lx_sys_tenant where id = 101");
         insertTenant(103L, "T001");
 
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from lx_sys_tenant where tenant_code = 'T001'", Long.class)).isEqualTo(1L);
+            "select count(*) from lx_sys_tenant where tenant_code = 'T001'", Long.class)).isEqualTo(1L);
     }
 
     @Test
@@ -136,13 +136,13 @@ class BaselineMigrationTest {
 
         insertUser(11L, 100L, "alice");
         assertThatThrownBy(() -> insertUser(12L, 100L, "alice"))
-                .as("同租户同名用户必须被拒绝")
-                .hasMessageContaining("uk_lx_user");
+            .as("同租户同名用户必须被拒绝")
+            .hasMessageContaining("uk_lx_user");
 
         insertUser(13L, 200L, "alice");
 
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from lx_sys_user where username = 'alice'", Long.class)).isEqualTo(2L);
+            "select count(*) from lx_sys_user where username = 'alice'", Long.class)).isEqualTo(2L);
     }
 
     @Test
@@ -153,29 +153,29 @@ class BaselineMigrationTest {
 
         insertTenant(101L, "T001");
         jdbcTemplate.update(
-                "update lx_sys_tenant set created_at = timestamptz '2026-12-14 08:30:00+08' where id = 101");
+            "update lx_sys_tenant set created_at = timestamptz '2026-12-14 08:30:00+08' where id = 101");
 
         String rendered = jdbcTemplate.queryForObject(
-                "select to_char(created_at at time zone 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') "
-                        + "from lx_sys_tenant where id = 101", String.class);
+            "select to_char(created_at at time zone 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') "
+                + "from lx_sys_tenant where id = 101", String.class);
 
         assertThat(rendered).isEqualTo("2026-12-14 08:30");
     }
 
     private List<String> tableNames() {
         return jdbcTemplate.queryForList(
-                "select table_name from information_schema.tables where table_schema = current_schema()",
-                String.class);
+            "select table_name from information_schema.tables where table_schema = current_schema()",
+            String.class);
     }
 
     private void insertTenant(long id, String code) {
         jdbcTemplate.update("insert into lx_sys_tenant (id, tenant_code, tenant_name) values (?, ?, ?)",
-                id, code, "租户" + id);
+            id, code, "租户" + id);
     }
 
     private void insertUser(long id, long tenantId, String username) {
         jdbcTemplate.update(
-                "insert into lx_sys_user (id, tenant_id, username, password_hash) values (?, ?, ?, ?)",
-                id, tenantId, username, "$2a$10$abcdefghijklmnopqrstuv");
+            "insert into lx_sys_user (id, tenant_id, username, password_hash) values (?, ?, ?, ?)",
+            id, tenantId, username, "$2a$10$abcdefghijklmnopqrstuv");
     }
 }

@@ -49,21 +49,21 @@ public class UserController {
     @GetMapping("/field-policy")
     @PreAuthorize("hasAuthority('system:user:list')")
     public R<java.util.Map<String, com.lucidx.common.permission.FieldAccess>> fieldPolicy(
-            @org.springframework.web.bind.annotation.RequestParam("operation") String operation) {
+        @org.springframework.web.bind.annotation.RequestParam("operation") String operation) {
         return R.ok(fields.metadata(operation));
     }
 
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('system:user:export')")
     public org.springframework.http.ResponseEntity<byte[]> export(
-            @org.springframework.web.bind.annotation.RequestParam(value = "keyword", required = false) String keyword,
-            @org.springframework.web.bind.annotation.RequestParam(value = "status", required = false) String status,
-            @org.springframework.web.bind.annotation.RequestParam(value = "columns", required = false) java.util.List<String> columns) {
+        @org.springframework.web.bind.annotation.RequestParam(value = "keyword", required = false) String keyword,
+        @org.springframework.web.bind.annotation.RequestParam(value = "status", required = false) String status,
+        @org.springframework.web.bind.annotation.RequestParam(value = "columns", required = false) java.util.List<String> columns) {
         return org.springframework.http.ResponseEntity.ok()
-                .cacheControl(org.springframework.http.CacheControl.noStore())
-                .header("Content-Disposition", "attachment; filename=users.csv")
-                .contentType(new org.springframework.http.MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
-                .body(exports.export(keyword, status, columns));
+            .cacheControl(org.springframework.http.CacheControl.noStore())
+            .header("Content-Disposition", "attachment; filename=users.csv")
+            .contentType(new org.springframework.http.MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
+            .body(exports.export(keyword, status, columns));
     }
 
     @GetMapping("/page")

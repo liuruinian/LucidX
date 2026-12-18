@@ -13,9 +13,9 @@ class LxTenantTest {
     @DisplayName("tenantId / tenantCode 缺失直接失败")
     void shouldRejectMissingIdentity() {
         assertThatThrownBy(() -> LxTenant.of(null, "a", IsolationMode.ROW, 0L))
-                .isInstanceOf(NullPointerException.class);
+            .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> LxTenant.of(1L, "  ", IsolationMode.ROW, 0L))
-                .isInstanceOf(IllegalArgumentException.class);
+            .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

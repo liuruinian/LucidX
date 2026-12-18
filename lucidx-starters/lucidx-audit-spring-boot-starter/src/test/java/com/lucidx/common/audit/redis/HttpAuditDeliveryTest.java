@@ -24,6 +24,32 @@ class HttpAuditDeliveryTest {
 
     private static final String EVENT_ID = "8f4b5e8e-2c6d-4ad4-9f4c-5b1f0d2a8c11";
 
+    private static AuditProperties properties() {
+        AuditProperties properties = new AuditProperties();
+        properties.setSource(AuditEvent.Source.BFF);
+        properties.setBaseUrl("http://system.test");
+        properties.setInternalToken("internal-secret");
+        return properties;
+    }
+
+    private static WebClient.Builder builder(
+        java.util.function.Function<ClientRequest, Mono<ClientResponse>> exchange) {
+        return WebClient.builder().exchangeFunction(exchange::apply);
+    }
+
+    private static ClientResponse json(HttpStatus status, String body) {
+        return ClientResponse.create(status)
+            .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+            .body(body)
+            .build();
+    }
+
+    private static AuditEvent event() {
+        return new AuditEvent(EVENT_ID, AuditEvent.Source.BFF, 8L, AuditEvent.Kind.USER, "1001", null,
+            "bff:login", "USER", "1001", AuditEvent.Outcome.SUCCESS, Instant.parse("2026-12-18T09:30:00Z"),
+            null, Map.of("reasonCode", "SUCCESS"));
+    }
+
     @Test
     @DisplayName("仅中心明确确认包含事件 ID 时才视为 ACK，并携带内部令牌")
     void shouldConfirmOnlyWhenResponseAcknowledgesEventId() {
@@ -32,7 +58,7 @@ class HttpAuditDeliveryTest {
         HttpAuditDelivery delivery = new HttpAuditDelivery(builder(request -> {
             captured.set(request);
             return Mono.just(json(HttpStatus.OK, "{\"code\":0,\"msg\":\"ok\",\"data\":[\""
-                    + EVENT_ID + "\"]}"));
+                + EVENT_ID + "\"]}"));
         }), properties);
 
         delivery.confirm(event()).block();
@@ -54,48 +80,22 @@ class HttpAuditDeliveryTest {
             return Mono.just(json(HttpStatus.OK, "{\"code\":0,\"data\":[\"" + EVENT_ID + "\"]}"));
         }), missingToken);
         assertThatThrownBy(() -> noToken.confirm(event).block())
-                .hasMessageContaining("有效确认");
+            .hasMessageContaining("有效确认");
         assertThat(requests).hasValue(0);
 
         HttpAuditDelivery missingAck = new HttpAuditDelivery(builder(request ->
-                Mono.just(json(HttpStatus.OK, "{\"code\":0,\"msg\":\"ok\",\"data\":[\"other\"]}"))), properties());
+            Mono.just(json(HttpStatus.OK, "{\"code\":0,\"msg\":\"ok\",\"data\":[\"other\"]}"))), properties());
         assertThatThrownBy(() -> missingAck.confirm(event).block())
-                .hasMessageContaining("有效确认");
+            .hasMessageContaining("有效确认");
 
         HttpAuditDelivery failedEnvelope = new HttpAuditDelivery(builder(request ->
-                Mono.just(json(HttpStatus.OK, "{\"code\":5000,\"msg\":\"failed\",\"data\":[\"" + EVENT_ID + "\"]}"))), properties());
+            Mono.just(json(HttpStatus.OK, "{\"code\":5000,\"msg\":\"failed\",\"data\":[\"" + EVENT_ID + "\"]}"))), properties());
         assertThatThrownBy(() -> failedEnvelope.confirm(event).block())
-                .hasMessageContaining("有效确认");
+            .hasMessageContaining("有效确认");
 
         HttpAuditDelivery serverError = new HttpAuditDelivery(builder(request ->
-                Mono.just(json(HttpStatus.INTERNAL_SERVER_ERROR, "{}"))), properties());
+            Mono.just(json(HttpStatus.INTERNAL_SERVER_ERROR, "{}"))), properties());
         assertThatThrownBy(() -> serverError.confirm(event).block())
-                .isInstanceOf(RuntimeException.class);
-    }
-
-    private static AuditProperties properties() {
-        AuditProperties properties = new AuditProperties();
-        properties.setSource(AuditEvent.Source.BFF);
-        properties.setBaseUrl("http://system.test");
-        properties.setInternalToken("internal-secret");
-        return properties;
-    }
-
-    private static WebClient.Builder builder(
-            java.util.function.Function<ClientRequest, Mono<ClientResponse>> exchange) {
-        return WebClient.builder().exchangeFunction(exchange::apply);
-    }
-
-    private static ClientResponse json(HttpStatus status, String body) {
-        return ClientResponse.create(status)
-                .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                .body(body)
-                .build();
-    }
-
-    private static AuditEvent event() {
-        return new AuditEvent(EVENT_ID, AuditEvent.Source.BFF, 8L, AuditEvent.Kind.USER, "1001", null,
-                "bff:login", "USER", "1001", AuditEvent.Outcome.SUCCESS, Instant.parse("2026-12-18T09:30:00Z"),
-                null, Map.of("reasonCode", "SUCCESS"));
+            .isInstanceOf(RuntimeException.class);
     }
 }

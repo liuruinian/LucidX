@@ -70,8 +70,8 @@ class LxMdcContextTest {
 
         try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
             pool.submit(LxMdcContext.wrap(() -> captured.set(
-                            MDC.get(LxConstants.MDC_TRACE_ID) + "|" + MDC.get(LxConstants.MDC_TENANT_CODE))))
-                    .get(5, TimeUnit.SECONDS);
+                    MDC.get(LxConstants.MDC_TRACE_ID) + "|" + MDC.get(LxConstants.MDC_TENANT_CODE))))
+                .get(5, TimeUnit.SECONDS);
         }
 
         assertThat(captured.get()).isEqualTo("trace-async|tenant-a");

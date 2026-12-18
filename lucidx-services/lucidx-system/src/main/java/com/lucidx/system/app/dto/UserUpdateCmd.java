@@ -28,21 +28,26 @@ public class UserUpdateCmd {
 
     @JsonIgnore
     private boolean emailProvided;
-
-    public void setEmail(String email) { this.email = email; this.emailProvided = true; }
-
     @Size(max = 32, message = "手机号不超过 32 字符")
     @ToString.Exclude
     private String mobile;
-
     @JsonIgnore
     private boolean mobileProvided;
-
-    public void setMobile(String mobile) { this.mobile = mobile; this.mobileProvided = true; }
-
-    @JsonAnySetter
-    public void rejectUnknown(String key, Object value) { throw new IllegalArgumentException("不支持的用户请求字段"); }
-
     @Pattern(regexp = "(?i)ACTIVE|DISABLED", message = "状态只能是 ACTIVE 或 DISABLED")
     private String status;
+
+    public void setEmail(String email) {
+        this.email = email;
+        this.emailProvided = true;
+    }
+
+    public void setMobile(String mobile) {
+        this.mobile = mobile;
+        this.mobileProvided = true;
+    }
+
+    @JsonAnySetter
+    public void rejectUnknown(String key, Object value) {
+        throw new IllegalArgumentException("不支持的用户请求字段");
+    }
 }

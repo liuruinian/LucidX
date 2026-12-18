@@ -22,25 +22,39 @@ public interface TenantGateway {
 
     PageResult<Tenant> page(String keyword, String status, int pageNum, int pageSize);
 
-    /** 新建：编码唯一性由数据库部分唯一索引兜底，冲突时抛 {@code ErrorCode.CONFLICT} */
+    /**
+     * 新建：编码唯一性由数据库部分唯一索引兜底，冲突时抛 {@code ErrorCode.CONFLICT}
+     */
     void insert(Tenant tenant);
 
-    /** 全字段更新（名称/状态/有效期/人数上限/联系人/绑定域名/会话版本） */
+    /**
+     * 全字段更新（名称/状态/有效期/人数上限/联系人/绑定域名/会话版本）
+     */
     void update(Tenant tenant);
 
-    /** 仅更新租户绑定的产品包主键（允许置空） */
+    /**
+     * 仅更新租户绑定的产品包主键（允许置空）
+     */
     void updatePackageId(long tenantId, Long packageId);
 
-    /** 物理删除租户记录，并清理其权限池关系 */
+    /**
+     * 物理删除租户记录，并清理其权限池关系
+     */
     void deleteById(long tenantId);
 
-    /** 绑定到该产品包的租户数量（全局表查询） */
+    /**
+     * 绑定到该产品包的租户数量（全局表查询）
+     */
     long countByPackageId(long packageId);
 
-    /** 绑定到该产品包的租户主键（产品包修改后同步权限池用） */
+    /**
+     * 绑定到该产品包的租户主键（产品包修改后同步权限池用）
+     */
     List<Long> findIdsByPackageId(long packageId);
 
-    /** 用户名初始化等场景需要一次性拿全量启用租户 */
+    /**
+     * 用户名初始化等场景需要一次性拿全量启用租户
+     */
     List<Tenant> listActive();
 
     /**

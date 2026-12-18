@@ -1,9 +1,9 @@
-<script setup lang="ts">
-import { computed } from 'vue';
-import type { Resource } from '@/types/system';
-import { PACKAGE_RESOURCE_TYPE_LABELS } from '../packageTree';
+<script lang="ts" setup>
+import {computed} from 'vue';
+import type {Resource} from '@/types/system';
+import {PACKAGE_RESOURCE_TYPE_LABELS} from '../packageTree';
 
-defineOptions({ name: 'PackageMenuTree' });
+defineOptions({name: 'PackageMenuTree'});
 
 const props = withDefaults(
   defineProps<{
@@ -12,7 +12,7 @@ const props = withDefaults(
     expandedIds?: string[];
     depth?: number;
   }>(),
-  { modelValue: () => [], expandedIds: () => [], depth: 0 },
+  {modelValue: () => [], expandedIds: () => [], depth: 0},
 );
 
 const emit = defineEmits<{
@@ -60,52 +60,52 @@ function statActive(node: Resource) {
 
 <template>
   <ul
+    :aria-label="depth === 0 ? '产品包菜单列表' : undefined"
     class="package-menu-tree"
     role="tree"
-    :aria-label="depth === 0 ? '产品包菜单列表' : undefined"
   >
     <li v-for="node in nodes" :key="node.id" class="package-menu-tree__node" role="treeitem">
-      <div class="package-menu-tree__row" :style="{ paddingLeft: `${depth * 18}px` }">
+      <div :style="{ paddingLeft: `${depth * 18}px` }" class="package-menu-tree__row">
         <button
           v-if="node.children?.length"
-          type="button"
-          class="package-menu-tree__toggle"
-          :aria-label="`${expanded.has(node.id) ? '收起' : '展开'} ${node.resourceName}`"
           :aria-expanded="expanded.has(node.id)"
+          :aria-label="`${expanded.has(node.id) ? '收起' : '展开'} ${node.resourceName}`"
+          class="package-menu-tree__toggle"
+          type="button"
           @click="emit('toggle-expand', node.id)"
         >
           {{ expanded.has(node.id) ? '▾' : '▸' }}
         </button>
-        <span v-else class="package-menu-tree__spacer" aria-hidden="true" />
+        <span v-else aria-hidden="true" class="package-menu-tree__spacer"/>
         <label class="package-menu-tree__label">
           <input
-            type="checkbox"
-            :checked="selected.has(node.id)"
             :aria-label="`${node.resourceName}（${node.resourceCode}）`"
+            :checked="selected.has(node.id)"
+            type="checkbox"
             @change="emit('toggle', node.id)"
           />
           <span class="package-menu-tree__name">{{ node.resourceName }}</span>
           <span
             v-if="isGranularNode(node)"
-            class="package-menu-tree__type"
             :class="`is-${node.resourceType.toLowerCase()}`"
-            >{{ PACKAGE_RESOURCE_TYPE_LABELS[node.resourceType] }}</span
+            class="package-menu-tree__type"
+          >{{ PACKAGE_RESOURCE_TYPE_LABELS[node.resourceType] }}</span
           >
           <span class="package-menu-tree__code">{{ node.resourceCode }}</span>
         </label>
         <span
           v-if="node.children?.length"
-          class="package-menu-tree__stat"
           :class="{ 'is-active': statActive(node) }"
-          >{{ statText(node) }}</span
+          class="package-menu-tree__stat"
+        >{{ statText(node) }}</span
         >
       </div>
       <PackageMenuTree
         v-if="node.children?.length && expanded.has(node.id)"
-        :nodes="node.children"
-        :model-value="modelValue"
-        :expanded-ids="expandedIds"
         :depth="depth + 1"
+        :expanded-ids="expandedIds"
+        :model-value="modelValue"
+        :nodes="node.children"
         @toggle="emit('toggle', $event)"
         @toggle-expand="emit('toggle-expand', $event)"
         @update:model-value="emit('update:modelValue', $event)"
@@ -114,7 +114,7 @@ function statActive(node: Resource) {
   </ul>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .package-menu-tree {
   display: grid;
   margin: 0;

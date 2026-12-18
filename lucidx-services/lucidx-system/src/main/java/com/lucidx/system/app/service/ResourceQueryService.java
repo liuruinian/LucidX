@@ -9,7 +9,9 @@ import java.util.List;
  */
 public interface ResourceQueryService {
 
-    /** 管理端：完整资源树（含 DIR/MENU/BUTTON/API，不过滤权限） */
+    /**
+     * 管理端：完整资源树（含 DIR/MENU/BUTTON/API，不过滤权限）
+     */
     List<ResourceVO> tree();
 
     /**

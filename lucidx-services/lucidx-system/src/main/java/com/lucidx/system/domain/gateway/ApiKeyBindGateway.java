@@ -15,7 +15,9 @@ public interface ApiKeyBindGateway {
 
     Optional<ApiKeyBind> findById(long id);
 
-    /** AppKey 全局唯一（含已删除记录），需要跨租户查询 */
+    /**
+     * AppKey 全局唯一（含已删除记录），需要跨租户查询
+     */
     boolean existsByAppKey(String appKey);
 
     boolean existsByCustomerCode(String customerCode);
@@ -24,10 +26,14 @@ public interface ApiKeyBindGateway {
 
     void insert(ApiKeyBind bind);
 
-    /** 乐观锁更新：版本不匹配抛 CONFLICT */
+    /**
+     * 乐观锁更新：版本不匹配抛 CONFLICT
+     */
     void update(ApiKeyBind bind);
 
-    /** 按 id + version 物理删除 API-Key 绑定记录 */
+    /**
+     * 按 id + version 物理删除 API-Key 绑定记录
+     */
     void delete(ApiKeyBind bind);
 
     void updateSyncStatus(long id, String syncStatus, String message, OffsetDateTime at);

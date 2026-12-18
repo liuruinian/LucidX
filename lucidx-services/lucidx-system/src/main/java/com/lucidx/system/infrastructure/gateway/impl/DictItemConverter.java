@@ -25,12 +25,12 @@ final class DictItemConverter {
 
     static DictItem toDomain(DictItemDO dataObject) {
         return DictItem.restore(
-                dataObject.getId(),
-                dataObject.getTypeCode(),
-                dataObject.getLabel(),
-                dataObject.getValue(),
-                dataObject.getSortNo() == null ? 0 : dataObject.getSortNo(),
-                dataObject.getStatus(),
-                dataObject.getRemark());
+            dataObject.getId(),
+            dataObject.getTypeCode(),
+            dataObject.getLabel(),
+            dataObject.getValue(),
+            dataObject.getSortNo() == null ? 0 : dataObject.getSortNo(),
+            dataObject.getStatus(),
+            dataObject.getRemark());
     }
 }

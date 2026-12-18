@@ -1,7 +1,7 @@
-import { webcrypto } from 'node:crypto';
-import { createHmac } from 'node:crypto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApisixHmacHeaders } from './useApiKeySign';
+import {webcrypto} from 'node:crypto';
+import {createHmac} from 'node:crypto';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {createApisixHmacHeaders} from './useApiKeySign';
 
 describe('createApisixHmacHeaders', () => {
   beforeEach(() => {

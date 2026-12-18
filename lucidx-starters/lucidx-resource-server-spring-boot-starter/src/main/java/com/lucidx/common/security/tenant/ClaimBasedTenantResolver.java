@@ -35,6 +35,13 @@ public class ClaimBasedTenantResolver implements LxTenantResolver {
         this.properties = properties;
     }
 
+    private static String stripRolePrefix(String role) {
+        if (role == null) {
+            return "";
+        }
+        return role.regionMatches(true, 0, "ROLE_", 0, 5) ? role.substring(5) : role;
+    }
+
     @Override
     public LxTenant resolve(JwtAuthenticationToken authentication, String targetTenantHeader) {
         Jwt jwt = authentication.getToken();
@@ -54,7 +61,7 @@ public class ClaimBasedTenantResolver implements LxTenantResolver {
 
         if (platformAdmin && hasTargetHeader) {
             throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                    "超管代入企业需要解析目标租户信息，请提供基于租户表的 LxTenantResolver 实现（lucidx-system）");
+                "超管代入企业需要解析目标租户信息，请提供基于租户表的 LxTenantResolver 实现（lucidx-system）");
         }
         if (platformAdmin) {
             return LxTenant.platformWide(tenantId, tenantCode, sessionVersion);
@@ -70,15 +77,8 @@ public class ClaimBasedTenantResolver implements LxTenantResolver {
     private boolean hasPlatformAdminRole(List<String> roles) {
         String platformAdmin = stripRolePrefix(LxConstants.ROLE_PLATFORM_ADMIN);
         return roles.stream()
-                .map(ClaimBasedTenantResolver::stripRolePrefix)
-                .anyMatch(role -> role.equalsIgnoreCase(platformAdmin));
-    }
-
-    private static String stripRolePrefix(String role) {
-        if (role == null) {
-            return "";
-        }
-        return role.regionMatches(true, 0, "ROLE_", 0, 5) ? role.substring(5) : role;
+            .map(ClaimBasedTenantResolver::stripRolePrefix)
+            .anyMatch(role -> role.equalsIgnoreCase(platformAdmin));
     }
 
     private Long readLong(Jwt jwt, String claimName) {
@@ -104,8 +104,8 @@ public class ClaimBasedTenantResolver implements LxTenantResolver {
     private List<String> readStringList(Jwt jwt, String claimName) {
         List<String> values = jwt.getClaimAsStringList(claimName);
         return values == null ? List.of() : values.stream()
-                .filter(value -> value != null && !value.isBlank())
-                .map(value -> value.trim().toLowerCase(Locale.ROOT))
-                .toList();
+            .filter(value -> value != null && !value.isBlank())
+            .map(value -> value.trim().toLowerCase(Locale.ROOT))
+            .toList();
     }
 }

@@ -31,11 +31,11 @@ import java.util.List;
  */
 public class LxGatewayAuthFilter implements WebFilter, Ordered {
 
-    private static final Logger log = LoggerFactory.getLogger(LxGatewayAuthFilter.class);
-
-    /** 越早越好：在路由转发前拒绝非法请求 */
+    /**
+     * 越早越好：在路由转发前拒绝非法请求
+     */
     public static final int ORDER = -100;
-
+    private static final Logger log = LoggerFactory.getLogger(LxGatewayAuthFilter.class);
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final List<String> publicPaths;
@@ -73,20 +73,20 @@ public class LxGatewayAuthFilter implements WebFilter, Ordered {
 
         Jwt cached = jwtCache.getIfPresent(token);
         Mono<Jwt> jwtMono = cached != null
-                ? Mono.just(cached)
-                : jwtDecoder.decode(token).doOnNext(jwt -> jwtCache.put(token, jwt));
+            ? Mono.just(cached)
+            : jwtDecoder.decode(token).doOnNext(jwt -> jwtCache.put(token, jwt));
 
         return jwtMono
-                .flatMap(jwt -> blacklist.isBlacklisted(jwt.getId())
-                        .flatMap(blacklisted -> Boolean.TRUE.equals(blacklisted)
-                                ? reject(exchange, HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED,
-                                        "凭证已失效，请重新登录")
-                                : chain.filter(exchange)))
-                .onErrorResume(error -> {
-                    log.warn("网关 JWT 校验失败: path={}, type={}", path, error.getClass().getSimpleName());
-                    return reject(exchange, HttpStatus.UNAUTHORIZED,
-                            ErrorCode.UNAUTHORIZED, "凭证无效或已过期");
-                });
+            .flatMap(jwt -> blacklist.isBlacklisted(jwt.getId())
+                .flatMap(blacklisted -> Boolean.TRUE.equals(blacklisted)
+                    ? reject(exchange, HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED,
+                    "凭证已失效，请重新登录")
+                    : chain.filter(exchange)))
+            .onErrorResume(error -> {
+                log.warn("网关 JWT 校验失败: path={}, type={}", path, error.getClass().getSimpleName());
+                return reject(exchange, HttpStatus.UNAUTHORIZED,
+                    ErrorCode.UNAUTHORIZED, "凭证无效或已过期");
+            });
     }
 
     private boolean isPublic(String path) {
@@ -99,7 +99,7 @@ public class LxGatewayAuthFilter implements WebFilter, Ordered {
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         // 手拼 JSON 而不依赖 ObjectMapper：网关不引 web starter，少一层依赖与配置差异
         byte[] bytes = ("{\"code\":" + code.getCode() + ",\"msg\":\"" + msg + "\",\"success\":false}")
-                .getBytes(StandardCharsets.UTF_8);
+            .getBytes(StandardCharsets.UTF_8);
         response.getHeaders().setContentLength(bytes.length);
         return response.writeWith(Mono.just(response.bufferFactory().wrap(bytes)));
     }

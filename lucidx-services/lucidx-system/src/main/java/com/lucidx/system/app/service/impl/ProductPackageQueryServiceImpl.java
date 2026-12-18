@@ -52,14 +52,20 @@ public class ProductPackageQueryServiceImpl implements ProductPackageQueryServic
         this.tenantPoolSynchronizer = tenantPoolSynchronizer;
     }
 
+    private static List<Long> difference(Set<Long> left, Set<Long> right) {
+        Set<Long> result = new TreeSet<>(left);
+        result.removeAll(right);
+        return List.copyOf(result);
+    }
+
     @Override
     public PageResult<ProductPackageVO> page(ProductPackagePageQuery query) {
         PageResult<ProductPackage> result = productPackageGateway.page(query.getKeyword(),
-                query.getPageNum(), query.getPageSize());
+            query.getPageNum(), query.getPageSize());
         Map<Long, Resource> resources = resourcesById();
         List<ProductPackageVO> records = result.records().stream()
-                .map(pkg -> toVO(pkg, productPackageGateway.findResourceIds(pkg.getId()), resources))
-                .toList();
+            .map(pkg -> toVO(pkg, productPackageGateway.findResourceIds(pkg.getId()), resources))
+            .toList();
         return PageResult.of(records, result.total(), result.pageNum(), result.pageSize());
     }
 
@@ -85,11 +91,11 @@ public class ProductPackageQueryServiceImpl implements ProductPackageQueryServic
         ProductPackage existing = cmd.getPackageId() == null ? null : require(cmd.getPackageId());
         Set<Long> newClosure = closureService.resolveSelected(cmd.getResourceIds());
         Set<Long> oldClosure = existing == null ? Set.of()
-                : productPackageGateway.findResourceIds(existing.getId());
+            : productPackageGateway.findResourceIds(existing.getId());
         List<Long> added = difference(newClosure, oldClosure);
         List<Long> removed = difference(oldClosure, newClosure);
         List<Long> tenantIds = existing == null ? List.of()
-                : tenantGateway.findIdsByPackageId(existing.getId());
+            : tenantGateway.findIdsByPackageId(existing.getId());
 
         long roleGrants = 0L;
         long roles = 0L;
@@ -151,17 +157,11 @@ public class ProductPackageQueryServiceImpl implements ProductPackageQueryServic
 
     private Map<Long, Resource> resourcesById() {
         return resourceGateway.findAllNodes().stream()
-                .collect(Collectors.toMap(Resource::getId, Function.identity(), (a, b) -> a));
+            .collect(Collectors.toMap(Resource::getId, Function.identity(), (a, b) -> a));
     }
 
     private ProductPackage require(long packageId) {
         return productPackageGateway.findById(packageId)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "产品包不存在: " + packageId));
-    }
-
-    private static List<Long> difference(Set<Long> left, Set<Long> right) {
-        Set<Long> result = new TreeSet<>(left);
-        result.removeAll(right);
-        return List.copyOf(result);
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "产品包不存在: " + packageId));
     }
 }

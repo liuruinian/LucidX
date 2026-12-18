@@ -7,7 +7,7 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
 public class AuditRemoteSourceCondition implements Condition {
     @Override
     public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
-        String source=context.getEnvironment().getProperty("lucidx.audit.source","SYSTEM");
-        return "AUTH".equalsIgnoreCase(source)||"BFF".equalsIgnoreCase(source);
+        String source = context.getEnvironment().getProperty("lucidx.audit.source", "SYSTEM");
+        return "AUTH".equalsIgnoreCase(source) || "BFF".equalsIgnoreCase(source);
     }
 }

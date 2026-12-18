@@ -14,7 +14,7 @@ class ApiKeySecretCipherTest {
 
     private static final String KEY = Base64.getEncoder().encodeToString(new byte[32]);
     private static final String OTHER_KEY = Base64.getEncoder().encodeToString(
-            "0123456789abcdef0123456789abcdef".getBytes());
+        "0123456789abcdef0123456789abcdef".getBytes());
 
     @Test
     @DisplayName("加密后带 AK:v1: 前缀且可解密还原")
@@ -46,7 +46,7 @@ class ApiKeySecretCipherTest {
         ApiKeySecretCipher other = new ApiKeySecretCipher(OTHER_KEY);
 
         assertThatThrownBy(() -> other.decrypt(encrypted))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
     }
 
     @Test
@@ -56,8 +56,8 @@ class ApiKeySecretCipherTest {
 
         assertThat(cipher.configured()).isFalse();
         assertThatThrownBy(() -> cipher.encrypt("sk_demo"))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("LUCIDX_APIKEY_MASTER_KEY");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("LUCIDX_APIKEY_MASTER_KEY");
     }
 
     @Test

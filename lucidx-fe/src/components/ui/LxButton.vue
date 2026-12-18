@@ -1,4 +1,4 @@
-<script setup lang="ts">
+<script lang="ts" setup>
 withDefaults(
   defineProps<{
     variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -20,29 +20,29 @@ withDefaults(
   },
 );
 
-defineOptions({ name: 'LxButton' });
+defineOptions({name: 'LxButton'});
 </script>
 
 <template>
   <button
-    :type="type"
-    class="lx-button"
+    :aria-busy="loading || undefined"
     :class="[
       `lx-button--${variant}`,
       `lx-button--${size}`,
       { 'is-icon': iconOnly, 'is-block': block, 'is-loading': loading },
     ]"
-    :data-variant="variant"
     :data-size="size"
+    :data-variant="variant"
     :disabled="disabled || loading"
-    :aria-busy="loading || undefined"
+    :type="type"
+    class="lx-button"
   >
-    <span v-if="loading" class="lx-button__progress" aria-hidden="true" />
-    <slot />
+    <span v-if="loading" aria-hidden="true" class="lx-button__progress"/>
+    <slot/>
   </button>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .lx-button {
   position: relative;
   display: inline-flex;
@@ -58,10 +58,9 @@ defineOptions({ name: 'LxButton' });
   font-size: var(--c-text-md);
   font-weight: 500;
   cursor: pointer;
-  transition:
-    background-color var(--c-dur-fast) var(--c-ease),
-    border-color var(--c-dur-fast) var(--c-ease),
-    color var(--c-dur-fast) var(--c-ease);
+  transition: background-color var(--c-dur-fast) var(--c-ease),
+  border-color var(--c-dur-fast) var(--c-ease),
+  color var(--c-dur-fast) var(--c-ease);
 
   &:focus-visible {
     outline: 2px solid var(--c-brand-500);

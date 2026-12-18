@@ -36,19 +36,25 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("产品包与租户套餐端到端")
 class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 
-    /** 用户菜单闭包：1 MENU + 5 BUTTON + 10 API */
+    /**
+     * 用户菜单闭包：1 MENU + 5 BUTTON + 10 API
+     */
     private static final Set<Long> USER_CLOSURE =
-            Set.of(1200L, 1201L, 1202L, 1203L, 1204L, 1205L, 1810L, 1811L, 1812L, 1813L, 1814L, 1815L, 1816L,
-                    1917L, 1918L, 1919L, 1206L, 1207L, 1208L, 1209L, 1210L, 1211L, 1212L, 1920L, 1921L);
+        Set.of(1200L, 1201L, 1202L, 1203L, 1204L, 1205L, 1810L, 1811L, 1812L, 1813L, 1814L, 1815L, 1816L,
+            1917L, 1918L, 1919L, 1206L, 1207L, 1208L, 1209L, 1210L, 1211L, 1212L, 1920L, 1921L);
 
-    /** 角色菜单闭包：1 MENU + 4 BUTTON + 7 API */
+    /**
+     * 角色菜单闭包：1 MENU + 4 BUTTON + 7 API
+     */
     private static final Set<Long> ROLE_CLOSURE =
-            Set.of(1300L, 1301L, 1302L, 1303L, 1304L, 1820L, 1821L, 1822L, 1823L, 1824L, 1825L, 1826L);
+        Set.of(1300L, 1301L, 1302L, 1303L, 1304L, 1820L, 1821L, 1822L, 1823L, 1824L, 1825L, 1826L);
 
-    /** 字典菜单闭包：1 MENU + 3 BUTTON + 13 API */
+    /**
+     * 字典菜单闭包：1 MENU + 3 BUTTON + 13 API
+     */
     private static final Set<Long> DICT_CLOSURE = Set.of(
-            1500L, 1501L, 1502L, 1503L,
-            1840L, 1841L, 1842L, 1843L, 1844L, 1845L, 1846L, 1847L, 1848L, 1849L, 1850L, 1851L, 1852L);
+        1500L, 1501L, 1502L, 1503L,
+        1840L, 1841L, 1842L, 1843L, 1844L, 1845L, 1846L, 1847L, 1848L, 1849L, 1850L, 1851L, 1852L);
 
     @Autowired
     private ProductPackageCommandService productPackageCommandService;
@@ -68,6 +74,18 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
     @Autowired
     private ResourceCommandService resourceCommandService;
 
+    private static TenantPackageBindCmd bindCmd(Long packageId) {
+        TenantPackageBindCmd cmd = new TenantPackageBindCmd();
+        cmd.setPackageId(packageId);
+        return cmd;
+    }
+
+    private static Set<Long> union(Set<Long> first, Set<Long> second) {
+        Set<Long> result = new HashSet<>(first);
+        result.addAll(second);
+        return result;
+    }
+
     @BeforeEach
     void setUp() {
         jdbcTemplate.execute("truncate table lx_sys_product_package_resource");
@@ -85,7 +103,7 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
     @DisplayName("新建：DIR/MENU/BUTTON/API 均可勾选并持久化为显式快照，平台专属资源被拒绝")
     void createShouldPersistExactTenantScopeSelectionAndRejectPlatformOnly() {
         long packageId = createPackage("all_tenant_plan", "企业全能版",
-                List.of(1000L, 1200L, 1201L, 1810L));
+            List.of(1000L, 1200L, 1201L, 1810L));
 
         ProductPackageVO detail = productPackageQueryService.detail(packageId);
         assertThat(detail.getResourceIds()).containsExactly(1000L, 1200L, 1201L, 1810L);
@@ -97,25 +115,25 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
         // 单独勾选按钮 / 接口也允许（不强制级联父菜单）
         long buttonOnlyPackage = createPackage("button_only_plan", "按钮版", List.of(1201L));
         assertThat(productPackageQueryService.detail(buttonOnlyPackage).getResourceIds())
-                .containsExactly(1201L);
+            .containsExactly(1201L);
 
         assertThatThrownBy(() -> createPackage("bad_platform", "含平台专属", List.of(1100L)))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("平台专属");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("平台专属");
         assertThatThrownBy(() -> createPackage("bad_platform_btn", "含平台按钮", List.of(1101L)))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("平台专属");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("平台专属");
         assertThatThrownBy(() -> createPackage("bad_unknown", "不存在资源", List.of(999999L)))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("不存在");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("不存在");
         assertThatThrownBy(() -> createPackage("all_tenant_plan", "重名编码", List.of(1200L)))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.CONFLICT.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.CONFLICT.getCode());
         assertThatThrownBy(() -> createPackage("another_code", "企业全能版", List.of(1200L)))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.CONFLICT.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.CONFLICT.getCode());
     }
 
     @Test
@@ -150,7 +168,7 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
         assertThat(config.getPackageResourceIds()).containsExactlyInAnyOrderElementsOf(USER_CLOSURE);
         assertThat(config.getManualResourceIds()).containsExactlyInAnyOrderElementsOf(DICT_CLOSURE);
         assertThat(config.getEffectiveResourceIds())
-                .containsExactlyInAnyOrderElementsOf(union(USER_CLOSURE, DICT_CLOSURE));
+            .containsExactlyInAnyOrderElementsOf(union(USER_CLOSURE, DICT_CLOSURE));
         assertThat(sourceCount(9401L, "PACKAGE")).isEqualTo(USER_CLOSURE.size());
         assertThat(sourceCount(9401L, "MANUAL")).isEqualTo(DICT_CLOSURE.size());
         assertThat(roleResourceIds(9701L)).containsExactlyInAnyOrderElementsOf(USER_CLOSURE);
@@ -192,7 +210,7 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
         assertThat(preview.getSessionInvalidatedTenants()).isEqualTo(1L);
         assertThat(preview.isChanged()).isTrue();
         assertThat(productPackageQueryService.detail(packageId).getResourceIds())
-                .containsExactlyInAnyOrderElementsOf(USER_CLOSURE);
+            .containsExactlyInAnyOrderElementsOf(USER_CLOSURE);
         assertThat(tenantVersion(9401L)).isEqualTo(versionBefore);
 
         ProductPackageUpdateCmd update = new ProductPackageUpdateCmd();
@@ -209,7 +227,7 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
 
         assertThat(productPackageQueryService.detail(packageId).getPackageName()).isEqualTo("角色版");
         assertThat(tenantPackageService.config(9401L).getPackageResourceIds())
-                .containsExactlyInAnyOrderElementsOf(ROLE_CLOSURE);
+            .containsExactlyInAnyOrderElementsOf(ROLE_CLOSURE);
         assertThat(roleResourceIds(9702L)).containsExactlyInAnyOrderElementsOf(ROLE_CLOSURE);
         assertThat(roleResourceIds(9703L)).as("未绑定租户不受影响").containsExactly(1200L);
         assertThat(tenantVersion(9401L)).isEqualTo(versionBefore + 1);
@@ -229,8 +247,8 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
         long versionBefore = tenantVersion(9401L);
 
         assertThatThrownBy(() -> productPackageCommandService.delete(packageId))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("绑定");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("绑定");
 
         TenantPackageBindCmd clear = new TenantPackageBindCmd();
         clear.setPackageId(null);
@@ -239,7 +257,7 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
         assertThat(cleared.getRemovedCount()).isEqualTo(USER_CLOSURE.size());
         assertThat(cleared.getEffectivePoolCount()).isEqualTo(DICT_CLOSURE.size());
         assertThat(cleared.getRoleGrantsToRevoke())
-                .isEqualTo(USER_CLOSURE.size() + ROLE_CLOSURE.size());
+            .isEqualTo(USER_CLOSURE.size() + ROLE_CLOSURE.size());
         assertThat(cleared.isSessionInvalidated()).isTrue();
         assertThat(tenantVersion(9401L)).isEqualTo(versionBefore + 1);
 
@@ -255,10 +273,10 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
 
         productPackageCommandService.delete(packageId);
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from lx_sys_product_package where id = ?", Long.class, packageId)).isZero();
+            "select count(*) from lx_sys_product_package where id = ?", Long.class, packageId)).isZero();
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from lx_sys_product_package_resource where package_id = ?",
-                Long.class, packageId)).isZero();
+            "select count(*) from lx_sys_product_package_resource where package_id = ?",
+            Long.class, packageId)).isZero();
     }
 
     @Test
@@ -278,14 +296,14 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
         int afterClear = tenantResourceService.grant(9401L, List.of());
         assertThat(afterClear).isEqualTo(ROLE_CLOSURE.size());
         assertThat(tenantResourceService.poolResourceIds(9401L))
-                .containsExactlyInAnyOrderElementsOf(ROLE_CLOSURE);
+            .containsExactlyInAnyOrderElementsOf(ROLE_CLOSURE);
         assertThat(sourceCount(9401L, "MANUAL")).isZero();
         assertThat(sourceCount(9401L, "PACKAGE")).isEqualTo(ROLE_CLOSURE.size());
 
         // 平台租户不可配置产品包
         assertThatThrownBy(() -> tenantPackageService.bind(1L, bindCmd(packageId)))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("平台租户");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("平台租户");
     }
 
     @Test
@@ -301,13 +319,13 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
         long packageId = createPackage("it_pkg_ref", "引用保护测试", List.of(menuId));
         try {
             assertThatThrownBy(() -> resourceCommandService.delete(menuId))
-                    .isInstanceOf(ServiceException.class)
-                    .hasMessageContaining("产品包引用");
+                .isInstanceOf(ServiceException.class)
+                .hasMessageContaining("产品包引用");
 
             productPackageCommandService.delete(packageId);
             resourceCommandService.delete(menuId);
             assertThat(jdbcTemplate.queryForObject(
-                    "select count(*) from lx_sys_resource where id = ?", Long.class, menuId)).isZero();
+                "select count(*) from lx_sys_resource where id = ?", Long.class, menuId)).isZero();
         } finally {
             jdbcTemplate.update("delete from lx_sys_product_package_resource where resource_id = ?", menuId);
             jdbcTemplate.update("delete from lx_sys_product_package_resource where package_id = ?", packageId);
@@ -325,51 +343,39 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
         return productPackageCommandService.create(cmd);
     }
 
-    private static TenantPackageBindCmd bindCmd(Long packageId) {
-        TenantPackageBindCmd cmd = new TenantPackageBindCmd();
-        cmd.setPackageId(packageId);
-        return cmd;
-    }
-
     private void ensureTenant(long id, String code, String name, String type) {
         jdbcTemplate.update("delete from lx_sys_tenant where id = ? or tenant_code = ?", id, code);
         jdbcTemplate.update("insert into lx_sys_tenant (id, tenant_code, tenant_name, tenant_type, "
-                        + "isolation_mode, status, session_version) values (?, ?, ?, ?, 'ROW', 'ACTIVE', 0)",
-                id, code, name, type);
+                + "isolation_mode, status, session_version) values (?, ?, ?, ?, 'ROW', 'ACTIVE', 0)",
+            id, code, name, type);
     }
 
     private void insertRole(long roleId, long tenantId) {
         jdbcTemplate.update("insert into lx_sys_role (id, tenant_id, role_code, role_name, data_scope, "
-                        + "protected, status) values (?, ?, ?, ?, 'SELF', false, 'ACTIVE')",
-                roleId, tenantId, "ROLE_" + roleId, "测试角色" + roleId);
+                + "protected, status) values (?, ?, ?, ?, 'SELF', false, 'ACTIVE')",
+            roleId, tenantId, "ROLE_" + roleId, "测试角色" + roleId);
     }
 
     private void insertRoleResources(long roleId, Set<Long> resourceIds) {
         for (Long resourceId : resourceIds) {
             jdbcTemplate.update("insert into lx_sys_role_resource (role_id, resource_id) values (?, ?)",
-                    roleId, resourceId);
+                roleId, resourceId);
         }
     }
 
     private Set<Long> roleResourceIds(long roleId) {
         return new HashSet<>(jdbcTemplate.queryForList(
-                "select resource_id from lx_sys_role_resource where role_id = ?", Long.class, roleId));
+            "select resource_id from lx_sys_role_resource where role_id = ?", Long.class, roleId));
     }
 
     private long sourceCount(long tenantId, String source) {
         return jdbcTemplate.queryForObject(
-                "select count(*) from lx_sys_tenant_resource where tenant_id = ? and grant_source = ?",
-                Long.class, tenantId, source);
+            "select count(*) from lx_sys_tenant_resource where tenant_id = ? and grant_source = ?",
+            Long.class, tenantId, source);
     }
 
     private long tenantVersion(long tenantId) {
         return jdbcTemplate.queryForObject(
-                "select session_version from lx_sys_tenant where id = ?", Long.class, tenantId);
-    }
-
-    private static Set<Long> union(Set<Long> first, Set<Long> second) {
-        Set<Long> result = new HashSet<>(first);
-        result.addAll(second);
-        return result;
+            "select session_version from lx_sys_tenant where id = ?", Long.class, tenantId);
     }
 }

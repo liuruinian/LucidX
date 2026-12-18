@@ -53,7 +53,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     private static final long USER_A = 9101L;
     private static final long USER_B = 9102L;
     private static final String MASTER_KEY = Base64.getEncoder().encodeToString(
-            "0123456789abcdef0123456789abcdef".getBytes());
+        "0123456789abcdef0123456789abcdef".getBytes());
     private static final ApisixAdminStub APISIX = ApisixAdminStub.start();
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
@@ -88,15 +88,15 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     @BeforeEach
     void resetData() {
         jdbcTemplate.execute("truncate table apisix_ak_custom_routes, apisix_openapi_routes, "
-                + "apisix_ak_custom_binds");
+            + "apisix_ak_custom_binds");
         jdbcTemplate.update("delete from lx_sys_user where tenant_id in (?, ?)", 9001L, 9002L);
         jdbcTemplate.update("delete from lx_sys_tenant where id in (?, ?)", 9001L, 9002L);
         jdbcTemplate.update("insert into lx_sys_tenant(id, tenant_code, tenant_name) values (9001, 'tenant-a', '租户A')");
         jdbcTemplate.update("insert into lx_sys_tenant(id, tenant_code, tenant_name) values (9002, 'tenant-b', '租户B')");
         jdbcTemplate.update("insert into lx_sys_user(id, tenant_id, username, password_hash, nickname, status) "
-                + "values (9101, 9001, 'alice', '$2a$10$abcdefghijklmnopqrstuv', 'Alice', 'ACTIVE')");
+            + "values (9101, 9001, 'alice', '$2a$10$abcdefghijklmnopqrstuv', 'Alice', 'ACTIVE')");
         jdbcTemplate.update("insert into lx_sys_user(id, tenant_id, username, password_hash, nickname, status) "
-                + "values (9102, 9002, 'bob', '$2a$10$abcdefghijklmnopqrstuv', 'Bob', 'ACTIVE')");
+            + "values (9102, 9002, 'bob', '$2a$10$abcdefghijklmnopqrstuv', 'Bob', 'ACTIVE')");
         APISIX.clear();
     }
 
@@ -110,7 +110,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         assertThat(secret.getAppKey()).startsWith("ak_");
         assertThat(secret.getSecret()).startsWith("sk_");
         String dbCipher = jdbcTemplate.queryForObject(
-                "select secret_key from apisix_ak_custom_binds where id = ?", String.class, secret.getId());
+            "select secret_key from apisix_ak_custom_binds where id = ?", String.class, secret.getId());
         assertThat(dbCipher).startsWith("AK:v1:").doesNotContain(secret.getSecret());
 
         ApiKeyBind bind = TenantContextHolder.callWith(TENANT_A, () -> bindGateway.findById(secret.getId()).orElseThrow());
@@ -126,10 +126,10 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         assertThat(consumerBody.path("labels").path("ak_routes").asText()).isEqualTo("__none__");
 
         ApisixAdminStub.RecordedRequest credential = APISIX.last("PUT",
-                "/apisix/admin/consumers/" + secret.getAppKey() + "/credentials/lucidx-hmac-" + secret.getAppKey());
+            "/apisix/admin/consumers/" + secret.getAppKey() + "/credentials/lucidx-hmac-" + secret.getAppKey());
         assertThat(credential).isNotNull();
         assertThat(OBJECT_MAPPER.readTree(credential.body()).path("plugins").path("hmac-auth")
-                .path("secret_key").asText()).isEqualTo(secret.getSecret());
+            .path("secret_key").asText()).isEqualTo(secret.getSecret());
 
         PageResult<ApiKeyVO> pageA = TenantContextHolder.callWith(TENANT_A, () -> queryService.page(new ApiKeyPageQuery()));
         assertThat(pageA.total()).isEqualTo(1L);
@@ -157,7 +157,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         ApiKeyAuthorizeCmd authorizeCmd = new ApiKeyAuthorizeCmd();
         authorizeCmd.setRouteIds(List.of(routeId));
         ApiKeySyncResultVO syncResult = TenantContextHolder.callWith(TENANT_A,
-                () -> commandService.saveRoutes(secret.getId(), authorizeCmd));
+            () -> commandService.saveRoutes(secret.getId(), authorizeCmd));
         assertThat(syncResult.getEffectiveRoutes()).containsExactly("user_page");
         JsonNode afterAuth = OBJECT_MAPPER.readTree(APISIX.lastExact("PUT", "/apisix/admin/consumers").body());
         assertThat(afterAuth.path("labels").path("ak_routes").asText()).isEqualTo("user_page");
@@ -166,7 +166,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         ApiKeyBindCmd crossTenant = new ApiKeyBindCmd();
         crossTenant.setUserId(USER_B);
         TenantContextHolder.runWith(TENANT_A, () -> assertThatThrownBy(
-                () -> commandService.bind(secret.getId(), crossTenant)).isInstanceOf(ServiceException.class));
+            () -> commandService.bind(secret.getId(), crossTenant)).isInstanceOf(ServiceException.class));
 
         // 用户禁用 -> 事务提交后事件刷新消费者标签
         UserUpdateCmd userUpdate = new UserUpdateCmd();
@@ -191,10 +191,10 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         assertThat(rotated.getAppKey()).isEqualTo(created.getAppKey());
         assertThat(rotated.getSecret()).isNotEqualTo(created.getSecret());
         ApisixAdminStub.RecordedRequest credential = APISIX.last("PUT",
-                "/apisix/admin/consumers/" + created.getAppKey() + "/credentials/lucidx-hmac-" + created.getAppKey());
+            "/apisix/admin/consumers/" + created.getAppKey() + "/credentials/lucidx-hmac-" + created.getAppKey());
         assertThat(credential).isNotNull();
         assertThat(OBJECT_MAPPER.readTree(credential.body()).path("plugins").path("hmac-auth")
-                .path("secret_key").asText()).isEqualTo(rotated.getSecret());
+            .path("secret_key").asText()).isEqualTo(rotated.getSecret());
     }
 
     @Test
@@ -204,13 +204,13 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         TenantContextHolder.runWith(TENANT_A, () -> commandService.delete(created.getId()));
 
         assertThat(APISIX.last("DELETE", "/apisix/admin/consumers/" + created.getAppKey()
-                + "/credentials/lucidx-hmac-" + created.getAppKey())).isNotNull();
+            + "/credentials/lucidx-hmac-" + created.getAppKey())).isNotNull();
         assertThat(APISIX.last("DELETE", "/apisix/admin/consumers/" + created.getAppKey())).isNotNull();
         Long remaining = jdbcTemplate.queryForObject(
-                "select count(*) from apisix_ak_custom_binds where id = ?", Long.class, created.getId());
+            "select count(*) from apisix_ak_custom_binds where id = ?", Long.class, created.getId());
         assertThat(remaining).isZero();
         Long relations = jdbcTemplate.queryForObject(
-                "select count(*) from apisix_ak_custom_routes where bind_id = ?", Long.class, created.getId());
+            "select count(*) from apisix_ak_custom_routes where bind_id = ?", Long.class, created.getId());
         assertThat(relations).isZero();
         assertThat(TenantContextHolder.callWith(TENANT_A, () -> queryService.page(new ApiKeyPageQuery())).total()).isZero();
     }
@@ -235,7 +235,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         JsonNode body = OBJECT_MAPPER.readTree(put.body());
         assertThat(body.path("plugins").has("hmac-auth")).isTrue();
         assertThat(body.path("plugins").path("acl").path("allow_labels").path("ak_routes").get(0).asText())
-                .isEqualTo("order_query");
+            .isEqualTo("order_query");
 
         Long routeId = TenantContextHolder.callWith(TENANT_A, () -> routeGateway.listActive().get(0).getId());
         // 通过领域状态切换验证停用同步

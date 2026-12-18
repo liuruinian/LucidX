@@ -1,9 +1,9 @@
 <script lang="ts" setup>
 import OrganizationUnitView from '../organization/components/OrganizationUnitView.vue';
 
-defineOptions({ name: 'DepartmentView' });
+defineOptions({name: 'DepartmentView'});
 </script>
 
 <template>
-  <OrganizationUnitView kind="department" />
+  <OrganizationUnitView kind="department"/>
 </template>

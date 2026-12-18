@@ -1,22 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { LxTableQuery } from '@/types/table';
-import { useTable } from './useTable';
+import {describe, expect, it, vi} from 'vitest';
+import type {LxTableQuery} from '@/types/table';
+import {useTable} from './useTable';
 
 function createTable() {
   const fetchData = vi.fn(async () => ({
-    records: [{ id: '1' }],
+    records: [{id: '1'}],
     total: '1',
   }));
   const table = useTable<{ id: string }>({
     fetchData,
-    filters: { keyword: 'lucidx' },
+    filters: {keyword: 'lucidx'},
   });
-  return { table, fetchData };
+  return {table, fetchData};
 }
 
 describe('useTable', () => {
   it('assembles the initial backend query and stores the page result', async () => {
-    const { table, fetchData } = createTable();
+    const {table, fetchData} = createTable();
 
     await table.load();
 
@@ -25,28 +25,28 @@ describe('useTable', () => {
       pageSize: 10,
       orderBy: undefined,
       orderDirection: undefined,
-      filters: { keyword: 'lucidx' },
+      filters: {keyword: 'lucidx'},
     });
-    expect(table.rows.value).toEqual([{ id: '1' }]);
+    expect(table.rows.value).toEqual([{id: '1'}]);
     expect(table.total.value).toBe('1');
   });
 
   it('assembles pagination parameters and resets the page on size change', async () => {
-    const { table, fetchData } = createTable();
+    const {table, fetchData} = createTable();
 
     await table.changePage(3);
-    expect(fetchData.mock.lastCall?.[0]).toMatchObject({ pageNum: 3, pageSize: 10 });
+    expect(fetchData.mock.lastCall?.[0]).toMatchObject({pageNum: 3, pageSize: 10});
 
     await table.changeSize(20);
-    expect(fetchData.mock.lastCall?.[0]).toMatchObject({ pageNum: 1, pageSize: 20 });
+    expect(fetchData.mock.lastCall?.[0]).toMatchObject({pageNum: 1, pageSize: 20});
   });
 
   it('maps the first sort item to orderBy and orderDirection', async () => {
-    const { table, fetchData } = createTable();
+    const {table, fetchData} = createTable();
 
     await table.changeSort([
-      { field: 'created_at', direction: 'desc' },
-      { field: 'name', direction: 'asc' },
+      {field: 'created_at', direction: 'desc'},
+      {field: 'name', direction: 'asc'},
     ]);
 
     expect(fetchData.mock.lastCall?.[0]).toMatchObject({
@@ -57,14 +57,14 @@ describe('useTable', () => {
   });
 
   it('replaces filters and resets the page before loading', async () => {
-    const { table, fetchData } = createTable();
+    const {table, fetchData} = createTable();
 
     await table.changePage(4);
-    await table.applyFilters({ status: 'ENABLED' });
+    await table.applyFilters({status: 'ENABLED'});
 
     expect(fetchData.mock.lastCall?.[0]).toMatchObject({
       pageNum: 1,
-      filters: { status: 'ENABLED' },
+      filters: {status: 'ENABLED'},
     });
   });
 
@@ -78,15 +78,15 @@ describe('useTable', () => {
             resolveFirst = resolve;
           }),
       )
-      .mockResolvedValueOnce({ records: [{ id: 'new' }], total: '1' });
-    const table = useTable<{ id: string }>({ fetchData });
+      .mockResolvedValueOnce({records: [{id: 'new'}], total: '1'});
+    const table = useTable<{ id: string }>({fetchData});
 
     const first = table.load();
     const second = table.load();
     await second;
-    resolveFirst?.({ records: [{ id: 'old' }], total: '1' });
+    resolveFirst?.({records: [{id: 'old'}], total: '1'});
     await first;
 
-    expect(table.rows.value).toEqual([{ id: 'new' }]);
+    expect(table.rows.value).toEqual([{id: 'new'}]);
   });
 });

@@ -1,4 +1,4 @@
-import type { Resource } from '@/types/system';
+import type {Resource} from '@/types/system';
 
 export const ROOT_PARENT_ID = '0';
 
@@ -10,15 +10,15 @@ export const RESOURCE_TYPE_LABELS: Record<Resource['resourceType'], string> = {
 };
 
 export const RESOURCE_TYPE_OPTIONS = [
-  { value: 'DIR', label: '目录（DIR）' },
-  { value: 'MENU', label: '菜单（MENU）' },
-  { value: 'BUTTON', label: '按钮（BUTTON）' },
-  { value: 'API', label: '接口（API）' },
+  {value: 'DIR', label: '目录（DIR）'},
+  {value: 'MENU', label: '菜单（MENU）'},
+  {value: 'BUTTON', label: '按钮（BUTTON）'},
+  {value: 'API', label: '接口（API）'},
 ];
 
 export const RESOURCE_SCOPE_OPTIONS = [
-  { value: 'T', label: '租户可用（T）' },
-  { value: 'P', label: '平台专属（P）' },
+  {value: 'T', label: '租户可用（T）'},
+  {value: 'P', label: '平台专属（P）'},
 ];
 
 export const RESOURCE_SCOPE_LABELS: Record<Resource['scope'], string> = {
@@ -27,8 +27,8 @@ export const RESOURCE_SCOPE_LABELS: Record<Resource['scope'], string> = {
 };
 
 export const RESOURCE_STATUS_OPTIONS = [
-  { value: 'ACTIVE', label: '启用' },
-  { value: 'DISABLED', label: '停用' },
+  {value: 'ACTIVE', label: '启用'},
+  {value: 'DISABLED', label: '停用'},
 ];
 
 export const HTTP_METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'];
@@ -66,7 +66,7 @@ export interface HighlightPart {
 }
 
 export function emptyResourceFilter(): ResourceFilterState {
-  return { keyword: '', type: '', status: '' };
+  return {keyword: '', type: '', status: ''};
 }
 
 export function hasChildren(resource: Resource): boolean {
@@ -166,13 +166,13 @@ export function defaultTypeForParent(
 }
 
 export function buildParentOptions(nodes: Resource[]): ResourceParentOption[] {
-  const options: ResourceParentOption[] = [{ value: ROOT_PARENT_ID, label: '根节点' }];
+  const options: ResourceParentOption[] = [{value: ROOT_PARENT_ID, label: '根节点'}];
 
   const walk = (list: Resource[], ancestors: string[]) => {
     for (const node of list) {
       const path = [...ancestors, node.resourceName];
       if (node.resourceType === 'DIR' || node.resourceType === 'MENU') {
-        options.push({ value: node.id, label: path.join(' / ') });
+        options.push({value: node.id, label: path.join(' / ')});
       }
       if (node.children?.length) walk(node.children, path);
     }
@@ -202,7 +202,7 @@ function findPathLabel(nodes: Resource[], targetId: string, ancestors: string[] 
 
 export function highlightParts(text: string, keyword: string): HighlightPart[] {
   const query = keyword.trim();
-  if (!query || !text) return [{ text, match: false }];
+  if (!query || !text) return [{text, match: false}];
 
   const lowerText = text.toLowerCase();
   const lowerQuery = query.toLowerCase();
@@ -211,13 +211,13 @@ export function highlightParts(text: string, keyword: string): HighlightPart[] {
   let index = lowerText.indexOf(lowerQuery);
 
   while (index !== -1) {
-    if (index > start) parts.push({ text: text.slice(start, index), match: false });
-    parts.push({ text: text.slice(index, index + query.length), match: true });
+    if (index > start) parts.push({text: text.slice(start, index), match: false});
+    parts.push({text: text.slice(index, index + query.length), match: true});
     start = index + query.length;
     index = lowerText.indexOf(lowerQuery, start);
   }
 
-  if (start < text.length) parts.push({ text: text.slice(start), match: false });
+  if (start < text.length) parts.push({text: text.slice(start), match: false});
   return parts;
 }
 
@@ -238,9 +238,9 @@ export function visibleResourceRows(
     };
   }
 
-  const counter = { matched: 0 };
+  const counter = {matched: 0};
   const rows = filterPruned(nodes, filter, 0, counter);
-  return { rows, matchedCount: counter.matched, totalCount, filterActive };
+  return {rows, matchedCount: counter.matched, totalCount, filterActive};
 }
 
 function flattenExpanded(

@@ -27,9 +27,9 @@ public class BffWebClientConfiguration {
                             @Qualifier("loadBalancedWebClientBuilder") WebClient.Builder loadBalanced,
                             LxBffProperties properties) {
         WebClient.Builder builder = (properties.getAuth().getBaseUrl().startsWith("lb://")
-                ? loadBalanced : plain).clone();
+            ? loadBalanced : plain).clone();
         return builder.baseUrl(properties.getAuth().getBaseUrl())
-                .build();
+            .build();
     }
 
     @Bean
@@ -37,9 +37,9 @@ public class BffWebClientConfiguration {
                                @Qualifier("loadBalancedWebClientBuilder") WebClient.Builder loadBalanced,
                                LxBffProperties properties) {
         WebClient.Builder builder = (properties.getGateway().getBaseUrl().startsWith("lb://")
-                ? loadBalanced : plain).clone();
+            ? loadBalanced : plain).clone();
         return builder.baseUrl(properties.getGateway().getBaseUrl())
-                .build();
+            .build();
     }
 
     @Bean

@@ -42,9 +42,9 @@ public class ApisixAdminClient implements ApisixAdminPort {
         }
         String adminKey = properties.getApisixAdminKey() == null ? "" : properties.getApisixAdminKey().trim();
         this.client = RestClient.builder()
-                .baseUrl(baseUrl)
-                .defaultHeader("X-API-KEY", adminKey)
-                .build();
+            .baseUrl(baseUrl)
+            .defaultHeader("X-API-KEY", adminKey)
+            .build();
     }
 
     @Override
@@ -54,7 +54,7 @@ public class ApisixAdminClient implements ApisixAdminPort {
         }
         try {
             client.get().uri("/apisix/admin/routes?page=1&page_size=10")
-                    .retrieve().body(JsonNode.class);
+                .retrieve().body(JsonNode.class);
         } catch (RestClientException e) {
             throw translate("APISIX Admin API 预检失败", e);
         }
@@ -67,10 +67,10 @@ public class ApisixAdminClient implements ApisixAdminPort {
         body.put("desc", "LucidX API-Key " + appKey);
         body.put("labels", labels);
         execute("写入 APISIX Consumer 失败", () -> client.put()
-                .uri("/apisix/admin/consumers")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve().toBodilessEntity());
+            .uri("/apisix/admin/consumers")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(body)
+            .retrieve().toBodilessEntity());
     }
 
     @Override
@@ -80,26 +80,26 @@ public class ApisixAdminClient implements ApisixAdminPort {
         hmac.put("secret_key", secretKey);
         Map<String, Object> body = Map.of("plugins", Map.of("hmac-auth", hmac));
         execute("写入 APISIX HMAC 凭证失败", () -> client.put()
-                .uri("/apisix/admin/consumers/{username}/credentials/{credentialId}",
-                        appKey, credentialId(appKey))
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve().toBodilessEntity());
+            .uri("/apisix/admin/consumers/{username}/credentials/{credentialId}",
+                appKey, credentialId(appKey))
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(body)
+            .retrieve().toBodilessEntity());
     }
 
     @Override
     public void deleteCredential(String appKey) {
         executeIgnoringNotFound("删除 APISIX HMAC 凭证失败", () -> client.delete()
-                .uri("/apisix/admin/consumers/{username}/credentials/{credentialId}",
-                        appKey, credentialId(appKey))
-                .retrieve().toBodilessEntity());
+            .uri("/apisix/admin/consumers/{username}/credentials/{credentialId}",
+                appKey, credentialId(appKey))
+            .retrieve().toBodilessEntity());
     }
 
     @Override
     public void deleteConsumer(String appKey) {
         executeIgnoringNotFound("删除 APISIX Consumer 失败", () -> client.delete()
-                .uri("/apisix/admin/consumers/{username}", appKey)
-                .retrieve().toBodilessEntity());
+            .uri("/apisix/admin/consumers/{username}", appKey)
+            .retrieve().toBodilessEntity());
     }
 
     @Override
@@ -146,26 +146,26 @@ public class ApisixAdminClient implements ApisixAdminPort {
         body.put("labels", labels);
 
         execute("写入 APISIX 路由失败", () -> client.put()
-                .uri("/apisix/admin/routes/{id}", spec.routeId())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve().toBodilessEntity());
+            .uri("/apisix/admin/routes/{id}", spec.routeId())
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(body)
+            .retrieve().toBodilessEntity());
     }
 
     @Override
     public void disableRoute(String routeId) {
         executeIgnoringNotFound("停用 APISIX 路由失败", () -> client.patch()
-                .uri("/apisix/admin/routes/{id}", routeId)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("status", 0))
-                .retrieve().toBodilessEntity());
+            .uri("/apisix/admin/routes/{id}", routeId)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(Map.of("status", 0))
+            .retrieve().toBodilessEntity());
     }
 
     @Override
     public void deleteRoute(String routeId) {
         executeIgnoringNotFound("删除 APISIX 路由失败", () -> client.delete()
-                .uri("/apisix/admin/routes/{id}", routeId)
-                .retrieve().toBodilessEntity());
+            .uri("/apisix/admin/routes/{id}", routeId)
+            .retrieve().toBodilessEntity());
     }
 
     @Override
@@ -176,8 +176,8 @@ public class ApisixAdminClient implements ApisixAdminPort {
             int fetched = 0;
             while (true) {
                 JsonNode root = client.get()
-                        .uri("/apisix/admin/routes?page={page}&page_size=500", page)
-                        .retrieve().body(JsonNode.class);
+                    .uri("/apisix/admin/routes?page={page}&page_size=500", page)
+                    .retrieve().body(JsonNode.class);
                 if (root == null) {
                     break;
                 }

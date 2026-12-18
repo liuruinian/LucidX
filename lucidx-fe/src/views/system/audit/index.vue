@@ -1,7 +1,7 @@
-<script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
-import { exportAudits, getAuditPage } from '@/api/audit';
-import { LxDataTable, type LxColumn } from '@/components/data';
+<script lang="ts" setup>
+import {onMounted, reactive, ref} from 'vue';
+import {exportAudits, getAuditPage} from '@/api/audit';
+import {LxDataTable, type LxColumn} from '@/components/data';
 import LxFilterBar from '@/components/data/LxFilterBar.vue';
 import LxPagination from '@/components/data/LxPagination.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
@@ -10,8 +10,8 @@ import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxStatusTag from '@/components/ui/LxStatusTag.vue';
-import { useTable } from '@/composables/useTable';
-import type { AuditPageParams, AuditRecord } from '@/types/audit';
+import {useTable} from '@/composables/useTable';
+import type {AuditPageParams, AuditRecord} from '@/types/audit';
 import {
   EMPTY_AUDIT_FILTERS,
   buildAuditFilterParams,
@@ -19,19 +19,19 @@ import {
   type AuditFilterParams,
 } from './auditFilters';
 
-defineOptions({ name: 'AuditView' });
+defineOptions({name: 'AuditView'});
 
 const SOURCE_OPTIONS = [
-  { value: '', label: '全部来源' },
-  { value: 'SYSTEM', label: '系统业务' },
-  { value: 'AUTH', label: '认证服务' },
-  { value: 'BFF', label: 'BFF 会话' },
+  {value: '', label: '全部来源'},
+  {value: 'SYSTEM', label: '系统业务'},
+  {value: 'AUTH', label: '认证服务'},
+  {value: 'BFF', label: 'BFF 会话'},
 ];
 
 const OUTCOME_OPTIONS = [
-  { value: '', label: '全部结果' },
-  { value: 'SUCCESS', label: '成功' },
-  { value: 'FAILURE', label: '失败' },
+  {value: '', label: '全部结果'},
+  {value: 'SUCCESS', label: '成功'},
+  {value: 'FAILURE', label: '失败'},
 ];
 
 const METADATA_LABELS: Record<string, string> = {
@@ -45,7 +45,7 @@ const METADATA_LABELS: Record<string, string> = {
   uaHash: '客户端摘要',
 };
 
-const form = reactive({ ...EMPTY_AUDIT_FILTERS });
+const form = reactive({...EMPTY_AUDIT_FILTERS});
 const filterError = ref('');
 const exportError = ref('');
 const exporting = ref(false);
@@ -53,10 +53,10 @@ const detailOpen = ref(false);
 const selected = ref<AuditRecord | null>(null);
 
 function toPageParams(filters: Record<string, unknown>, pageNum: number, pageSize: number) {
-  return { ...(filters as AuditFilterParams), pageNum, pageSize } as AuditPageParams;
+  return {...(filters as AuditFilterParams), pageNum, pageSize} as AuditPageParams;
 }
 
-const { rows, total, loading, error, pageNum, pageSize, filters, load, applyFilters, changeSort } =
+const {rows, total, loading, error, pageNum, pageSize, filters, load, applyFilters, changeSort} =
   useTable<AuditRecord>({
     filters: {},
     fetchData: (query) => getAuditPage(toPageParams(query.filters, query.pageNum, query.pageSize)),
@@ -69,9 +69,9 @@ const columns: LxColumn<AuditRecord>[] = [
     width: 188,
     value: (row) => formatAuditTime(row.occurredAt),
   },
-  { id: 'operation', header: '操作', key: 'operation', width: 190, mono: true },
-  { id: 'outcome', header: '结果', key: 'outcome', width: 'short', slot: 'outcome' },
-  { id: 'source', header: '来源', key: 'source', width: 'short' },
+  {id: 'operation', header: '操作', key: 'operation', width: 190, mono: true},
+  {id: 'outcome', header: '结果', key: 'outcome', width: 'short', slot: 'outcome'},
+  {id: 'source', header: '来源', key: 'source', width: 'short'},
   {
     id: 'target',
     header: '对象',
@@ -90,7 +90,7 @@ const columns: LxColumn<AuditRecord>[] = [
     width: 'short',
     value: (row) => (row.tenantId === null ? '—' : String(row.tenantId)),
   },
-  { id: 'actions', header: '操作', width: 'short', slot: 'actions' },
+  {id: 'actions', header: '操作', width: 'short', slot: 'actions'},
 ];
 
 function actorLabel(record: AuditRecord) {
@@ -107,7 +107,7 @@ async function search() {
   try {
     const params = buildAuditFilterParams(form);
     filterError.value = '';
-    await applyFilters({ ...params } as Record<string, unknown>);
+    await applyFilters({...params} as Record<string, unknown>);
   } catch (cause) {
     filterError.value = cause instanceof Error ? cause.message : '筛选条件无效';
   }
@@ -144,7 +144,7 @@ async function exportVisibleAudits() {
   exportError.value = '';
   try {
     const applied = filters.value as AuditFilterParams;
-    const blob = await exportAudits({ ...applied, pageNum: 1, pageSize: 200 });
+    const blob = await exportAudits({...applied, pageNum: 1, pageSize: 200});
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -165,8 +165,8 @@ onMounted(reload);
 <template>
   <div class="audit-page">
     <LxPageHeader
-      title="审计记录"
       subtitle="查询登录与高风险变更留痕。记录仅保留身份、对象主键与安全摘要，不保存业务载荷。"
+      title="审计记录"
     >
       <template #actions>
         <LxButton
@@ -174,7 +174,8 @@ onMounted(reload);
           :loading="exporting"
           variant="secondary"
           @click="exportVisibleAudits"
-          >导出审计</LxButton
+        >导出审计
+        </LxButton
         >
       </template>
     </LxPageHeader>
@@ -182,23 +183,23 @@ onMounted(reload);
     <p v-if="filterError" class="page-error" role="alert">{{ filterError }}</p>
     <p v-if="exportError" class="page-error" role="alert">{{ exportError }}</p>
 
-    <LxFilterBar :loading="loading" @search="search" @reset="resetSearch">
+    <LxFilterBar :loading="loading" @reset="resetSearch" @search="search">
       <LxInput
         v-model="form.operation"
+        aria-label="操作标识"
         clearable
         placeholder="操作标识，如 system:user:create"
-        aria-label="操作标识"
       />
-      <LxSelect v-model="form.source" label="事件来源" :options="SOURCE_OPTIONS" />
-      <LxSelect v-model="form.outcome" label="执行结果" :options="OUTCOME_OPTIONS" />
+      <LxSelect v-model="form.source" :options="SOURCE_OPTIONS" label="事件来源"/>
+      <LxSelect v-model="form.outcome" :options="OUTCOME_OPTIONS" label="执行结果"/>
       <LxInput
         v-model="form.tenantId"
+        aria-label="租户 ID"
         clearable
         placeholder="租户 ID（平台视图可选）"
-        aria-label="租户 ID"
       />
-      <LxInput v-model="form.from" type="datetime-local" aria-label="开始时间" />
-      <LxInput v-model="form.to" type="datetime-local" aria-label="结束时间" />
+      <LxInput v-model="form.from" aria-label="开始时间" type="datetime-local"/>
+      <LxInput v-model="form.to" aria-label="结束时间" type="datetime-local"/>
     </LxFilterBar>
 
     <div v-if="error" class="page-error" role="alert">
@@ -207,28 +208,28 @@ onMounted(reload);
     </div>
 
     <LxDataTable
-      :rows="rows"
       :columns="columns"
-      :row-key="(row: AuditRecord) => row.eventId"
       :loading="loading"
+      :row-key="(row: AuditRecord) => row.eventId"
+      :rows="rows"
       density="compact"
       label="审计记录列表"
       @sort-change="changeSort"
     >
       <template #outcome="{ row }">
-        <LxStatusTag :status="row.outcome" />
+        <LxStatusTag :status="row.outcome"/>
       </template>
       <template #actions="{ row }">
         <LxButton size="sm" variant="ghost" @click="openDetail(row)">详情</LxButton>
       </template>
     </LxDataTable>
 
-    <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load" />
+    <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load"/>
 
     <LxDialog
       v-model:open="detailOpen"
-      title="审计详情"
       description="事件载荷只包含白名单字段与安全摘要。"
+      title="审计详情"
       width="640px"
     >
       <div v-if="selected" class="audit-detail">
@@ -239,7 +240,9 @@ onMounted(reload);
           </div>
           <div>
             <dt>结果</dt>
-            <dd><LxStatusTag :status="selected.outcome" /></dd>
+            <dd>
+              <LxStatusTag :status="selected.outcome"/>
+            </dd>
           </div>
           <div>
             <dt>发生时间</dt>
@@ -279,7 +282,7 @@ onMounted(reload);
           </div>
         </dl>
 
-        <section class="audit-metadata" aria-label="安全元数据">
+        <section aria-label="安全元数据" class="audit-metadata">
           <h3>安全元数据</h3>
           <dl v-if="metadataEntries(selected).length" class="audit-metadata__list">
             <div v-for="[key, value] in metadataEntries(selected)" :key="key">
@@ -294,7 +297,7 @@ onMounted(reload);
   </div>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .audit-page {
   display: grid;
   gap: var(--c-s4);

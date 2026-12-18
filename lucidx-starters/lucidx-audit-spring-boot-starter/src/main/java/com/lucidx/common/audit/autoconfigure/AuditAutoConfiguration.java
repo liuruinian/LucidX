@@ -15,6 +15,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.transaction.PlatformTransactionManager;
+
 import java.time.Clock;
 
 @AutoConfiguration(afterName = {"org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration", "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration"})
@@ -22,18 +23,29 @@ import java.time.Clock;
 @EnableConfigurationProperties(AuditProperties.class)
 @EnableAspectJAutoProxy
 public class AuditAutoConfiguration {
-    @Bean @ConditionalOnMissingBean
+    @Bean
+    @ConditionalOnMissingBean
     public AuditActorProvider lxAuditActorProvider() {
-        return () -> { var tenant = TenantContextHolder.getOrNull(); return AuditActor.unknown(tenant == null ? null : tenant.tenantId()); };
+        return () -> {
+            var tenant = TenantContextHolder.getOrNull();
+            return AuditActor.unknown(tenant == null ? null : tenant.tenantId());
+        };
     }
-    @Bean @ConditionalOnMissingBean
+
+    @Bean
+    @ConditionalOnMissingBean
     public AuditEventSink lxAuditEventSink() {
-        return event -> { throw new ServiceException(ErrorCode.SYSTEM_ERROR, "未配置审计持久发送源"); };
+        return event -> {
+            throw new ServiceException(ErrorCode.SYSTEM_ERROR, "未配置审计持久发送源");
+        };
     }
-    @Bean @ConditionalOnMissingBean @ConditionalOnBean(PlatformTransactionManager.class)
+
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnBean(PlatformTransactionManager.class)
     public AuditAspect lxAuditAspect(PlatformTransactionManager transactions, ObjectProvider<AuditEventSink> sink,
                                      ObjectProvider<AuditActorProvider> actors, ObjectProvider<Clock> clocks) {
         return new AuditAspect(transactions, event -> sink.getObject().append(event), () -> actors.getObject().currentActor(),
-                clocks.getIfAvailable(Clock::systemUTC));
+            clocks.getIfAvailable(Clock::systemUTC));
     }
 }

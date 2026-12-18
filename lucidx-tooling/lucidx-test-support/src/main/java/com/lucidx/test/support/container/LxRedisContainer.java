@@ -17,7 +17,9 @@ public final class LxRedisContainer {
 
     public static final String DEFAULT_IMAGE = "redis:7.4-alpine";
 
-    /** Redis 默认端口 */
+    /**
+     * Redis 默认端口
+     */
     public static final int REDIS_PORT = 6379;
 
     private static final String IMAGE_PROPERTY = "lucidx.redis.image";
@@ -35,8 +37,8 @@ public final class LxRedisContainer {
                 local = instance;
                 if (local == null) {
                     local = new GenericContainer<>(DockerImageName.parse(resolveImage()))
-                            .withExposedPorts(REDIS_PORT)
-                            .waitingFor(Wait.forLogMessage(".*Ready to accept connections.*", 1));
+                        .withExposedPorts(REDIS_PORT)
+                        .waitingFor(Wait.forLogMessage(".*Ready to accept connections.*", 1));
                     local.start();
                     instance = local;
                     Runtime.getRuntime().addShutdownHook(new Thread(local::stop, "lx-redis-stop"));

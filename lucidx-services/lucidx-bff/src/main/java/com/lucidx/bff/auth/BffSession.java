@@ -31,14 +31,14 @@ public class BffSession {
 
     public BffDtos.Profile profile() {
         return new BffDtos.Profile(
-                userId,
-                username,
-                tenantId,
-                tenantCode,
-                isolation,
-                List.copyOf(permissions == null ? List.of() : permissions),
-                List.copyOf(roles == null ? List.of() : roles),
-                sessionVersion);
+            userId,
+            username,
+            tenantId,
+            tenantCode,
+            isolation,
+            List.copyOf(permissions == null ? List.of() : permissions),
+            List.copyOf(roles == null ? List.of() : roles),
+            sessionVersion);
     }
 
     // expiresIn 的计算由调用方传入 idleTimeout，避免会话对象反向依赖配置。
@@ -59,9 +59,9 @@ public class BffSession {
     @Override
     public String toString() {
         return "BffSession{sessionId=" + BffTokens.sha256(sessionId)
-                + ", userId=" + userId
-                + ", tenantCode=" + tenantCode
-                + ", accessExpiresAt=" + accessExpiresAt
-                + ", refreshExpiresAt=" + refreshExpiresAt + "}";
+            + ", userId=" + userId
+            + ", tenantCode=" + tenantCode
+            + ", accessExpiresAt=" + accessExpiresAt
+            + ", refreshExpiresAt=" + refreshExpiresAt + "}";
     }
 }

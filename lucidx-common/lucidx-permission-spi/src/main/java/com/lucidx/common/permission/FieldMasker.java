@@ -1,14 +1,19 @@
 package com.lucidx.common.permission;
 
-/** JSON、导出及安全摘要共用的纯 Java 字段投影；不修改原始对象。 */
+/**
+ * JSON、导出及安全摘要共用的纯 Java 字段投影；不修改原始对象。
+ */
 public final class FieldMasker {
-    private FieldMasker() { }
+    private FieldMasker() {
+    }
+
     public static Object protect(Object value, FieldAccess access, SensitiveField.Mask mask) {
         if (access == null || access.read() == FieldAccess.Read.HIDDEN || value == null) return null;
         if (access.read() == FieldAccess.Read.RAW) return value;
         if (!(value instanceof String text)) return "***";
         return mask(text, mask);
     }
+
     public static String mask(String value, SensitiveField.Mask mask) {
         if (value == null) return null;
         if (value.isEmpty()) return "";

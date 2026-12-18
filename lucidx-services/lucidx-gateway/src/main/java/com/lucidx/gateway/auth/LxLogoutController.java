@@ -31,21 +31,6 @@ public class LxLogoutController {
         this.blacklist = blacklist;
     }
 
-    @PostMapping("/api/auth/logout")
-    public Mono<ResponseEntity<R<Void>>> logout(
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (authorization == null || !authorization.startsWith("Bearer ")) {
-            return Mono.just(ResponseEntity.status(401)
-                    .body(R.<Void>fail(ErrorCode.UNAUTHORIZED, "未认证或凭证已失效")));
-        }
-        String token = authorization.substring("Bearer ".length()).trim();
-        return jwtDecoder.decode(token)
-                .flatMap(jwt -> blacklist.blacklist(jwt.getId(), ttlOf(jwt)))
-                .thenReturn(ResponseEntity.ok(R.<Void>ok()))
-                .onErrorResume(error -> Mono.just(ResponseEntity.status(401)
-                        .body(R.<Void>fail(ErrorCode.UNAUTHORIZED, "凭证无效或已过期"))));
-    }
-
     private static Duration ttlOf(Jwt jwt) {
         Instant expiresAt = jwt.getExpiresAt();
         if (expiresAt == null) {
@@ -53,5 +38,20 @@ public class LxLogoutController {
         }
         Duration remaining = Duration.between(Instant.now(), expiresAt);
         return remaining.isNegative() || remaining.isZero() ? Duration.ofSeconds(1) : remaining;
+    }
+
+    @PostMapping("/api/auth/logout")
+    public Mono<ResponseEntity<R<Void>>> logout(
+        @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
+            return Mono.just(ResponseEntity.status(401)
+                .body(R.<Void>fail(ErrorCode.UNAUTHORIZED, "未认证或凭证已失效")));
+        }
+        String token = authorization.substring("Bearer ".length()).trim();
+        return jwtDecoder.decode(token)
+            .flatMap(jwt -> blacklist.blacklist(jwt.getId(), ttlOf(jwt)))
+            .thenReturn(ResponseEntity.ok(R.<Void>ok()))
+            .onErrorResume(error -> Mono.just(ResponseEntity.status(401)
+                .body(R.<Void>fail(ErrorCode.UNAUTHORIZED, "凭证无效或已过期"))));
     }
 }

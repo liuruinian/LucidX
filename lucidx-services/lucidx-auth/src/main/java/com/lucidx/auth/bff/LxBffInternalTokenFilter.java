@@ -38,7 +38,7 @@ public class LxBffInternalTokenFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-            throws ServletException, IOException {
+        throws ServletException, IOException {
         String provided = request.getHeader(HEADER);
         if (!isValid(provided)) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
@@ -55,7 +55,7 @@ public class LxBffInternalTokenFilter extends OncePerRequestFilter {
             return false;
         }
         return MessageDigest.isEqual(
-                expectedToken.getBytes(StandardCharsets.UTF_8),
-                provided.getBytes(StandardCharsets.UTF_8));
+            expectedToken.getBytes(StandardCharsets.UTF_8),
+            provided.getBytes(StandardCharsets.UTF_8));
     }
 }

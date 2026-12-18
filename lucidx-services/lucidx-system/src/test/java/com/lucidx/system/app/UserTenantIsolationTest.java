@@ -34,13 +34,13 @@ class UserTenantIsolationTest extends AbstractPersistenceIntegrationTest {
         @Override
         protected void writeAs(LxTenant tenant, long id) {
             TenantContextHolder.runWith(tenant, () -> userGateway.insert(
-                    User.create(id, "user" + id, FAKE_HASH, null, null, null)));
+                User.create(id, "user" + id, FAKE_HASH, null, null, null)));
         }
 
         @Override
         protected long countVisibleAs(LxTenant tenant) {
             return TenantContextHolder.callWith(tenant,
-                    () -> userGateway.page(null, null, 1, 500).total());
+                () -> userGateway.page(null, null, 1, 500).total());
         }
 
         @Override
@@ -53,9 +53,9 @@ class UserTenantIsolationTest extends AbstractPersistenceIntegrationTest {
             // 断言"数据实际落在哪个租户"必须看物理列：DO 不声明 tenantId，
             // 用业务查询就变成用被测对象验证被测对象了
             return jdbcTemplate.query(
-                    "select tenant_id from lx_sys_user where id = ?",
-                    rs -> rs.next() ? rs.getLong(1) : null,
-                    id);
+                "select tenant_id from lx_sys_user where id = ?",
+                rs -> rs.next() ? rs.getLong(1) : null,
+                id);
         }
     }
 }

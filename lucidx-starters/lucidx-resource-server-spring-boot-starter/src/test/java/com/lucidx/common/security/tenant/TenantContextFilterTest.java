@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TenantContextFilterTest {
 
     private final TenantContextFilter filter = new TenantContextFilter(
-            new ClaimBasedTenantResolver(new LxSecurityProperties()), new LxSecurityProperties());
+        new ClaimBasedTenantResolver(new LxSecurityProperties()), new LxSecurityProperties());
 
     @AfterEach
     void tearDown() {
@@ -36,29 +36,29 @@ class TenantContextFilterTest {
     @DisplayName("在过滤器链内建立租户上下文，请求结束后清理")
     void shouldBuildAndClearTenantContext() throws Exception {
         authenticateWithJwt(Map.of(
-                "tenant_id", 1L,
-                "tenant_code", "tenant-a",
-                "roles", List.of("USER")));
+            "tenant_id", 1L,
+            "tenant_code", "tenant-a",
+            "roles", List.of("USER")));
 
         AtomicReference<String> seenInChain = new AtomicReference<>();
         filter.doFilter(new MockHttpServletRequest("GET", "/demo"), new MockHttpServletResponse(),
-                chainCapturing(seenInChain));
+            chainCapturing(seenInChain));
 
         assertThat(seenInChain.get()).isEqualTo("tenant-a");
         assertThat(TenantContextHolder.getOrNull())
-                .as("线程池复用下残留租户上下文会导致串租户")
-                .isNull();
+            .as("线程池复用下残留租户上下文会导致串租户")
+            .isNull();
     }
 
     @Test
     @DisplayName("非 JWT 认证（如匿名或表单登录）不建立租户上下文")
     void shouldIgnoreNonJwtAuthentication() throws Exception {
         SecurityContextHolder.getContext().setAuthentication(
-                UsernamePasswordAuthenticationToken.authenticated("alice", null, List.of()));
+            UsernamePasswordAuthenticationToken.authenticated("alice", null, List.of()));
 
         AtomicReference<String> seenInChain = new AtomicReference<>();
         filter.doFilter(new MockHttpServletRequest("GET", "/demo"), new MockHttpServletResponse(),
-                chainCapturing(seenInChain));
+            chainCapturing(seenInChain));
 
         assertThat(seenInChain.get()).isNull();
     }
@@ -73,13 +73,13 @@ class TenantContextFilterTest {
 
     private void authenticateWithJwt(Map<String, Object> claims) {
         Jwt jwt = Jwt.withTokenValue("fake-token")
-                .header("alg", "none")
-                .subject("alice")
-                .claims(existing -> existing.putAll(claims))
-                .build();
+            .header("alg", "none")
+            .subject("alice")
+            .claims(existing -> existing.putAll(claims))
+            .build();
         // 用三参构造器：只有它会把 token 标记为 authenticated
         SecurityContextHolder.getContext().setAuthentication(
-                new JwtAuthenticationToken(jwt, List.of(), jwt.getSubject()));
+            new JwtAuthenticationToken(jwt, List.of(), jwt.getSubject()));
     }
 
     private FilterChain chainCapturing(AtomicReference<String> holder) {

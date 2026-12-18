@@ -82,7 +82,7 @@ public class DictImportServiceImpl implements DictImportService {
         String remark = trim(row[5]);
 
         DictType type = dictTypeGateway.findByCode(typeCode)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典类型不存在: " + typeCode));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典类型不存在: " + typeCode));
         String key = typeCode + "\u0000" + value;
         if (!seenKeys.add(key)) {
             throw new ServiceException(ErrorCode.CONFLICT, "文件内字典项值重复: " + typeCode + "=" + value);
@@ -96,7 +96,7 @@ public class DictImportServiceImpl implements DictImportService {
         }
         String normalizedStatus = status.isEmpty() ? LxConstants.STATUS_ACTIVE : status.toUpperCase();
         if (!LxConstants.STATUS_ACTIVE.equals(normalizedStatus)
-                && !LxConstants.STATUS_DISABLED.equals(normalizedStatus)) {
+            && !LxConstants.STATUS_DISABLED.equals(normalizedStatus)) {
             throw new ServiceException(ErrorCode.PARAM_INVALID, "状态只能是 ACTIVE 或 DISABLED");
         }
 
@@ -108,10 +108,10 @@ public class DictImportServiceImpl implements DictImportService {
         DictItem target;
         if (existing != null) {
             target = existing.update(label, value, sortNo, remark, type.isSystemFlag())
-                    .changeStatus(normalizedStatus);
+                .changeStatus(normalizedStatus);
         } else {
             target = DictItem.create(IdGenerator.nextId(), typeCode, label, value, sortNo, remark)
-                    .changeStatus(normalizedStatus);
+                .changeStatus(normalizedStatus);
         }
         return new PreparedRow(existing != null, target);
     }

@@ -54,26 +54,26 @@ public class TenantResourceServiceImpl implements TenantResourceService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:tenant:grant-resources", targetType="TENANT", tenantFromTarget=true, countResult=true)
+    @com.lucidx.common.audit.Audited(operation = "system:tenant:grant-resources", targetType = "TENANT", tenantFromTarget = true, countResult = true)
     public int grant(long tenantId, List<Long> selectedIds) {
         Tenant tenant = requireTenant(tenantId);
         List<Resource> nodes = resourceGateway.findAllNodes();
         List<ResourceRef> refs = nodes.stream()
-                .map(node -> new ResourceRef(node.getId(), node.getParentId(), node.getResourceType(),
-                        node.getStatus()))
-                .toList();
+            .map(node -> new ResourceRef(node.getId(), node.getParentId(), node.getResourceType(),
+                node.getStatus()))
+            .toList();
         Set<Long> expanded = ResourceTreeExpander.expand(refs, selectedIds);
 
         if (!tenant.platform()) {
             // 企业租户不能拿到平台专属资源：展开闭包里只要出现 P 就整体拒绝，不静默裁掉
             Map<Long, Resource> byId = nodes.stream()
-                    .collect(Collectors.toMap(Resource::getId, Function.identity(), (a, b) -> a));
+                .collect(Collectors.toMap(Resource::getId, Function.identity(), (a, b) -> a));
             boolean containsPlatformOnly = expanded.stream()
-                    .map(byId::get)
-                    .anyMatch(resource -> resource != null && resource.platformOnly());
+                .map(byId::get)
+                .anyMatch(resource -> resource != null && resource.platformOnly());
             if (containsPlatformOnly) {
                 throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                        "平台专属资源不能授给企业租户");
+                    "平台专属资源不能授给企业租户");
             }
         }
         TenantPoolChange change = tenantPoolSynchronizer.applyManualChange(tenantId, expanded);
@@ -82,6 +82,6 @@ public class TenantResourceServiceImpl implements TenantResourceService {
 
     private Tenant requireTenant(long tenantId) {
         return tenantGateway.findById(tenantId)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId));
     }
 }

@@ -17,10 +17,14 @@ public class ResourceVO implements Serializable {
 
     private Long parentId;
 
-    /** DIR / MENU / BUTTON / API */
+    /**
+     * DIR / MENU / BUTTON / API
+     */
     private String resourceType;
 
-    /** P 平台专属 / T 租户可用 */
+    /**
+     * P 平台专属 / T 租户可用
+     */
     private String scope;
 
     private String resourceCode;
@@ -45,6 +49,8 @@ public class ResourceVO implements Serializable {
 
     private String status;
 
-    /** 子节点；树接口递归填充，导航接口只到 MENU 层 */
+    /**
+     * 子节点；树接口递归填充，导航接口只到 MENU 层
+     */
     private List<ResourceVO> children;
 }

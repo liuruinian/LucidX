@@ -1,16 +1,16 @@
-<script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { BffApiError } from '@/api/authClient';
-import { getNavigation } from '@/api/menu';
+<script lang="ts" setup>
+import {computed, onBeforeUnmount, reactive, ref} from 'vue';
+import {useRoute, useRouter} from 'vue-router';
+import {BffApiError} from '@/api/authClient';
+import {getNavigation} from '@/api/menu';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxIcon from '@/components/ui/LxIcon.vue';
 import LxInput from '@/components/ui/LxInput.vue';
-import { refreshDynamicRoutes } from '@/router/dynamicRoutes';
-import { useAppearanceStore } from '@/stores/appearance';
-import { useAuthStore } from '@/stores/auth';
-import { useMenuStore } from '@/stores/menu';
+import {refreshDynamicRoutes} from '@/router/dynamicRoutes';
+import {useAppearanceStore} from '@/stores/appearance';
+import {useAuthStore} from '@/stores/auth';
+import {useMenuStore} from '@/stores/menu';
 
 type FieldName = 'tenantCode' | 'username' | 'password';
 
@@ -29,7 +29,7 @@ let cooldownTimer: ReturnType<typeof setInterval> | undefined;
 
 const remembered = authStore.rememberedIdentity;
 const developmentIdentity = import.meta.env.DEV
-  ? { tenantCode: 'platform', username: 'admin' }
+  ? {tenantCode: 'platform', username: 'admin'}
   : null;
 const initialIdentity = remembered ?? developmentIdentity;
 
@@ -192,11 +192,11 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="login-view">
-    <section class="login-view__brand-panel" aria-label="LucidX 产品介绍">
+    <section aria-label="LucidX 产品介绍" class="login-view__brand-panel">
       <div class="login-view__brand">
-        <span class="login-view__brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 28 28" fill="none">
-            <path d="M14 3.5a10.5 10.5 0 1 0 10.5 10.5H14V3.5Z" fill="currentColor" />
+        <span aria-hidden="true" class="login-view__brand-mark">
+          <svg fill="none" viewBox="0 0 28 28">
+            <path d="M14 3.5a10.5 10.5 0 1 0 10.5 10.5H14V3.5Z" fill="currentColor"/>
             <path
               d="M17.5 3.8A10.5 10.5 0 0 1 24.2 10.5H17.5V3.8Z"
               fill="currentColor"
@@ -212,12 +212,12 @@ onBeforeUnmount(() => {
         <p>为多租户 SaaS 服务提供统一的管理入口与可审计的权限体系。</p>
       </div>
 
-      <div class="boundary-map" aria-hidden="true">
+      <div aria-hidden="true" class="boundary-map">
         <div class="boundary-map__frame">
           <span class="boundary-map__label">tenant</span>
           <div class="boundary-map__branch">
             <span class="boundary-map__node">role</span>
-            <span class="boundary-map__line" />
+            <span class="boundary-map__line"/>
             <span class="boundary-map__node boundary-map__node--strong">resource</span>
           </div>
           <div class="boundary-map__leaves">
@@ -245,17 +245,17 @@ onBeforeUnmount(() => {
       </dl>
 
       <div class="login-view__brand-footer">
-        <span class="login-view__status-dot" aria-hidden="true" />
+        <span aria-hidden="true" class="login-view__status-dot"/>
         <span>多租户边界 · 默认隔离</span>
       </div>
     </section>
 
-    <section class="login-view__sheet" aria-labelledby="login-title">
+    <section aria-labelledby="login-title" class="login-view__sheet">
       <header class="login-view__toolbar">
         <div class="login-view__mobile-brand">
-          <span class="login-view__brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 28 28" fill="none">
-              <path d="M14 3.5a10.5 10.5 0 1 0 10.5 10.5H14V3.5Z" fill="currentColor" />
+          <span aria-hidden="true" class="login-view__brand-mark">
+            <svg fill="none" viewBox="0 0 28 28">
+              <path d="M14 3.5a10.5 10.5 0 1 0 10.5 10.5H14V3.5Z" fill="currentColor"/>
               <path
                 d="M17.5 3.8A10.5 10.5 0 0 1 24.2 10.5H17.5V3.8Z"
                 fill="currentColor"
@@ -267,16 +267,16 @@ onBeforeUnmount(() => {
         </div>
         <div class="login-view__toolbar-actions">
           <span class="login-view__secure-state">
-            <LxIcon name="shield" :size="15" />
+            <LxIcon :size="15" name="shield"/>
             BFF 安全会话
           </span>
           <button
-            type="button"
-            class="login-view__theme-toggle"
             :aria-label="`切换到${themeLabel}主题`"
+            class="login-view__theme-toggle"
+            type="button"
             @click="appearance.toggleTheme"
           >
-            <LxIcon :name="appearance.theme === 'light' ? 'moon' : 'sun'" :size="16" />
+            <LxIcon :name="appearance.theme === 'light' ? 'moon' : 'sun'" :size="16"/>
             <span>{{ themeLabel }}</span>
           </button>
         </div>
@@ -293,21 +293,21 @@ onBeforeUnmount(() => {
         </p>
 
         <form class="login-form" novalidate @submit.prevent="submit">
-          <div class="login-form__field" :class="{ 'is-invalid': errors.tenantCode }">
+          <div :class="{ 'is-invalid': errors.tenantCode }" class="login-form__field">
             <label for="tenant-code">租户编码</label>
             <LxInput
               id="tenant-code"
               ref="tenantInput"
               v-model="form.tenantCode"
-              name="tenantCode"
-              autocomplete="organization"
-              autocapitalize="none"
-              spellcheck="false"
-              maxlength="64"
-              placeholder="例如 platform"
-              :invalid="!!errors.tenantCode"
-              :disabled="loading"
               :aria-describedby="errors.tenantCode ? 'tenant-code-error' : undefined"
+              :disabled="loading"
+              :invalid="!!errors.tenantCode"
+              autocapitalize="none"
+              autocomplete="organization"
+              maxlength="64"
+              name="tenantCode"
+              placeholder="例如 platform"
+              spellcheck="false"
               @blur="validateOnBlur('tenantCode')"
               @input="clearFieldError('tenantCode')"
             />
@@ -316,21 +316,21 @@ onBeforeUnmount(() => {
             </p>
           </div>
 
-          <div class="login-form__field" :class="{ 'is-invalid': errors.username }">
+          <div :class="{ 'is-invalid': errors.username }" class="login-form__field">
             <label for="username">用户名</label>
             <LxInput
               id="username"
               ref="usernameInput"
               v-model="form.username"
-              name="username"
-              autocomplete="username"
-              autocapitalize="none"
-              spellcheck="false"
-              maxlength="64"
-              placeholder="请输入用户名"
-              :invalid="!!errors.username"
-              :disabled="loading"
               :aria-describedby="errors.username ? 'username-error' : undefined"
+              :disabled="loading"
+              :invalid="!!errors.username"
+              autocapitalize="none"
+              autocomplete="username"
+              maxlength="64"
+              name="username"
+              placeholder="请输入用户名"
+              spellcheck="false"
               @blur="validateOnBlur('username')"
               @input="clearFieldError('username')"
             />
@@ -339,22 +339,22 @@ onBeforeUnmount(() => {
             </p>
           </div>
 
-          <div class="login-form__field" :class="{ 'is-invalid': errors.password }">
+          <div :class="{ 'is-invalid': errors.password }" class="login-form__field">
             <label for="password">密码</label>
             <LxInput
               id="password"
               ref="passwordInput"
               v-model="form.password"
-              name="password"
-              type="password"
-              autocomplete="current-password"
-              maxlength="256"
-              placeholder="请输入密码"
-              :invalid="!!errors.password"
-              :disabled="loading"
               :aria-describedby="
                 errors.password ? 'password-error' : capsLock ? 'caps-lock-hint' : undefined
               "
+              :disabled="loading"
+              :invalid="!!errors.password"
+              autocomplete="current-password"
+              maxlength="256"
+              name="password"
+              placeholder="请输入密码"
+              type="password"
               @blur="validateOnBlur('password')"
               @input="clearFieldError('password')"
               @keydown="updateCapsLock"
@@ -370,10 +370,10 @@ onBeforeUnmount(() => {
 
           <div class="login-form__options">
             <label class="login-form__remember">
-              <input v-model="form.rememberIdentity" type="checkbox" :disabled="loading" />
+              <input v-model="form.rememberIdentity" :disabled="loading" type="checkbox"/>
               <span>记住租户和用户名</span>
             </label>
-            <button type="button" class="login-form__help" @click="helpOpen = true">
+            <button class="login-form__help" type="button" @click="helpOpen = true">
               无法登录？
             </button>
           </div>
@@ -381,14 +381,14 @@ onBeforeUnmount(() => {
           <p v-if="errorMessage" class="login-form__error" role="alert">{{ errorMessage }}</p>
 
           <LxButton
+            :aria-label="submitLabel"
+            :disabled="loading || cooldown > 0"
+            block
+            size="lg"
             type="submit"
             variant="primary"
-            size="lg"
-            block
-            :disabled="loading || cooldown > 0"
-            :aria-label="submitLabel"
           >
-            <span v-if="loading" class="login-form__spinner" aria-hidden="true" />
+            <span v-if="loading" aria-hidden="true" class="login-form__spinner"/>
             <span>{{ submitLabel }}</span>
           </LxButton>
         </form>
@@ -406,8 +406,8 @@ onBeforeUnmount(() => {
 
     <LxDialog
       v-model:open="helpOpen"
-      title="无法登录？"
       description="请联系你所在租户的管理员协助处理。"
+      title="无法登录？"
       width="460px"
     >
       <div class="login-help">
@@ -426,7 +426,7 @@ onBeforeUnmount(() => {
   </main>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .login-view {
   display: grid;
   min-height: 100dvh;
@@ -590,9 +590,8 @@ onBeforeUnmount(() => {
     color: var(--c-ink-700);
     font-size: var(--c-text-sm);
     cursor: pointer;
-    transition:
-      background-color var(--c-dur-fast) var(--c-ease),
-      border-color var(--c-dur-fast) var(--c-ease);
+    transition: background-color var(--c-dur-fast) var(--c-ease),
+    border-color var(--c-dur-fast) var(--c-ease);
 
     &:hover {
       border-color: var(--c-line-strong);

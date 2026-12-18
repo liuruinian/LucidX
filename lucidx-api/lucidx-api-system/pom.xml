@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
@@ -43,7 +43,8 @@
         </dependency>
 
         <dependency>
-            <groupId>com.lucidx</groupId><artifactId>lucidx-audit-spi</artifactId>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-audit-spi</artifactId>
         </dependency>
 
         <!-- 只要契约注解与 FallbackFactory，不引 starter：谁调用谁自己引 starter -->

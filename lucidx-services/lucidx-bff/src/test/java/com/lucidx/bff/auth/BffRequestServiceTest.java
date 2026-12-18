@@ -23,9 +23,9 @@ class BffRequestServiceTest {
     void shouldAcceptMatchingCsrfToken() {
         properties.setAllowedOrigins(List.of("http://localhost:3001"));
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.post("/bff/auth/login")
-                .header("X-CSRF-Token", "csrf")
-                .header("Origin", "http://localhost:3001")
-                .cookie(new HttpCookie("lx_csrf", "csrf")));
+            .header("X-CSRF-Token", "csrf")
+            .header("Origin", "http://localhost:3001")
+            .cookie(new HttpCookie("lx_csrf", "csrf")));
         service.requireCsrf(exchange, "csrf");
         assertThat(service.crossSite(exchange)).isFalse();
     }
@@ -34,22 +34,22 @@ class BffRequestServiceTest {
     void shouldRejectCrossSiteAndWrongCsrf() {
         properties.setAllowedOrigins(List.of("http://localhost:3001"));
         MockServerWebExchange crossSite = MockServerWebExchange.from(MockServerHttpRequest.post("/bff/auth/login")
-                .header("Origin", "https://evil.example"));
+            .header("Origin", "https://evil.example"));
         assertThat(service.crossSite(crossSite)).isTrue();
         assertThatThrownBy(() -> service.requireCsrf(crossSite, "csrf"))
-                .isInstanceOf(BffException.class)
-                .hasMessageContaining("CSRF");
+            .isInstanceOf(BffException.class)
+            .hasMessageContaining("CSRF");
     }
 
     @Test
     void shouldTrustForwardedForOnlyFromConfiguredProxies() {
         properties.setTrustedProxies(List.of("127.0.0.1"));
         MockServerWebExchange trusted = MockServerWebExchange.from(MockServerHttpRequest.get("/bff/auth/login")
-                .remoteAddress(new InetSocketAddress("127.0.0.1", 1234))
-                .header("X-Forwarded-For", "203.0.113.7, 10.0.0.1"));
+            .remoteAddress(new InetSocketAddress("127.0.0.1", 1234))
+            .header("X-Forwarded-For", "203.0.113.7, 10.0.0.1"));
         MockServerWebExchange untrusted = MockServerWebExchange.from(MockServerHttpRequest.get("/bff/auth/login")
-                .remoteAddress(new InetSocketAddress("192.0.2.10", 1234))
-                .header("X-Forwarded-For", "203.0.113.7"));
+            .remoteAddress(new InetSocketAddress("192.0.2.10", 1234))
+            .header("X-Forwarded-For", "203.0.113.7"));
 
         assertThat(service.clientIp(trusted)).isEqualTo("203.0.113.7");
         assertThat(service.clientIp(untrusted)).isEqualTo("192.0.2.10");

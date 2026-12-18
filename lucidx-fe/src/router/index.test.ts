@@ -1,8 +1,8 @@
-import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAuthStore } from '@/stores/auth';
-import router, { setNavigationLoader } from './index';
-import { loadDemoNavigation } from './demoNavigation';
+import {createPinia, setActivePinia} from 'pinia';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {useAuthStore} from '@/stores/auth';
+import router, {setNavigationLoader} from './index';
+import {loadDemoNavigation} from './demoNavigation';
 
 function authenticate() {
   const auth = useAuthStore();
@@ -40,7 +40,7 @@ describe('router navigation guard', () => {
 
   it('rebuilds a hard-refresh path from the session cache', async () => {
     const navTree = await loadDemoNavigation();
-    window.sessionStorage.setItem('lucidx-menu-cache', JSON.stringify({ navTree, loaded: true }));
+    window.sessionStorage.setItem('lucidx-menu-cache', JSON.stringify({navTree, loaded: true}));
     setActivePinia(createPinia());
     authenticate();
     setNavigationLoader(async () => {

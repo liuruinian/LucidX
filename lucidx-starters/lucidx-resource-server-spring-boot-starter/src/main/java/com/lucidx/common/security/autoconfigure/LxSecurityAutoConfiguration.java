@@ -90,30 +90,30 @@ public class LxSecurityAutoConfiguration {
                                                      LxJsonAccessDeniedHandler accessDeniedHandler) throws Exception {
         List<String> permitAll = List.copyOf(properties.getPermitAll());
         List<RequestMatcher> permitAllMatchers = permitAll.stream()
-                // 用 AntPathRequestMatcher 而不是 requestMatchers(String)：后者在 classpath 有 Spring MVC
-                // 时会改用 MvcRequestMatcher，并要求 mvcHandlerMappingIntrospector 存在，容器里没有就直接启动失败
-                .map(pattern -> (RequestMatcher) new AntPathRequestMatcher(pattern))
-                .toList();
+            // 用 AntPathRequestMatcher 而不是 requestMatchers(String)：后者在 classpath 有 Spring MVC
+            // 时会改用 MvcRequestMatcher，并要求 mvcHandlerMappingIntrospector 存在，容器里没有就直接启动失败
+            .map(pattern -> (RequestMatcher) new AntPathRequestMatcher(pattern))
+            .toList();
         http
-                .csrf(AbstractHttpConfigurer::disable)
-                // 不开 CORS：LucidX 的唯一入口是网关，CORS 统一在网关处理；
-                // 服务端再配一次会重复下发 Access-Control-* 头，浏览器直接报跨域错误
-                .formLogin(AbstractHttpConfigurer::disable)
-                .httpBasic(AbstractHttpConfigurer::disable)
-                .logout(AbstractHttpConfigurer::disable)
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(authorize -> {
-                    permitAllMatchers.forEach(matcher -> authorize.requestMatchers(matcher).permitAll());
-                    authorize.anyRequest().authenticated();
-                })
-                .exceptionHandling(handling -> handling
-                        .authenticationEntryPoint(authenticationEntryPoint)
-                        .accessDeniedHandler(accessDeniedHandler))
-                .oauth2ResourceServer(resourceServer -> resourceServer
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(
-                                token -> (JwtAuthenticationToken) jwtAuthenticationConverter.convert(token)))
-                        .authenticationEntryPoint(authenticationEntryPoint)
-                        .accessDeniedHandler(accessDeniedHandler));
+            .csrf(AbstractHttpConfigurer::disable)
+            // 不开 CORS：LucidX 的唯一入口是网关，CORS 统一在网关处理；
+            // 服务端再配一次会重复下发 Access-Control-* 头，浏览器直接报跨域错误
+            .formLogin(AbstractHttpConfigurer::disable)
+            .httpBasic(AbstractHttpConfigurer::disable)
+            .logout(AbstractHttpConfigurer::disable)
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(authorize -> {
+                permitAllMatchers.forEach(matcher -> authorize.requestMatchers(matcher).permitAll());
+                authorize.anyRequest().authenticated();
+            })
+            .exceptionHandling(handling -> handling
+                .authenticationEntryPoint(authenticationEntryPoint)
+                .accessDeniedHandler(accessDeniedHandler))
+            .oauth2ResourceServer(resourceServer -> resourceServer
+                .jwt(jwt -> jwt.jwtAuthenticationConverter(
+                    token -> (JwtAuthenticationToken) jwtAuthenticationConverter.convert(token)))
+                .authenticationEntryPoint(authenticationEntryPoint)
+                .accessDeniedHandler(accessDeniedHandler));
         return http.build();
     }
 }

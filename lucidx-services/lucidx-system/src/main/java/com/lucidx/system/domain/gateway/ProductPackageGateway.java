@@ -24,22 +24,32 @@ public interface ProductPackageGateway {
 
     List<ProductPackage> listAll();
 
-    /** 编码唯一校验；excludeId 非空时排除自身（更新场景） */
+    /**
+     * 编码唯一校验；excludeId 非空时排除自身（更新场景）
+     */
     boolean existsByCode(String packageCode, Long excludeId);
 
-    /** 名称唯一校验；excludeId 非空时排除自身（更新场景） */
+    /**
+     * 名称唯一校验；excludeId 非空时排除自身（更新场景）
+     */
     boolean existsByName(String packageName, Long excludeId);
 
     void insert(ProductPackage productPackage);
 
     void update(ProductPackage productPackage);
 
-    /** 物理删除产品包及其资源闭包 */
+    /**
+     * 物理删除产品包及其资源闭包
+     */
     void deleteById(long packageId);
 
-    /** 展开后的完整资源闭包 */
+    /**
+     * 展开后的完整资源闭包
+     */
     Set<Long> findResourceIds(long packageId);
 
-    /** 覆盖式替换套餐资源闭包 */
+    /**
+     * 覆盖式替换套餐资源闭包
+     */
     void replaceResources(long packageId, Collection<Long> resourceIds);
 }

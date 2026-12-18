@@ -26,6 +26,8 @@ public class DictItemVO implements Serializable {
 
     private String remark;
 
-    /** 所属类型是否为系统内置类型；前端据此禁用值编辑与删除 */
+    /**
+     * 所属类型是否为系统内置类型；前端据此禁用值编辑与删除
+     */
     private Boolean systemFlag;
 }

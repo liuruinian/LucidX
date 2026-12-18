@@ -23,15 +23,15 @@ class ProductPackageTest {
         assertThat(pkg.getRemark()).isEmpty();
 
         assertThatThrownBy(() -> ProductPackage.create(2L, "Basic", "基础版", ""))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.PARAM_INVALID.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.PARAM_INVALID.getCode());
         assertThatThrownBy(() -> ProductPackage.create(2L, "basic", " ", ""))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("产品包名称");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("产品包名称");
         assertThatThrownBy(() -> ProductPackage.create(2L, "basic", "基础版", "x".repeat(501)))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("备注");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("备注");
     }
 
     @Test
@@ -46,7 +46,7 @@ class ProductPackageTest {
         assertThat(pkg.getPackageName()).isEqualTo("基础版");
 
         assertThatThrownBy(() -> pkg.updateProfile("", "x"))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("产品包名称");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("产品包名称");
     }
 }

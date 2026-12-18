@@ -1,12 +1,12 @@
-<script setup lang="ts">
-import { computed } from 'vue';
+<script lang="ts" setup>
+import {computed} from 'vue';
 
 const props = withDefaults(
   defineProps<{
     status: string;
     label?: string;
   }>(),
-  { label: undefined },
+  {label: undefined},
 );
 
 const tone = computed(() => {
@@ -35,8 +35,8 @@ const text = computed(() => {
 </script>
 
 <template>
-  <span class="lx-status-tag" :data-tone="tone">
-    <i aria-hidden="true" />
+  <span :data-tone="tone" class="lx-status-tag">
+    <i aria-hidden="true"/>
     {{ text }}
   </span>
 </template>

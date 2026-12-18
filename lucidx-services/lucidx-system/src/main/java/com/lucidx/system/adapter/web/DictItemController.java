@@ -111,8 +111,8 @@ public class DictItemController {
     @PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('system:dict:create') and hasAuthority('system:dict:update')")
     public R<DictImportResultVO> importCsv(
-            @RequestPart("file") MultipartFile file,
-            @RequestParam(value = "upsert", defaultValue = "false") boolean upsert) {
+        @RequestPart("file") MultipartFile file,
+        @RequestParam(value = "upsert", defaultValue = "false") boolean upsert) {
         try {
             return R.ok(dictImportService.importCsv(file.getBytes(), upsert));
         } catch (IOException e) {
@@ -127,16 +127,16 @@ public class DictItemController {
                                          @RequestParam(value = "status", required = false) String status) {
         List<DictItemVO> rows = dictItemQueryService.listForExport(typeCode, keyword, status);
         List<String[]> values = rows.stream()
-                .map(row -> new String[]{row.getTypeCode(), row.getLabel(), row.getValue(),
-                        String.valueOf(row.getSortNo()), row.getStatus(), row.getRemark() == null ? "" : row.getRemark()})
-                .toList();
+            .map(row -> new String[]{row.getTypeCode(), row.getLabel(), row.getValue(),
+                String.valueOf(row.getSortNo()), row.getStatus(), row.getRemark() == null ? "" : row.getRemark()})
+            .toList();
         byte[] content = DictCsvCodec.render(values);
         String filename = "dict-" + (typeCode == null || typeCode.isBlank() ? "all" : typeCode)
-                + "-" + LocalDateTime.now().format(FILE_TIME) + ".csv";
+            + "-" + LocalDateTime.now().format(FILE_TIME) + ".csv";
         return ResponseEntity.ok()
-                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build().toString())
-                .body(content);
+            .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+            .header(HttpHeaders.CONTENT_DISPOSITION,
+                ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build().toString())
+            .body(content);
     }
 }

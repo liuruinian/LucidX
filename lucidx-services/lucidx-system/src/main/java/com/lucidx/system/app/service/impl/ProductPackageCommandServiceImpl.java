@@ -41,9 +41,15 @@ public class ProductPackageCommandServiceImpl implements ProductPackageCommandSe
         this.tenantPoolSynchronizer = tenantPoolSynchronizer;
     }
 
+    private static List<Long> difference(Set<Long> left, Set<Long> right) {
+        Set<Long> result = new TreeSet<>(left);
+        result.removeAll(right);
+        return List.copyOf(result);
+    }
+
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:package:create",targetType="PACKAGE",fromResult=true)
+    @com.lucidx.common.audit.Audited(operation = "system:package:create", targetType = "PACKAGE", fromResult = true)
     public long create(ProductPackageCreateCmd cmd) {
         if (productPackageGateway.existsByCode(cmd.getPackageCode(), null)) {
             throw new ServiceException(ErrorCode.CONFLICT, "产品包编码已存在: " + cmd.getPackageCode());
@@ -53,7 +59,7 @@ public class ProductPackageCommandServiceImpl implements ProductPackageCommandSe
         }
         Set<Long> closure = closureService.resolveSelected(cmd.getResourceIds());
         ProductPackage productPackage = ProductPackage.create(IdGenerator.nextId(),
-                cmd.getPackageCode(), cmd.getPackageName(), cmd.getRemark());
+            cmd.getPackageCode(), cmd.getPackageName(), cmd.getRemark());
         productPackageGateway.insert(productPackage);
         productPackageGateway.replaceResources(productPackage.getId(), closure);
         return productPackage.getId();
@@ -61,7 +67,7 @@ public class ProductPackageCommandServiceImpl implements ProductPackageCommandSe
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:package:update",targetType="PACKAGE")
+    @com.lucidx.common.audit.Audited(operation = "system:package:update", targetType = "PACKAGE")
     public ProductPackageImpactVO update(ProductPackageUpdateCmd cmd) {
         ProductPackage existing = require(cmd.getId());
         if (productPackageGateway.existsByName(cmd.getPackageName(), existing.getId())) {
@@ -105,26 +111,20 @@ public class ProductPackageCommandServiceImpl implements ProductPackageCommandSe
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:package:delete",targetType="PACKAGE")
+    @com.lucidx.common.audit.Audited(operation = "system:package:delete", targetType = "PACKAGE")
     public void delete(long packageId) {
         require(packageId);
         long boundTenants = tenantGateway.countByPackageId(packageId);
         if (boundTenants > 0) {
             throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                    "产品包仍被 " + boundTenants + " 个租户绑定，请先解除绑定后再删除: " + packageId);
+                "产品包仍被 " + boundTenants + " 个租户绑定，请先解除绑定后再删除: " + packageId);
         }
         productPackageGateway.deleteById(packageId);
     }
 
     private ProductPackage require(long packageId) {
         return productPackageGateway.findById(packageId)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "产品包不存在: " + packageId));
-    }
-
-    private static List<Long> difference(Set<Long> left, Set<Long> right) {
-        Set<Long> result = new TreeSet<>(left);
-        result.removeAll(right);
-        return List.copyOf(result);
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "产品包不存在: " + packageId));
     }
 }
 

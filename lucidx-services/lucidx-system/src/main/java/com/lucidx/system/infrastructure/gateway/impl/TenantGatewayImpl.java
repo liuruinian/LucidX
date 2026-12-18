@@ -52,29 +52,29 @@ public class TenantGatewayImpl implements TenantGateway {
             return Optional.empty();
         }
         return Optional.ofNullable(tenantMapper.selectOne(Wrappers.<TenantDO>lambdaQuery()
-                .eq(TenantDO::getTenantCode, tenantCode)
-                .last("limit 1"))).map(TenantConverter::toDomain);
+            .eq(TenantDO::getTenantCode, tenantCode)
+            .last("limit 1"))).map(TenantConverter::toDomain);
     }
 
     @Override
     public boolean existsByCode(String tenantCode) {
         return tenantMapper.exists(Wrappers.<TenantDO>lambdaQuery()
-                .eq(TenantDO::getTenantCode, tenantCode));
+            .eq(TenantDO::getTenantCode, tenantCode));
     }
 
     @Override
     public PageResult<Tenant> page(String keyword, String status, int pageNum, int pageSize) {
         Page<TenantDO> page = tenantMapper.selectPage(new Page<>(pageNum, pageSize),
-                Wrappers.<TenantDO>lambdaQuery()
-                        // 大小写不敏感搜索：{0} 是参数占位符，不拼接字符串
-                        .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
-                                .apply("lower(tenant_code) like lower({0})", "%" + keyword + "%")
-                                .or()
-                                .apply("lower(tenant_name) like lower({0})", "%" + keyword + "%")
-                                .or()
-                                .apply("lower(contact_person) like lower({0})", "%" + keyword + "%"))
-                        .eq(status != null && !status.isBlank(), TenantDO::getStatus, status)
-                        .orderByDesc(TenantDO::getCreatedAt));
+            Wrappers.<TenantDO>lambdaQuery()
+                // 大小写不敏感搜索：{0} 是参数占位符，不拼接字符串
+                .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
+                    .apply("lower(tenant_code) like lower({0})", "%" + keyword + "%")
+                    .or()
+                    .apply("lower(tenant_name) like lower({0})", "%" + keyword + "%")
+                    .or()
+                    .apply("lower(contact_person) like lower({0})", "%" + keyword + "%"))
+                .eq(status != null && !status.isBlank(), TenantDO::getStatus, status)
+                .orderByDesc(TenantDO::getCreatedAt));
         List<Tenant> records = page.getRecords().stream().map(TenantConverter::toDomain).toList();
         return PageResult.of(records, page.getTotal(), pageNum, pageSize);
     }
@@ -94,16 +94,16 @@ public class TenantGatewayImpl implements TenantGateway {
         // 业务列一律用显式 SET，避免 null 被忽略
         TenantDO patch = new TenantDO();
         int rows = tenantMapper.update(patch, Wrappers.<TenantDO>lambdaUpdate()
-                .eq(TenantDO::getId, tenant.getId())
-                .set(TenantDO::getTenantName, tenant.getTenantName())
-                .set(TenantDO::getStatus, tenant.getStatus())
-                .set(TenantDO::getExpireAt, tenant.getExpireAt())
-                .set(TenantDO::getMaxUsers, tenant.getMaxUsers())
-                .set(TenantDO::getContactPerson, tenant.getContactPerson())
-                .set(TenantDO::getContactPhone, tenant.getContactPhone())
-                .set(TenantDO::getBoundDomain, tenant.getBoundDomain())
-                .set(TenantDO::getPackageId, tenant.getPackageId())
-                .set(TenantDO::getSessionVersion, tenant.getSessionVersion()));
+            .eq(TenantDO::getId, tenant.getId())
+            .set(TenantDO::getTenantName, tenant.getTenantName())
+            .set(TenantDO::getStatus, tenant.getStatus())
+            .set(TenantDO::getExpireAt, tenant.getExpireAt())
+            .set(TenantDO::getMaxUsers, tenant.getMaxUsers())
+            .set(TenantDO::getContactPerson, tenant.getContactPerson())
+            .set(TenantDO::getContactPhone, tenant.getContactPhone())
+            .set(TenantDO::getBoundDomain, tenant.getBoundDomain())
+            .set(TenantDO::getPackageId, tenant.getPackageId())
+            .set(TenantDO::getSessionVersion, tenant.getSessionVersion()));
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在或已删除: " + tenant.getId());
         }
@@ -113,8 +113,8 @@ public class TenantGatewayImpl implements TenantGateway {
     public void updatePackageId(long tenantId, Long packageId) {
         TenantDO patch = new TenantDO();
         int rows = tenantMapper.update(patch, Wrappers.<TenantDO>lambdaUpdate()
-                .eq(TenantDO::getId, tenantId)
-                .set(TenantDO::getPackageId, packageId));
+            .eq(TenantDO::getId, tenantId)
+            .set(TenantDO::getPackageId, packageId));
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在或已删除: " + tenantId);
         }
@@ -133,28 +133,28 @@ public class TenantGatewayImpl implements TenantGateway {
     @Override
     public long countByPackageId(long packageId) {
         return tenantMapper.selectCount(Wrappers.<TenantDO>lambdaQuery()
-                .eq(TenantDO::getPackageId, packageId));
+            .eq(TenantDO::getPackageId, packageId));
     }
 
     @Override
     public List<Long> findIdsByPackageId(long packageId) {
         return tenantMapper.selectList(Wrappers.<TenantDO>lambdaQuery()
-                        .select(TenantDO::getId)
-                        .eq(TenantDO::getPackageId, packageId)
-                        .orderByAsc(TenantDO::getId))
-                .stream()
-                .map(TenantDO::getId)
-                .toList();
+                .select(TenantDO::getId)
+                .eq(TenantDO::getPackageId, packageId)
+                .orderByAsc(TenantDO::getId))
+            .stream()
+            .map(TenantDO::getId)
+            .toList();
     }
 
     @Override
     public List<Tenant> listActive() {
         return tenantMapper.selectList(Wrappers.<TenantDO>lambdaQuery()
-                        .eq(TenantDO::getStatus, LxConstants.STATUS_ACTIVE)
-                        .orderByAsc(TenantDO::getId))
-                .stream()
-                .map(TenantConverter::toDomain)
-                .toList();
+                .eq(TenantDO::getStatus, LxConstants.STATUS_ACTIVE)
+                .orderByAsc(TenantDO::getId))
+            .stream()
+            .map(TenantConverter::toDomain)
+            .toList();
     }
 
     @Override
@@ -162,8 +162,8 @@ public class TenantGatewayImpl implements TenantGateway {
         // 数据库侧自增而不是先读后写：并发授权变更时两者都提交会丢一次递增，
         // 旧令牌就继续有效了
         int rows = tenantMapper.update(null, Wrappers.<TenantDO>lambdaUpdate()
-                .eq(TenantDO::getId, tenantId)
-                .setSql("session_version = session_version + 1"));
+            .eq(TenantDO::getId, tenantId)
+            .setSql("session_version = session_version + 1"));
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId);
         }

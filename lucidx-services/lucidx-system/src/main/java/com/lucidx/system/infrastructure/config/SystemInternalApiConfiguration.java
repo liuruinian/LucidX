@@ -20,9 +20,9 @@ public class SystemInternalApiConfiguration {
 
     @Bean
     public FilterRegistrationBean<InternalTokenFilter> lxInternalTokenFilter(
-            InternalApiProperties properties, ObjectMapper objectMapper) {
+        InternalApiProperties properties, ObjectMapper objectMapper) {
         FilterRegistrationBean<InternalTokenFilter> registration =
-                new FilterRegistrationBean<>(new InternalTokenFilter(properties, objectMapper));
+            new FilterRegistrationBean<>(new InternalTokenFilter(properties, objectMapper));
         registration.setOrder(InternalTokenFilter.ORDER);
         registration.addUrlPatterns("/internal/*");
         registration.setEnabled(properties.isEnabled());

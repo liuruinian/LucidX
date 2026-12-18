@@ -1,5 +1,5 @@
-<script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+<script lang="ts" setup>
+import {computed, ref, watch} from 'vue';
 import LxIcon from './LxIcon.vue';
 import {
   SelectContent,
@@ -37,13 +37,13 @@ const props = withDefaults(
   },
 );
 
-const model = defineModel<string>({ default: '' });
+const model = defineModel<string>({default: ''});
 const open = ref(false);
 const keyword = ref('');
 const EMPTY = '__lx_empty__';
 
 const items = computed(() =>
-  props.options.map((option) => (option.value === '' ? { ...option, value: EMPTY } : option)),
+  props.options.map((option) => (option.value === '' ? {...option, value: EMPTY} : option)),
 );
 
 const rootValue = computed({
@@ -68,52 +68,52 @@ watch(open, (value) => {
   if (!value) keyword.value = '';
 });
 
-defineOptions({ name: 'LxSelect', inheritAttrs: false });
+defineOptions({name: 'LxSelect', inheritAttrs: false});
 </script>
 
 <template>
-  <SelectRoot v-model="rootValue" :disabled="disabled" v-model:open="open">
+  <SelectRoot v-model="rootValue" v-model:open="open" :disabled="disabled">
     <SelectTrigger
-      v-bind="$attrs"
-      class="lx-select-trigger"
-      :class="{ 'is-invalid': invalid }"
       :aria-label="label || '选择'"
+      :class="{ 'is-invalid': invalid }"
+      class="lx-select-trigger"
+      v-bind="$attrs"
     >
-      <span class="lx-select__value" :class="{ 'is-placeholder': !selectedLabel }">
+      <span :class="{ 'is-placeholder': !selectedLabel }" class="lx-select__value">
         {{ selectedLabel || placeholder }}
       </span>
-      <SelectIcon class="lx-select__icon" aria-hidden="true">
-        <span class="lx-select__chevron" />
+      <SelectIcon aria-hidden="true" class="lx-select__icon">
+        <span class="lx-select__chevron"/>
       </SelectIcon>
     </SelectTrigger>
     <SelectPortal>
       <SelectContent
-        position="popper"
-        :side-offset="6"
         :collision-padding="12"
+        :side-offset="6"
         class="lx-select-content"
+        position="popper"
       >
         <div v-if="filterable" class="lx-select__search">
           <input
             v-model="keyword"
-            type="text"
+            :disabled="disabled"
+            aria-label="搜索选项"
             class="lx-input__control"
             placeholder="搜索选项…"
-            aria-label="搜索选项"
-            :disabled="disabled"
+            type="text"
           />
         </div>
         <SelectViewport>
           <SelectItem
             v-for="option in filteredItems"
             :key="option.value"
-            :value="option.value"
             :disabled="option.disabled"
+            :value="option.value"
             class="lx-select__option"
           >
             <SelectItemText>{{ option.label }}</SelectItemText>
             <SelectItemIndicator class="lx-select__check">
-              <LxIcon name="check" :size="14" />
+              <LxIcon :size="14" name="check"/>
             </SelectItemIndicator>
           </SelectItem>
           <div v-if="filterable && filteredItems.length === 0" class="lx-select__empty">

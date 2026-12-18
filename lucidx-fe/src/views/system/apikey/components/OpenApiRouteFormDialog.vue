@@ -1,5 +1,5 @@
-<script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+<script lang="ts" setup>
+import {computed, reactive, ref, watch} from 'vue';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
@@ -20,14 +20,14 @@ const props = withDefaults(
     saving?: boolean;
     serverError?: string;
   }>(),
-  { initial: null, saving: false, serverError: '' },
+  {initial: null, saving: false, serverError: ''},
 );
 
 const emit = defineEmits<{
   submit: [payload: OpenApiRouteCreateInput | OpenApiRouteUpdateInput];
 }>();
 
-const open = defineModel<boolean>('open', { default: false });
+const open = defineModel<boolean>('open', {default: false});
 const formError = ref('');
 const form = reactive({
   routeKey: '',
@@ -65,15 +65,15 @@ watch(
       aclEnabled: source ? source.aclEnabled : true,
       remark: source?.remark ?? '',
       upstreamNodes: source?.upstreamNodes?.length
-        ? source.upstreamNodes.map((node) => ({ ...node }))
-        : [{ host: '', port: 8080, weight: 1 }],
+        ? source.upstreamNodes.map((node) => ({...node}))
+        : [{host: '', port: 8080, weight: 1}],
     });
   },
-  { immediate: true },
+  {immediate: true},
 );
 
 function addNode() {
-  form.upstreamNodes.push({ host: '', port: 8080, weight: 1 });
+  form.upstreamNodes.push({host: '', port: 8080, weight: 1});
 }
 
 function removeNode(index: number) {
@@ -117,7 +117,7 @@ function submit() {
       formError.value = `第 ${index + 1} 个上游节点权重必须大于 0`;
       return;
     }
-    nodes.push({ host: node.host.trim(), port: Number(node.port), weight: Number(node.weight) });
+    nodes.push({host: node.host.trim(), port: Number(node.port), weight: Number(node.weight)});
   }
   const base: OpenApiRouteCreateInput = {
     routeKey: form.routeKey.trim(),
@@ -135,27 +135,27 @@ function submit() {
     remark: form.remark.trim() || undefined,
   };
   if (isEdit.value && props.initial) {
-    emit('submit', { ...base, id: props.initial.id });
+    emit('submit', {...base, id: props.initial.id});
   } else {
     emit('submit', base);
   }
 }
 
-defineOptions({ name: 'OpenApiRouteFormDialog' });
+defineOptions({name: 'OpenApiRouteFormDialog'});
 </script>
 
 <template>
   <LxDialog
     v-model:open="open"
-    :title="isEdit ? '编辑 API 路由' : '新建 API 路由'"
     :description="
       isEdit
         ? '修改路由匹配与上游配置；保存后需重新同步 API 路由才会生效。'
         : '保存后点击“同步 API 路由”写入 APISIX 并启用 ACL。'
     "
+    :dismissible="!saving"
+    :title="isEdit ? '编辑 API 路由' : '新建 API 路由'"
     placement="right"
     width="620px"
-    :dismissible="!saving"
   >
     <form class="route-form" @submit.prevent="submit">
       <div class="route-form__grid">
@@ -163,41 +163,41 @@ defineOptions({ name: 'OpenApiRouteFormDialog' });
           <span>路由标识 <i>*</i></span>
           <LxInput
             v-model="form.routeKey"
-            placeholder="如 user_page"
             :disabled="isEdit"
             autocomplete="off"
+            placeholder="如 user_page"
           />
         </label>
         <label class="route-field">
           <span>路由名称 <i>*</i></span>
-          <LxInput v-model="form.routeName" placeholder="如 用户分页查询" />
+          <LxInput v-model="form.routeName" placeholder="如 用户分页查询"/>
         </label>
         <label class="route-field">
           <span>所属模块</span>
-          <LxInput v-model="form.module" placeholder="如 system / order" />
+          <LxInput v-model="form.module" placeholder="如 system / order"/>
         </label>
         <div class="route-field">
           <span>HTTP 方法 <i>*</i></span>
-          <LxSelect v-model="form.httpMethod" label="HTTP 方法" :options="methodOptions" />
+          <LxSelect v-model="form.httpMethod" :options="methodOptions" label="HTTP 方法"/>
         </div>
         <label class="route-field route-field--full">
           <span>路由路径 <i>*</i></span>
-          <LxInput v-model="form.uri" placeholder="/system/user/page" />
+          <LxInput v-model="form.uri" placeholder="/system/user/page"/>
         </label>
         <label class="route-field">
           <span>Hosts（逗号分隔，可选）</span>
-          <LxInput v-model="form.hosts" placeholder="api.example.com" />
+          <LxInput v-model="form.hosts" placeholder="api.example.com"/>
         </label>
         <label class="route-field">
           <span>上游 Host（可选）</span>
-          <LxInput v-model="form.hostHeader" placeholder="demo.local" />
+          <LxInput v-model="form.hostHeader" placeholder="demo.local"/>
         </label>
         <div class="route-field route-field--full route-switch">
           <div>
             <strong>启用 ACL</strong>
             <p>关闭后该路由同步为停用，避免出现无 ACL 的裸路由。</p>
           </div>
-          <LxSwitch v-model="form.aclEnabled" label="启用 ACL" />
+          <LxSwitch v-model="form.aclEnabled" label="启用 ACL"/>
         </div>
 
         <div class="route-field route-field--full">
@@ -207,15 +207,16 @@ defineOptions({ name: 'OpenApiRouteFormDialog' });
           </div>
           <div class="route-nodes">
             <div v-for="(node, index) in form.upstreamNodes" :key="index" class="route-node">
-              <LxInput v-model="node.host" :placeholder="`节点 ${index + 1} host`" />
-              <LxInputNumber v-model="node.port" :min="1" :max="65535" placeholder="端口" />
-              <LxInputNumber v-model="node.weight" :min="1" :max="1000" placeholder="权重" />
+              <LxInput v-model="node.host" :placeholder="`节点 ${index + 1} host`"/>
+              <LxInputNumber v-model="node.port" :max="65535" :min="1" placeholder="端口"/>
+              <LxInputNumber v-model="node.weight" :max="1000" :min="1" placeholder="权重"/>
               <LxButton
+                :disabled="form.upstreamNodes.length <= 1"
                 size="sm"
                 variant="danger"
-                :disabled="form.upstreamNodes.length <= 1"
                 @click="removeNode(index)"
-                >移除</LxButton
+              >移除
+              </LxButton
               >
             </div>
           </div>
@@ -223,7 +224,7 @@ defineOptions({ name: 'OpenApiRouteFormDialog' });
 
         <label class="route-field route-field--full">
           <span>备注</span>
-          <LxInput v-model="form.remark" placeholder="接口用途或调用方说明" />
+          <LxInput v-model="form.remark" placeholder="接口用途或调用方说明"/>
         </label>
       </div>
       <p v-if="formError || serverError" class="route-form__error" role="alert">
@@ -231,15 +232,15 @@ defineOptions({ name: 'OpenApiRouteFormDialog' });
       </p>
     </form>
     <template #footer>
-      <LxButton variant="ghost" :disabled="saving" @click="open = false">取消</LxButton>
-      <LxButton variant="primary" :loading="saving" @click="submit">
+      <LxButton :disabled="saving" variant="ghost" @click="open = false">取消</LxButton>
+      <LxButton :loading="saving" variant="primary" @click="submit">
         {{ isEdit ? '保存修改' : '保存路由' }}
       </LxButton>
     </template>
   </LxDialog>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .route-form__grid {
   display: grid;
   gap: var(--c-s4);

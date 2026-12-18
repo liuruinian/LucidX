@@ -1,7 +1,7 @@
-import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it } from 'vitest';
-import type { NavNode } from '@/types/navigation';
-import { useMenuStore } from './menu';
+import {createPinia, setActivePinia} from 'pinia';
+import {beforeEach, describe, expect, it} from 'vitest';
+import type {NavNode} from '@/types/navigation';
+import {useMenuStore} from './menu';
 
 const navTree: NavNode[] = [
   {
@@ -39,7 +39,7 @@ describe('menu store', () => {
   });
 
   it('restores the cached tree in a fresh store instance', () => {
-    window.sessionStorage.setItem('lucidx-menu-cache', JSON.stringify({ navTree, loaded: true }));
+    window.sessionStorage.setItem('lucidx-menu-cache', JSON.stringify({navTree, loaded: true}));
     setActivePinia(createPinia());
     const menu = useMenuStore();
 

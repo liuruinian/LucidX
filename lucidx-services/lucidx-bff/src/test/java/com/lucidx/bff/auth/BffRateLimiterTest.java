@@ -26,8 +26,8 @@ class BffRateLimiterTest {
         BffRateLimiter limiter = new BffRateLimiter(redis, new LxBffProperties());
 
         StepVerifier.create(limiter.check("127.0.0.1", "platform", "admin"))
-                .assertNext(decision -> assertThat(decision.permitted()).isTrue())
-                .verifyComplete();
+            .assertNext(decision -> assertThat(decision.permitted()).isTrue())
+            .verifyComplete();
     }
 
     @Test
@@ -40,10 +40,10 @@ class BffRateLimiterTest {
         BffRateLimiter limiter = new BffRateLimiter(redis, new LxBffProperties());
 
         StepVerifier.create(limiter.check("127.0.0.1", "platform", "admin"))
-                .assertNext(decision -> {
-                    assertThat(decision.permitted()).isFalse();
-                    assertThat(decision.retryAfterSeconds()).isPositive();
-                })
-                .verifyComplete();
+            .assertNext(decision -> {
+                assertThat(decision.permitted()).isFalse();
+                assertThat(decision.retryAfterSeconds()).isPositive();
+            })
+            .verifyComplete();
     }
 }

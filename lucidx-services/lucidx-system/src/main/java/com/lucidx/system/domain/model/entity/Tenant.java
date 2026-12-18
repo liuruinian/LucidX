@@ -24,10 +24,14 @@ import java.util.regex.Pattern;
  */
 public class Tenant {
 
-    /** 平台租户类型：唯一允许出现跨租户只读视图的租户 */
+    /**
+     * 平台租户类型：唯一允许出现跨租户只读视图的租户
+     */
     public static final String TYPE_PLATFORM = "PLATFORM";
 
-    /** 普通企业租户 */
+    /**
+     * 普通企业租户
+     */
     public static final String TYPE_ENTERPRISE = "ENTERPRISE";
 
     /**
@@ -82,7 +86,7 @@ public class Tenant {
                                 String isolationMode, String schemaName, String dsKey,
                                 OffsetDateTime expireAt, Integer maxUsers) {
         return create(id, tenantCode, tenantName, tenantType, isolationMode, schemaName, dsKey,
-                expireAt, maxUsers, "", "", "");
+            expireAt, maxUsers, "", "", "");
     }
 
     public static Tenant create(Long id, String tenantCode, String tenantName, String tenantType,
@@ -95,7 +99,7 @@ public class Tenant {
         validateName(tenantName);
         if (TYPE_PLATFORM.equals(type) && !LxConstants.PLATFORM_TENANT_CODE.equals(tenantCode)) {
             throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                    "平台租户编码必须是 " + LxConstants.PLATFORM_TENANT_CODE);
+                "平台租户编码必须是 " + LxConstants.PLATFORM_TENANT_CODE);
         }
         if (IsolationMode.SCHEMA.name().equals(mode) && (schemaName == null || schemaName.isBlank())) {
             throw new ServiceException(ErrorCode.PARAM_INVALID, "SCHEMA 隔离必须指定 schemaName");
@@ -105,17 +109,19 @@ public class Tenant {
         }
         validateMaxUsers(maxUsers);
         return new Tenant(id, tenantCode, tenantName, type, mode, schemaName, dsKey,
-                LxConstants.STATUS_ACTIVE, expireAt, maxUsers, 0L,
-                normalizeContactPerson(contactPerson), normalizeContactPhone(contactPhone),
-                normalizeDomain(boundDomain), null);
+            LxConstants.STATUS_ACTIVE, expireAt, maxUsers, 0L,
+            normalizeContactPerson(contactPerson), normalizeContactPhone(contactPhone),
+            normalizeDomain(boundDomain), null);
     }
 
-    /** 从持久化层重建：不做业务校验，避免历史数据一读就抛异常 */
+    /**
+     * 从持久化层重建：不做业务校验，避免历史数据一读就抛异常
+     */
     public static Tenant restore(Long id, String tenantCode, String tenantName, String tenantType,
                                  String isolationMode, String schemaName, String dsKey, String status,
                                  OffsetDateTime expireAt, Integer maxUsers, long sessionVersion) {
         return restore(id, tenantCode, tenantName, tenantType, isolationMode, schemaName, dsKey, status,
-                expireAt, maxUsers, sessionVersion, "", "", "", null);
+            expireAt, maxUsers, sessionVersion, "", "", "", null);
     }
 
     public static Tenant restore(Long id, String tenantCode, String tenantName, String tenantType,
@@ -124,34 +130,107 @@ public class Tenant {
                                  String contactPerson, String contactPhone, String boundDomain,
                                  Long packageId) {
         return new Tenant(id, tenantCode, tenantName, tenantType, isolationMode, schemaName, dsKey,
-                status, expireAt, maxUsers, sessionVersion, contactPerson, contactPhone,
-                boundDomain, packageId);
+            status, expireAt, maxUsers, sessionVersion, contactPerson, contactPhone,
+            boundDomain, packageId);
     }
 
-    /** 改名称：不影响鉴权，因此不递增会话版本 */
+    private static void validateCode(String tenantCode) {
+        if (tenantCode == null || !CODE_PATTERN.matcher(tenantCode).matches()) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID,
+                "租户编码必须是小写字母开头、仅含小写字母/数字/下划线/中划线，长度 2~64");
+        }
+    }
+
+    private static void validateName(String tenantName) {
+        if (tenantName == null || tenantName.isBlank() || tenantName.length() > 128) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "租户名称不能为空且不超过 128 字符");
+        }
+    }
+
+    private static void validateMaxUsers(Integer maxUsers) {
+        if (maxUsers != null && maxUsers <= 0) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "人数上限必须大于 0");
+        }
+    }
+
+    private static String normalizeContactPerson(String contactPerson) {
+        String value = contactPerson == null ? "" : contactPerson.trim();
+        if (value.length() > 64) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "联系人不超过 64 字符");
+        }
+        return value;
+    }
+
+    private static String normalizeContactPhone(String contactPhone) {
+        String value = contactPhone == null ? "" : contactPhone.trim();
+        if (value.length() > 32) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "联系电话不超过 32 字符");
+        }
+        return value;
+    }
+
+    private static String normalizeDomain(String boundDomain) {
+        String value = boundDomain == null ? "" : boundDomain.trim().toLowerCase();
+        if (value.length() > 128) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "绑定域名不超过 128 字符");
+        }
+        if (!value.isEmpty() && !value.matches("^[a-z0-9][a-z0-9.-]{0,127}$")) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "绑定域名格式不正确");
+        }
+        return value;
+    }
+
+    private static String normalizeType(String tenantType) {
+        if (tenantType == null || tenantType.isBlank()) {
+            return TYPE_ENTERPRISE;
+        }
+        String upper = tenantType.trim().toUpperCase();
+        if (!TYPE_PLATFORM.equals(upper) && !TYPE_ENTERPRISE.equals(upper)) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "租户类型只能是 PLATFORM 或 ENTERPRISE");
+        }
+        return upper;
+    }
+
+    private static String normalizeStatus(String status) {
+        String upper = status == null ? "" : status.trim().toUpperCase();
+        if (!LxConstants.STATUS_ACTIVE.equals(upper) && !LxConstants.STATUS_DISABLED.equals(upper)) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "状态只能是 ACTIVE 或 DISABLED");
+        }
+        return upper;
+    }
+
+    /**
+     * 改名称：不影响鉴权，因此不递增会话版本
+     */
     public Tenant rename(String newName) {
         validateName(newName);
         return new Tenant(id, tenantCode, newName, tenantType, isolationMode, schemaName, dsKey,
-                status, expireAt, maxUsers, sessionVersion, contactPerson, contactPhone,
-                boundDomain, packageId);
+            status, expireAt, maxUsers, sessionVersion, contactPerson, contactPhone,
+            boundDomain, packageId);
     }
 
-    /** 改有效期与人数上限：同样不影响鉴权语义 */
+    /**
+     * 改有效期与人数上限：同样不影响鉴权语义
+     */
     public Tenant limit(OffsetDateTime newExpireAt, Integer newMaxUsers) {
         validateMaxUsers(newMaxUsers);
         return new Tenant(id, tenantCode, tenantName, tenantType, isolationMode, schemaName, dsKey,
-                status, newExpireAt, newMaxUsers, sessionVersion, contactPerson, contactPhone,
-                boundDomain, packageId);
+            status, newExpireAt, newMaxUsers, sessionVersion, contactPerson, contactPhone,
+            boundDomain, packageId);
     }
 
-    /** 改联系人信息：不影响鉴权语义 */
+    /**
+     * 改联系人信息：不影响鉴权语义
+     */
     public Tenant updateContact(String newContactPerson, String newContactPhone, String newBoundDomain) {
         return new Tenant(id, tenantCode, tenantName, tenantType, isolationMode, schemaName, dsKey,
-                status, expireAt, maxUsers, sessionVersion, normalizeContactPerson(newContactPerson),
-                normalizeContactPhone(newContactPhone), normalizeDomain(newBoundDomain), packageId);
+            status, expireAt, maxUsers, sessionVersion, normalizeContactPerson(newContactPerson),
+            normalizeContactPhone(newContactPhone), normalizeDomain(newBoundDomain), packageId);
     }
 
-    /** 绑定/解绑产品包：权限池同步与会话版本由应用层负责；平台租户固定不绑定 */
+    /**
+     * 绑定/解绑产品包：权限池同步与会话版本由应用层负责；平台租户固定不绑定
+     */
     public Tenant bindPackage(Long newPackageId) {
         if (platform() && newPackageId != null) {
             throw new ServiceException(ErrorCode.OPERATION_REJECTED, "平台租户不允许绑定产品包");
@@ -160,8 +239,8 @@ public class Tenant {
             throw new ServiceException(ErrorCode.PARAM_INVALID, "产品包主键不合法");
         }
         return new Tenant(id, tenantCode, tenantName, tenantType, isolationMode, schemaName, dsKey,
-                status, expireAt, maxUsers, sessionVersion, contactPerson, contactPhone,
-                boundDomain, newPackageId);
+            status, expireAt, maxUsers, sessionVersion, contactPerson, contactPhone,
+            boundDomain, newPackageId);
     }
 
     /**
@@ -178,11 +257,13 @@ public class Tenant {
             throw new ServiceException(ErrorCode.OPERATION_REJECTED, "平台租户不允许停用");
         }
         return new Tenant(id, tenantCode, tenantName, tenantType, isolationMode, schemaName, dsKey,
-                target, expireAt, maxUsers, sessionVersion + 1, contactPerson, contactPhone,
-                boundDomain, packageId);
+            target, expireAt, maxUsers, sessionVersion + 1, contactPerson, contactPhone,
+            boundDomain, packageId);
     }
 
-    /** 删除前校验：平台租户不可删除 */
+    /**
+     * 删除前校验：平台租户不可删除
+     */
     public void checkDeletable() {
         if (platform()) {
             throw new ServiceException(ErrorCode.OPERATION_REJECTED, "平台租户不允许删除");
@@ -197,7 +278,9 @@ public class Tenant {
         return LxConstants.STATUS_ACTIVE.equals(status);
     }
 
-    /** 到期判定：null 表示长期有效，与 {@code TenantInfoDTO} 口径一致 */
+    /**
+     * 到期判定：null 表示长期有效，与 {@code TenantInfoDTO} 口径一致
+     */
     public boolean expired(OffsetDateTime now) {
         return expireAt != null && !expireAt.isAfter(now);
     }
@@ -260,71 +343,6 @@ public class Tenant {
 
     public Long getPackageId() {
         return packageId;
-    }
-
-    private static void validateCode(String tenantCode) {
-        if (tenantCode == null || !CODE_PATTERN.matcher(tenantCode).matches()) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID,
-                    "租户编码必须是小写字母开头、仅含小写字母/数字/下划线/中划线，长度 2~64");
-        }
-    }
-
-    private static void validateName(String tenantName) {
-        if (tenantName == null || tenantName.isBlank() || tenantName.length() > 128) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "租户名称不能为空且不超过 128 字符");
-        }
-    }
-
-    private static void validateMaxUsers(Integer maxUsers) {
-        if (maxUsers != null && maxUsers <= 0) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "人数上限必须大于 0");
-        }
-    }
-
-    private static String normalizeContactPerson(String contactPerson) {
-        String value = contactPerson == null ? "" : contactPerson.trim();
-        if (value.length() > 64) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "联系人不超过 64 字符");
-        }
-        return value;
-    }
-
-    private static String normalizeContactPhone(String contactPhone) {
-        String value = contactPhone == null ? "" : contactPhone.trim();
-        if (value.length() > 32) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "联系电话不超过 32 字符");
-        }
-        return value;
-    }
-
-    private static String normalizeDomain(String boundDomain) {
-        String value = boundDomain == null ? "" : boundDomain.trim().toLowerCase();
-        if (value.length() > 128) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "绑定域名不超过 128 字符");
-        }
-        if (!value.isEmpty() && !value.matches("^[a-z0-9][a-z0-9.-]{0,127}$")) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "绑定域名格式不正确");
-        }
-        return value;
-    }
-
-    private static String normalizeType(String tenantType) {
-        if (tenantType == null || tenantType.isBlank()) {
-            return TYPE_ENTERPRISE;
-        }
-        String upper = tenantType.trim().toUpperCase();
-        if (!TYPE_PLATFORM.equals(upper) && !TYPE_ENTERPRISE.equals(upper)) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "租户类型只能是 PLATFORM 或 ENTERPRISE");
-        }
-        return upper;
-    }
-
-    private static String normalizeStatus(String status) {
-        String upper = status == null ? "" : status.trim().toUpperCase();
-        if (!LxConstants.STATUS_ACTIVE.equals(upper) && !LxConstants.STATUS_DISABLED.equals(upper)) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "状态只能是 ACTIVE 或 DISABLED");
-        }
-        return upper;
     }
 
     @Override

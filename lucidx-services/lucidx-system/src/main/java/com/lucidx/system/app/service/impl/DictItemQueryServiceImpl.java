@@ -36,19 +36,19 @@ public class DictItemQueryServiceImpl implements DictItemQueryService {
     @Override
     public PageResult<DictItemVO> page(DictPageQuery query) {
         PageResult<DictItem> result = dictItemGateway.page(query.getTypeCode(), query.getKeyword(),
-                query.getStatus(), query.getPageNum(), query.getPageSize(),
-                query.getOrderBy(), query.getOrderDirection());
+            query.getStatus(), query.getPageNum(), query.getPageSize(),
+            query.getOrderBy(), query.getOrderDirection());
         Map<String, Boolean> systemFlags = systemFlags();
         List<DictItemVO> records = result.records().stream()
-                .map(item -> DictItemAssembler.toVO(item, systemFlags.getOrDefault(item.getTypeCode(), false)))
-                .toList();
+            .map(item -> DictItemAssembler.toVO(item, systemFlags.getOrDefault(item.getTypeCode(), false)))
+            .toList();
         return PageResult.of(records, result.total(), result.pageNum(), result.pageSize());
     }
 
     @Override
     public DictItemVO detail(long id) {
         DictItem dictItem = dictItemGateway.findById(id)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典项不存在: " + id));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典项不存在: " + id));
         DictType type = requireType(dictItem.getTypeCode());
         return DictItemAssembler.toVO(dictItem, type.isSystemFlag());
     }
@@ -61,8 +61,8 @@ public class DictItemQueryServiceImpl implements DictItemQueryService {
         }
         Map<String, Boolean> systemFlags = systemFlags();
         return dictItemGateway.listActiveByType(typeCode).stream()
-                .map(item -> DictItemAssembler.toVO(item, systemFlags.getOrDefault(typeCode, false)))
-                .toList();
+            .map(item -> DictItemAssembler.toVO(item, systemFlags.getOrDefault(typeCode, false)))
+            .toList();
     }
 
     @Override
@@ -70,13 +70,13 @@ public class DictItemQueryServiceImpl implements DictItemQueryService {
     public List<DictItemVO> listForExport(String typeCode, String keyword, String status) {
         Map<String, Boolean> systemFlags = systemFlags();
         return dictItemGateway.list(typeCode, keyword, status).stream()
-                .map(item -> DictItemAssembler.toVO(item, systemFlags.getOrDefault(item.getTypeCode(), false)))
-                .toList();
+            .map(item -> DictItemAssembler.toVO(item, systemFlags.getOrDefault(item.getTypeCode(), false)))
+            .toList();
     }
 
     private DictType requireType(String typeCode) {
         return dictTypeGateway.findByCode(typeCode)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典类型不存在: " + typeCode));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典类型不存在: " + typeCode));
     }
 
     private Map<String, Boolean> systemFlags() {

@@ -8,10 +8,10 @@ public final class BffDtos {
     }
 
     public record LoginRequest(
-            String tenantCode,
-            String username,
-            String password,
-            Boolean rememberIdentity
+        String tenantCode,
+        String username,
+        String password,
+        Boolean rememberIdentity
     ) {
     }
 
@@ -19,14 +19,14 @@ public final class BffDtos {
     }
 
     public record Profile(
-            String userId,
-            String username,
-            String tenantId,
-            String tenantCode,
-            String isolation,
-            List<String> permissions,
-            List<String> roles,
-            long sessionVersion
+        String userId,
+        String username,
+        String tenantId,
+        String tenantCode,
+        String isolation,
+        List<String> permissions,
+        List<String> roles,
+        long sessionVersion
     ) {
     }
 
@@ -37,26 +37,26 @@ public final class BffDtos {
     }
 
     public record TokenResponse(
-            String access_token,
-            String refresh_token,
-            long expires_in,
-            String scope,
-            String id_token
+        String access_token,
+        String refresh_token,
+        long expires_in,
+        String scope,
+        String id_token
     ) {
     }
 
     public record SasAuthorizationCodeRequest(
-            String tenantCode,
-            String username,
-            String password,
-            String clientId,
-            String clientSecret,
-            String redirectUri,
-            String scope,
-            String state,
-            String nonce,
-            String codeChallenge,
-            String codeChallengeMethod
+        String tenantCode,
+        String username,
+        String password,
+        String clientId,
+        String clientSecret,
+        String redirectUri,
+        String scope,
+        String state,
+        String nonce,
+        String codeChallenge,
+        String codeChallengeMethod
     ) {
     }
 

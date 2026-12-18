@@ -49,7 +49,7 @@ public class RoleController {
     public R<com.lucidx.system.app.vo.OrganizationDirectoryVO> scopeOptions() {
         var directory = organizations.directory();
         return R.ok(new com.lucidx.system.app.vo.OrganizationDirectoryVO(
-                directory.organizations(), directory.departments(), java.util.List.of()));
+            directory.organizations(), directory.departments(), java.util.List.of()));
     }
 
     @GetMapping("/page")

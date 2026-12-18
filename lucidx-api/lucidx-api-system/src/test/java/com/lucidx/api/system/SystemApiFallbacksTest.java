@@ -26,20 +26,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SystemApiFallbacksTest {
 
     private static final List<Class<?>> CONTRACTS = List.of(
-            RemoteTenantService.class, RemoteUserService.class, RemotePermissionService.class,
-            RemoteDataScopeService.class, RemoteFieldPolicyService.class, RemoteAuditService.class);
+        RemoteTenantService.class, RemoteUserService.class, RemotePermissionService.class,
+        RemoteDataScopeService.class, RemoteFieldPolicyService.class, RemoteAuditService.class);
 
     @Test
     @DisplayName("六个兜底工厂都能被容器创建")
     void shouldRegisterAllFallbackFactories() {
         try (AnnotationConfigApplicationContext context =
-                     new AnnotationConfigApplicationContext(SystemApiFallbacks.class)) {
+                 new AnnotationConfigApplicationContext(SystemApiFallbacks.class)) {
             assertThat(context.getBeansOfType(FallbackFactory.class))
-                    .hasSize(6)
-                    .containsKeys("remoteTenantServiceFallbackFactory",
-                            "remoteUserServiceFallbackFactory",
-                            "remotePermissionServiceFallbackFactory", "remoteDataScopeServiceFallbackFactory",
-                            "remoteFieldPolicyServiceFallbackFactory", "remoteAuditServiceFallbackFactory");
+                .hasSize(6)
+                .containsKeys("remoteTenantServiceFallbackFactory",
+                    "remoteUserServiceFallbackFactory",
+                    "remotePermissionServiceFallbackFactory", "remoteDataScopeServiceFallbackFactory",
+                    "remoteFieldPolicyServiceFallbackFactory", "remoteAuditServiceFallbackFactory");
         }
     }
 
@@ -47,16 +47,16 @@ class SystemApiFallbacksTest {
     @DisplayName("每个契约声明的 fallbackFactory 都能从容器取到实例")
     void everyContractFallbackShouldBeResolvable() {
         try (AnnotationConfigApplicationContext context =
-                     new AnnotationConfigApplicationContext(SystemApiFallbacks.class)) {
+                 new AnnotationConfigApplicationContext(SystemApiFallbacks.class)) {
             CONTRACTS.forEach(contract -> {
                 Class<?> factoryType = contract.getAnnotation(FeignClient.class).fallbackFactory();
                 assertThat(factoryType).isIn(RemoteTenantServiceFallbackFactory.class,
-                        RemoteUserServiceFallbackFactory.class, RemotePermissionServiceFallbackFactory.class,
-                        RemoteDataScopeServiceFallbackFactory.class, RemoteFieldPolicyServiceFallbackFactory.class,
-                        RemoteAuditServiceFallbackFactory.class);
+                    RemoteUserServiceFallbackFactory.class, RemotePermissionServiceFallbackFactory.class,
+                    RemoteDataScopeServiceFallbackFactory.class, RemoteFieldPolicyServiceFallbackFactory.class,
+                    RemoteAuditServiceFallbackFactory.class);
                 assertThat((Object) context.getBean(factoryType))
-                        .as("%s 声明的兜底未注册为 Bean", contract.getSimpleName())
-                        .isNotNull();
+                    .as("%s 声明的兜底未注册为 Bean", contract.getSimpleName())
+                    .isNotNull();
             });
         }
     }

@@ -1,8 +1,8 @@
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {enableAutoUnmount, flushPromises, mount} from '@vue/test-utils';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import * as api from '@/api/user';
 import UserFormDialog from './UserFormDialog.vue';
-import type { User } from '@/types/system';
+import type {User} from '@/types/system';
 
 vi.mock('@/api/user', () => ({
   getUser: vi.fn(),
@@ -14,7 +14,7 @@ enableAutoUnmount(afterEach);
 beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',
-    vi.fn(() => ({ observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() })),
+    vi.fn(() => ({observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn()})),
   );
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -27,34 +27,38 @@ beforeEach(() => {
     status: 'ACTIVE',
     email: 'p***@***',
     fieldAccess: {
-      email: { read: 'MASKED', writable: false },
-      mobile: { read: 'HIDDEN', writable: false },
+      email: {read: 'MASKED', writable: false},
+      mobile: {read: 'HIDDEN', writable: false},
     },
   });
   vi.mocked(api.getUserFieldPolicy).mockResolvedValue({
-    email: { read: 'HIDDEN', writable: false },
-    mobile: { read: 'HIDDEN', writable: false },
+    email: {read: 'HIDDEN', writable: false},
+    mobile: {read: 'HIDDEN', writable: false},
   });
   vi.mocked(api.updateUser).mockResolvedValue({} as never);
   vi.mocked(api.createUser).mockResolvedValue({} as never);
 });
+
 async function render(
-  user: User | undefined = { id: '31', username: 'fixture', status: 'ACTIVE' },
+  user: User | undefined = {id: '31', username: 'fixture', status: 'ACTIVE'},
 ) {
-  const wrapper = mount(UserFormDialog, { props: { open: false, user }, attachTo: document.body });
-  await wrapper.setProps({ open: true });
+  const wrapper = mount(UserFormDialog, {props: {open: false, user}, attachTo: document.body});
+  await wrapper.setProps({open: true});
   await flushPromises();
   return wrapper;
 }
+
 function input(label: string) {
   return [...document.querySelectorAll<HTMLLabelElement>('label')]
     .find((node) => node.textContent?.trim().startsWith(label))
     ?.querySelector<HTMLInputElement>('input');
 }
+
 function edit(element: HTMLInputElement, value: string) {
   element.value = value;
-  element.dispatchEvent(new Event('input', { bubbles: true }));
+  element.dispatchEvent(new Event('input', {bubbles: true}));
 }
+
 function save() {
   [...document.querySelectorAll<HTMLButtonElement>('button')]
     .find((node) => node.textContent?.trim() === '保存')!
@@ -70,7 +74,7 @@ describe('用户字段保护表单', () => {
     edit(input('昵称')!, '新昵称');
     save();
     await flushPromises();
-    expect(api.updateUser).toHaveBeenCalledWith({ id: '31', nickname: '新昵称', status: 'ACTIVE' });
+    expect(api.updateUser).toHaveBeenCalledWith({id: '31', nickname: '新昵称', status: 'ACTIVE'});
   });
   it('仅修改允许字段，显式清空作为 null 提交', async () => {
     vi.mocked(api.getUser).mockResolvedValue({
@@ -80,8 +84,8 @@ describe('用户字段保护表单', () => {
       status: 'ACTIVE',
       email: 'private@example.org',
       fieldAccess: {
-        email: { read: 'RAW', writable: true },
-        mobile: { read: 'HIDDEN', writable: false },
+        email: {read: 'RAW', writable: true},
+        mobile: {read: 'HIDDEN', writable: false},
       },
     });
     await render();
@@ -96,8 +100,8 @@ describe('用户字段保护表单', () => {
     });
   });
   it('新建默认隐藏，不提交空的敏感字段', async () => {
-    const wrapper = mount(UserFormDialog, { props: { open: false }, attachTo: document.body });
-    await wrapper.setProps({ open: true });
+    const wrapper = mount(UserFormDialog, {props: {open: false}, attachTo: document.body});
+    await wrapper.setProps({open: true});
     await flushPromises();
     expect(input('邮箱')).toBeUndefined();
     edit(input('用户名')!, 'fixture-new');

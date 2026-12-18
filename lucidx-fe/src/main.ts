@@ -1,13 +1,13 @@
-import { createPinia } from 'pinia';
-import { createApp } from 'vue';
+import {createPinia} from 'pinia';
+import {createApp} from 'vue';
 import App from './App.vue';
-import { getNavigation } from '@/api/menu';
-import { configureHttp } from '@/api/http';
-import { vPerm } from '@/directives/permission';
-import { toast } from '@/composables/useToast';
-import router, { setNavigationLoader } from '@/router';
-import { useAppearanceStore } from '@/stores/appearance';
-import { useAuthStore } from '@/stores/auth';
+import {getNavigation} from '@/api/menu';
+import {configureHttp} from '@/api/http';
+import {vPerm} from '@/directives/permission';
+import {toast} from '@/composables/useToast';
+import router, {setNavigationLoader} from '@/router';
+import {useAppearanceStore} from '@/stores/appearance';
+import {useAuthStore} from '@/stores/auth';
 import '@fontsource/ibm-plex-sans/latin-400.css';
 import '@fontsource/ibm-plex-sans/latin-500.css';
 import '@fontsource/ibm-plex-sans/latin-600.css';
@@ -35,11 +35,11 @@ configureHttp(
       if (current.name !== 'login') {
         void router.replace({
           name: 'login',
-          query: { redirect: current.fullPath, reason: 'expired' },
+          query: {redirect: current.fullPath, reason: 'expired'},
         });
       }
     },
-    onForbidden: (message) => toast(message, { type: 'error' }),
+    onForbidden: (message) => toast(message, {type: 'error'}),
   },
 );
 useAppearanceStore(pinia).initAppearance();

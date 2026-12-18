@@ -1,12 +1,12 @@
-<script setup lang="ts">
-import { computed, ref, watch } from 'vue';
-import { getMenuTree } from '@/api/menu';
-import { getPackageOptions } from '@/api/package';
-import { bindTenantPackage, getTenantPackageConfig, previewTenantPackage } from '@/api/tenant';
+<script lang="ts" setup>
+import {computed, ref, watch} from 'vue';
+import {getMenuTree} from '@/api/menu';
+import {getPackageOptions} from '@/api/package';
+import {bindTenantPackage, getTenantPackageConfig, previewTenantPackage} from '@/api/tenant';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
-import { toast } from '@/composables/useToast';
+import {toast} from '@/composables/useToast';
 import type {
   ProductPackageOption,
   Resource,
@@ -21,13 +21,13 @@ import {
 } from '@/views/system/package/packageTree';
 import PackagePreviewTree from './PackagePreviewTree.vue';
 
-defineOptions({ name: 'TenantPackageDialog' });
+defineOptions({name: 'TenantPackageDialog'});
 
 const props = defineProps<{
   tenant: Tenant | null;
 }>();
 
-const open = defineModel<boolean>('open', { default: false });
+const open = defineModel<boolean>('open', {default: false});
 const emit = defineEmits<{ saved: [] }>();
 
 const loading = ref(false);
@@ -44,7 +44,7 @@ let ready = false;
 let previewToken = 0;
 
 const selectOptions = computed(() => [
-  { value: '', label: '未绑定产品包' },
+  {value: '', label: '未绑定产品包'},
   ...options.value.map((item) => ({
     value: item.id,
     label: `${item.packageName}（${item.packageCode}）`,
@@ -143,7 +143,7 @@ async function submit() {
   error.value = '';
   try {
     await bindTenantPackage(props.tenant.id, selectedPackageId.value || null);
-    toast(`已更新「${props.tenant.tenantName}」的产品包配置`, { type: 'success' });
+    toast(`已更新「${props.tenant.tenantName}」的产品包配置`, {type: 'success'});
     emit('saved');
     open.value = false;
   } catch (e) {
@@ -157,8 +157,8 @@ async function submit() {
 <template>
   <LxDialog
     v-model:open="open"
-    title="租户产品包配置"
     :description="tenant ? `${tenant.tenantName}（${tenant.tenantCode}）` : undefined"
+    title="租户产品包配置"
     width="720px"
   >
     <div class="tenant-package-dialog">
@@ -169,14 +169,14 @@ async function submit() {
           <span>产品包</span>
           <LxSelect
             v-model="selectedPackageId"
-            label="产品包"
-            :options="selectOptions"
             :disabled="saving"
+            :options="selectOptions"
             filterable
+            label="产品包"
           />
         </label>
 
-        <section v-if="preview" class="impact-summary" aria-label="换包影响预览">
+        <section v-if="preview" aria-label="换包影响预览" class="impact-summary">
           <header class="impact-summary__header">
             <strong>影响预览</strong>
             <span v-if="previewLoading" class="muted">计算中…</span>
@@ -210,7 +210,7 @@ async function submit() {
           </p>
         </section>
 
-        <section class="menu-preview" aria-label="菜单预览">
+        <section aria-label="菜单预览" class="menu-preview">
           <header class="menu-preview__header">
             <div class="menu-preview__title">
               <strong>菜单预览</strong>
@@ -229,8 +229,8 @@ async function submit() {
           </header>
           <div v-if="previewTree.length" class="preview-tree-scroll">
             <PackagePreviewTree
-              :nodes="previewTree"
               :expanded-ids="previewExpandedIds"
+              :nodes="previewTree"
               @toggle-expand="togglePreviewExpand"
             />
           </div>
@@ -241,19 +241,21 @@ async function submit() {
     <template #footer>
       <LxButton variant="ghost" @click="open = false">取消</LxButton>
       <LxButton
-        variant="secondary"
         :disabled="loading || saving || selectedPackageId === ''"
+        variant="secondary"
         @click="clearSelection"
-        >清空</LxButton
+      >清空
+      </LxButton
       >
-      <LxButton variant="primary" :loading="saving" :disabled="loading" @click="submit"
-        >提交</LxButton
+      <LxButton :disabled="loading" :loading="saving" variant="primary" @click="submit"
+      >提交
+      </LxButton
       >
     </template>
   </LxDialog>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .tenant-package-dialog {
   display: grid;
   gap: var(--c-s4);

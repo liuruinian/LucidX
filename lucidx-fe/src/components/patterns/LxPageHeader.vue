@@ -1,16 +1,16 @@
-<script setup lang="ts">
+<script lang="ts" setup>
 withDefaults(
   defineProps<{
     title: string;
     subtitle?: string;
     showBack?: boolean;
   }>(),
-  { subtitle: undefined, showBack: false },
+  {subtitle: undefined, showBack: false},
 );
 
 const emit = defineEmits<{ back: [] }>();
 
-defineOptions({ name: 'LxPageHeader' });
+defineOptions({name: 'LxPageHeader'});
 </script>
 
 <template>
@@ -18,9 +18,9 @@ defineOptions({ name: 'LxPageHeader' });
     <div class="lx-page-header__main">
       <button
         v-if="showBack"
-        type="button"
-        class="lx-page-header__back"
         aria-label="返回"
+        class="lx-page-header__back"
+        type="button"
         @click="emit('back')"
       >
         ‹
@@ -30,19 +30,19 @@ defineOptions({ name: 'LxPageHeader' });
         <p v-if="subtitle" class="lx-page-header__subtitle">{{ subtitle }}</p>
       </div>
       <div v-if="$slots.meta" class="lx-page-header__meta">
-        <slot name="meta" />
+        <slot name="meta"/>
       </div>
     </div>
     <div v-if="$slots.actions" class="lx-page-header__actions">
-      <slot name="actions" />
+      <slot name="actions"/>
     </div>
     <div v-if="$slots.tabs" class="lx-page-header__tabs" role="tablist">
-      <slot name="tabs" />
+      <slot name="tabs"/>
     </div>
   </header>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .lx-page-header {
   display: flex;
   min-height: 0;

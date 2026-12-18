@@ -1,4 +1,4 @@
-import type { LxTablePage } from '@/types/table';
+import type {LxTablePage} from '@/types/table';
 import type {
   ApiKeyAuthorization,
   ApiKeyCreateInput,
@@ -16,7 +16,7 @@ import type {
   OpenApiRouteSyncResult,
   OpenApiRouteUpdateInput,
 } from '@/types/apikey';
-import { http } from './http';
+import {http} from './http';
 
 export async function getApiKeyPage(query: ApiKeyPageQuery): Promise<LxTablePage<ApiKeyItem>> {
   const response = await http.get<LxTablePage<ApiKeyItem>>('/system/apikey/page', {
@@ -62,7 +62,7 @@ export async function rotateApiKeySecret(id: string): Promise<ApiKeySecretResult
 }
 
 export function bindApiKey(id: string, userId: string) {
-  return http.put<void>(`/system/apikey/${id}/bind`, { userId });
+  return http.put<void>(`/system/apikey/${id}/bind`, {userId});
 }
 
 export function unbindApiKey(id: string) {
@@ -70,7 +70,7 @@ export function unbindApiKey(id: string) {
 }
 
 export function changeApiKeyStatus(id: string, status: number) {
-  return http.put<void>(`/system/apikey/${id}/status`, { status });
+  return http.put<void>(`/system/apikey/${id}/status`, {status});
 }
 
 export async function getApiKeyAuthorization(id: string): Promise<ApiKeyAuthorization> {
@@ -82,7 +82,7 @@ export async function saveApiKeyAuthorization(
   id: string,
   routeIds: string[],
 ): Promise<ApiKeySyncResult> {
-  const response = await http.put<ApiKeySyncResult>(`/system/apikey/${id}/routes`, { routeIds });
+  const response = await http.put<ApiKeySyncResult>(`/system/apikey/${id}/routes`, {routeIds});
   return response as unknown as ApiKeySyncResult;
 }
 
@@ -93,7 +93,7 @@ export async function syncApiKey(id: string): Promise<ApiKeySyncResult> {
 
 export async function getBindableUsers(keyword = '') {
   const response = await http.get<BindUserOption[]>('/system/apikey/users', {
-    params: { keyword: keyword || undefined },
+    params: {keyword: keyword || undefined},
   });
   return response as unknown as BindUserOption[];
 }

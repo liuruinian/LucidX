@@ -41,9 +41,9 @@ class TenantContextHolderTest {
     @DisplayName("没有上下文时 require 抛出 TENANT_REQUIRED，而不是返回 null")
     void requireShouldFailWhenMissing() {
         assertThatThrownBy(TenantContextHolder::require)
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.TENANT_REQUIRED.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.TENANT_REQUIRED.getCode());
     }
 
     @Test
@@ -74,13 +74,13 @@ class TenantContextHolderTest {
 
         try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
             pool.submit(TenantContextHolder.wrap(() -> captured.set(TenantContextHolder.tenantCode())))
-                    .get(5, TimeUnit.SECONDS);
+                .get(5, TimeUnit.SECONDS);
 
             assertThat(captured.get()).isEqualTo("tenant-a");
 
             // 子线程执行结束后必须回到无上下文状态，否则线程池会串租户
             String after = pool.submit(() -> TenantContextHolder.getOrNull() == null ? "cleared" : "leaked")
-                    .get(5, TimeUnit.SECONDS);
+                .get(5, TimeUnit.SECONDS);
             assertThat(after).isEqualTo("cleared");
         }
     }
@@ -91,8 +91,8 @@ class TenantContextHolderTest {
         TenantContextHolder.set(TENANT_A);
 
         String code = java.util.concurrent.CompletableFuture
-                .supplyAsync(TenantContextHolder.wrap((java.util.function.Supplier<String>) TenantContextHolder::tenantCode))
-                .join();
+            .supplyAsync(TenantContextHolder.wrap((java.util.function.Supplier<String>) TenantContextHolder::tenantCode))
+            .join();
 
         assertThat(code).isEqualTo("tenant-a");
     }

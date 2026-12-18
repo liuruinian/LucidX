@@ -11,10 +11,11 @@ import java.util.List;
 @ConfigurationProperties(prefix = "lucidx.logging")
 public class LxLoggingProperties {
 
-    /** 总开关 */
-    private boolean enabled = true;
-
     private final Logbook logbook = new Logbook();
+    /**
+     * 总开关
+     */
+    private boolean enabled = true;
 
     public boolean isEnabled() {
         return enabled;
@@ -33,18 +34,24 @@ public class LxLoggingProperties {
      */
     public static class Logbook {
 
-        /** 是否启用 Logbook */
+        /**
+         * 是否启用 Logbook
+         */
         private boolean enabled = true;
 
-        /** 是否记录请求/响应体；默认关闭——登录、改密接口的 body 是明文口令 */
+        /**
+         * 是否记录请求/响应体；默认关闭——登录、改密接口的 body 是明文口令
+         */
         private boolean includeBody = false;
 
-        /** 不记录日志的路径（Ant 风格）：健康检查、探活、接口文档 */
+        /**
+         * 不记录日志的路径（Ant 风格）：健康检查、探活、接口文档
+         */
         private List<String> excludePaths = new ArrayList<>(List.of(
-                "/actuator/**",
-                "/v3/api-docs/**",
-                "/swagger-ui/**",
-                "/favicon.ico"));
+            "/actuator/**",
+            "/v3/api-docs/**",
+            "/swagger-ui/**",
+            "/favicon.ico"));
 
         public boolean isEnabled() {
             return enabled;

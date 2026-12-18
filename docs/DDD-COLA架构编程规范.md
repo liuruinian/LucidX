@@ -56,29 +56,29 @@ LucidX/
 
 ### 2.2 六条硬规则（R1~R6）
 
-| # | 规则 | 约束的问题 | 当前落地方式 |
-|---|---|---|---|
-| R1 | `lucidx-common/*` 不得依赖任何 starter | 循环依赖、无法被生成器/SDK 复用 | 各 common 模块 POM 的 `bannedDependencies` |
-| R2 | `starter` 之间禁止相互依赖 | 一个 starter 拖入半个平台 | 各 starter POM 的 `enforce-starter-isolation` |
-| R3 | starter 引入其他能力依赖必须 `<optional>true</optional>`，由调用方显式声明 | 传递依赖污染 | 约定 + 代码评审（待 S6 自动化） |
-| R4 | `services` 之间禁止编译期依赖，只准依赖 `lucidx-api-*` | 服务无法独立部署 | 服务 POM 的 `enforce-services-independent`；`lucidx-api-system` 的 `enforce-api-purity` |
-| R5 | 只有 `lucidx-services/*` 含 `@SpringBootApplication`，且该模块不可被依赖 | `Unable to find main class` / fat-jar 嵌套 | 约定 + 代码评审（待 S6 自动化） |
-| R6 | `lucidx-common/core` 不得依赖 Spring Web / MyBatis / Redisson / Servlet 等框架 | 生成器、SDK、批处理无法复用 | POM `bannedDependencies` + ArchUnit `COMMON_MUST_STAY_FRAMEWORK_FREE` |
+| #  | 规则                                                                      | 约束的问题                                    | 当前落地方式                                                                             |
+|----|-------------------------------------------------------------------------|------------------------------------------|------------------------------------------------------------------------------------|
+| R1 | `lucidx-common/*` 不得依赖任何 starter                                        | 循环依赖、无法被生成器/SDK 复用                       | 各 common 模块 POM 的 `bannedDependencies`                                             |
+| R2 | `starter` 之间禁止相互依赖                                                      | 一个 starter 拖入半个平台                        | 各 starter POM 的 `enforce-starter-isolation`                                        |
+| R3 | starter 引入其他能力依赖必须 `<optional>true</optional>`，由调用方显式声明                 | 传递依赖污染                                   | 约定 + 代码评审（待 S6 自动化）                                                                |
+| R4 | `services` 之间禁止编译期依赖，只准依赖 `lucidx-api-*`                                | 服务无法独立部署                                 | 服务 POM 的 `enforce-services-independent`；`lucidx-api-system` 的 `enforce-api-purity` |
+| R5 | 只有 `lucidx-services/*` 含 `@SpringBootApplication`，且该模块不可被依赖             | `Unable to find main class` / fat-jar 嵌套 | 约定 + 代码评审（待 S6 自动化）                                                                |
+| R6 | `lucidx-common/core` 不得依赖 Spring Web / MyBatis / Redisson / Servlet 等框架 | 生成器、SDK、批处理无法复用                          | POM `bannedDependencies` + ArchUnit `COMMON_MUST_STAY_FRAMEWORK_FREE`              |
 
 所有子模块共享 `lucidx-parent`，依赖版本只在 `lucidx-dependencies` 声明；子模块 POM 出现显式 `version` 由 `banDuplicatePomDependencyVersions` 拦截。JDK 必须为 21（`requireJavaVersion [21,22)`），Maven ≥ 3.8.2。凭据只走 `${ENV_VAR:}` 环境变量，POM、YAML 与脚本中不留明文。
 
 ### 2.3 命名与端口约定
 
-| 维度 | 约定 | 示例 |
-|---|---|---|
-| groupId | `com.lucidx` | — |
-| artifactId | `lucidx-{能力}-spring-boot-starter` / `lucidx-{服务}` / `lucidx-api-{服务}` | `lucidx-orm-spring-boot-starter`、`lucidx-system`、`lucidx-api-system` |
-| Java 包 | `com.lucidx.{模块}.{层}.{域}`；Starter 为 `com.lucidx.common.{capability}` | `com.lucidx.system.app.service`、`com.lucidx.common.orm.autoconfigure` |
-| 自动装配类 | `Lx{能力}AutoConfiguration`，必须位于 `com.lucidx.common.*.autoconfigure` | `LxOrmAutoConfiguration` |
-| 数据库表 | `lx_sys_*`（系统表）；`apisix_*`（API-Key/APISIX 域） | `lx_sys_tenant`、`apisix_openapi_routes` |
-| 数据库列 | `snake_case`；MyBatis-Plus 开启 `map-underscore-to-camel-case` | `tenant_code` ↔ `tenantCode` |
-| 前端组件 / 令牌 | 组件 `Lx*`；原子令牌 `--p-*` → 语义令牌 `--c-*` | `LxDataTable`、`--c-brand-500` |
-| 服务端口 | gateway `8080`、auth `8081`、system `8082`、前端开发默认 `3000` | — |
+| 维度         | 约定                                                                    | 示例                                                                    |
+|------------|-----------------------------------------------------------------------|-----------------------------------------------------------------------|
+| groupId    | `com.lucidx`                                                          | —                                                                     |
+| artifactId | `lucidx-{能力}-spring-boot-starter` / `lucidx-{服务}` / `lucidx-api-{服务}` | `lucidx-orm-spring-boot-starter`、`lucidx-system`、`lucidx-api-system`  |
+| Java 包     | `com.lucidx.{模块}.{层}.{域}`；Starter 为 `com.lucidx.common.{capability}`  | `com.lucidx.system.app.service`、`com.lucidx.common.orm.autoconfigure` |
+| 自动装配类      | `Lx{能力}AutoConfiguration`，必须位于 `com.lucidx.common.*.autoconfigure`    | `LxOrmAutoConfiguration`                                              |
+| 数据库表       | `lx_sys_*`（系统表）；`apisix_*`（API-Key/APISIX 域）                          | `lx_sys_tenant`、`apisix_openapi_routes`                               |
+| 数据库列       | `snake_case`；MyBatis-Plus 开启 `map-underscore-to-camel-case`           | `tenant_code` ↔ `tenantCode`                                          |
+| 前端组件 / 令牌  | 组件 `Lx*`；原子令牌 `--p-*` → 语义令牌 `--c-*`                                  | `LxDataTable`、`--c-brand-500`                                         |
+| 服务端口       | gateway `8080`、auth `8081`、system `8082`、前端开发默认 `3000`                | —                                                                     |
 
 ### 2.4 构建与编码
 
@@ -132,12 +132,12 @@ com.lucidx.system
 
 ### 3.2 各层职责与禁区
 
-| 层 | 职责 | 禁止事项 |
-|---|---|---|
-| adapter | 参数接收/校验、`@PreAuthorize` 权限点、调用 app 服务、包装 `R<T>` 返回；内部契约参数与路径映射 | 禁止写业务规则；禁止直接调用 Mapper/Gateway 做业务；禁止 try-catch 吞异常 |
-| app | 用例编排、事务边界、DTO/VO 装配、事件发布、跨聚合协作 | 禁止出现 SQL/Wrapper；禁止依赖 DO/Converter；禁止把 Controller 细节带进来 |
-| domain | 不可变聚合与值对象、业务校验、状态转换、领域服务纯函数、Gateway 端口定义 | 禁止 import Spring Web / Servlet / MyBatis / Redisson / infrastructure 具体实现；禁止成为纯 getter/setter 贫血对象 |
-| infrastructure | Gateway 实现、DO↔Entity 转换、MyBatis/外部客户端/配置装配、租户拦截集成 | 禁止被 domain 反向依赖具体类型；禁止把 DO 暴露到 app/adapter |
+| 层              | 职责                                                             | 禁止事项                                                                                               |
+|----------------|----------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| adapter        | 参数接收/校验、`@PreAuthorize` 权限点、调用 app 服务、包装 `R<T>` 返回；内部契约参数与路径映射 | 禁止写业务规则；禁止直接调用 Mapper/Gateway 做业务；禁止 try-catch 吞异常                                                 |
+| app            | 用例编排、事务边界、DTO/VO 装配、事件发布、跨聚合协作                                 | 禁止出现 SQL/Wrapper；禁止依赖 DO/Converter；禁止把 Controller 细节带进来                                            |
+| domain         | 不可变聚合与值对象、业务校验、状态转换、领域服务纯函数、Gateway 端口定义                       | 禁止 import Spring Web / Servlet / MyBatis / Redisson / infrastructure 具体实现；禁止成为纯 getter/setter 贫血对象 |
+| infrastructure | Gateway 实现、DO↔Entity 转换、MyBatis/外部客户端/配置装配、租户拦截集成              | 禁止被 domain 反向依赖具体类型；禁止把 DO 暴露到 app/adapter                                                         |
 
 ### 3.3 依赖方向与 ArchUnit 守护
 
@@ -161,13 +161,13 @@ class SystemArchitectureTest {
 
 规则清单：
 
-| 规则 | 作用 |
-|---|---|
-| `LAYERING` | COLA 分层单向：Adapter 不可被访问；App 只允许 Adapter 访问；Domain 只允许 App/Infra 访问；Infrastructure 只允许 App/Domain 访问 |
-| `CROSS_TENANT_QUERY_MUST_BE_ANNOTATED` | Mapper 上匹配 `(listByTenant\|selectAllCrossTenant\|countCrossTenant).*` 的方法必须标注 `@TenantIgnore` |
-| `AUTOCONFIGURE_CLASSES_MUST_BE_ISOLATED` | 类名以 `AutoConfiguration` 结尾的类必须位于 `com.lucidx.common..autoconfigure` |
-| `COMMON_MUST_STAY_FRAMEWORK_FREE` | `common.core/dto/tenant` 不得依赖 Spring Web/Boot、MyBatis、Redisson、Servlet |
-| `DOMAIN_MUST_NOT_DEPEND_ON_WEB` | `..domain..` 不得依赖 `org.springframework.web..`、`jakarta.servlet..` |
+| 规则                                       | 作用                                                                                                  |
+|------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| `LAYERING`                               | COLA 分层单向：Adapter 不可被访问；App 只允许 Adapter 访问；Domain 只允许 App/Infra 访问；Infrastructure 只允许 App/Domain 访问 |
+| `CROSS_TENANT_QUERY_MUST_BE_ANNOTATED`   | Mapper 上匹配 `(listByTenant\|selectAllCrossTenant\|countCrossTenant).*` 的方法必须标注 `@TenantIgnore`       |
+| `AUTOCONFIGURE_CLASSES_MUST_BE_ISOLATED` | 类名以 `AutoConfiguration` 结尾的类必须位于 `com.lucidx.common..autoconfigure`                                 |
+| `COMMON_MUST_STAY_FRAMEWORK_FREE`        | `common.core/dto/tenant` 不得依赖 Spring Web/Boot、MyBatis、Redisson、Servlet                              |
+| `DOMAIN_MUST_NOT_DEPEND_ON_WEB`          | `..domain..` 不得依赖 `org.springframework.web..`、`jakarta.servlet..`                                   |
 
 接线注意：
 
@@ -197,13 +197,13 @@ class SystemArchitectureTest {
 
 ### 4.3 DTO / VO / Assembler 约定
 
-| 类型 | 后缀 | 位置 | 说明 / 示例 |
-|---|---|---|---|
-| 命令入参 | `Cmd` | `app.dto` | `TenantCreateCmd`、`TenantUpdateCmd`、`TenantStatusCmd`、`ApiKeyAuthorizeCmd` |
-| 分页/查询入参 | `PageQuery`（继承 `PageQuery`） | `app.dto` | `TenantPageQuery`、`DictPageQuery`、`ApiKeyPageQuery`；不要再造一套 `XxxQry` |
-| 返回视图 | `VO` | `app.vo` | `TenantVO`、`RoleDiffVO`、`ApiKeySyncResultVO`；内部契约快照放 `lucidx-api-system` 的 DTO |
-| 装配器 | `XxxAssembler` | `app.assembler` | 无状态静态方法：`TenantAssembler.toVO`、`RoleAssembler.toDiff`、`UserAssembler.toAuthSnapshot` |
-| 领域值对象 | 无固定后缀（record） | `domain.model.value` | `ApiKeyBindRef`、`ApisixRouteSpec`、`UpstreamNode` |
+| 类型      | 后缀                          | 位置                   | 说明 / 示例                                                                              |
+|---------|-----------------------------|----------------------|--------------------------------------------------------------------------------------|
+| 命令入参    | `Cmd`                       | `app.dto`            | `TenantCreateCmd`、`TenantUpdateCmd`、`TenantStatusCmd`、`ApiKeyAuthorizeCmd`           |
+| 分页/查询入参 | `PageQuery`（继承 `PageQuery`） | `app.dto`            | `TenantPageQuery`、`DictPageQuery`、`ApiKeyPageQuery`；不要再造一套 `XxxQry`                  |
+| 返回视图    | `VO`                        | `app.vo`             | `TenantVO`、`RoleDiffVO`、`ApiKeySyncResultVO`；内部契约快照放 `lucidx-api-system` 的 DTO       |
+| 装配器     | `XxxAssembler`              | `app.assembler`      | 无状态静态方法：`TenantAssembler.toVO`、`RoleAssembler.toDiff`、`UserAssembler.toAuthSnapshot` |
+| 领域值对象   | 无固定后缀（record）               | `domain.model.value` | `ApiKeyBindRef`、`ApisixRouteSpec`、`UpstreamNode`                                     |
 
 规则：
 
@@ -236,23 +236,23 @@ class SystemArchitectureTest {
 ### 5.1 不可变聚合与充血模型
 
 - 聚合根字段全部 `final`，构造器私有；对外提供静态工厂：
-  - `create(...)`：新建，执行全部业务校验与默认值；
-  - `restore(...)`：从持久化重建，**不做业务校验**（避免历史脏数据一读就抛异常）；
-  - 更新方法返回新实例（如 `rename`、`limit`、`changeStatus`、`updateProfile`、`bind`、`unbind`、`rotateSecret`）。
+    - `create(...)`：新建，执行全部业务校验与默认值；
+    - `restore(...)`：从持久化重建，**不做业务校验**（避免历史脏数据一读就抛异常）；
+    - 更新方法返回新实例（如 `rename`、`limit`、`changeStatus`、`updateProfile`、`bind`、`unbind`、`rotateSecret`）。
 - 所有业务不变量留在实体方法内，应用层只编排“取数 → 调用实体行为 → Gateway 落库”。
 - 按 id 定义值相等：`equals/hashCode` 使用 `id`（如 `Tenant`、`Role`、`Resource`），值对象使用 `record` 默认相等。
 
 当前核心聚合与行为示例：
 
-| 聚合 | 关键不变量 / 行为 |
-|---|---|
-| `Tenant` | 租户编码正则 `^[a-z][a-z0-9_-]{1,63}$`；平台租户不可停用/删除；`changeStatus` 仅在状态变化时 `sessionVersion + 1`；SCHEMA/DATASOURCE 必填项校验 |
-| `User` | 用户名/昵称校验、密码哈希不可逆、状态启停、资料修改 |
-| `Role` | 角色编码 `^[A-Z][A-Z0-9_]{2,63}$`；受保护角色不可删除；数据范围 `ALL/SELF/DEPT/CUSTOM` |
-| `Resource` | 类型 `DIR/MENU/BUTTON/API`；范围 `P/T`；API 必须带 `httpMethod + apiPattern`；编码/类型/范围/父节点创建后不可变 |
-| `DictType` / `DictItem` | `systemFlag` 内置类型不可删除、不可改编码；内置字典项不可改值、不可删除；同类型下 `value` 唯一 |
-| `ApiKeyBind` | Secret 密文必须 `AK:` 前缀；`activeForAccess()` 要求启用 + 已绑定 + 有用户；Secret 只能通过 `rotateSecret` 轮换；AppKey/客户编码格式校验 |
-| `OpenApiRoute` | `routeKey`、`httpMethod`、`uri`、上游节点、ACL 开关与状态校验 |
+| 聚合                      | 关键不变量 / 行为                                                                                                       |
+|-------------------------|------------------------------------------------------------------------------------------------------------------|
+| `Tenant`                | 租户编码正则 `^[a-z][a-z0-9_-]{1,63}$`；平台租户不可停用/删除；`changeStatus` 仅在状态变化时 `sessionVersion + 1`；SCHEMA/DATASOURCE 必填项校验 |
+| `User`                  | 用户名/昵称校验、密码哈希不可逆、状态启停、资料修改                                                                                       |
+| `Role`                  | 角色编码 `^[A-Z][A-Z0-9_]{2,63}$`；受保护角色不可删除；数据范围 `ALL/SELF/DEPT/CUSTOM`                                              |
+| `Resource`              | 类型 `DIR/MENU/BUTTON/API`；范围 `P/T`；API 必须带 `httpMethod + apiPattern`；编码/类型/范围/父节点创建后不可变                           |
+| `DictType` / `DictItem` | `systemFlag` 内置类型不可删除、不可改编码；内置字典项不可改值、不可删除；同类型下 `value` 唯一                                                       |
+| `ApiKeyBind`            | Secret 密文必须 `AK:` 前缀；`activeForAccess()` 要求启用 + 已绑定 + 有用户；Secret 只能通过 `rotateSecret` 轮换；AppKey/客户编码格式校验          |
+| `OpenApiRoute`          | `routeKey`、`httpMethod`、`uri`、上游节点、ACL 开关与状态校验                                                                   |
 
 ### 5.2 何时下沉到实体 / 领域服务
 
@@ -272,8 +272,8 @@ class SystemArchitectureTest {
 
 - 值对象放 `domain.model.value`，统一用 `record`（`ApiKeyBindRef`、`ApisixRouteSpec`、`ApisixManagedRoute`、`UpstreamNode`、`GatewayDebugResponse`），不可变、无框架注解。
 - Gateway 接口放 `domain.gateway`，命名语义化：
-  - 仓储类：`TenantGateway`、`UserGateway`、`RoleGateway`、`ResourceGateway`、`TenantResourceGateway`、`DictTypeGateway`、`DictItemGateway`、`OpenApiRouteGateway`、`ApiKeyBindGateway`；
-  - 外部系统端口：`ApisixAdminPort`、`ApisixGatewayPort`。
+    - 仓储类：`TenantGateway`、`UserGateway`、`RoleGateway`、`ResourceGateway`、`TenantResourceGateway`、`DictTypeGateway`、`DictItemGateway`、`OpenApiRouteGateway`、`ApiKeyBindGateway`；
+    - 外部系统端口：`ApisixAdminPort`、`ApisixGatewayPort`。
 - 端口签名规则：单条查询返回 `Optional<Entity>`；列表返回 `List/Set`；分页返回 `PageResult<Entity>`；写方法使用语义名（`replaceResources`、`replaceAuthorizedRoutes`、`bumpSessionVersion`、`deleteAuthorizedRoutes`），禁止暴露 `selectList(Wrapper)` 这类 ORM 语义；禁止出现 DO、Mapper、Wrapper 类型。
 
 ### 5.4 Java 通用编码约定（强制）
@@ -319,11 +319,11 @@ LxTenantIgnoreInnerInterceptor   # 先记录当前 statement 是否带 @TenantIg
 ```
 
 - `LxTenantLineHandler` 行为：
-  - 没有租户上下文时**失败**（抛 `TENANT_REQUIRED`），不静默放行全表；
-  - `platformWide` 只对 `SELECT` 忽略租户条件；`INSERT/UPDATE/DELETE` 仍补当前平台租户，不写出 `NULL` 或跨租户改写；
-  - 表名比较前归一化（去引号、库名前缀、转小写）；
-  - 显式 `@TenantIgnore` 由 `LxTenantIgnoreInnerInterceptor` 绑定 statement 后放行；`@TenantIgnore` 只豁免 SQL 拼接，不豁免鉴权；
-  - 插入语句业务方已显式写 `tenant_id` 时不再覆盖。
+    - 没有租户上下文时**失败**（抛 `TENANT_REQUIRED`），不静默放行全表；
+    - `platformWide` 只对 `SELECT` 忽略租户条件；`INSERT/UPDATE/DELETE` 仍补当前平台租户，不写出 `NULL` 或跨租户改写；
+    - 表名比较前归一化（去引号、库名前缀、转小写）；
+    - 显式 `@TenantIgnore` 由 `LxTenantIgnoreInnerInterceptor` 绑定 statement 后放行；`@TenantIgnore` 只豁免 SQL 拼接，不豁免鉴权；
+    - 插入语句业务方已显式写 `tenant_id` 时不再覆盖。
 - 当前 `ignore-tables`（不含 `tenant_id` 的全局/关系表）：`lx_sys_tenant`、`lx_sys_resource`、`lx_sys_role_resource`、`lx_sys_user_role`、`lx_sys_tenant_resource`、`lx_sys_product_package`、`lx_sys_product_package_resource`、`lx_sys_dict_type`、`lx_sys_dict_item`、`apisix_ak_custom_routes`、`apisix_openapi_routes`。
 - 新增表必须二选一：带 `tenant_id`（参与行级隔离），或加入 `lucidx.tenant.ignore-tables` 并同步更新 `SystemBootstrapConfigTest`。测试基类 `AbstractPersistenceIntegrationTest` 中的 `ignore-tables` 列表也必须同步。
 - 审计字段由 `LxMetaObjectHandler` 统一填充：`created_by / created_at / updated_by / updated_at`，仅在字段存在、类型匹配且当前为空时填充（不覆盖业务显式赋值）；时间来自注入的 `Clock`（便于测试固定时间），操作者来自 `LxAuditorProvider`（默认取 `actingBy`，否则 `tenantCode`）。
@@ -333,12 +333,12 @@ LxTenantIgnoreInnerInterceptor   # 先记录当前 statement 是否带 @TenantIg
 - 最终 schema 不含 `del_flag`，不使用 `@TableLogic`；`deleteById` 就是物理 `DELETE`。唯一索引为普通唯一索引，删除后编码/用户名/客户编码/路由标识可立即复用。
 - 历史增量脚本 V1~V6 已合并为最终单基线 `V1__baseline.sql`（直接不含 `del_flag`、普通唯一索引）；共享库 SaaS 产品包与租户扩展字段以 `V2__product_package.sql` 追加。版本脚本部署后不可再改，后续变更只能追加新版本迁移。
 - 删除必须清理关系/从属记录，且在同一事务内完成：
-  - 用户删除 → 清理 `lx_sys_user_role`；
-  - 角色删除 → 清理 `lx_sys_role_resource` 与 `lx_sys_user_role`，并递增租户 `session_version`；
-  - 资源删除 → 先校验无子节点且无角色引用，再物理删除；Gateway 同步清理该资源的角色/权限池残留关系；存在子节点或角色引用时拒绝并提示；
-  - API-Key 删除 → 删除 APISIX Consumer/凭证、清理 `apisix_ak_custom_routes`，再删主表；
-  - OpenAPI 路由删除 → 物理删除并清理 `apisix_ak_custom_routes`；
-  - 租户删除仅删租户记录（不级联删除用户/角色，保持现有边界）。
+    - 用户删除 → 清理 `lx_sys_user_role`；
+    - 角色删除 → 清理 `lx_sys_role_resource` 与 `lx_sys_user_role`，并递增租户 `session_version`；
+    - 资源删除 → 先校验无子节点且无角色引用，再物理删除；Gateway 同步清理该资源的角色/权限池残留关系；存在子节点或角色引用时拒绝并提示；
+    - API-Key 删除 → 删除 APISIX Consumer/凭证、清理 `apisix_ak_custom_routes`，再删主表；
+    - OpenAPI 路由删除 → 物理删除并清理 `apisix_ak_custom_routes`；
+    - 租户删除仅删租户记录（不级联删除用户/角色，保持现有边界）。
 
 ### 6.3 SQL 迁移与种子规范
 
@@ -381,11 +381,11 @@ public record LxTenant(
 ) {}
 ```
 
-| 身份模式 | 判据 | `platformWide` | 数据范围 |
-|---|---|---|---|
-| 平台全租户 | 平台租户 + 平台管理员角色 + 未带 `X-Tenant-ID` | `true` | 跨租户**只读** |
-| 企业自身 | 普通租户 JWT | `false` | 仅本租户 |
-| 超管代入 | 平台租户 + 平台管理员角色 + `X-Tenant-ID` | `false`，`actingBy` = 超管 | 目标企业 |
+| 身份模式  | 判据                                | `platformWide`          | 数据范围      |
+|-------|-----------------------------------|-------------------------|-----------|
+| 平台全租户 | 平台租户 + 平台管理员角色 + 未带 `X-Tenant-ID` | `true`                  | 跨租户**只读** |
+| 企业自身  | 普通租户 JWT                          | `false`                 | 仅本租户      |
+| 超管代入  | 平台租户 + 平台管理员角色 + `X-Tenant-ID`    | `false`，`actingBy` = 超管 | 目标企业      |
 
 - `platformWide` 必须由「租户类型 + 角色」联合判定，不能只看角色；`LxTenant.allowsWrite()` 在平台全租户视图返回 `false`。
 - `TenantContextHolder` 使用普通 `ThreadLocal`，**禁止 `InheritableThreadLocal`**（线程池复用会串租户）；异步/线程池任务必须显式用 `callWith` / `runWith` / `wrap` 传递并恢复上下文。
@@ -394,13 +394,13 @@ public record LxTenant(
 
 ### 7.2 过滤器链与安全入口
 
-| Order | Filter / 组件 | 职责 |
-|---|---|---|
-| `-300` | `TraceIdFilter` | 生成/透传 traceId，写入 `TraceContext` 与 MDC |
-| `-100` | Spring Security `FilterChainProxy` | JWT 验签、构建 `Authentication`（资源服务器 starter 提供） |
-| `-95` | `InternalTokenFilter` | 校验 `/internal/**` 的 `X-Lx-Internal-Token`；必须在安全链之后、租户过滤器之前 |
-| `-90` | `TenantContextFilter` | 从已认证 `JwtAuthenticationToken` 解析 `LxTenant`，设置 `TenantContextHolder` + MDC `tenantCode`，退出清理 |
-| `-80` | `LogbookFilter` | 出入参日志（此时租户已就绪，日志带 `tenantCode`） |
+| Order  | Filter / 组件                        | 职责                                                                                           |
+|--------|------------------------------------|----------------------------------------------------------------------------------------------|
+| `-300` | `TraceIdFilter`                    | 生成/透传 traceId，写入 `TraceContext` 与 MDC                                                        |
+| `-100` | Spring Security `FilterChainProxy` | JWT 验签、构建 `Authentication`（资源服务器 starter 提供）                                                 |
+| `-95`  | `InternalTokenFilter`              | 校验 `/internal/**` 的 `X-Lx-Internal-Token`；必须在安全链之后、租户过滤器之前                                   |
+| `-90`  | `TenantContextFilter`              | 从已认证 `JwtAuthenticationToken` 解析 `LxTenant`，设置 `TenantContextHolder` + MDC `tenantCode`，退出清理 |
+| `-80`  | `LogbookFilter`                    | 出入参日志（此时租户已就绪，日志带 `tenantCode`）                                                              |
 
 关键规则：
 
@@ -468,35 +468,35 @@ public record LxTenant(
 
 ### 8.1 Starter 能力矩阵
 
-| Starter | 自动装配类 | 提供的能力 | 配置前缀 |
-|---|---|---|---|
-| web | `LxWebAutoConfiguration` | `GlobalExceptionHandler`、`TraceIdFilter`、`XssFilter`、`LxJacksonCustomizer`（Long→String、时间 ISO、忽略未知字段）、校验分组 | `lucidx.web` |
-| orm | `LxOrmAutoConfiguration` | `TenantLineHandler`、`RowIsolationStrategy`、`MetaObjectHandler`、三段拦截器链（`LxTenantIgnoreInnerInterceptor → TenantLineInnerInterceptor → PaginationInnerInterceptor`） | `lucidx.orm` / `lucidx.tenant` |
-| resource-server | `LxSecurityAutoConfiguration` | `SecurityFilterChain`、JWT 权限映射、`ClaimBasedTenantResolver`、`TenantContextFilter`、401/403 JSON | `lucidx.security` |
-| redis | `LxRedisAutoConfiguration` | 带租户段 `lucidx:{tenantCode}:{key}` 的 Key 序列化（`TenantAwareKeySerializer`）、JSON 序列化、`LxLock` 分布式锁 | `lucidx.redis` |
-| logging | `LxLoggingAutoConfiguration` | `LxMdcContext`（traceId/tenantCode）、Logbook 条件过滤、LogbookFilter order `-80` | `lucidx.logging` |
-| gateway | `LxGatewayAutoConfiguration` | `LxTenantKeyResolver`、`LxHeaderSanitizeFilter`、`LxGrayFilter`；排在 `GatewayAutoConfiguration` 之前 | `lucidx.gateway` |
+| Starter         | 自动装配类                         | 提供的能力                                                                                                                                                             | 配置前缀                           |
+|-----------------|-------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------|
+| web             | `LxWebAutoConfiguration`      | `GlobalExceptionHandler`、`TraceIdFilter`、`XssFilter`、`LxJacksonCustomizer`（Long→String、时间 ISO、忽略未知字段）、校验分组                                                        | `lucidx.web`                   |
+| orm             | `LxOrmAutoConfiguration`      | `TenantLineHandler`、`RowIsolationStrategy`、`MetaObjectHandler`、三段拦截器链（`LxTenantIgnoreInnerInterceptor → TenantLineInnerInterceptor → PaginationInnerInterceptor`） | `lucidx.orm` / `lucidx.tenant` |
+| resource-server | `LxSecurityAutoConfiguration` | `SecurityFilterChain`、JWT 权限映射、`ClaimBasedTenantResolver`、`TenantContextFilter`、401/403 JSON                                                                      | `lucidx.security`              |
+| redis           | `LxRedisAutoConfiguration`    | 带租户段 `lucidx:{tenantCode}:{key}` 的 Key 序列化（`TenantAwareKeySerializer`）、JSON 序列化、`LxLock` 分布式锁                                                                     | `lucidx.redis`                 |
+| logging         | `LxLoggingAutoConfiguration`  | `LxMdcContext`（traceId/tenantCode）、Logbook 条件过滤、LogbookFilter order `-80`                                                                                         | `lucidx.logging`               |
+| gateway         | `LxGatewayAutoConfiguration`  | `LxTenantKeyResolver`、`LxHeaderSanitizeFilter`、`LxGrayFilter`；排在 `GatewayAutoConfiguration` 之前                                                                    | `lucidx.gateway`               |
 
 ### 8.2 Starter 自动装配铁律
 
-| # | 规则 |
-|---|---|
-| 1 | 自动装配类必须在 `com.lucidx.common.{capability}.autoconfigure`，禁止落入业务 `@ComponentScan` 可见包（ArchUnit 强制） |
-| 2 | 使用 `@AutoConfiguration`；需要抢顺序的显式 `before = ...`（security 在 `SecurityAutoConfiguration` 之前，gateway 在 `GatewayAutoConfiguration` 之前） |
-| 3 | 每个能力带 `@ConditionalOnClass` 与 `enabled` 开关（`@ConditionalOnProperty(prefix="lucidx.{capability}", name="enabled", matchIfMissing=true)`） |
-| 4 | 每个 `@Bean` 带 `@ConditionalOnMissingBean`，允许业务覆盖（`@ConditionalOnMissingBean(name=...)` 用于具名 Filter 注册） |
-| 5 | 禁止 `@ComponentScan` 扫业务包；starter 不携带任何业务实体/建表假设；不在 `@Bean` 方法签名里引用可选依赖的框架类型（WebFlux 引入 Servlet starter 时需要嵌套配置类条件隔离） |
+| # | 规则                                                                                                                                            |
+|---|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| 1 | 自动装配类必须在 `com.lucidx.common.{capability}.autoconfigure`，禁止落入业务 `@ComponentScan` 可见包（ArchUnit 强制）                                              |
+| 2 | 使用 `@AutoConfiguration`；需要抢顺序的显式 `before = ...`（security 在 `SecurityAutoConfiguration` 之前，gateway 在 `GatewayAutoConfiguration` 之前）            |
+| 3 | 每个能力带 `@ConditionalOnClass` 与 `enabled` 开关（`@ConditionalOnProperty(prefix="lucidx.{capability}", name="enabled", matchIfMissing=true)`）       |
+| 4 | 每个 `@Bean` 带 `@ConditionalOnMissingBean`，允许业务覆盖（`@ConditionalOnMissingBean(name=...)` 用于具名 Filter 注册）                                         |
+| 5 | 禁止 `@ComponentScan` 扫业务包；starter 不携带任何业务实体/建表假设；不在 `@Bean` 方法签名里引用可选依赖的框架类型（WebFlux 引入 Servlet starter 时需要嵌套配置类条件隔离）                          |
 | 6 | 自动装配类写入 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`；提供 `additional-spring-configuration-metadata.json` |
-| 7 | 配置项前缀 `lucidx.{capability}`；默认值写在配置属性字段上，不在 YAML 里重复给默认值；敏感项只允许 `${ENV_VAR:}` |
-| 8 | 每个 starter 必须有 ApplicationContextRunner 四件套测试：缺条件不装配 / 有条件装配 / 开关关闭不装配 / 业务 Bean 可覆盖 |
+| 7 | 配置项前缀 `lucidx.{capability}`；默认值写在配置属性字段上，不在 YAML 里重复给默认值；敏感项只允许 `${ENV_VAR:}`                                                                 |
+| 8 | 每个 starter 必须有 ApplicationContextRunner 四件套测试：缺条件不装配 / 有条件装配 / 开关关闭不装配 / 业务 Bean 可覆盖                                                          |
 
 ### 8.3 配置分层：仓库 vs Nacos
 
-| 配置类型 | 位置 | 示例 |
-|---|---|---|
-| 结构性策略（必须随代码评审、不能被配置刷新覆盖） | 服务 `src/main/resources/application.yaml` | `lucidx.security.permit-all`、`lucidx.tenant.ignore-tables`、MyBatis-Plus 映射、APISIX/内部令牌的环境占位符 |
-| 环境相关配置（按环境变化、可能含凭据） | Nacos（LucidX 专用 namespace / group `LUCIDX`） | `application-common.yaml`、`shared-db.yaml`、`lucidx-system.yaml` 等：数据源、连接池、Redis、服务端口、smoke marker |
-| 机密值 | 仅环境变量（`.env` 已忽略，`env.example` 只放模板） | `NACOS_*`、`DB_*`、`INTERNAL_API_TOKEN`、`JWT_JWK_SET_URI`、`LUCIDX_APIKEY_MASTER_KEY`、`APISIX_ADMIN_KEY` |
+| 配置类型                     | 位置                                          | 示例                                                                                                    |
+|--------------------------|---------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| 结构性策略（必须随代码评审、不能被配置刷新覆盖） | 服务 `src/main/resources/application.yaml`    | `lucidx.security.permit-all`、`lucidx.tenant.ignore-tables`、MyBatis-Plus 映射、APISIX/内部令牌的环境占位符          |
+| 环境相关配置（按环境变化、可能含凭据）      | Nacos（LucidX 专用 namespace / group `LUCIDX`） | `application-common.yaml`、`shared-db.yaml`、`lucidx-system.yaml` 等：数据源、连接池、Redis、服务端口、smoke marker     |
+| 机密值                      | 仅环境变量（`.env` 已忽略，`env.example` 只放模板）        | `NACOS_*`、`DB_*`、`INTERNAL_API_TOKEN`、`JWT_JWK_SET_URI`、`LUCIDX_APIKEY_MASTER_KEY`、`APISIX_ADMIN_KEY` |
 
 - 服务通过 `spring.config.import` 显式导入 Nacos Data ID（`optional:nacos:...`），关闭 SCA 重复校验（`spring.cloud.nacos.config.import-check.enabled=false`）。
 - `SystemBootstrapConfigTest` 必须守护：Nacos 导入项、permit-all 清单、ignore-tables 全量、内部令牌/JWT 地址来自环境变量、下划线转驼峰开启。新增配置文件或结构性项要同步该测试。
@@ -522,16 +522,16 @@ public record LxTenant(
 
 ### 9.2 `GlobalExceptionHandler` HTTP 映射（固定口径）
 
-| 场景 | HTTP 状态 | `R.code` |
-|---|---|---|
-| `ServiceException`（默认业务失败，如冲突/不存在） | 200 | 业务码（如 1003） |
-| `ServiceException` code=401 | 401 | 401 |
-| `ServiceException` code=403 | 403 | 403 |
-| `ServiceException` code=500 | 500 | 500 |
-| 绑定/参数校验失败（`MethodArgumentNotValidException`、`BindException`、`ConstraintViolationException`、`HandlerMethodValidationException`、缺参、类型不匹配、`HttpMessageNotReadableException`） | 400 | 1001 |
-| 路径不存在 `NoResourceFoundException` | 404 | 1002 |
-| 请求方法不支持 / Content-Type 不支持 | 405 / 415 | 1001 |
-| 未捕获异常 | 500 | 500 |
+| 场景                                                                                                                                                                        | HTTP 状态   | `R.code`    |
+|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|-------------|
+| `ServiceException`（默认业务失败，如冲突/不存在）                                                                                                                                        | 200       | 业务码（如 1003） |
+| `ServiceException` code=401                                                                                                                                               | 401       | 401         |
+| `ServiceException` code=403                                                                                                                                               | 403       | 403         |
+| `ServiceException` code=500                                                                                                                                               | 500       | 500         |
+| 绑定/参数校验失败（`MethodArgumentNotValidException`、`BindException`、`ConstraintViolationException`、`HandlerMethodValidationException`、缺参、类型不匹配、`HttpMessageNotReadableException`） | 400       | 1001        |
+| 路径不存在 `NoResourceFoundException`                                                                                                                                          | 404       | 1002        |
+| 请求方法不支持 / Content-Type 不支持                                                                                                                                                | 405 / 415 | 1001        |
+| 未捕获异常                                                                                                                                                                     | 500       | 500         |
 
 - 业务异常默认 HTTP 200：前端拦截器按 `R.code` 处理，避免“角色编码已存在”这类正常分支在浏览器控制台刷 4xx 红色报错。
 - `HttpMessageNotReadableException` 返回固定“请求体格式错误”，不暴露 Jackson 类名与字段结构。
@@ -548,23 +548,23 @@ public record LxTenant(
 
 ### 10.1 测试分层与必写测试
 
-| 层 | 手段 | 覆盖要求 |
-|---|---|---|
-| 领域单元测试 | JUnit 5 + AssertJ，无 Spring 上下文 | 所有聚合/值对象/领域服务（如 `TenantTest`、`ResourceTreeExpanderTest`、`ApiKeyDomainTest`） |
-| Starter 装配测试 | `ApplicationContextRunner` | 每个 starter 的四件套（见 §8.2） |
-| 架构守护 | ArchUnit `LxArchitectureRuleLibrary` | 每个业务服务必须有一个 `@AnalyzeClasses` 测试类引入规则库 |
-| 持久化集成测试 | Testcontainers PostgreSQL 16 + 真实 MyBatis-Plus 拦截器 | 服务级 `AbstractPersistenceIntegrationTest`，独立 schema `lx_system_test`，关闭 Nacos |
-| 迁移/种子测试 | Flyway `clean/migrate` 到目标版本 + `JdbcTemplate` 断言 | 每次新增 V 迁移/R 种子都补用例（含物理删除/幂等/约束） |
-| 契约与外部客户端测试 | Mockito/Stub（如 `ApisixAdminStub`） | 外部 Admin API 协议、失败关闭兜底 |
-| 前端单元 | Vitest + Vue Test Utils | composables、纯函数、组件、页面交互 |
-| 前端 E2E | Playwright | 登录导航、租户/角色/用户链路、字典、API-Key、菜单管理 |
+| 层            | 手段                                                 | 覆盖要求                                                                         |
+|--------------|----------------------------------------------------|------------------------------------------------------------------------------|
+| 领域单元测试       | JUnit 5 + AssertJ，无 Spring 上下文                     | 所有聚合/值对象/领域服务（如 `TenantTest`、`ResourceTreeExpanderTest`、`ApiKeyDomainTest`）  |
+| Starter 装配测试 | `ApplicationContextRunner`                         | 每个 starter 的四件套（见 §8.2）                                                      |
+| 架构守护         | ArchUnit `LxArchitectureRuleLibrary`               | 每个业务服务必须有一个 `@AnalyzeClasses` 测试类引入规则库                                       |
+| 持久化集成测试      | Testcontainers PostgreSQL 16 + 真实 MyBatis-Plus 拦截器 | 服务级 `AbstractPersistenceIntegrationTest`，独立 schema `lx_system_test`，关闭 Nacos |
+| 迁移/种子测试      | Flyway `clean/migrate` 到目标版本 + `JdbcTemplate` 断言   | 每次新增 V 迁移/R 种子都补用例（含物理删除/幂等/约束）                                              |
+| 契约与外部客户端测试   | Mockito/Stub（如 `ApisixAdminStub`）                  | 外部 Admin API 协议、失败关闭兜底                                                       |
+| 前端单元         | Vitest + Vue Test Utils                            | composables、纯函数、组件、页面交互                                                      |
+| 前端 E2E       | Playwright                                         | 登录导航、租户/角色/用户链路、字典、API-Key、菜单管理                                              |
 
 ### 10.2 关键测试约定
 
 - **多租户隔离三断言**：每个租户域继承 `TenantIsolationTestSupport`，实现 4 个钩子，必须覆盖：
-  1. 租户 A 写入的数据，租户 B 查询为空；
-  2. 平台全租户视图能看到所有租户数据且记录落在正确租户；
-  3. 跨租户写操作必须落到发起租户（而不是上下文里的其他身份）。
+    1. 租户 A 写入的数据，租户 B 查询为空；
+    2. 平台全租户视图能看到所有租户数据且记录落在正确租户；
+    3. 跨租户写操作必须落到发起租户（而不是上下文里的其他身份）。
 - **不得 mock 的红线**：多租户拦截器、`JwtAuthenticationConverter`、时间获取（必须注入 `Clock`，不要 `LocalDateTime.now()`/`sleep` 等待）。
 - **Testcontainers 说明**：`AbstractPersistenceIntegrationTest` 已标注 `@Testcontainers(disabledWithoutDocker = true)` 与 `@SpringBootTest`，子类**不要重复标注 `@Testcontainers`**；容器由 `LxPostgresContainer`/`LxRedisContainer` 单例管理；容器用例通过 `-Dlucidx.testcontainers=true` 开启，默认跳过。
 - **迁移测试**：`BaselineMigrationTest`（V1/V2 版本迁移、14 张表齐全、无 `del_flag`、普通唯一索引、重复迁移幂等、物理删除后编码复用）、`TenantSeedTest`（平台租户固定主键与幂等）、`DictMigrationTest`、`ApiKeyMigrationTest`、`ResourceSeedTest`（行数、结构、幂等、BUTTON/API `perms` 对应）；产品包/租户套餐/超权角色清理由 `ProductPackageTest` 与 `ProductPackageServiceIntegrationTest` 覆盖。
@@ -624,16 +624,16 @@ lucidx-fe/src/
 
 `eslint-plugin-boundaries` 方向（只约束项目内 import，第三方依赖放行）：
 
-| 层 | 可依赖项目层 |
-|---|---|
-| `ui` | ui、styles、shared、types（禁止 api/stores/data/patterns） |
-| `data` | data、ui、composables、styles、shared、types |
-| `patterns` | patterns、data、ui、styles、shared、types |
-| `composables` | composables、styles、shared、types |
-| `stores` | stores、api、shared、types |
-| `api` | api、shared、types |
-| `router` | router、layouts、views、stores、shared、types |
-| `views` | 以上全部 + api/stores/directives/layouts/router/styles/types |
+| 层             | 可依赖项目层                                                   |
+|---------------|----------------------------------------------------------|
+| `ui`          | ui、styles、shared、types（禁止 api/stores/data/patterns）      |
+| `data`        | data、ui、composables、styles、shared、types                  |
+| `patterns`    | patterns、data、ui、styles、shared、types                     |
+| `composables` | composables、styles、shared、types                          |
+| `stores`      | stores、api、shared、types                                  |
+| `api`         | api、shared、types                                         |
+| `router`      | router、layouts、views、stores、shared、types                 |
+| `views`       | 以上全部 + api/stores/directives/layouts/router/styles/types |
 
 ### 11.2 前端请求层与权限
 

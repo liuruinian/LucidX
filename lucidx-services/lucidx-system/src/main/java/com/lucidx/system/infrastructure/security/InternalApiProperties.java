@@ -11,13 +11,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "lucidx.system.internal")
 public class InternalApiProperties {
 
-    /** 开关：仅集成测试可关闭；关闭意味着 /internal/** 无鉴权 */
+    /**
+     * 开关：仅集成测试可关闭；关闭意味着 /internal/** 无鉴权
+     */
     private boolean enabled = true;
 
-    /** 共享令牌，由部署环境注入（INTERNAL_API_TOKEN） */
+    /**
+     * 共享令牌，由部署环境注入（INTERNAL_API_TOKEN）
+     */
     private String token;
 
-    /** 需要鉴权的路径前缀 */
+    /**
+     * 需要鉴权的路径前缀
+     */
     private String pathPrefix = "/internal/";
 
     public boolean isEnabled() {

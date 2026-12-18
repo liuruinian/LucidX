@@ -1,15 +1,15 @@
-<script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { createUser, getUser, getUserFieldPolicy, updateUser } from '@/api/user';
+<script lang="ts" setup>
+import {computed, onBeforeUnmount, reactive, ref, watch} from 'vue';
+import {createUser, getUser, getUserFieldPolicy, updateUser} from '@/api/user';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxEmptyState from '@/components/patterns/LxEmptyState.vue';
-import type { User, UserCreateInput, UserFieldAccess } from '@/types/system';
+import type {User, UserCreateInput, UserFieldAccess} from '@/types/system';
 
 const props = defineProps<{ user?: User }>();
-const open = defineModel<boolean>('open', { default: false });
+const open = defineModel<boolean>('open', {default: false});
 const emit = defineEmits<{ saved: [] }>();
 const loading = ref(false);
 const saving = ref(false);
@@ -25,10 +25,11 @@ const form = reactive({
   mobile: '',
   status: 'ACTIVE',
 });
-const dirty = reactive({ email: false, mobile: false });
+const dirty = reactive({email: false, mobile: false});
 const fields = ['email', 'mobile'] as const;
 const editing = computed(() => !!props.user);
 let request = 0;
+
 async function load() {
   const seq = ++request;
   ready.value = false;
@@ -47,13 +48,13 @@ async function load() {
     mobile: '',
     status: 'ACTIVE',
   });
-  Object.assign(dirty, { email: false, mobile: false });
+  Object.assign(dirty, {email: false, mobile: false});
   try {
     const user = props.user ? await getUser(props.user.id) : undefined;
     const policy = user ? (user.fieldAccess ?? {}) : await getUserFieldPolicy('system:user:create');
     if (seq !== request) return;
     metadata.value = policy;
-    currentValues.value = { email: user?.email, mobile: user?.mobile };
+    currentValues.value = {email: user?.email, mobile: user?.mobile};
     Object.assign(form, {
       username: user?.username ?? '',
       nickname: user?.nickname ?? '',
@@ -69,16 +70,19 @@ async function load() {
     if (seq === request) loading.value = false;
   }
 }
+
 watch([open, () => props.user?.id], load);
 onBeforeUnmount(() => {
   request++;
 });
+
 function visible(field: 'email' | 'mobile') {
   return (
     metadata.value[field]?.writable ||
     ['RAW', 'MASKED'].includes(metadata.value[field]?.read ?? 'HIDDEN')
   );
 }
+
 async function save() {
   if (saving.value || loading.value || !ready.value) return;
   error.value = '';
@@ -129,71 +133,86 @@ async function save() {
 <template>
   <LxDialog
     v-model:open="open"
+    :close-on-outside="false"
+    :dismissible="!saving"
     :title="editing ? '编辑用户' : '新建用户'"
     width="620px"
-    :dismissible="!saving"
-    :close-on-outside="false"
   >
     <div v-if="error" class="form-error" role="alert">
-      {{ error }}<LxButton v-if="!ready" size="sm" @click="load">重试</LxButton>
+      {{ error }}
+      <LxButton v-if="!ready" size="sm" @click="load">重试</LxButton>
     </div>
-    <LxEmptyState v-if="loading" mode="loading" />
+    <LxEmptyState v-if="loading" mode="loading"/>
     <form v-else-if="ready" class="form-grid" @submit.prevent="save">
-      <label>用户名<LxInput v-model="form.username" :disabled="editing" /></label>
+      <label>用户名
+        <LxInput v-model="form.username" :disabled="editing"/>
+      </label>
       <label v-if="!editing"
-        >密码<LxInput v-model="form.password" type="password" aria-label="密码"
-      /></label>
-      <label>昵称<LxInput v-model="form.nickname" /></label>
+      >密码
+        <LxInput v-model="form.password" aria-label="密码" type="password"
+        />
+      </label>
+      <label>昵称
+        <LxInput v-model="form.nickname"/>
+      </label>
       <template v-for="field in fields" :key="field">
         <label v-if="visible(field)"
-          >{{ field === 'email' ? '邮箱' : '手机号' }}
+        >{{ field === 'email' ? '邮箱' : '手机号' }}
           <LxInput
             :aria-label="field === 'email' ? '邮箱' : '手机号'"
-            :model-value="metadata[field]?.writable ? form[field] : (currentValues[field] ?? '')"
             :disabled="!metadata[field]?.writable"
-            :type="field === 'email' && metadata[field]?.writable ? 'email' : 'text'"
+            :model-value="metadata[field]?.writable ? form[field] : (currentValues[field] ?? '')"
             :placeholder="metadata[field]?.read === 'RAW' ? '' : '不可查看原文，可填写新值'"
+            :type="field === 'email' && metadata[field]?.writable ? 'email' : 'text'"
             @update:model-value="
               form[field] = $event;
               dirty[field] = true;
             "
           />
           <span v-if="metadata[field]?.read === 'MASKED'" class="field-note"
-            >当前值已脱敏：{{ currentValues[field] ?? '未填写' }}</span
+          >当前值已脱敏：{{ currentValues[field] ?? '未填写' }}</span
           >
           <span v-if="!metadata[field]?.writable" class="field-note"
-            >无字段修改权限，不会回传该字段</span
+          >无字段修改权限，不会回传该字段</span
           >
         </label>
       </template>
       <label v-if="editing"
-        >状态<LxSelect
+      >状态
+        <LxSelect
           v-model="form.status"
-          label="用户状态"
           :options="[
             { value: 'ACTIVE', label: '启用' },
             { value: 'DISABLED', label: '停用' },
           ]"
-      /></label>
+          label="用户状态"
+        />
+      </label>
       <p class="field-note form-note">
         邮箱与手机号由独立字段权限控制。不可见字段不展示；未修改或无权修改的字段不会提交，原值保留。
       </p>
     </form>
     <template #footer
-      ><LxButton variant="ghost" :disabled="saving" @click="open = false">取消</LxButton
-      ><LxButton variant="primary" :loading="saving" :disabled="loading || !ready" @click="save"
-        >保存</LxButton
-      ></template
+    >
+      <LxButton :disabled="saving" variant="ghost" @click="open = false">取消
+      </LxButton
+      >
+      <LxButton :disabled="loading || !ready" :loading="saving" variant="primary" @click="save"
+      >保存
+      </LxButton
+      >
+    </template
     >
   </LxDialog>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--c-s4);
 }
+
 .form-grid label {
   display: grid;
   gap: var(--c-s2);
@@ -201,16 +220,19 @@ async function save() {
   font-size: var(--c-text-sm);
   min-width: 0;
 }
+
 .field-note {
   color: var(--c-ink-500);
   font-size: var(--c-text-sm);
   overflow-wrap: anywhere;
 }
+
 .form-note {
   grid-column: 1 / -1;
   margin: 0;
   line-height: var(--c-lh-normal);
 }
+
 .form-error {
   display: flex;
   flex-wrap: wrap;
@@ -220,6 +242,7 @@ async function save() {
   background: var(--c-danger-bg);
   border-radius: var(--c-r-sm);
 }
+
 @media (max-width: 767px) {
   .form-grid {
     grid-template-columns: minmax(0, 1fr);

@@ -1,6 +1,6 @@
-import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { useAppearanceStore } from './appearance';
+import {createPinia, setActivePinia} from 'pinia';
+import {beforeEach, describe, expect, it} from 'vitest';
+import {useAppearanceStore} from './appearance';
 
 describe('appearance store', () => {
   beforeEach(() => {

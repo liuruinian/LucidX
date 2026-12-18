@@ -19,12 +19,15 @@ import com.lucidx.system.domain.model.entity.UserFields;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** 与 A2 共用有效角色、资源与权限池事实源；同一快照读取版本与字段授权，不缓存策略。 */
+/**
+ * 与 A2 共用有效角色、资源与权限池事实源；同一快照读取版本与字段授权，不缓存策略。
+ */
 @Service
 public class FieldPolicyQueryServiceImpl implements FieldPolicyQueryService {
     private final TenantGateway tenants;
@@ -32,12 +35,19 @@ public class FieldPolicyQueryServiceImpl implements FieldPolicyQueryService {
     private final UserGateway users;
     private final RoleGateway roles;
     private final ResourceGateway resources;
+
     public FieldPolicyQueryServiceImpl(TenantGateway tenants, TenantResourceGateway pools, UserGateway users,
                                        RoleGateway roles, ResourceGateway resources) {
-        this.tenants = tenants; this.pools = pools; this.users = users; this.roles = roles; this.resources = resources;
+        this.tenants = tenants;
+        this.pools = pools;
+        this.users = users;
+        this.roles = roles;
+        this.resources = resources;
     }
-    @Override @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ,
-            propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ,
+        propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     public FieldPolicySnapshot snapshot(long tenantId, long userId, long version, String operation) {
         FieldPolicySnapshot.deny(operation);
         if (tenantId <= 0 || userId <= 0 || version < 0) throw denied("字段权限主体无效");
@@ -49,17 +59,20 @@ public class FieldPolicyQueryServiceImpl implements FieldPolicyQueryService {
             if (!user.active()) throw denied("用户已停用");
             Set<Long> pool = tenant.platform() ? null : pools.findResourceIds(tenantId);
             List<Resource> eligible = resources.findAllNodes().stream().filter(Resource::active)
-                    .filter(res -> tenant.platform() || !res.platformOnly())
-                    .filter(res -> pool == null || pool.contains(res.getId())).toList();
+                .filter(res -> tenant.platform() || !res.platformOnly())
+                .filter(res -> pool == null || pool.contains(res.getId())).toList();
             Set<Long> operationIds = eligible.stream().filter(res -> operation.equals(res.getPerms()))
-                    .map(Resource::getId).collect(Collectors.toSet());
+                .map(Resource::getId).collect(Collectors.toSet());
             List<Set<String>> grants = roles.findByIds(users.findRoleIds(userId)).stream().filter(Role::active)
-                    .map(role -> roles.findResourceIds(role.getId()))
-                    .filter(ids -> ids.stream().anyMatch(operationIds::contains))
-                    .map(ids -> eligible.stream().filter(res -> ids.contains(res.getId())).map(Resource::getPerms)
-                            .filter(java.util.Objects::nonNull).collect(Collectors.toSet())).toList();
+                .map(role -> roles.findResourceIds(role.getId()))
+                .filter(ids -> ids.stream().anyMatch(operationIds::contains))
+                .map(ids -> eligible.stream().filter(res -> ids.contains(res.getId())).map(Resource::getPerms)
+                    .filter(java.util.Objects::nonNull).collect(Collectors.toSet())).toList();
             return FieldPolicyResolver.resolve(tenantId, userId, version, operation, UserFields.DEFINITIONS, grants);
         });
     }
-    private ServiceException denied(String message) { return new ServiceException(ErrorCode.FORBIDDEN, message); }
+
+    private ServiceException denied(String message) {
+        return new ServiceException(ErrorCode.FORBIDDEN, message);
+    }
 }

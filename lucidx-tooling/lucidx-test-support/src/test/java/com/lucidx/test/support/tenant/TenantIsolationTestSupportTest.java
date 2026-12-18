@@ -47,8 +47,8 @@ class TenantIsolationTestSupportTest extends TenantIsolationTestSupport {
     @Override
     protected long countVisibleAs(LxTenant tenant) {
         return TenantContextHolder.callWith(tenant, () -> ownerByRecordId.values().stream()
-                .filter(owner -> owner.equals(tenant.tenantId()))
-                .count());
+            .filter(owner -> owner.equals(tenant.tenantId()))
+            .count());
     }
 
     @Override
@@ -65,8 +65,8 @@ class TenantIsolationTestSupportTest extends TenantIsolationTestSupport {
     @DisplayName("平台视图下的写操作必须被拒绝（模板的隐含约束）")
     void platformWideWriteShouldBeRejected() {
         assertThatThrownBy(() -> writeAs(platformWide, 920_001L))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.CROSS_TENANT_DENIED.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.CROSS_TENANT_DENIED.getCode());
     }
 }

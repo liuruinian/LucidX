@@ -1,17 +1,17 @@
-<script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { RouterLink } from 'vue-router';
-import { getMenuTree } from '@/api/menu';
-import { getRolePage } from '@/api/role';
-import { getTenantPage } from '@/api/tenant';
-import { getUserPage } from '@/api/user';
+<script lang="ts" setup>
+import {computed, onMounted, ref} from 'vue';
+import {RouterLink} from 'vue-router';
+import {getMenuTree} from '@/api/menu';
+import {getRolePage} from '@/api/role';
+import {getTenantPage} from '@/api/tenant';
+import {getUserPage} from '@/api/user';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxIcon from '@/components/ui/LxIcon.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
-import { useAuthStore } from '@/stores/auth';
-import { useMenuStore } from '@/stores/menu';
-import type { NavNode } from '@/types/navigation';
-import type { Resource } from '@/types/system';
+import {useAuthStore} from '@/stores/auth';
+import {useMenuStore} from '@/stores/menu';
+import type {NavNode} from '@/types/navigation';
+import type {Resource} from '@/types/system';
 
 const authStore = useAuthStore();
 const menuStore = useMenuStore();
@@ -50,15 +50,15 @@ const quickLinks = computed(() => {
 });
 
 const metricCards = computed(() => [
-  { key: 'tenants' as const, label: '租户总数', icon: 'building', tone: 'teal' },
-  { key: 'users' as const, label: '用户总数', icon: 'users', tone: 'blue' },
-  { key: 'roles' as const, label: '角色总数', icon: 'shield', tone: 'green' },
-  { key: 'resources' as const, label: '资源总数', icon: 'tree', tone: 'amber' },
+  {key: 'tenants' as const, label: '租户总数', icon: 'building', tone: 'teal'},
+  {key: 'users' as const, label: '用户总数', icon: 'users', tone: 'blue'},
+  {key: 'roles' as const, label: '角色总数', icon: 'shield', tone: 'green'},
+  {key: 'resources' as const, label: '资源总数', icon: 'tree', tone: 'amber'},
 ]);
 
 const updatedLabel = computed(() => {
   if (!lastUpdated.value) return '';
-  return `更新于 ${lastUpdated.value.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
+  return `更新于 ${lastUpdated.value.toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'})}`;
 });
 
 function countResources(nodes: Resource[]): number {
@@ -69,9 +69,9 @@ async function load() {
   loading.value = true;
   loadError.value = false;
   const [tenants, users, roles, resources] = await Promise.allSettled([
-    getTenantPage({ pageNum: 1, pageSize: 1, filters: {} }),
-    getUserPage({ pageNum: 1, pageSize: 1, filters: {} }),
-    getRolePage({ pageNum: 1, pageSize: 1, filters: {} }),
+    getTenantPage({pageNum: 1, pageSize: 1, filters: {}}),
+    getUserPage({pageNum: 1, pageSize: 1, filters: {}}),
+    getRolePage({pageNum: 1, pageSize: 1, filters: {}}),
     getMenuTree(),
   ]);
   const failed = [tenants, users, roles, resources].some((result) => result.status === 'rejected');
@@ -91,38 +91,38 @@ onMounted(load);
 
 <template>
   <div class="workspace-view">
-    <LxPageHeader title="工作台" subtitle="统一查看当前工作空间、账号权限与常用管理入口。">
+    <LxPageHeader subtitle="统一查看当前工作空间、账号权限与常用管理入口。" title="工作台">
       <template #meta>
         <span v-if="updatedLabel" class="workspace-view__updated">{{ updatedLabel }}</span>
       </template>
       <template #actions>
         <LxButton
-          variant="secondary"
-          size="sm"
           :loading="loading"
           aria-label="刷新工作台数据"
+          size="sm"
+          variant="secondary"
           @click="load"
         >
-          <LxIcon name="refresh" :size="14" />
+          <LxIcon :size="14" name="refresh"/>
           <span>刷新</span>
         </LxButton>
       </template>
     </LxPageHeader>
 
     <div v-if="loadError" class="workspace-alert" role="status">
-      <LxIcon name="help" :size="16" />
+      <LxIcon :size="16" name="help"/>
       <span>部分数据暂时无法加载，已显示可用结果。</span>
       <button type="button" @click="load">重试</button>
     </div>
 
-    <section class="overview-strip" aria-label="平台数据概览" :aria-busy="loading">
+    <section :aria-busy="loading" aria-label="平台数据概览" class="overview-strip">
       <div
         v-for="item in metricCards"
         :key="item.key"
-        class="overview-strip__item"
         :data-tone="item.tone"
+        class="overview-strip__item"
       >
-        <span class="overview-strip__icon"><LxIcon :name="item.icon" :size="16" /></span>
+        <span class="overview-strip__icon"><LxIcon :name="item.icon" :size="16"/></span>
         <span class="overview-strip__label">{{ item.label }}</span>
         <strong :class="{ 'is-loading': loading }">{{ stats[item.key] ?? '—' }}</strong>
       </div>
@@ -143,16 +143,16 @@ onMounted(load);
             :to="item.routePath || '/404'"
             class="quick-link"
           >
-            <span class="quick-link__icon"><LxIcon :name="item.icon || 'grid'" :size="18" /></span>
+            <span class="quick-link__icon"><LxIcon :name="item.icon || 'grid'" :size="18"/></span>
             <span class="quick-link__text">
               <strong>{{ item.resourceName }}</strong>
               <small>{{ item.resourceCode }}</small>
             </span>
-            <LxIcon name="chevronRight" :size="15" />
+            <LxIcon :size="15" name="chevronRight"/>
           </RouterLink>
         </div>
         <div v-else class="workspace-empty">
-          <span class="workspace-empty__icon"><LxIcon name="grid" :size="18" /></span>
+          <span class="workspace-empty__icon"><LxIcon :size="18" name="grid"/></span>
           <strong>暂无快捷入口</strong>
           <p>当前账号还没有可直接访问的管理菜单。</p>
         </div>
@@ -188,7 +188,7 @@ onMounted(load);
   </div>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .workspace-view {
   display: grid;
   gap: var(--c-s6);
@@ -389,9 +389,8 @@ onMounted(load);
   border-radius: var(--c-r-sm);
   color: var(--c-ink-700);
   text-decoration: none;
-  transition:
-    border-color var(--c-dur-fast) var(--c-ease),
-    background-color var(--c-dur-fast) var(--c-ease);
+  transition: border-color var(--c-dur-fast) var(--c-ease),
+  background-color var(--c-dur-fast) var(--c-ease);
 
   &:hover {
     border-color: var(--c-control-border);

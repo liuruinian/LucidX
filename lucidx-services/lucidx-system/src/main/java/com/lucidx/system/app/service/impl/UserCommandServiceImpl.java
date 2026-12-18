@@ -47,30 +47,30 @@ public class UserCommandServiceImpl implements UserCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:user:create", targetType="USER", fromResult=true)
+    @com.lucidx.common.audit.Audited(operation = "system:user:create", targetType = "USER", fromResult = true)
     public long create(UserCreateCmd cmd) {
         fieldGuard.requireWritable(com.lucidx.system.domain.model.entity.UserFields.CREATE,
-                submittedFields(cmd.isEmailProvided(), cmd.isMobileProvided()));
+            submittedFields(cmd.isEmailProvided(), cmd.isMobileProvided()));
         if (userGateway.existsByUsername(cmd.getUsername())) {
             throw new ServiceException(ErrorCode.CONFLICT, "用户名已存在: " + cmd.getUsername());
         }
         User user = User.create(IdGenerator.nextId(), cmd.getUsername(),
-                passwordEncoder.encode(cmd.getPassword()), cmd.getNickname(),
-                cmd.getEmail(), cmd.getMobile());
+            passwordEncoder.encode(cmd.getPassword()), cmd.getNickname(),
+            cmd.getEmail(), cmd.getMobile());
         userGateway.insert(user);
         return user.getId();
     }
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:user:update", targetType="USER")
+    @com.lucidx.common.audit.Audited(operation = "system:user:update", targetType = "USER")
     public void update(UserUpdateCmd cmd) {
         fieldGuard.requireWritable(com.lucidx.system.domain.model.entity.UserFields.UPDATE,
-                submittedFields(cmd.isEmailProvided(), cmd.isMobileProvided()));
+            submittedFields(cmd.isEmailProvided(), cmd.isMobileProvided()));
         User user = require(cmd.getId());
         String previousStatus = user.getStatus();
         user = user.updateProfile(cmd.getNickname(), cmd.isEmailProvided() ? cmd.getEmail() : user.getEmail(),
-                cmd.isMobileProvided() ? cmd.getMobile() : user.getMobile());
+            cmd.isMobileProvided() ? cmd.getMobile() : user.getMobile());
         if (cmd.getStatus() != null) {
             user = user.changeStatus(cmd.getStatus());
         }
@@ -82,7 +82,7 @@ public class UserCommandServiceImpl implements UserCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:user:reset-password", targetType="USER")
+    @com.lucidx.common.audit.Audited(operation = "system:user:reset-password", targetType = "USER")
     public void resetPassword(long userId, UserPasswordCmd cmd) {
         User user = require(userId).changePassword(passwordEncoder.encode(cmd.getPassword()));
         userGateway.update(user);
@@ -90,7 +90,7 @@ public class UserCommandServiceImpl implements UserCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:user:bind-roles", targetType="USER")
+    @com.lucidx.common.audit.Audited(operation = "system:user:bind-roles", targetType = "USER")
     public void bindRoles(long userId, UserRoleCmd cmd) {
         require(userId);
         userGateway.replaceRoles(userId, cmd.getRoleIds());
@@ -100,7 +100,7 @@ public class UserCommandServiceImpl implements UserCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:user:delete", targetType="USER")
+    @com.lucidx.common.audit.Audited(operation = "system:user:delete", targetType = "USER")
     public void delete(long userId) {
         require(userId);
         if (!memberships.lockUser(userId)) {
@@ -121,6 +121,6 @@ public class UserCommandServiceImpl implements UserCommandService {
 
     private User require(long userId) {
         return userGateway.findById(userId)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "用户不存在: " + userId));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "用户不存在: " + userId));
     }
 }

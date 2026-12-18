@@ -29,11 +29,11 @@ public class LxPasswordGrantAuthenticationConverter implements AuthenticationCon
         }
         Map<String, Object> additionalParameters = new LinkedHashMap<>();
         additionalParameters.put(LxPasswordGrantAuthenticationToken.PARAM_USERNAME,
-                request.getParameter("username"));
+            request.getParameter("username"));
         additionalParameters.put(LxPasswordGrantAuthenticationToken.PARAM_PASSWORD,
-                request.getParameter("password"));
+            request.getParameter("password"));
         additionalParameters.put(LxPasswordGrantAuthenticationToken.PARAM_TENANT_CODE,
-                request.getParameter("tenant_code"));
+            request.getParameter("tenant_code"));
         additionalParameters.put(LxPasswordGrantAuthenticationToken.PARAM_SCOPES, parseScopes(request));
         return new LxPasswordGrantAuthenticationToken(clientPrincipal, additionalParameters);
     }
@@ -43,10 +43,10 @@ public class LxPasswordGrantAuthenticationConverter implements AuthenticationCon
         String[] values = request.getParameterValues("scope");
         if (values != null) {
             Arrays.stream(values)
-                    .filter(value -> value != null && !value.isBlank())
-                    .flatMap(value -> Arrays.stream(value.trim().split("\\s+")))
-                    .filter(scope -> !scope.isBlank())
-                    .forEach(scopes::add);
+                .filter(value -> value != null && !value.isBlank())
+                .flatMap(value -> Arrays.stream(value.trim().split("\\s+")))
+                .filter(scope -> !scope.isBlank())
+                .forEach(scopes::add);
         }
         return scopes;
     }

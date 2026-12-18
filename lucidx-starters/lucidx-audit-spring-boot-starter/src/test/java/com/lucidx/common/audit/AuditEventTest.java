@@ -27,7 +27,7 @@ class AuditEventTest {
     static AuditEvent event(String id, Source source, Long tenantId, String operation,
                             Outcome outcome, Map<String, String> metadata) {
         return new AuditEvent(id, source, tenantId, Kind.USER, "1001", "2002", operation,
-                "USER", "3100", outcome, OCCURRED, "4bf92f3577b34da6a3ce929d0e0e4736", metadata);
+            "USER", "3100", outcome, OCCURRED, "4bf92f3577b34da6a3ce929d0e0e4736", metadata);
     }
 
     @Test
@@ -46,7 +46,7 @@ class AuditEventTest {
         assertThat(AuditJson.digest(left)).isEqualTo(AuditJson.digest(right));
         assertThat(left.metadata().keySet()).containsExactly("durationMs", "errorType");
         assertThatThrownBy(() -> left.metadata().put("count", "1"))
-                .isInstanceOf(UnsupportedOperationException.class);
+            .isInstanceOf(UnsupportedOperationException.class);
         assertThat(AuditJson.encode(left)).isEqualTo(AuditJson.encode(right));
         assertThat(AuditJson.decode(AuditJson.encode(left))).isEqualTo(left);
     }
@@ -56,9 +56,9 @@ class AuditEventTest {
     void digestShouldChangeWithContent() {
         AuditEvent original = event(Source.SYSTEM, 8L, "system:user:create", Outcome.SUCCESS);
         AuditEvent changed = event(EVENT_ID, Source.SYSTEM, 8L, "system:user:create", Outcome.FAILURE,
-                Map.of("reasonCode", "SUCCESS"));
+            Map.of("reasonCode", "SUCCESS"));
         AuditEvent upper = event(EVENT_ID.toUpperCase(), Source.SYSTEM, 8L, "system:user:create",
-                Outcome.SUCCESS, Map.of("reasonCode", "SUCCESS"));
+            Outcome.SUCCESS, Map.of("reasonCode", "SUCCESS"));
 
         assertThat(AuditJson.digest(original)).isNotEqualTo(AuditJson.digest(changed));
         assertThat(upper.eventId()).isEqualTo(EVENT_ID);
@@ -69,46 +69,46 @@ class AuditEventTest {
     @DisplayName("白名单元数据：拒绝敏感字段、非法摘要、过多键和非法取值")
     void metadataShouldRejectUnsafeEntries() {
         assertThatThrownBy(() -> event(EVENT_ID, Source.AUTH, 8L, "auth:credential", Outcome.FAILURE,
-                Map.of("password", "secret")))
-                .isInstanceOf(IllegalArgumentException.class);
+            Map.of("password", "secret")))
+            .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> event(EVENT_ID, Source.BFF, 8L, "bff:login", Outcome.FAILURE,
-                Map.of("subjectHash", "not-a-sha256")))
-                .isInstanceOf(IllegalArgumentException.class);
+            Map.of("subjectHash", "not-a-sha256")))
+            .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> event(EVENT_ID, Source.SYSTEM, 8L, "system:user:create", Outcome.SUCCESS,
-                Map.of("reasonCode", "has space")))
-                .isInstanceOf(IllegalArgumentException.class);
+            Map.of("reasonCode", "has space")))
+            .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> event(EVENT_ID, Source.SYSTEM, 8L, "system:user:create", Outcome.SUCCESS,
-                Map.of("reasonCode", "")))
-                .isInstanceOf(IllegalArgumentException.class);
+            Map.of("reasonCode", "")))
+            .isInstanceOf(IllegalArgumentException.class);
 
         Map<String, String> tooMany = new TreeMap<>();
         for (int index = 0; index < 9; index++) tooMany.put("key" + index, "value");
         assertThatThrownBy(() -> event(EVENT_ID, Source.SYSTEM, 8L, "system:user:create",
-                Outcome.SUCCESS, tooMany))
-                .isInstanceOf(IllegalArgumentException.class);
+            Outcome.SUCCESS, tooMany))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     @DisplayName("拒绝非法 ID、租户、操作符、对象类型与主体组合")
     void identityFieldsShouldBeStrict() {
         assertThatThrownBy(() -> event("1-1-1-1-1", Source.SYSTEM, 8L, "system:user:create",
-                Outcome.SUCCESS, Map.of())).isInstanceOf(IllegalArgumentException.class);
+            Outcome.SUCCESS, Map.of())).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> event(EVENT_ID, Source.SYSTEM, 0L, "system:user:create",
-                Outcome.SUCCESS, Map.of())).isInstanceOf(IllegalArgumentException.class);
+            Outcome.SUCCESS, Map.of())).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> event(EVENT_ID, Source.SYSTEM, 8L, "system user",
-                Outcome.SUCCESS, Map.of())).isInstanceOf(IllegalArgumentException.class);
+            Outcome.SUCCESS, Map.of())).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new AuditEvent(EVENT_ID, Source.SYSTEM, 8L, Kind.UNKNOWN, "1001",
-                null, "system:user:create", "USER", "3100", Outcome.SUCCESS, OCCURRED, null, Map.of()))
-                .isInstanceOf(IllegalArgumentException.class);
+            null, "system:user:create", "USER", "3100", Outcome.SUCCESS, OCCURRED, null, Map.of()))
+            .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new AuditEvent(EVENT_ID, Source.SYSTEM, 8L, Kind.SERVICE, "bad service",
-                null, "system:user:create", "USER", "3100", Outcome.SUCCESS, OCCURRED, null, Map.of()))
-                .isInstanceOf(IllegalArgumentException.class);
+            null, "system:user:create", "USER", "3100", Outcome.SUCCESS, OCCURRED, null, Map.of()))
+            .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new AuditEvent(EVENT_ID, Source.SYSTEM, 8L, Kind.USER, "1001",
-                null, "system:user:create", "user", "3100", Outcome.SUCCESS, OCCURRED, null, Map.of()))
-                .isInstanceOf(IllegalArgumentException.class);
+            null, "system:user:create", "user", "3100", Outcome.SUCCESS, OCCURRED, null, Map.of()))
+            .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new AuditEvent(EVENT_ID, Source.SYSTEM, 8L, Kind.USER, "1001",
-                "not-an-id", "system:user:create", "USER", "3100", Outcome.SUCCESS, OCCURRED, null, Map.of()))
-                .isInstanceOf(IllegalArgumentException.class);
+            "not-an-id", "system:user:create", "USER", "3100", Outcome.SUCCESS, OCCURRED, null, Map.of()))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

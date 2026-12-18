@@ -269,7 +269,7 @@ spec:
               # 关键：Pod 被删除时先变 NotReady 从 endpoints 摘除，但已建立的连接仍在发请求。
               # 这里先等 10s 让 Service 停止转发，再让进程退出，避免出现 502/连接拒绝。
               exec:
-                command: ["sh", "-c", "sleep 10"]
+                command: [ "sh", "-c", "sleep 10" ]
           volumeMounts:
             # 只覆盖 config.yaml，不动镜像里的其他 conf（nginx 模板等）
             - name: config

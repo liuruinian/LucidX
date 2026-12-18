@@ -1,7 +1,7 @@
-import { createPinia } from 'pinia';
-import { mount } from '@vue/test-utils';
-import { createMemoryHistory, createRouter } from 'vue-router';
-import { describe, expect, it } from 'vitest';
+import {createPinia} from 'pinia';
+import {mount} from '@vue/test-utils';
+import {createMemoryHistory, createRouter} from 'vue-router';
+import {describe, expect, it} from 'vitest';
 import App from './App.vue';
 
 describe('App', () => {
@@ -12,7 +12,7 @@ describe('App', () => {
         {
           path: '/',
           name: 'test',
-          component: { template: '<h1>Route Shell</h1>' },
+          component: {template: '<h1>Route Shell</h1>'},
         },
       ],
     });
@@ -20,7 +20,7 @@ describe('App', () => {
     await router.isReady();
 
     const wrapper = mount(App, {
-      global: { plugins: [createPinia(), router] },
+      global: {plugins: [createPinia(), router]},
     });
 
     expect(wrapper.get('h1').text()).toBe('Route Shell');

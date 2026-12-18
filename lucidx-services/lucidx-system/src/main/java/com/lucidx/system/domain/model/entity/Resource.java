@@ -72,21 +72,54 @@ public class Resource {
             throw new ServiceException(ErrorCode.PARAM_INVALID, "API 资源必须指定 httpMethod 与 apiPattern");
         }
         return new Resource(id, parentId, resourceType.toUpperCase(), scope.toUpperCase(), resourceCode,
-                resourceName, blankToNull(perms), routePath, component, icon,
-                sortNo == null ? 0 : sortNo, visible == null || visible, httpMethod, apiPattern,
-                LxConstants.STATUS_ACTIVE);
+            resourceName, blankToNull(perms), routePath, component, icon,
+            sortNo == null ? 0 : sortNo, visible == null || visible, httpMethod, apiPattern,
+            LxConstants.STATUS_ACTIVE);
     }
 
-    /** 从持久化层重建：不做业务校验 */
+    /**
+     * 从持久化层重建：不做业务校验
+     */
     public static Resource restore(Long id, Long parentId, String resourceType, String scope,
                                    String resourceCode, String resourceName, String perms,
                                    String routePath, String component, String icon, int sortNo,
                                    boolean visible, String httpMethod, String apiPattern, String status) {
         return new Resource(id, parentId, resourceType, scope, resourceCode, resourceName, perms,
-                routePath, component, icon, sortNo, visible, httpMethod, apiPattern, status);
+            routePath, component, icon, sortNo, visible, httpMethod, apiPattern, status);
     }
 
-    /** 修改节点：编码与类型不可变（生成器与权限标识都引用它） */
+    private static void validateType(String type) {
+        if (type == null || !TYPES.contains(type.trim().toUpperCase())) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "资源类型只能是 DIR / MENU / BUTTON / API");
+        }
+    }
+
+    private static void validateScope(String scope) {
+        if (scope == null || !SCOPES.contains(scope.trim().toUpperCase())) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "资源范围只能是 P（平台专属）或 T（租户可用）");
+        }
+    }
+
+    private static void validateCode(String code) {
+        if (code == null || !code.matches("^[a-z][a-z0-9:_-]{1,127}$")) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID,
+                "资源编码必须是小写字母开头、仅含小写字母/数字/冒号/下划线/中划线，长度 2~128");
+        }
+    }
+
+    private static void validateName(String name) {
+        if (name == null || name.isBlank() || name.length() > 128) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "资源名称不能为空且不超过 128 字符");
+        }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /**
+     * 修改节点：编码与类型不可变（生成器与权限标识都引用它）
+     */
     public Resource update(String resourceName, String perms, String routePath, String component,
                            String icon, Integer sortNo, Boolean visible, String httpMethod,
                            String apiPattern, String status) {
@@ -96,16 +129,18 @@ public class Resource {
             throw new ServiceException(ErrorCode.PARAM_INVALID, "状态只能是 ACTIVE 或 DISABLED");
         }
         return new Resource(id, parentId, resourceType, scope, resourceCode, resourceName,
-                blankToNull(perms), routePath, component, icon,
-                sortNo == null ? this.sortNo : sortNo, visible == null ? this.visible : visible,
-                httpMethod, apiPattern, targetStatus);
+            blankToNull(perms), routePath, component, icon,
+            sortNo == null ? this.sortNo : sortNo, visible == null ? this.visible : visible,
+            httpMethod, apiPattern, targetStatus);
     }
 
     public boolean active() {
         return LxConstants.STATUS_ACTIVE.equals(status);
     }
 
-    /** 平台专属资源对企业租户不可见 */
+    /**
+     * 平台专属资源对企业租户不可见
+     */
     public boolean platformOnly() {
         return "P".equals(scope);
     }
@@ -176,35 +211,6 @@ public class Resource {
 
     public String getStatus() {
         return status;
-    }
-
-    private static void validateType(String type) {
-        if (type == null || !TYPES.contains(type.trim().toUpperCase())) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "资源类型只能是 DIR / MENU / BUTTON / API");
-        }
-    }
-
-    private static void validateScope(String scope) {
-        if (scope == null || !SCOPES.contains(scope.trim().toUpperCase())) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "资源范围只能是 P（平台专属）或 T（租户可用）");
-        }
-    }
-
-    private static void validateCode(String code) {
-        if (code == null || !code.matches("^[a-z][a-z0-9:_-]{1,127}$")) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID,
-                    "资源编码必须是小写字母开头、仅含小写字母/数字/冒号/下划线/中划线，长度 2~128");
-        }
-    }
-
-    private static void validateName(String name) {
-        if (name == null || name.isBlank() || name.length() > 128) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "资源名称不能为空且不超过 128 字符");
-        }
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
     }
 
     @Override

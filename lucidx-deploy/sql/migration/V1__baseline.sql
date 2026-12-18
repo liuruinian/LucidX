@@ -18,21 +18,21 @@
 -- -----------------------------------------------------------------------------
 CREATE TABLE lx_sys_tenant
 (
-    id              BIGINT       PRIMARY KEY,
-    tenant_code     VARCHAR(64)  NOT NULL,
-    tenant_name     VARCHAR(128) NOT NULL,
-    tenant_type     VARCHAR(16)  NOT NULL DEFAULT 'ENTERPRISE',
-    isolation_mode  VARCHAR(16)  NOT NULL DEFAULT 'ROW',
-    schema_name     VARCHAR(64),
-    ds_key          VARCHAR(64),
-    status          VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE',
-    expire_at       TIMESTAMPTZ,
-    max_users       INT,
-    session_version BIGINT       NOT NULL DEFAULT 0,
-    created_by      VARCHAR(64),
-    created_at      TIMESTAMPTZ           DEFAULT now(),
-    updated_by      VARCHAR(64),
-    updated_at      TIMESTAMPTZ           DEFAULT now()
+  id              BIGINT PRIMARY KEY,
+  tenant_code     VARCHAR(64)  NOT NULL,
+  tenant_name     VARCHAR(128) NOT NULL,
+  tenant_type     VARCHAR(16)  NOT NULL DEFAULT 'ENTERPRISE',
+  isolation_mode  VARCHAR(16)  NOT NULL DEFAULT 'ROW',
+  schema_name     VARCHAR(64),
+  ds_key          VARCHAR(64),
+  status          VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE',
+  expire_at       TIMESTAMPTZ,
+  max_users       INT,
+  session_version BIGINT       NOT NULL DEFAULT 0,
+  created_by      VARCHAR(64),
+  created_at      TIMESTAMPTZ           DEFAULT now(),
+  updated_by      VARCHAR(64),
+  updated_at      TIMESTAMPTZ           DEFAULT now()
 );
 
 CREATE UNIQUE INDEX uk_lx_tenant_code ON lx_sys_tenant (tenant_code);
@@ -47,18 +47,18 @@ COMMENT ON COLUMN lx_sys_tenant.max_users IS 'NULL 表示回落到产品包额�
 -- -----------------------------------------------------------------------------
 CREATE TABLE lx_sys_user
 (
-    id            BIGINT       PRIMARY KEY,
-    tenant_id     BIGINT       NOT NULL,
-    username      VARCHAR(64)  NOT NULL,
-    password_hash VARCHAR(128) NOT NULL,
-    nickname      VARCHAR(64),
-    email         VARCHAR(128),
-    mobile        VARCHAR(32),
-    status        VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE',
-    created_by    VARCHAR(64),
-    created_at    TIMESTAMPTZ           DEFAULT now(),
-    updated_by    VARCHAR(64),
-    updated_at    TIMESTAMPTZ           DEFAULT now()
+  id            BIGINT PRIMARY KEY,
+  tenant_id     BIGINT       NOT NULL,
+  username      VARCHAR(64)  NOT NULL,
+  password_hash VARCHAR(128) NOT NULL,
+  nickname      VARCHAR(64),
+  email         VARCHAR(128),
+  mobile        VARCHAR(32),
+  status        VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE',
+  created_by    VARCHAR(64),
+  created_at    TIMESTAMPTZ           DEFAULT now(),
+  updated_by    VARCHAR(64),
+  updated_at    TIMESTAMPTZ           DEFAULT now()
 );
 
 CREATE UNIQUE INDEX uk_lx_user ON lx_sys_user (tenant_id, username);
@@ -72,21 +72,21 @@ COMMENT ON COLUMN lx_sys_user.password_hash IS 'BCrypt 哈希，禁止存放明�
 -- -----------------------------------------------------------------------------
 CREATE TABLE lx_sys_resource
 (
-    id            BIGINT       PRIMARY KEY,
-    parent_id     BIGINT       NOT NULL DEFAULT 0,
-    resource_type VARCHAR(16)  NOT NULL,
-    scope         VARCHAR(8)   NOT NULL,
-    resource_code VARCHAR(128) NOT NULL,
-    resource_name VARCHAR(128) NOT NULL,
-    perms         VARCHAR(128),
-    route_path    VARCHAR(256),
-    component     VARCHAR(256),
-    icon          VARCHAR(64),
-    sort_no       INT          NOT NULL DEFAULT 0,
-    visible       BOOLEAN      NOT NULL DEFAULT TRUE,
-    http_method   VARCHAR(16),
-    api_pattern   VARCHAR(256),
-    status        VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE'
+  id            BIGINT PRIMARY KEY,
+  parent_id     BIGINT       NOT NULL DEFAULT 0,
+  resource_type VARCHAR(16)  NOT NULL,
+  scope         VARCHAR(8)   NOT NULL,
+  resource_code VARCHAR(128) NOT NULL,
+  resource_name VARCHAR(128) NOT NULL,
+  perms         VARCHAR(128),
+  route_path    VARCHAR(256),
+  component     VARCHAR(256),
+  icon          VARCHAR(64),
+  sort_no       INT          NOT NULL DEFAULT 0,
+  visible       BOOLEAN      NOT NULL DEFAULT TRUE,
+  http_method   VARCHAR(16),
+  api_pattern   VARCHAR(256),
+  status        VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE'
 );
 
 CREATE UNIQUE INDEX uk_lx_resource_code ON lx_sys_resource (resource_code);
@@ -103,17 +103,17 @@ COMMENT ON COLUMN lx_sys_resource.api_pattern IS 'API 行的路径模板，如 G
 -- -----------------------------------------------------------------------------
 CREATE TABLE lx_sys_role
 (
-    id          BIGINT      PRIMARY KEY,
-    tenant_id   BIGINT      NOT NULL,
-    role_code   VARCHAR(64) NOT NULL,
-    role_name   VARCHAR(64) NOT NULL,
-    data_scope  VARCHAR(16) NOT NULL DEFAULT 'SELF',
-    protected   BOOLEAN     NOT NULL DEFAULT FALSE,
-    status      VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
-    created_by  VARCHAR(64),
-    created_at  TIMESTAMPTZ          DEFAULT now(),
-    updated_by  VARCHAR(64),
-    updated_at  TIMESTAMPTZ          DEFAULT now()
+  id         BIGINT PRIMARY KEY,
+  tenant_id  BIGINT      NOT NULL,
+  role_code  VARCHAR(64) NOT NULL,
+  role_name  VARCHAR(64) NOT NULL,
+  data_scope VARCHAR(16) NOT NULL DEFAULT 'SELF',
+  protected  BOOLEAN     NOT NULL DEFAULT FALSE,
+  status     VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+  created_by VARCHAR(64),
+  created_at TIMESTAMPTZ          DEFAULT now(),
+  updated_by VARCHAR(64),
+  updated_at TIMESTAMPTZ          DEFAULT now()
 );
 
 CREATE UNIQUE INDEX uk_lx_role ON lx_sys_role (tenant_id, role_code);
@@ -130,9 +130,9 @@ COMMENT ON COLUMN lx_sys_role.updated_at IS '最后修改时间：授权变更�
 -- -----------------------------------------------------------------------------
 CREATE TABLE lx_sys_role_resource
 (
-    role_id     BIGINT NOT NULL,
-    resource_id BIGINT NOT NULL,
-    PRIMARY KEY (role_id, resource_id)
+  role_id     BIGINT NOT NULL,
+  resource_id BIGINT NOT NULL,
+  PRIMARY KEY (role_id, resource_id)
 );
 
 CREATE INDEX idx_lx_role_resource_res ON lx_sys_role_resource (resource_id);
@@ -144,9 +144,9 @@ COMMENT ON TABLE lx_sys_role_resource IS '角色授权快照：写入时把选�
 -- -----------------------------------------------------------------------------
 CREATE TABLE lx_sys_user_role
 (
-    user_id BIGINT NOT NULL,
-    role_id BIGINT NOT NULL,
-    PRIMARY KEY (user_id, role_id)
+  user_id BIGINT NOT NULL,
+  role_id BIGINT NOT NULL,
+  PRIMARY KEY (user_id, role_id)
 );
 
 CREATE INDEX idx_lx_user_role_role ON lx_sys_user_role (role_id);
@@ -158,10 +158,10 @@ COMMENT ON TABLE lx_sys_user_role IS '用户角色绑定';
 -- -----------------------------------------------------------------------------
 CREATE TABLE lx_sys_tenant_resource
 (
-    tenant_id    BIGINT      NOT NULL,
-    resource_id  BIGINT      NOT NULL,
-    grant_source VARCHAR(16) NOT NULL DEFAULT 'MANUAL',
-    PRIMARY KEY (tenant_id, resource_id)
+  tenant_id    BIGINT      NOT NULL,
+  resource_id  BIGINT      NOT NULL,
+  grant_source VARCHAR(16) NOT NULL DEFAULT 'MANUAL',
+  PRIMARY KEY (tenant_id, resource_id)
 );
 
 CREATE INDEX idx_lx_tenant_resource_res ON lx_sys_tenant_resource (resource_id);
@@ -174,16 +174,16 @@ COMMENT ON COLUMN lx_sys_tenant_resource.grant_source IS 'MANUAL/PACKAGE；产�
 -- -----------------------------------------------------------------------------
 CREATE TABLE lx_sys_dict_type
 (
-    id          BIGINT       PRIMARY KEY,
-    type_code   VARCHAR(64)  NOT NULL,
-    type_name   VARCHAR(128) NOT NULL,
-    description VARCHAR(255),
-    system_flag BOOLEAN      NOT NULL DEFAULT FALSE,
-    status      VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE',
-    created_by  VARCHAR(64),
-    created_at  TIMESTAMPTZ           DEFAULT now(),
-    updated_by  VARCHAR(64),
-    updated_at  TIMESTAMPTZ           DEFAULT now()
+  id          BIGINT PRIMARY KEY,
+  type_code   VARCHAR(64)  NOT NULL,
+  type_name   VARCHAR(128) NOT NULL,
+  description VARCHAR(255),
+  system_flag BOOLEAN      NOT NULL DEFAULT FALSE,
+  status      VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE',
+  created_by  VARCHAR(64),
+  created_at  TIMESTAMPTZ           DEFAULT now(),
+  updated_by  VARCHAR(64),
+  updated_at  TIMESTAMPTZ           DEFAULT now()
 );
 
 CREATE UNIQUE INDEX uk_lx_dict_type_code ON lx_sys_dict_type (type_code);
@@ -198,17 +198,17 @@ COMMENT ON COLUMN lx_sys_dict_type.system_flag IS '系统内置类型：不可�
 -- -----------------------------------------------------------------------------
 CREATE TABLE lx_sys_dict_item
 (
-    id         BIGINT       PRIMARY KEY,
-    type_code  VARCHAR(64)  NOT NULL,
-    label      VARCHAR(128) NOT NULL,
-    value      VARCHAR(128) NOT NULL,
-    sort_no    INT          NOT NULL DEFAULT 0,
-    status     VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE',
-    remark     VARCHAR(255),
-    created_by VARCHAR(64),
-    created_at TIMESTAMPTZ           DEFAULT now(),
-    updated_by VARCHAR(64),
-    updated_at TIMESTAMPTZ           DEFAULT now()
+  id         BIGINT PRIMARY KEY,
+  type_code  VARCHAR(64)  NOT NULL,
+  label      VARCHAR(128) NOT NULL,
+  value      VARCHAR(128) NOT NULL,
+  sort_no    INT          NOT NULL DEFAULT 0,
+  status     VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE',
+  remark     VARCHAR(255),
+  created_by VARCHAR(64),
+  created_at TIMESTAMPTZ           DEFAULT now(),
+  updated_by VARCHAR(64),
+  updated_at TIMESTAMPTZ           DEFAULT now()
 );
 
 CREATE UNIQUE INDEX uk_lx_dict_item_type_value ON lx_sys_dict_item (type_code, value);
@@ -224,41 +224,41 @@ COMMENT ON COLUMN lx_sys_dict_item.value IS '字典实际值；系统内置字�
 -- -----------------------------------------------------------------------------
 CREATE TABLE apisix_ak_custom_binds
 (
-    id              BIGINT       PRIMARY KEY,
-    tenant_id       BIGINT       NOT NULL,
-    customer_code   VARCHAR(64)  NOT NULL,
-    customer_name   VARCHAR(128) NOT NULL,
-    customer_type   VARCHAR(32)  NOT NULL DEFAULT '',
-    contact_person  VARCHAR(64)  NOT NULL DEFAULT '',
-    contact_phone   VARCHAR(32)  NOT NULL DEFAULT '',
-    contact_email   VARCHAR(128) NOT NULL DEFAULT '',
-    region          VARCHAR(64)  NOT NULL DEFAULT '',
-    app_key         VARCHAR(128) NOT NULL,
-    secret_key      TEXT         NOT NULL,
-    user_id         BIGINT,
-    bind_status     SMALLINT     NOT NULL DEFAULT 0,
-    bind_time       TIMESTAMPTZ,
-    unbind_time     TIMESTAMPTZ,
-    bind_by         VARCHAR(64)  NOT NULL DEFAULT '',
-    status          SMALLINT     NOT NULL DEFAULT 1,
-    sync_status     VARCHAR(16)  NOT NULL DEFAULT 'PENDING',
-    sync_message    VARCHAR(500),
-    last_sync_at    TIMESTAMPTZ,
-    remark          VARCHAR(500) NOT NULL DEFAULT '',
-    ext_json        JSONB,
-    created_by      VARCHAR(64),
-    created_at      TIMESTAMPTZ  DEFAULT now(),
-    updated_by      VARCHAR(64),
-    updated_at      TIMESTAMPTZ  DEFAULT now(),
-    version         BIGINT       NOT NULL DEFAULT 0,
-    CONSTRAINT ck_apisix_app_key CHECK (app_key ~ '^[A-Za-z0-9._:@-]{1,128}$'),
-    CONSTRAINT ck_apisix_bind_status CHECK (bind_status IN (0, 1)),
-    CONSTRAINT ck_apisix_binding CHECK ((bind_status = 0 AND user_id IS NULL) OR (bind_status = 1 AND user_id IS NOT NULL)),
-    CONSTRAINT ck_apisix_ext CHECK (ext_json IS NULL OR (jsonb_typeof(ext_json) = 'object' AND octet_length(ext_json::text) <= 8192)),
-    CONSTRAINT ck_apisix_secret CHECK (secret_key LIKE 'AK:%'),
-    CONSTRAINT ck_apisix_status CHECK (status IN (0, 1)),
-    CONSTRAINT ck_apisix_sync_status CHECK (sync_status IN ('PENDING', 'SYNCED', 'FAILED')),
-    CONSTRAINT ck_apisix_version CHECK (version >= 0)
+  id             BIGINT PRIMARY KEY,
+  tenant_id      BIGINT       NOT NULL,
+  customer_code  VARCHAR(64)  NOT NULL,
+  customer_name  VARCHAR(128) NOT NULL,
+  customer_type  VARCHAR(32)  NOT NULL DEFAULT '',
+  contact_person VARCHAR(64)  NOT NULL DEFAULT '',
+  contact_phone  VARCHAR(32)  NOT NULL DEFAULT '',
+  contact_email  VARCHAR(128) NOT NULL DEFAULT '',
+  region         VARCHAR(64)  NOT NULL DEFAULT '',
+  app_key        VARCHAR(128) NOT NULL,
+  secret_key     TEXT         NOT NULL,
+  user_id        BIGINT,
+  bind_status    SMALLINT     NOT NULL DEFAULT 0,
+  bind_time      TIMESTAMPTZ,
+  unbind_time    TIMESTAMPTZ,
+  bind_by        VARCHAR(64)  NOT NULL DEFAULT '',
+  status         SMALLINT     NOT NULL DEFAULT 1,
+  sync_status    VARCHAR(16)  NOT NULL DEFAULT 'PENDING',
+  sync_message   VARCHAR(500),
+  last_sync_at   TIMESTAMPTZ,
+  remark         VARCHAR(500) NOT NULL DEFAULT '',
+  ext_json       JSONB,
+  created_by     VARCHAR(64),
+  created_at     TIMESTAMPTZ           DEFAULT now(),
+  updated_by     VARCHAR(64),
+  updated_at     TIMESTAMPTZ           DEFAULT now(),
+  version        BIGINT       NOT NULL DEFAULT 0,
+  CONSTRAINT ck_apisix_app_key CHECK (app_key ~ '^[A-Za-z0-9._:@-]{1,128}$'),
+  CONSTRAINT ck_apisix_bind_status CHECK (bind_status IN (0, 1)),
+  CONSTRAINT ck_apisix_binding CHECK ((bind_status = 0 AND user_id IS NULL) OR (bind_status = 1 AND user_id IS NOT NULL)),
+  CONSTRAINT ck_apisix_ext CHECK (ext_json IS NULL OR (jsonb_typeof(ext_json) = 'object' AND octet_length(ext_json::text) <= 8192)),
+  CONSTRAINT ck_apisix_secret CHECK (secret_key LIKE 'AK:%'),
+  CONSTRAINT ck_apisix_status CHECK (status IN (0, 1)),
+  CONSTRAINT ck_apisix_sync_status CHECK (sync_status IN ('PENDING', 'SYNCED', 'FAILED')),
+  CONSTRAINT ck_apisix_version CHECK (version >= 0)
 );
 
 CREATE UNIQUE INDEX uk_apisix_app_key ON apisix_ak_custom_binds (app_key);
@@ -284,9 +284,9 @@ COMMENT ON COLUMN apisix_ak_custom_binds.version IS '乐观锁版本，所有修
 -- -----------------------------------------------------------------------------
 CREATE TABLE apisix_ak_custom_routes
 (
-    bind_id  BIGINT NOT NULL,
-    route_id BIGINT NOT NULL,
-    PRIMARY KEY (bind_id, route_id)
+  bind_id  BIGINT NOT NULL,
+  route_id BIGINT NOT NULL,
+  PRIMARY KEY (bind_id, route_id)
 );
 
 CREATE INDEX idx_apisix_ak_custom_routes_route ON apisix_ak_custom_routes (route_id);
@@ -298,31 +298,31 @@ COMMENT ON TABLE apisix_ak_custom_routes IS 'API-Key 与全局 OpenAPI 路由的
 -- -----------------------------------------------------------------------------
 CREATE TABLE apisix_openapi_routes
 (
-    id              BIGINT       PRIMARY KEY,
-    route_key       VARCHAR(64)  NOT NULL,
-    route_name      VARCHAR(128) NOT NULL,
-    module          VARCHAR(64)  NOT NULL DEFAULT '',
-    http_method     VARCHAR(16)  NOT NULL,
-    uri             VARCHAR(256) NOT NULL,
-    hosts           JSONB,
-    upstream_nodes  JSONB        NOT NULL,
-    host_header     VARCHAR(256),
-    acl_enabled     BOOLEAN      NOT NULL DEFAULT TRUE,
-    status          VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE',
-    remark          VARCHAR(500) NOT NULL DEFAULT '',
-    sync_status     VARCHAR(16)  NOT NULL DEFAULT 'PENDING',
-    sync_message    VARCHAR(500),
-    last_sync_at    TIMESTAMPTZ,
-    created_by      VARCHAR(64),
-    created_at      TIMESTAMPTZ  DEFAULT now(),
-    updated_by      VARCHAR(64),
-    updated_at      TIMESTAMPTZ  DEFAULT now(),
-    version         BIGINT       NOT NULL DEFAULT 0,
-    CONSTRAINT ck_openapi_route_key CHECK (route_key ~ '^[a-z][a-z0-9_]{1,63}$'),
-    CONSTRAINT ck_openapi_http_method CHECK (http_method IN ('GET', 'POST', 'PUT', 'DELETE', 'PATCH')),
-    CONSTRAINT ck_openapi_status CHECK (status IN ('ACTIVE', 'DISABLED')),
-    CONSTRAINT ck_openapi_sync_status CHECK (sync_status IN ('PENDING', 'SYNCED', 'FAILED')),
-    CONSTRAINT ck_openapi_version CHECK (version >= 0)
+  id             BIGINT PRIMARY KEY,
+  route_key      VARCHAR(64)  NOT NULL,
+  route_name     VARCHAR(128) NOT NULL,
+  module         VARCHAR(64)  NOT NULL DEFAULT '',
+  http_method    VARCHAR(16)  NOT NULL,
+  uri            VARCHAR(256) NOT NULL,
+  hosts          JSONB,
+  upstream_nodes JSONB        NOT NULL,
+  host_header    VARCHAR(256),
+  acl_enabled    BOOLEAN      NOT NULL DEFAULT TRUE,
+  status         VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE',
+  remark         VARCHAR(500) NOT NULL DEFAULT '',
+  sync_status    VARCHAR(16)  NOT NULL DEFAULT 'PENDING',
+  sync_message   VARCHAR(500),
+  last_sync_at   TIMESTAMPTZ,
+  created_by     VARCHAR(64),
+  created_at     TIMESTAMPTZ           DEFAULT now(),
+  updated_by     VARCHAR(64),
+  updated_at     TIMESTAMPTZ           DEFAULT now(),
+  version        BIGINT       NOT NULL DEFAULT 0,
+  CONSTRAINT ck_openapi_route_key CHECK (route_key ~ '^[a-z][a-z0-9_]{1,63}$'),
+  CONSTRAINT ck_openapi_http_method CHECK (http_method IN ('GET', 'POST', 'PUT', 'DELETE', 'PATCH')),
+  CONSTRAINT ck_openapi_status CHECK (status IN ('ACTIVE', 'DISABLED')),
+  CONSTRAINT ck_openapi_sync_status CHECK (sync_status IN ('PENDING', 'SYNCED', 'FAILED')),
+  CONSTRAINT ck_openapi_version CHECK (version >= 0)
 );
 
 CREATE UNIQUE INDEX uk_openapi_route_key ON apisix_openapi_routes (route_key);

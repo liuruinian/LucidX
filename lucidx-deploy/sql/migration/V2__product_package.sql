@@ -7,10 +7,10 @@
 -- =============================================================================
 
 ALTER TABLE lx_sys_tenant
-    ADD COLUMN package_id BIGINT,
-    ADD COLUMN contact_person VARCHAR(64) NOT NULL DEFAULT '',
-    ADD COLUMN contact_phone VARCHAR(32) NOT NULL DEFAULT '',
-    ADD COLUMN bound_domain VARCHAR(128) NOT NULL DEFAULT '';
+  ADD COLUMN package_id     BIGINT,
+  ADD COLUMN contact_person VARCHAR(64)  NOT NULL DEFAULT '',
+  ADD COLUMN contact_phone  VARCHAR(32)  NOT NULL DEFAULT '',
+  ADD COLUMN bound_domain   VARCHAR(128) NOT NULL DEFAULT '';
 
 CREATE INDEX idx_lx_tenant_package ON lx_sys_tenant (package_id);
 
@@ -21,14 +21,14 @@ COMMENT ON COLUMN lx_sys_tenant.bound_domain IS '租户绑定域名';
 
 CREATE TABLE lx_sys_product_package
 (
-    id           BIGINT       PRIMARY KEY,
-    package_code VARCHAR(64)  NOT NULL,
-    package_name VARCHAR(128) NOT NULL,
-    remark       VARCHAR(500) NOT NULL DEFAULT '',
-    created_by   VARCHAR(64),
-    created_at   TIMESTAMPTZ           DEFAULT now(),
-    updated_by   VARCHAR(64),
-    updated_at   TIMESTAMPTZ           DEFAULT now()
+  id           BIGINT PRIMARY KEY,
+  package_code VARCHAR(64)  NOT NULL,
+  package_name VARCHAR(128) NOT NULL,
+  remark       VARCHAR(500) NOT NULL DEFAULT '',
+  created_by   VARCHAR(64),
+  created_at   TIMESTAMPTZ           DEFAULT now(),
+  updated_by   VARCHAR(64),
+  updated_at   TIMESTAMPTZ           DEFAULT now()
 );
 
 CREATE UNIQUE INDEX uk_lx_package_code ON lx_sys_product_package (package_code);
@@ -41,9 +41,9 @@ COMMENT ON COLUMN lx_sys_product_package.remark IS '套餐备注';
 
 CREATE TABLE lx_sys_product_package_resource
 (
-    package_id  BIGINT NOT NULL,
-    resource_id BIGINT NOT NULL,
-    PRIMARY KEY (package_id, resource_id)
+  package_id  BIGINT NOT NULL,
+  resource_id BIGINT NOT NULL,
+  PRIMARY KEY (package_id, resource_id)
 );
 
 CREATE INDEX idx_lx_package_resource_res ON lx_sys_product_package_resource (resource_id);

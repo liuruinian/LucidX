@@ -49,32 +49,32 @@ class BffAuthServiceTest {
         properties.getAuth().setScope("openid profile api");
         auditLogger = mock(BffAuditLogger.class);
         when(auditLogger.persist(any(), any(), any(), any(), any(), any(), any(), any(), any()))
-                .thenReturn(Mono.empty());
+            .thenReturn(Mono.empty());
         service = new BffAuthService(authClient, sessionService, transactionStore, jwtDecoder,
-                mock(WebClient.class), properties, auditLogger);
+            mock(WebClient.class), properties, auditLogger);
     }
 
     @Test
     void shouldCompletePkceLoginAndCreateServerSideSession() {
         when(transactionStore.save(anyString(), anyString(), anyString(), anyString(), anyString()))
-                .thenReturn(Mono.empty());
+            .thenReturn(Mono.empty());
         when(transactionStore.delete(anyString())).thenReturn(Mono.empty());
         when(authClient.issueCode(any())).thenReturn(Mono.just(
-                new BffDtos.SasAuthorizationCodeResponse("code-1", properties.getAuth().getRedirectUri())));
+            new BffDtos.SasAuthorizationCodeResponse("code-1", properties.getAuth().getRedirectUri())));
         when(authClient.exchangeCode(anyString(), anyString())).thenReturn(Mono.just(tokens()));
         when(jwtDecoder.decode(anyString())).thenReturn(Mono.just(jwt()));
         when(sessionService.save(any())).thenReturn(Mono.empty());
 
         StepVerifier.create(service.login(new BffDtos.LoginRequest("platform", "admin", "Passw0rd!", true)))
-                .assertNext(result -> {
-                    assertThat(result.sessionId()).hasSize(43);
-                    assertThat(result.session().getCsrfToken()).hasSize(43);
-                    assertThat(result.session().getAccessToken()).isEqualTo("access-token");
-                    assertThat(result.session().getRefreshToken()).isEqualTo("refresh-token");
-                    assertThat(result.session().profile().username()).isEqualTo("admin");
-                    assertThat(result.session().profile().permissions()).containsExactly("*");
-                })
-                .verifyComplete();
+            .assertNext(result -> {
+                assertThat(result.sessionId()).hasSize(43);
+                assertThat(result.session().getCsrfToken()).hasSize(43);
+                assertThat(result.session().getAccessToken()).isEqualTo("access-token");
+                assertThat(result.session().getRefreshToken()).isEqualTo("refresh-token");
+                assertThat(result.session().profile().username()).isEqualTo("admin");
+                assertThat(result.session().profile().permissions()).containsExactly("*");
+            })
+            .verifyComplete();
         verify(sessionService).save(any());
     }
 
@@ -84,12 +84,12 @@ class BffAuthServiceTest {
         when(sessionService.touch("session-1")).thenReturn(Mono.just(session));
 
         StepVerifier.create(service.requireSession("session-1"))
-                .expectErrorSatisfies(error -> {
-                    assertThat(error).isInstanceOf(BffException.class);
-                    assertThat(((BffException) error).getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
-                    assertThat(((BffException) error).isSessionExpired()).isTrue();
-                })
-                .verify();
+            .expectErrorSatisfies(error -> {
+                assertThat(error).isInstanceOf(BffException.class);
+                assertThat(((BffException) error).getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                assertThat(((BffException) error).isSessionExpired()).isTrue();
+            })
+            .verify();
     }
 
     @Test
@@ -98,8 +98,8 @@ class BffAuthServiceTest {
         when(sessionService.touch("session-1")).thenReturn(Mono.just(session));
 
         StepVerifier.create(service.refreshIfNeeded("session-1"))
-                .assertNext(handle -> assertThat(handle.session().getAccessToken()).isEqualTo("access-token"))
-                .verifyComplete();
+            .assertNext(handle -> assertThat(handle.session().getAccessToken()).isEqualTo("access-token"))
+            .verifyComplete();
         verify(authClient, never()).refresh(anyString());
     }
 
@@ -113,11 +113,11 @@ class BffAuthServiceTest {
         when(sessionService.delete("session-1")).thenReturn(Mono.empty());
         when(sessionService.unlock(anyString(), anyString())).thenReturn(Mono.empty());
         when(authClient.refresh("refresh-token"))
-                .thenReturn(Mono.error(new BffException(HttpStatus.UNAUTHORIZED, 401, "会话已失效", null, true)));
+            .thenReturn(Mono.error(new BffException(HttpStatus.UNAUTHORIZED, 401, "会话已失效", null, true)));
 
         StepVerifier.create(service.refreshIfNeeded("session-1"))
-                .expectErrorSatisfies(error -> assertThat(error).isInstanceOf(BffException.class))
-                .verify();
+            .expectErrorSatisfies(error -> assertThat(error).isInstanceOf(BffException.class))
+            .verify();
 
         verify(sessionService).delete("session-1");
     }
@@ -129,17 +129,17 @@ class BffAuthServiceTest {
     private Jwt jwt() {
         Instant now = Instant.now();
         return Jwt.withTokenValue("access-token")
-                .header("alg", "RS256")
-                .subject("1001")
-                .issuedAt(now)
-                .expiresAt(now.plus(Duration.ofHours(2)))
-                .claim("tenant_id", 1L)
-                .claim("tenant_code", "platform")
-                .claim("isolation", "ROW")
-                .claim("permissions", List.of("*"))
-                .claim("roles", List.of("ROLE_ADMIN"))
-                .claim("tsv", 0L)
-                .build();
+            .header("alg", "RS256")
+            .subject("1001")
+            .issuedAt(now)
+            .expiresAt(now.plus(Duration.ofHours(2)))
+            .claim("tenant_id", 1L)
+            .claim("tenant_code", "platform")
+            .claim("isolation", "ROW")
+            .claim("permissions", List.of("*"))
+            .claim("roles", List.of("ROLE_ADMIN"))
+            .claim("tsv", 0L)
+            .build();
     }
 
     private BffSession session(Instant lastSeen) {

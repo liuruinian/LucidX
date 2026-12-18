@@ -20,6 +20,10 @@ class TenantTest {
 
     private static final OffsetDateTime NOW = OffsetDateTime.of(2026, 12, 14, 10, 0, 0, 0, ZoneOffset.ofHours(8));
 
+    private static Tenant create(String code, String name, String isolation, String schemaName) {
+        return Tenant.create(1L, code, name, null, isolation, schemaName, null, null, null);
+    }
+
     @Test
     @DisplayName("新建：会话版本从 0 开始、状态 ACTIVE、类型缺省 ENTERPRISE")
     void createShouldStartAtZeroVersion() {
@@ -41,8 +45,8 @@ class TenantTest {
         assertThat(disabled.getSessionVersion()).isEqualTo(1L);
 
         assertThat(disabled.changeStatus("DISABLED"))
-                .as("幂等启停不应把在线用户踢下线")
-                .isSameAs(disabled);
+            .as("幂等启停不应把在线用户踢下线")
+            .isSameAs(disabled);
 
         assertThat(disabled.changeStatus("ACTIVE").getSessionVersion()).isEqualTo(2L);
     }
@@ -51,56 +55,56 @@ class TenantTest {
     @DisplayName("平台租户不允许停用或删除")
     void platformTenantShouldNotBeDisabledOrDeleted() {
         Tenant platform = Tenant.create(1L, "platform", "平台", Tenant.TYPE_PLATFORM,
-                null, null, null, null, null);
+            null, null, null, null, null);
 
         assertThat(platform.platform()).isTrue();
         assertThatThrownBy(() -> platform.changeStatus("DISABLED"))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
         assertThatThrownBy(platform::checkDeletable)
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("平台租户不允许删除");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("平台租户不允许删除");
     }
 
     @Test
     @DisplayName("平台租户编码必须是 platform")
     void platformTenantCodeShouldBeFixed() {
         assertThatThrownBy(() -> Tenant.create(1L, "acme", "平台", Tenant.TYPE_PLATFORM,
-                null, null, null, null, null))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("platform");
+            null, null, null, null, null))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("platform");
     }
 
     @Test
     @DisplayName("租户编码规则：小写字母开头，禁止大写/空格/中文")
     void tenantCodeShouldFollowPattern() {
         assertThatThrownBy(() -> create("Tenant-A", "A", null, null))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("租户编码");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("租户编码");
         assertThatThrownBy(() -> create("租户", "A", null, null))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
         assertThatThrownBy(() -> create("a", "A", null, null))
-                .as("至少 2 个字符")
-                .isInstanceOf(ServiceException.class);
+            .as("至少 2 个字符")
+            .isInstanceOf(ServiceException.class);
     }
 
     @Test
     @DisplayName("SCHEMA 隔离必须带 schemaName，DATASOURCE 必须带 dsKey")
     void isolationSpecificFieldsShouldBeRequired() {
         assertThatThrownBy(() -> create("tenant-a", "A", "SCHEMA", null))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("schemaName");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("schemaName");
         assertThatThrownBy(() -> create("tenant-a", "A", "DATASOURCE", null))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("dsKey");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("dsKey");
     }
 
     @Test
     @DisplayName("改名与限制调整不影响会话版本")
     void profileChangesShouldNotBumpVersion() {
         Tenant tenant = create("tenant-a", "A 公司", null, null)
-                .changeStatus("DISABLED");
+            .changeStatus("DISABLED");
 
         Tenant renamed = tenant.rename("A 集团");
         Tenant limited = renamed.limit(NOW, 50);
@@ -122,13 +126,9 @@ class TenantTest {
     @DisplayName("restore 不做业务校验：历史数据不能一读就抛异常")
     void restoreShouldSkipValidation() {
         Tenant restored = Tenant.restore(9L, "Legacy_Code", "", "UNKNOWN", "ROW", null, null,
-                "ACTIVE", null, null, 0L);
+            "ACTIVE", null, null, 0L);
 
         assertThat(restored.getTenantCode()).isEqualTo("Legacy_Code");
         assertThat(restored.getSessionVersion()).isZero();
-    }
-
-    private static Tenant create(String code, String name, String isolation, String schemaName) {
-        return Tenant.create(1L, code, name, null, isolation, schemaName, null, null, null);
     }
 }

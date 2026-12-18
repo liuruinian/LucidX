@@ -1,5 +1,5 @@
-<script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+<script lang="ts" setup>
+import {computed, ref, watch} from 'vue';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxIcon from '@/components/ui/LxIcon.vue';
@@ -17,8 +17,8 @@ const props = withDefaults(
   },
 );
 
-const page = defineModel<number>('page', { default: 1 });
-const size = defineModel<number>('size', { default: 10 });
+const page = defineModel<number>('page', {default: 1});
+const size = defineModel<number>('size', {default: 10});
 const emit = defineEmits<{ change: [value: { page: number; size: number }] }>();
 
 const totalNumber = computed(() => Math.max(0, Number(props.total) || 0));
@@ -28,7 +28,7 @@ const rangeStart = computed(() =>
 );
 const rangeEnd = computed(() => Math.min(totalNumber.value, page.value * size.value));
 const visiblePages = computed(() => {
-  if (pages.value <= 5) return Array.from({ length: pages.value }, (_, index) => index + 1);
+  if (pages.value <= 5) return Array.from({length: pages.value}, (_, index) => index + 1);
   return Array.from(
     new Set(
       [1, page.value - 1, page.value, page.value + 1, pages.value].filter(
@@ -46,7 +46,7 @@ watch(page, (value) => {
 function changePage(value: number) {
   if (props.disabled || value < 1 || value > pages.value || value === page.value) return;
   page.value = value;
-  emit('change', { page: value, size: size.value });
+  emit('change', {page: value, size: size.value});
 }
 
 function changeSize(value: string) {
@@ -54,7 +54,7 @@ function changeSize(value: string) {
   if (props.disabled || !props.sizes.includes(next) || next === size.value) return;
   size.value = next;
   page.value = 1;
-  emit('change', { page: 1, size: next });
+  emit('change', {page: 1, size: next});
 }
 
 function jumpToPage() {
@@ -63,71 +63,71 @@ function jumpToPage() {
   jump.value = String(page.value);
 }
 
-defineOptions({ name: 'LxPagination' });
+defineOptions({name: 'LxPagination'});
 </script>
 
 <template>
-  <nav class="lx-pagination" aria-label="分页">
+  <nav aria-label="分页" class="lx-pagination">
     <span class="lx-pagination__total">
       显示 <strong>{{ rangeStart }}–{{ rangeEnd }}</strong
-      >，共 <strong>{{ total }}</strong> 条记录
+    >，共 <strong>{{ total }}</strong> 条记录
     </span>
     <div class="lx-pagination__controls">
       <LxSelect
-        class="lx-pagination__size"
-        label="每页条数"
+        :disabled="disabled"
         :model-value="String(size)"
         :options="sizes.map((value) => ({ value: String(value), label: `${value} 条 / 页` }))"
-        :disabled="disabled"
+        class="lx-pagination__size"
+        label="每页条数"
         @update:model-value="changeSize"
       />
       <LxButton
-        variant="ghost"
-        icon-only
         :disabled="disabled || page <= 1"
         aria-label="上一页"
+        icon-only
+        variant="ghost"
         @click="changePage(page - 1)"
       >
-        <LxIcon name="chevronLeft" :size="15" />
+        <LxIcon :size="15" name="chevronLeft"/>
       </LxButton>
       <span class="lx-pagination__page lx-pagination__page--summary">{{ page }} / {{ pages }}</span>
       <button
         v-for="item in visiblePages"
         :key="item"
-        type="button"
-        class="lx-pagination__number"
-        :class="{ 'is-active': item === page }"
-        :aria-label="`第 ${item} 页`"
         :aria-current="item === page ? 'page' : undefined"
+        :aria-label="`第 ${item} 页`"
+        :class="{ 'is-active': item === page }"
         :disabled="disabled"
+        class="lx-pagination__number"
+        type="button"
         @click="changePage(item)"
       >
         {{ item }}
       </button>
       <LxButton
-        variant="ghost"
-        icon-only
         :disabled="disabled || page >= pages"
         aria-label="下一页"
+        icon-only
+        variant="ghost"
         @click="changePage(page + 1)"
       >
-        <LxIcon name="chevronRight" :size="15" />
+        <LxIcon :size="15" name="chevronRight"/>
       </LxButton>
       <form class="lx-pagination__jump" @submit.prevent="jumpToPage">
         <LxInput
           v-model="jump"
-          type="number"
           :disabled="disabled"
           aria-label="跳转页码"
+          type="number"
           @keyup.enter="jumpToPage"
         />
-        <LxButton type="submit" variant="ghost" :disabled="disabled">前往</LxButton>
+        <LxButton :disabled="disabled" type="submit" variant="ghost">前往</LxButton>
       </form>
     </div>
   </nav>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .lx-pagination {
   display: flex;
   padding: var(--c-s4) 0 0;

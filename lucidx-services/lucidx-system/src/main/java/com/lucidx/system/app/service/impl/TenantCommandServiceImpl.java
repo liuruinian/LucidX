@@ -37,32 +37,32 @@ public class TenantCommandServiceImpl implements TenantCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:tenant:create", targetType="TENANT", fromResult=true, tenantFromTarget=true)
+    @com.lucidx.common.audit.Audited(operation = "system:tenant:create", targetType = "TENANT", fromResult = true, tenantFromTarget = true)
     public long create(TenantCreateCmd cmd) {
         // 先查一次只是为了给出友好的重复提示；真正的唯一性由库里的部分唯一索引保证
         if (tenantGateway.existsByCode(cmd.getTenantCode())) {
             throw new ServiceException(ErrorCode.CONFLICT, "租户编码已存在: " + cmd.getTenantCode());
         }
         Tenant tenant = Tenant.create(
-                IdGenerator.nextId(),
-                cmd.getTenantCode(),
-                cmd.getTenantName(),
-                cmd.getTenantType(),
-                cmd.getIsolationMode(),
-                cmd.getSchemaName(),
-                cmd.getDsKey(),
-                cmd.getExpireAt(),
-                cmd.getMaxUsers(),
-                cmd.getContactPerson(),
-                cmd.getContactPhone(),
-                cmd.getBoundDomain());
+            IdGenerator.nextId(),
+            cmd.getTenantCode(),
+            cmd.getTenantName(),
+            cmd.getTenantType(),
+            cmd.getIsolationMode(),
+            cmd.getSchemaName(),
+            cmd.getDsKey(),
+            cmd.getExpireAt(),
+            cmd.getMaxUsers(),
+            cmd.getContactPerson(),
+            cmd.getContactPhone(),
+            cmd.getBoundDomain());
         tenantGateway.insert(tenant);
         return tenant.getId();
     }
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:tenant:update", targetType="TENANT", tenantFromTarget=true)
+    @com.lucidx.common.audit.Audited(operation = "system:tenant:update", targetType = "TENANT", tenantFromTarget = true)
     public void update(TenantUpdateCmd cmd) {
         Tenant tenant = require(cmd.getId());
         if (cmd.getTenantName() != null && !cmd.getTenantName().isBlank()) {
@@ -77,7 +77,7 @@ public class TenantCommandServiceImpl implements TenantCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:tenant:status", targetType="TENANT", tenantFromTarget=true)
+    @com.lucidx.common.audit.Audited(operation = "system:tenant:status", targetType = "TENANT", tenantFromTarget = true)
     public void changeStatus(TenantStatusCmd cmd) {
         Tenant tenant = require(cmd.getId());
         Tenant changed = tenant.changeStatus(cmd.getStatus());
@@ -91,14 +91,14 @@ public class TenantCommandServiceImpl implements TenantCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:tenant:delete", targetType="TENANT", tenantFromTarget=true)
+    @com.lucidx.common.audit.Audited(operation = "system:tenant:delete", targetType = "TENANT", tenantFromTarget = true)
     public void delete(long tenantId) {
         Tenant tenant = require(tenantId);
         tenant.checkDeletable();
         var references = organizations.listByTenant(tenantId);
         if (!references.isEmpty()) {
             throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                    "租户仍包含组织，请先清理：" + references.stream().map(value -> value.name()).toList());
+                "租户仍包含组织，请先清理：" + references.stream().map(value -> value.name()).toList());
         }
         tenantGateway.deleteById(tenantId);
         eventPublisher.publishEvent(new TenantAccessChangedEvent(tenantId));
@@ -106,6 +106,6 @@ public class TenantCommandServiceImpl implements TenantCommandService {
 
     private Tenant require(long tenantId) {
         return tenantGateway.findById(tenantId)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId));
     }
 }

@@ -54,43 +54,43 @@ public class PermissionQueryServiceImpl implements PermissionQueryService {
     @Override
     public PermissionSnapshotDTO snapshot(long tenantId, long userId) {
         Tenant tenant = tenantGateway.findById(tenantId)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId));
         LxTenant tenantContext = LxTenant.of(tenantId, tenant.getTenantCode(), IsolationMode.ROW,
-                tenant.getSessionVersion());
+            tenant.getSessionVersion());
         return TenantContextHolder.callWith(tenantContext, () -> compute(tenant, userId));
     }
 
     private PermissionSnapshotDTO compute(Tenant tenant, long userId) {
         // findById 被租户拦截器过滤：查不到说明这个用户不属于该租户
         userGateway.findById(userId)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND,
-                        "用户不存在或不属于该租户: " + userId));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND,
+                "用户不存在或不属于该租户: " + userId));
 
         List<Long> roleIds = userGateway.findRoleIds(userId);
         List<Role> activeRoles = roleIds.isEmpty() ? List.of() : roleGateway.findByIds(roleIds).stream()
-                .filter(Role::active)
-                .toList();
+            .filter(Role::active)
+            .toList();
         List<String> roleCodes = activeRoles.stream()
-                .map(Role::getRoleCode)
-                .sorted()
-                .toList();
+            .map(Role::getRoleCode)
+            .sorted()
+            .toList();
 
         Set<Long> authorized = roleGateway.findResourceIdsByRoleIds(
-                activeRoles.stream().map(Role::getId).toList());
+            activeRoles.stream().map(Role::getId).toList());
         // 平台租户是资源管理者，不受权限池限制；企业租户必须与池子求交集
         Set<Long> pool = tenant.platform() ? null : tenantResourceGateway.findResourceIds(tenant.getId());
 
         List<String> permissions = resourceGateway.findAllNodes().stream()
-                .filter(Resource::active)
-                .filter(resource -> authorized.contains(resource.getId()))
-                .filter(resource -> pool == null || pool.contains(resource.getId()))
-                .map(Resource::getPerms)
-                .filter(Objects::nonNull)
-                .distinct()
-                .sorted(Comparator.naturalOrder())
-                .toList();
+            .filter(Resource::active)
+            .filter(resource -> authorized.contains(resource.getId()))
+            .filter(resource -> pool == null || pool.contains(resource.getId()))
+            .map(Resource::getPerms)
+            .filter(Objects::nonNull)
+            .distinct()
+            .sorted(Comparator.naturalOrder())
+            .toList();
 
         return new PermissionSnapshotDTO(userId, tenant.getId(), tenant.getTenantCode(),
-                roleCodes, permissions, tenant.getSessionVersion());
+            roleCodes, permissions, tenant.getSessionVersion());
     }
 }

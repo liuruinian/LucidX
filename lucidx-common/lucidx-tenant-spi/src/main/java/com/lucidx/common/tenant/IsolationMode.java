@@ -8,13 +8,19 @@ package com.lucidx.common.tenant;
  */
 public enum IsolationMode {
 
-    /** 行级隔离：所有租户同库同表，靠 tenant_id 过滤（v0.1 默认） */
+    /**
+     * 行级隔离：所有租户同库同表，靠 tenant_id 过滤（v0.1 默认）
+     */
     ROW,
 
-    /** Schema 级隔离：每租户一套 DDL，全局表放 public */
+    /**
+     * Schema 级隔离：每租户一套 DDL，全局表放 public
+     */
     SCHEMA,
 
-    /** 库级隔离：每租户独立数据源 */
+    /**
+     * 库级隔离：每租户独立数据源
+     */
     DATASOURCE;
 
     public static IsolationMode fromCode(String code) {

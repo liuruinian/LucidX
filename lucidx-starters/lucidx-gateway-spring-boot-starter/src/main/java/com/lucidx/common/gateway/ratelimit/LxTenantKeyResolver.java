@@ -16,7 +16,9 @@ import reactor.core.publisher.Mono;
  */
 public class LxTenantKeyResolver implements KeyResolver {
 
-    /** 无租户信息时使用的桶名 */
+    /**
+     * 无租户信息时使用的桶名
+     */
     public static final String ANONYMOUS_KEY = "anonymous";
 
     private final LxGatewayProperties properties;

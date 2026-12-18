@@ -19,7 +19,7 @@ public interface TenantResourceMapper {
     List<Long> selectResourceIds(@Param("tenantId") long tenantId);
 
     @Select("select resource_id from lx_sys_tenant_resource "
-            + "where tenant_id = #{tenantId} and grant_source = #{source} order by resource_id")
+        + "where tenant_id = #{tenantId} and grant_source = #{source} order by resource_id")
     List<Long> selectResourceIdsBySource(@Param("tenantId") long tenantId, @Param("source") String source);
 
     @Delete("delete from lx_sys_tenant_resource where tenant_id = #{tenantId}")
@@ -32,20 +32,20 @@ public interface TenantResourceMapper {
     int deleteByResourceId(@Param("resourceId") long resourceId);
 
     @Insert("<script>"
-            + "insert into lx_sys_tenant_resource (tenant_id, resource_id, grant_source) values "
-            + "<foreach collection='resourceIds' item='resourceId' separator=','>"
-            + "(#{tenantId}, #{resourceId}, 'MANUAL')"
-            + "</foreach>"
-            + " on conflict (tenant_id, resource_id) do update set grant_source = 'MANUAL'"
-            + "</script>")
+        + "insert into lx_sys_tenant_resource (tenant_id, resource_id, grant_source) values "
+        + "<foreach collection='resourceIds' item='resourceId' separator=','>"
+        + "(#{tenantId}, #{resourceId}, 'MANUAL')"
+        + "</foreach>"
+        + " on conflict (tenant_id, resource_id) do update set grant_source = 'MANUAL'"
+        + "</script>")
     int insertManualBatch(@Param("tenantId") long tenantId, @Param("resourceIds") Collection<Long> resourceIds);
 
     @Insert("<script>"
-            + "insert into lx_sys_tenant_resource (tenant_id, resource_id, grant_source) values "
-            + "<foreach collection='resourceIds' item='resourceId' separator=','>"
-            + "(#{tenantId}, #{resourceId}, 'PACKAGE')"
-            + "</foreach>"
-            + " on conflict do nothing"
-            + "</script>")
+        + "insert into lx_sys_tenant_resource (tenant_id, resource_id, grant_source) values "
+        + "<foreach collection='resourceIds' item='resourceId' separator=','>"
+        + "(#{tenantId}, #{resourceId}, 'PACKAGE')"
+        + "</foreach>"
+        + " on conflict do nothing"
+        + "</script>")
     int insertPackageBatch(@Param("tenantId") long tenantId, @Param("resourceIds") Collection<Long> resourceIds);
 }

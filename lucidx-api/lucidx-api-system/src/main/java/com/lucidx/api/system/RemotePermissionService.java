@@ -14,10 +14,10 @@ import org.springframework.web.bind.annotation.RequestParam;
  * 变更权限后靠 {@code sessionVersion} 让旧令牌立即失效。</p>
  */
 @FeignClient(
-        name = SystemApiConstants.SERVICE_NAME,
-        contextId = "remotePermissionService",
-        path = SystemApiConstants.INTERNAL_PREFIX + "/permission",
-        fallbackFactory = RemotePermissionServiceFallbackFactory.class)
+    name = SystemApiConstants.SERVICE_NAME,
+    contextId = "remotePermissionService",
+    path = SystemApiConstants.INTERNAL_PREFIX + "/permission",
+    fallbackFactory = RemotePermissionServiceFallbackFactory.class)
 public interface RemotePermissionService {
 
     /**

@@ -1,6 +1,6 @@
-<script setup lang="ts">
-import { computed } from 'vue';
-import { useRoute } from 'vue-router';
+<script lang="ts" setup>
+import {computed} from 'vue';
+import {useRoute} from 'vue-router';
 import LxEmptyState from '@/components/patterns/LxEmptyState.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
 
@@ -11,15 +11,15 @@ const resourceCode = computed(() => String(route.meta.resourceCode ?? route.name
 
 <template>
   <div class="route-placeholder">
-    <LxPageHeader :title="title" :subtitle="`路由编码：${resourceCode}`" />
+    <LxPageHeader :subtitle="`路由编码：${resourceCode}`" :title="title"/>
     <LxEmptyState
-      title="页面待接入"
       description="动态路由已注册并命中；业务页面将在 S4-7 替换此占位内容。"
+      title="页面待接入"
     />
   </div>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .route-placeholder {
   display: grid;
   gap: var(--c-s4);

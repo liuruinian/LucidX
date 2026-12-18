@@ -1,9 +1,9 @@
-<script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+<script lang="ts" setup>
+import {computed, ref, watch} from 'vue';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxIcon from '@/components/ui/LxIcon.vue';
-import type { OpenApiRoute } from '@/types/apikey';
+import type {OpenApiRoute} from '@/types/apikey';
 
 const props = withDefaults(
   defineProps<{
@@ -13,11 +13,11 @@ const props = withDefaults(
     authorizedIds: string[];
     saving?: boolean;
   }>(),
-  { appKey: '', customerName: '', saving: false },
+  {appKey: '', customerName: '', saving: false},
 );
 
 const emit = defineEmits<{ save: [routeIds: string[]] }>();
-const open = defineModel<boolean>('open', { default: false });
+const open = defineModel<boolean>('open', {default: false});
 const selected = ref<string[]>([]);
 
 watch(
@@ -25,7 +25,7 @@ watch(
   (value) => {
     if (value) selected.value = [...props.authorizedIds];
   },
-  { immediate: true },
+  {immediate: true},
 );
 
 const groups = computed(() => {
@@ -36,7 +36,7 @@ const groups = computed(() => {
     list.push(route);
     map.set(key, list);
   }
-  return [...map.entries()].map(([module, routes]) => ({ module, routes }));
+  return [...map.entries()].map(([module, routes]) => ({module, routes}));
 });
 
 function toggle(id: string) {
@@ -74,16 +74,16 @@ function save() {
   );
 }
 
-defineOptions({ name: 'ApiKeyAuthorizeDialog' });
+defineOptions({name: 'ApiKeyAuthorizeDialog'});
 </script>
 
 <template>
   <LxDialog
     v-model:open="open"
-    title="API 授权"
     :description="`为 ${customerName || '当前客户'} 配置可调用的接口；未勾选接口将由 APISIX 直接返回 403。`"
-    width="760px"
     :dismissible="!saving"
+    title="API 授权"
+    width="760px"
   >
     <div class="auth">
       <div class="auth__summary">
@@ -102,17 +102,17 @@ defineOptions({ name: 'ApiKeyAuthorizeDialog' });
         <section v-for="group in groups" :key="group.module" class="auth-group">
           <header class="auth-group__header">
             <button
-              type="button"
-              class="auth-group__toggle"
               :aria-pressed="groupSelected(group.routes)"
+              class="auth-group__toggle"
+              type="button"
               @click="toggleGroup(group.routes)"
             >
               <span
-                class="auth-check"
                 :data-checked="groupSelected(group.routes)"
                 aria-hidden="true"
+                class="auth-check"
               >
-                <LxIcon v-if="groupSelected(group.routes)" name="check" :size="12" />
+                <LxIcon v-if="groupSelected(group.routes)" :size="12" name="check"/>
               </span>
               <strong>{{ group.module }}</strong>
               <span>{{ group.routes.length }} 个接口</span>
@@ -122,35 +122,35 @@ defineOptions({ name: 'ApiKeyAuthorizeDialog' });
             <label
               v-for="route in group.routes"
               :key="route.id"
-              class="auth-route"
               :class="{ 'is-checked': selected.includes(route.id) }"
+              class="auth-route"
             >
               <input
-                type="checkbox"
-                :checked="selected.includes(route.id)"
                 :aria-label="`授权 ${route.routeName}`"
+                :checked="selected.includes(route.id)"
+                type="checkbox"
                 @change="toggle(route.id)"
               />
               <span
-                class="auth-check"
                 :data-checked="selected.includes(route.id)"
                 aria-hidden="true"
+                class="auth-check"
               >
-                <LxIcon v-if="selected.includes(route.id)" name="check" :size="12" />
+                <LxIcon v-if="selected.includes(route.id)" :size="12" name="check"/>
               </span>
               <span class="auth-route__main">
                 <strong>{{ route.routeName }}</strong>
                 <small>{{ route.routeKey }} · {{ route.httpMethod }} {{ route.uri }}</small>
               </span>
               <span v-if="!route.aclEnabled" class="auth-route__warn"
-                >ACL 未启用，将同步为停用</span
+              >ACL 未启用，将同步为停用</span
               >
             </label>
           </div>
         </section>
       </div>
       <div v-else class="auth__empty">
-        <LxIcon name="link" :size="26" />
+        <LxIcon :size="26" name="link"/>
         <p>还没有启用的 API 路由，请先到“API 路由”页签创建并同步。</p>
       </div>
 
@@ -160,13 +160,13 @@ defineOptions({ name: 'ApiKeyAuthorizeDialog' });
       </p>
     </div>
     <template #footer>
-      <LxButton variant="ghost" :disabled="saving" @click="open = false">取消</LxButton>
-      <LxButton variant="primary" :loading="saving" @click="save">保存授权</LxButton>
+      <LxButton :disabled="saving" variant="ghost" @click="open = false">取消</LxButton>
+      <LxButton :loading="saving" variant="primary" @click="save">保存授权</LxButton>
     </template>
   </LxDialog>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .auth {
   display: grid;
   gap: var(--c-s3);

@@ -19,7 +19,7 @@ public class JsonbTypeHandler extends BaseTypeHandler<String> {
 
     @Override
     public void setNonNullParameter(PreparedStatement ps, int i, String parameter, JdbcType jdbcType)
-            throws SQLException {
+        throws SQLException {
         PGobject object = new PGobject();
         object.setType("jsonb");
         object.setValue(parameter);

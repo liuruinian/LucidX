@@ -1,8 +1,8 @@
-import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getCsrf, getSession, login, logout, refresh } from '@/api/auth';
-import type { SessionResponse } from '@/types/auth';
-import { useAuthStore } from './auth';
+import {createPinia, setActivePinia} from 'pinia';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {getCsrf, getSession, login, logout, refresh} from '@/api/auth';
+import type {SessionResponse} from '@/types/auth';
+import {useAuthStore} from './auth';
 
 vi.mock('@/api/auth', () => ({
   getCsrf: vi.fn(),
@@ -34,7 +34,7 @@ describe('auth store', () => {
     window.localStorage.clear();
     setActivePinia(createPinia());
     vi.clearAllMocks();
-    vi.mocked(getCsrf).mockResolvedValue({ csrfToken: 'pre-auth-csrf' });
+    vi.mocked(getCsrf).mockResolvedValue({csrfToken: 'pre-auth-csrf'});
     vi.mocked(login).mockResolvedValue(sessionResponse());
     vi.mocked(getSession).mockResolvedValue(sessionResponse());
   });
@@ -42,11 +42,11 @@ describe('auth store', () => {
   it('stores only the BFF profile and CSRF token in memory', async () => {
     const auth = useAuthStore();
 
-    await auth.login({ tenantCode: 'platform', username: 'admin', password: 'secret' });
+    await auth.login({tenantCode: 'platform', username: 'admin', password: 'secret'});
 
     expect(getCsrf).toHaveBeenCalledTimes(1);
     expect(login).toHaveBeenCalledWith(
-      { tenantCode: 'platform', username: 'admin', password: 'secret' },
+      {tenantCode: 'platform', username: 'admin', password: 'secret'},
       'pre-auth-csrf',
     );
     expect(auth.isAuthenticated).toBe(true);

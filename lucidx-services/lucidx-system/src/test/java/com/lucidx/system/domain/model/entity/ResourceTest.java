@@ -13,11 +13,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("资源聚合")
 class ResourceTest {
 
+    private static Resource create(String type, String scope, String code) {
+        return Resource.create(1L, 0L, type, scope, code, "名称", null,
+            null, null, null, null, null, null, null);
+    }
+
     @Test
     @DisplayName("新建：默认 ACTIVE、visible=true、sortNo=0")
     void createShouldUseDefaults() {
         Resource resource = Resource.create(1L, 0L, "DIR", "T", "demo", "演示", null,
-                "/demo", null, "box", null, null, null, null);
+            "/demo", null, "box", null, null, null, null);
 
         assertThat(resource.active()).isTrue();
         assertThat(resource.isVisible()).isTrue();
@@ -30,37 +35,37 @@ class ResourceTest {
     @DisplayName("类型与范围必须合法")
     void typeAndScopeShouldBeValidated() {
         assertThatThrownBy(() -> create("PAGE", "T", "api"))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("资源类型");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("资源类型");
         assertThatThrownBy(() -> create("API", "X", "api"))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("资源范围");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("资源范围");
     }
 
     @Test
     @DisplayName("API 资源必须带 httpMethod 与 apiPattern")
     void apiShouldRequireMethodAndPattern() {
         assertThatThrownBy(() -> Resource.create(1L, 0L, "API", "T", "demo:api:x", "X", "demo:list",
-                null, null, null, 0, true, null, "/demo/x"))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("httpMethod");
+            null, null, null, 0, true, null, "/demo/x"))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("httpMethod");
         assertThatThrownBy(() -> Resource.create(1L, 0L, "API", "T", "demo:api:x", "X", "demo:list",
-                null, null, null, 0, true, "GET", " "))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("apiPattern");
+            null, null, null, 0, true, "GET", " "))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("apiPattern");
     }
 
     @Test
     @DisplayName("编码规则：小写字母开头，允许冒号分段")
     void codeShouldFollowPattern() {
         assertThatThrownBy(() -> create("DIR", "T", "Demo"))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("资源编码");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("资源编码");
         assertThatThrownBy(() -> create("DIR", "T", "演示"))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
         assertThat(Resource.create(1L, 0L, "BUTTON", "T", "system:user:create", "新建用户",
-                "system:user:create", null, null, null, 1, true, null, null).getPerms())
-                .isEqualTo("system:user:create");
+            "system:user:create", null, null, null, 1, true, null, null).getPerms())
+            .isEqualTo("system:user:create");
     }
 
     @Test
@@ -69,7 +74,7 @@ class ResourceTest {
         Resource resource = create("MENU", "T", "system:user:list");
 
         Resource updated = resource.update("用户管理（改）", " ", "/system/user2", "system/user2/index",
-                "users2", 99, false, null, null, "DISABLED");
+            "users2", 99, false, null, null, "DISABLED");
 
         assertThat(updated.getResourceCode()).isEqualTo("system:user:list");
         assertThat(updated.getResourceType()).isEqualTo("MENU");
@@ -86,10 +91,5 @@ class ResourceTest {
     void platformOnlyShouldMatchScope() {
         assertThat(create("MENU", "P", "system:tenant:list").platformOnly()).isTrue();
         assertThat(create("MENU", "T", "system:user:list").platformOnly()).isFalse();
-    }
-
-    private static Resource create(String type, String scope, String code) {
-        return Resource.create(1L, 0L, type, scope, code, "名称", null,
-                null, null, null, null, null, null, null);
     }
 }

@@ -13,6 +13,7 @@ import com.lucidx.system.domain.model.entity.AuditRecord;
 import com.lucidx.system.domain.model.entity.AuditSearch;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -26,9 +27,13 @@ public class AuditService {
     private final AuditGateway gateway;
     private final AuditProperties properties;
     private final Clock clock;
+
     public AuditService(AuditGateway gateway, AuditProperties properties, org.springframework.beans.factory.ObjectProvider<Clock> clocks) {
-        this.gateway = gateway; this.properties = properties; this.clock = clocks.getIfAvailable(Clock::systemUTC);
+        this.gateway = gateway;
+        this.properties = properties;
+        this.clock = clocks.getIfAvailable(Clock::systemUTC);
     }
+
     @Transactional
     public List<String> ingest(AuditEvent.Source source, List<AuditEvent> events) {
         if (source == AuditEvent.Source.SYSTEM || events == null || events.isEmpty() || events.size() > 50) {
@@ -36,50 +41,75 @@ public class AuditService {
         }
         for (var event : events) {
             if (event == null || event.source() != source) throw new ServiceException(ErrorCode.FORBIDDEN, "审计来源不匹配");
-            if (event.occurredAt().isAfter(Instant.now(clock).plus(5,ChronoUnit.MINUTES))) throw new ServiceException(ErrorCode.PARAM_INVALID,"审计事件时间无效");
+            if (event.occurredAt().isAfter(Instant.now(clock).plus(5, ChronoUnit.MINUTES)))
+                throw new ServiceException(ErrorCode.PARAM_INVALID, "审计事件时间无效");
             gateway.aggregate(event);
         }
         return events.stream().map(AuditEvent::eventId).toList();
     }
-    public int collect() { return gateway.collect(50); }
-    public int purgeExpired() { return gateway.purgeBefore(Instant.now(clock).minus(properties.getRetentionDays(),ChronoUnit.DAYS)); }
+
+    public int collect() {
+        return gateway.collect(50);
+    }
+
+    public int purgeExpired() {
+        return gateway.purgeBefore(Instant.now(clock).minus(properties.getRetentionDays(), ChronoUnit.DAYS));
+    }
+
     @Transactional(readOnly = true)
     public PageResult<AuditVO> page(AuditPageQuery query) {
         var result = gateway.page(search(query, query.getPageNum(), query.getPageSize()));
         return PageResult.of(result.records().stream().map(this::view).toList(), result.total(), result.pageNum(), result.pageSize());
     }
+
     @Transactional(readOnly = true)
     public AuditVO detail(String id) {
-        return gateway.find(id).map(this::view).orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND,"审计记录不存在或不属于当前租户"));
+        return gateway.find(id).map(this::view).orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "审计记录不存在或不属于当前租户"));
     }
+
     @Transactional
     @com.lucidx.common.audit.Audited(operation = "system:audit:export", targetType = "AUDIT_EXPORT", targetIndex = -1)
     public byte[] export(AuditPageQuery query) {
         List<AuditVO> records = new ArrayList<>();
         for (int page = 1; page <= 5; page++) {
-            var part = gateway.page(search(query,page,200));
-            if (part.total() > 1000) throw new ServiceException(ErrorCode.OPERATION_REJECTED,"审计导出最多 1000 条，请缩小筛选范围");
+            var part = gateway.page(search(query, page, 200));
+            if (part.total() > 1000) throw new ServiceException(ErrorCode.OPERATION_REJECTED, "审计导出最多 1000 条，请缩小筛选范围");
             records.addAll(part.records().stream().map(this::view).toList());
             if (records.size() >= part.total()) break;
         }
-        var columns = List.of("eventId","source","tenantId","actorKind","actorId","actingBy","operation","targetType","targetId","outcome","occurredAt","traceId");
-        Map<String,String> labels = new LinkedHashMap<>(); columns.forEach(column -> labels.put(column,column));
+        var columns = List.of("eventId", "source", "tenantId", "actorKind", "actorId", "actingBy", "operation", "targetType", "targetId", "outcome", "occurredAt", "traceId");
+        Map<String, String> labels = new LinkedHashMap<>();
+        columns.forEach(column -> labels.put(column, column));
         var rows = records.stream().map(record -> {
-            Map<String,Object> row = new LinkedHashMap<>();
-            row.put("eventId",record.eventId()); row.put("source",record.source()); row.put("tenantId",record.tenantId());
-            row.put("actorKind",record.actorKind()); row.put("actorId",record.actorId()); row.put("actingBy",record.actingBy());
-            row.put("operation",record.operation()); row.put("targetType",record.targetType()); row.put("targetId",record.targetId());
-            row.put("outcome",record.outcome()); row.put("occurredAt",record.occurredAt()); row.put("traceId",record.traceId()); return row;
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("eventId", record.eventId());
+            row.put("source", record.source());
+            row.put("tenantId", record.tenantId());
+            row.put("actorKind", record.actorKind());
+            row.put("actorId", record.actorId());
+            row.put("actingBy", record.actingBy());
+            row.put("operation", record.operation());
+            row.put("targetType", record.targetType());
+            row.put("targetId", record.targetId());
+            row.put("outcome", record.outcome());
+            row.put("occurredAt", record.occurredAt());
+            row.put("traceId", record.traceId());
+            return row;
         }).toList();
-        return ProtectedCsv.encode(columns,labels,rows);
+        return ProtectedCsv.encode(columns, labels, rows);
     }
+
     private AuditSearch search(AuditPageQuery query, int page, int size) {
-        try { return new AuditSearch(query.getTenantId(),query.getOperation(),query.getSource(),query.getOutcome(),query.getFrom(),query.getTo(),page,size); }
-        catch (IllegalArgumentException error) { throw new ServiceException(ErrorCode.PARAM_INVALID,"审计筛选条件无效"); }
+        try {
+            return new AuditSearch(query.getTenantId(), query.getOperation(), query.getSource(), query.getOutcome(), query.getFrom(), query.getTo(), page, size);
+        } catch (IllegalArgumentException error) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "审计筛选条件无效");
+        }
     }
+
     private AuditVO view(AuditRecord record) {
         var event = record.event();
-        return new AuditVO(event.eventId(),event.source(),event.tenantId(),event.actorKind(),event.actorId(),event.actingBy(),
-                event.operation(),event.targetType(),event.targetId(),event.outcome(),event.occurredAt(),record.receivedAt(),event.traceId(),event.metadata());
+        return new AuditVO(event.eventId(), event.source(), event.tenantId(), event.actorKind(), event.actorId(), event.actingBy(),
+            event.operation(), event.targetType(), event.targetId(), event.outcome(), event.occurredAt(), record.receivedAt(), event.traceId(), event.metadata());
     }
 }

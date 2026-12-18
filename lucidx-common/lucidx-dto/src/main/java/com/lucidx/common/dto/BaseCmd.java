@@ -15,6 +15,8 @@ public class BaseCmd implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    /** 更新时必填；新建时必须为空，防止前端指定主键越权写入 */
+    /**
+     * 更新时必填；新建时必须为空，防止前端指定主键越权写入
+     */
     private Long id;
 }

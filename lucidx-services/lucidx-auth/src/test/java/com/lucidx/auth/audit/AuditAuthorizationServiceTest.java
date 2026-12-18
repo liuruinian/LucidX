@@ -40,13 +40,13 @@ class AuditAuthorizationServiceTest {
         audit = mock(AuthAuditService.class);
         service = new AuditAuthorizationService(delegate, audit);
         client = RegisteredClient.withId("client-1")
-                .clientId("lucidx-bff")
-                .clientSecret("{noop}secret")
-                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
-                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .redirectUri("http://localhost:3001/bff/callback")
-                .scope("api")
-                .build();
+            .clientId("lucidx-bff")
+            .clientSecret("{noop}secret")
+            .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+            .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+            .redirectUri("http://localhost:3001/bff/callback")
+            .scope("api")
+            .build();
     }
 
     @Test
@@ -75,12 +75,12 @@ class AuditAuthorizationServiceTest {
         verify(audit).emit(8L, "1001", "auth:token:refresh", true, Map.of());
 
         OAuth2Authorization code = OAuth2Authorization.withRegisteredClient(client)
-                .id(UUID.randomUUID().toString())
-                .principalName("1001")
-                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .authorizedScopes(Set.of("api"))
-                .attribute("lx_claims", Map.of(TENANT_CLAIM, 8L))
-                .build();
+            .id(UUID.randomUUID().toString())
+            .principalName("1001")
+            .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+            .authorizedScopes(Set.of("api"))
+            .attribute("lx_claims", Map.of(TENANT_CLAIM, 8L))
+            .build();
         when(delegate.findById(code.getId())).thenReturn(null);
         service.save(code);
         verify(audit).emit(8L, "1001", "auth:code:issue", true, Map.of());
@@ -126,13 +126,13 @@ class AuditAuthorizationServiceTest {
     @DisplayName("缺少可信租户声明或主体非数字 ID 时记录为无主体事件，不猜测身份")
     void recordShouldNotGuessUntrustedActor() {
         OAuth2Authorization anonymous = OAuth2Authorization.withRegisteredClient(client)
-                .id(UUID.randomUUID().toString())
-                .principalName("alice")
-                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .authorizedScopes(Set.of("api"))
-                .accessToken(new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "access-anon",
-                        Instant.now(), Instant.now().plus(Duration.ofMinutes(5)), Set.of("api")))
-                .build();
+            .id(UUID.randomUUID().toString())
+            .principalName("alice")
+            .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+            .authorizedScopes(Set.of("api"))
+            .accessToken(new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "access-anon",
+                Instant.now(), Instant.now().plus(Duration.ofMinutes(5)), Set.of("api")))
+            .build();
         when(delegate.findById(anonymous.getId())).thenReturn(null);
 
         service.save(anonymous);
@@ -143,16 +143,16 @@ class AuditAuthorizationServiceTest {
     private OAuth2Authorization authorization(String accessValue, String refreshValue) {
         Instant now = Instant.now();
         OAuth2AccessToken accessToken = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER,
-                accessValue, now, now.plus(Duration.ofMinutes(10)), Set.of("api"));
+            accessValue, now, now.plus(Duration.ofMinutes(10)), Set.of("api"));
         OAuth2RefreshToken refreshToken = new OAuth2RefreshToken(refreshValue, now, now.plus(Duration.ofDays(7)));
         return OAuth2Authorization.withRegisteredClient(client)
-                .id("id-1")
-                .principalName("1001")
-                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .authorizedScopes(Set.of("api"))
-                .attribute("lx_claims", Map.of(TENANT_CLAIM, 8L, "tenant_code", "acme"))
-                .accessToken(accessToken)
-                .refreshToken(refreshToken)
-                .build();
+            .id("id-1")
+            .principalName("1001")
+            .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+            .authorizedScopes(Set.of("api"))
+            .attribute("lx_claims", Map.of(TENANT_CLAIM, 8L, "tenant_code", "acme"))
+            .accessToken(accessToken)
+            .refreshToken(refreshToken)
+            .build();
     }
 }

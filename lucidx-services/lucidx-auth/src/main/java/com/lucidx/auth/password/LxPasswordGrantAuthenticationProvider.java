@@ -59,13 +59,29 @@ public class LxPasswordGrantAuthenticationProvider implements AuthenticationProv
         this.authorizationService = authorizationService;
     }
 
+    private static OAuth2AccessToken toAccessToken(OAuth2Token token) {
+        if (token instanceof OAuth2AccessToken accessToken) {
+            return accessToken;
+        }
+        return new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, token.getTokenValue(),
+            token.getIssuedAt(), token.getExpiresAt(), Set.of(OAuth2TokenFormat.SELF_CONTAINED.getValue()));
+    }
+
+    private static String trimToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static OAuth2AuthenticationException invalidGrant(String message) {
+        return new OAuth2AuthenticationException(new OAuth2Error(OAuth2ErrorCodes.INVALID_GRANT, message, null));
+    }
+
     @Override
     public Authentication authenticate(Authentication authentication) throws AuthenticationException {
         LxPasswordGrantAuthenticationToken passwordGrant = (LxPasswordGrantAuthenticationToken) authentication;
         OAuth2ClientAuthenticationToken clientPrincipal = (OAuth2ClientAuthenticationToken) passwordGrant.getPrincipal();
         RegisteredClient registeredClient = clientPrincipal.getRegisteredClient();
         if (registeredClient == null
-                || !registeredClient.getAuthorizationGrantTypes().contains(LxPasswordGrantAuthenticationToken.PASSWORD_GRANT_TYPE)) {
+            || !registeredClient.getAuthorizationGrantTypes().contains(LxPasswordGrantAuthenticationToken.PASSWORD_GRANT_TYPE)) {
             throw new OAuth2AuthenticationException(OAuth2ErrorCodes.UNAUTHORIZED_CLIENT);
         }
 
@@ -79,7 +95,7 @@ public class LxPasswordGrantAuthenticationProvider implements AuthenticationProv
         Set<String> authorizedScopes = resolveScopes(params, registeredClient);
 
         LxCredentialAuthenticator.AuthenticatedCredential credential =
-                credentialAuthenticator.authenticate(tenantCode, username, password);
+            credentialAuthenticator.authenticate(tenantCode, username, password);
         UserAuthSnapshotDTO user = credential.user();
         PermissionSnapshotDTO snapshot = credential.snapshot();
         Map<String, Object> claims = credential.claims();
@@ -87,40 +103,40 @@ public class LxPasswordGrantAuthenticationProvider implements AuthenticationProv
         Map<String, Object> grantParams = new HashMap<>(params);
         grantParams.put(LxPasswordGrantAuthenticationToken.PARAM_CLAIMS, claims);
         LxPasswordGrantAuthenticationToken grantWithClaims =
-                new LxPasswordGrantAuthenticationToken(clientPrincipal, grantParams);
+            new LxPasswordGrantAuthenticationToken(clientPrincipal, grantParams);
 
         // 令牌主体：用户名即 userId（JWT 的 sub），刷新时原样沿用
         Authentication userPrincipal = new UsernamePasswordAuthenticationToken(
-                String.valueOf(user.userId()), null, List.of());
+            String.valueOf(user.userId()), null, List.of());
 
         AuthorizationServerContext serverContext = AuthorizationServerContextHolder.getContext();
         OAuth2TokenContext accessContext = DefaultOAuth2TokenContext.builder()
-                .registeredClient(registeredClient)
-                .principal(userPrincipal)
-                .authorizationServerContext(serverContext)
-                .authorizedScopes(authorizedScopes)
-                .tokenType(OAuth2TokenType.ACCESS_TOKEN)
-                .authorizationGrantType(LxPasswordGrantAuthenticationToken.PASSWORD_GRANT_TYPE)
-                .authorizationGrant(grantWithClaims)
-                .build();
+            .registeredClient(registeredClient)
+            .principal(userPrincipal)
+            .authorizationServerContext(serverContext)
+            .authorizedScopes(authorizedScopes)
+            .tokenType(OAuth2TokenType.ACCESS_TOKEN)
+            .authorizationGrantType(LxPasswordGrantAuthenticationToken.PASSWORD_GRANT_TYPE)
+            .authorizationGrant(grantWithClaims)
+            .build();
         OAuth2Token generatedAccess = tokenGenerator.generate(accessContext);
         if (generatedAccess == null) {
             throw new OAuth2AuthenticationException(new OAuth2Error(OAuth2ErrorCodes.SERVER_ERROR,
-                    "无法生成 access_token", null));
+                "无法生成 access_token", null));
         }
         OAuth2AccessToken accessToken = toAccessToken(generatedAccess);
 
         OAuth2RefreshToken refreshToken = null;
         if (registeredClient.getAuthorizationGrantTypes().contains(AuthorizationGrantType.REFRESH_TOKEN)) {
             OAuth2TokenContext refreshContext = DefaultOAuth2TokenContext.builder()
-                    .registeredClient(registeredClient)
-                    .principal(userPrincipal)
-                    .authorizationServerContext(serverContext)
-                    .authorizedScopes(authorizedScopes)
-                    .tokenType(OAuth2TokenType.REFRESH_TOKEN)
-                    .authorizationGrantType(LxPasswordGrantAuthenticationToken.PASSWORD_GRANT_TYPE)
-                    .authorizationGrant(grantWithClaims)
-                    .build();
+                .registeredClient(registeredClient)
+                .principal(userPrincipal)
+                .authorizationServerContext(serverContext)
+                .authorizedScopes(authorizedScopes)
+                .tokenType(OAuth2TokenType.REFRESH_TOKEN)
+                .authorizationGrantType(LxPasswordGrantAuthenticationToken.PASSWORD_GRANT_TYPE)
+                .authorizationGrant(grantWithClaims)
+                .build();
             OAuth2Token generatedRefresh = tokenGenerator.generate(refreshContext);
             if (generatedRefresh instanceof OAuth2RefreshToken token) {
                 refreshToken = token;
@@ -128,16 +144,16 @@ public class LxPasswordGrantAuthenticationProvider implements AuthenticationProv
         }
 
         OAuth2Authorization.Builder authorizationBuilder = OAuth2Authorization
-                .withRegisteredClient(registeredClient)
-                .id(java.util.UUID.randomUUID().toString())
-                .principalName(String.valueOf(user.userId()))
-                .authorizationGrantType(LxPasswordGrantAuthenticationToken.PASSWORD_GRANT_TYPE)
-                .authorizedScopes(authorizedScopes)
-                // SAS 刷新令牌时按 Principal.class.getName() 取原认证主体，key 必须逐字一致
-                .attribute(java.security.Principal.class.getName(), userPrincipal)
-                // 刷新令牌时原样带回这些 claims，避免刷新后权限字段丢失
-                .attribute(LxPasswordGrantAuthenticationToken.PARAM_CLAIMS, claims)
-                .token(accessToken);
+            .withRegisteredClient(registeredClient)
+            .id(java.util.UUID.randomUUID().toString())
+            .principalName(String.valueOf(user.userId()))
+            .authorizationGrantType(LxPasswordGrantAuthenticationToken.PASSWORD_GRANT_TYPE)
+            .authorizedScopes(authorizedScopes)
+            // SAS 刷新令牌时按 Principal.class.getName() 取原认证主体，key 必须逐字一致
+            .attribute(java.security.Principal.class.getName(), userPrincipal)
+            // 刷新令牌时原样带回这些 claims，避免刷新后权限字段丢失
+            .attribute(LxPasswordGrantAuthenticationToken.PARAM_CLAIMS, claims)
+            .token(accessToken);
         if (refreshToken != null) {
             authorizationBuilder.refreshToken(refreshToken);
         }
@@ -145,8 +161,8 @@ public class LxPasswordGrantAuthenticationProvider implements AuthenticationProv
         authorizationService.save(authorization);
 
         log.info("密码模式签发令牌: tenant={}, userId={}, roles={}, permissions={}, tsv={}",
-                tenantCode, user.userId(), snapshot.roles().size(), snapshot.permissions().size(),
-                snapshot.sessionVersionOrZero());
+            tenantCode, user.userId(), snapshot.roles().size(), snapshot.permissions().size(),
+            snapshot.sessionVersionOrZero());
         return new OAuth2AccessTokenAuthenticationToken(registeredClient, clientPrincipal, accessToken, refreshToken);
     }
 
@@ -160,9 +176,9 @@ public class LxPasswordGrantAuthenticationProvider implements AuthenticationProv
         Object raw = params.get(LxPasswordGrantAuthenticationToken.PARAM_SCOPES);
         if (raw instanceof Collection<?> collection) {
             collection.stream()
-                    .filter(String.class::isInstance)
-                    .map(String.class::cast)
-                    .forEach(requested::add);
+                .filter(String.class::isInstance)
+                .map(String.class::cast)
+                .forEach(requested::add);
         }
         if (requested.isEmpty()) {
             return new LinkedHashSet<>(registeredClient.getScopes());
@@ -171,21 +187,5 @@ public class LxPasswordGrantAuthenticationProvider implements AuthenticationProv
             throw invalidGrant("请求的 scope 超出客户端允许范围");
         }
         return requested;
-    }
-
-    private static OAuth2AccessToken toAccessToken(OAuth2Token token) {
-        if (token instanceof OAuth2AccessToken accessToken) {
-            return accessToken;
-        }
-        return new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, token.getTokenValue(),
-                token.getIssuedAt(), token.getExpiresAt(), Set.of(OAuth2TokenFormat.SELF_CONTAINED.getValue()));
-    }
-
-    private static String trimToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
-
-    private static OAuth2AuthenticationException invalidGrant(String message) {
-        return new OAuth2AuthenticationException(new OAuth2Error(OAuth2ErrorCodes.INVALID_GRANT, message, null));
     }
 }

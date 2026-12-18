@@ -15,7 +15,9 @@ import java.util.Set;
  */
 public class Role {
 
-    /** 数据范围取值（v0.1 只落到字段，v0.3 由数据权限引擎消费） */
+    /**
+     * 数据范围取值（v0.1 只落到字段，v0.3 由数据权限引擎消费）
+     */
     public static final Set<String> DATA_SCOPES = Set.of("ALL", "SELF", "DEPT", "DEPT_TREE", "CUSTOM");
 
     private final Long id;
@@ -41,13 +43,38 @@ public class Role {
         return new Role(id, roleCode, roleName, normalizeScope(dataScope), false, LxConstants.STATUS_ACTIVE);
     }
 
-    /** 从持久化层重建：不做业务校验 */
+    /**
+     * 从持久化层重建：不做业务校验
+     */
     public static Role restore(Long id, String roleCode, String roleName, String dataScope,
                                boolean protectedRole, String status) {
         return new Role(id, roleCode, roleName, dataScope, protectedRole, status);
     }
 
-    /** 改资料：编码不可变，数据范围可调 */
+    private static void validateCode(String roleCode) {
+        if (roleCode == null || !roleCode.matches("^[A-Z][A-Z0-9_]{2,63}$")) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID,
+                "角色编码必须是大写字母开头、仅含大写字母/数字/下划线，长度 3~64");
+        }
+    }
+
+    private static void validateName(String roleName) {
+        if (roleName == null || roleName.isBlank() || roleName.length() > 64) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "角色名称不能为空且不超过 64 字符");
+        }
+    }
+
+    private static String normalizeScope(String dataScope) {
+        String upper = dataScope == null || dataScope.isBlank() ? "SELF" : dataScope.trim().toUpperCase();
+        if (!DATA_SCOPES.contains(upper)) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "数据范围只能是 " + DATA_SCOPES);
+        }
+        return upper;
+    }
+
+    /**
+     * 改资料：编码不可变，数据范围可调
+     */
     public Role updateProfile(String newName, String newDataScope) {
         validateName(newName);
         return new Role(id, roleCode, newName, normalizeScope(newDataScope), protectedRole, status);
@@ -93,27 +120,6 @@ public class Role {
 
     public String getStatus() {
         return status;
-    }
-
-    private static void validateCode(String roleCode) {
-        if (roleCode == null || !roleCode.matches("^[A-Z][A-Z0-9_]{2,63}$")) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID,
-                    "角色编码必须是大写字母开头、仅含大写字母/数字/下划线，长度 3~64");
-        }
-    }
-
-    private static void validateName(String roleName) {
-        if (roleName == null || roleName.isBlank() || roleName.length() > 64) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "角色名称不能为空且不超过 64 字符");
-        }
-    }
-
-    private static String normalizeScope(String dataScope) {
-        String upper = dataScope == null || dataScope.isBlank() ? "SELF" : dataScope.trim().toUpperCase();
-        if (!DATA_SCOPES.contains(upper)) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "数据范围只能是 " + DATA_SCOPES);
-        }
-        return upper;
     }
 
     @Override

@@ -1,10 +1,10 @@
-import { createRouter, createWebHistory } from 'vue-router';
+import {createRouter, createWebHistory} from 'vue-router';
 import BasicLayout from '@/layouts/BasicLayout.vue';
-import { useAuthStore } from '@/stores/auth';
-import { useMenuStore } from '@/stores/menu';
-import type { NavNode } from '@/types/navigation';
-import { ensureDynamicRoutes } from './dynamicRoutes';
-import { loadDemoNavigation } from './demoNavigation';
+import {useAuthStore} from '@/stores/auth';
+import {useMenuStore} from '@/stores/menu';
+import type {NavNode} from '@/types/navigation';
+import {ensureDynamicRoutes} from './dynamicRoutes';
+import {loadDemoNavigation} from './demoNavigation';
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -13,7 +13,7 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: () => import('@/views/LoginView.vue'),
-      meta: { public: true, title: '登录' },
+      meta: {public: true, title: '登录'},
     },
     {
       path: '/',
@@ -25,13 +25,13 @@ const router = createRouter({
           path: 'workspace',
           name: 'workspace',
           component: () => import('@/views/WorkspaceView.vue'),
-          meta: { title: '工作台' },
+          meta: {title: '工作台'},
         },
         {
           path: 'design',
           name: 'design',
           component: () => import('@/views/DesignSystemView.vue'),
-          meta: { title: '设计系统' },
+          meta: {title: '设计系统'},
         },
       ],
     },
@@ -39,17 +39,17 @@ const router = createRouter({
       path: '/404',
       name: 'NotFound',
       component: () => import('@/views/NotFoundView.vue'),
-      meta: { public: true, title: '页面不存在' },
+      meta: {public: true, title: '页面不存在'},
     },
     {
       path: '/:pathMatch(.*)*',
       name: 'RouteNotFound',
       component: () => import('@/views/NotFoundView.vue'),
-      meta: { public: true, title: '页面不存在' },
+      meta: {public: true, title: '页面不存在'},
     },
   ],
   scrollBehavior() {
-    return { top: 0 };
+    return {top: 0};
   },
 });
 
@@ -63,19 +63,19 @@ router.beforeEach(async (to) => {
   const authStore = useAuthStore();
   if (to.name === 'login') {
     await authStore.restoreSession();
-    return authStore.isAuthenticated ? { path: '/workspace' } : true;
+    return authStore.isAuthenticated ? {path: '/workspace'} : true;
   }
   if (to.meta.public && to.name !== 'RouteNotFound') return true;
   await authStore.restoreSession();
   if (!authStore.isAuthenticated) {
-    return { name: 'login', query: { redirect: to.fullPath } };
+    return {name: 'login', query: {redirect: to.fullPath}};
   }
 
   const menuStore = useMenuStore();
   try {
     await ensureDynamicRoutes(router, menuStore, navigationLoader);
   } catch {
-    return { name: 'login' };
+    return {name: 'login'};
   }
 
   if (to.name === 'RouteNotFound') {

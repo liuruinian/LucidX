@@ -1,18 +1,18 @@
-<script setup lang="ts">
-import { dismissToast, toasts } from '@/composables/useToast';
+<script lang="ts" setup>
+import {dismissToast, toasts} from '@/composables/useToast';
 </script>
 
 <template>
-  <RouterView />
-  <div class="toast-host" aria-live="polite" aria-atomic="false">
-    <div v-for="item in toasts" :key="item.id" class="toast" :data-type="item.type" role="status">
+  <RouterView/>
+  <div aria-atomic="false" aria-live="polite" class="toast-host">
+    <div v-for="item in toasts" :key="item.id" :data-type="item.type" class="toast" role="status">
       <span>{{ item.message }}</span>
-      <button type="button" aria-label="关闭提示" @click="dismissToast(item.id)">×</button>
+      <button aria-label="关闭提示" type="button" @click="dismissToast(item.id)">×</button>
     </div>
   </div>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .toast-host {
   position: fixed;
   top: var(--c-s4);

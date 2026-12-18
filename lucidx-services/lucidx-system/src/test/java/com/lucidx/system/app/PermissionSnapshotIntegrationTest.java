@@ -46,6 +46,24 @@ class PermissionSnapshotIntegrationTest extends AbstractPersistenceIntegrationTe
     @Autowired
     private PermissionQueryService permissionQueryService;
 
+    private static <T> T as(LxTenant tenant, Supplier<T> action) {
+        return TenantContextHolder.callWith(tenant, action);
+    }
+
+    private static UserCreateCmd userCmd(String username) {
+        UserCreateCmd cmd = new UserCreateCmd();
+        cmd.setUsername(username);
+        cmd.setPassword("Passw0rd!");
+        return cmd;
+    }
+
+    private static RoleCreateCmd roleCmd(String code) {
+        RoleCreateCmd cmd = new RoleCreateCmd();
+        cmd.setRoleCode(code);
+        cmd.setRoleName(code);
+        return cmd;
+    }
+
     @BeforeEach
     void cleanUp() {
         jdbcTemplate.execute("truncate table lx_sys_user_role");
@@ -76,10 +94,10 @@ class PermissionSnapshotIntegrationTest extends AbstractPersistenceIntegrationTe
 
         assertThat(snapshot.roles()).containsExactly("ROLE_OPS");
         assertThat(snapshot.permissions()).containsExactlyInAnyOrder(
-                "system:user:list", "system:user:create", "system:user:update",
-                "system:user:delete", "system:user:reset-password", "system:user:assign-membership", "system:user:export",
-                                "system:user:field:email:raw", "system:user:field:email:masked", "system:user:field:email:write",
-                                "system:user:field:mobile:raw", "system:user:field:mobile:masked", "system:user:field:mobile:write");
+            "system:user:list", "system:user:create", "system:user:update",
+            "system:user:delete", "system:user:reset-password", "system:user:assign-membership", "system:user:export",
+            "system:user:field:email:raw", "system:user:field:email:masked", "system:user:field:email:write",
+            "system:user:field:mobile:raw", "system:user:field:mobile:masked", "system:user:field:mobile:write");
         assertThat(snapshot.sessionVersionOrZero()).isEqualTo(tenantVersion(9001L));
         assertThat(snapshot.tenantCode()).isEqualTo("tenant-a");
 
@@ -96,13 +114,13 @@ class PermissionSnapshotIntegrationTest extends AbstractPersistenceIntegrationTe
         long userId = as(TENANT_A, () -> userCommandService.create(userCmd("alice")));
 
         assertThatThrownBy(() -> permissionQueryService.snapshot(9002L, userId))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.NOT_FOUND.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.NOT_FOUND.getCode());
         assertThatThrownBy(() -> permissionQueryService.snapshot(9999L, userId))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.NOT_FOUND.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.NOT_FOUND.getCode());
     }
 
     @Test
@@ -125,30 +143,12 @@ class PermissionSnapshotIntegrationTest extends AbstractPersistenceIntegrationTe
 
     private long tenantVersion(long tenantId) {
         return jdbcTemplate.queryForObject(
-                "select session_version from lx_sys_tenant where id = ?", Long.class, tenantId);
+            "select session_version from lx_sys_tenant where id = ?", Long.class, tenantId);
     }
 
     private void ensureTenant(long id, String code, String type) {
         jdbcTemplate.update("insert into lx_sys_tenant (id, tenant_code, tenant_name, tenant_type) "
                 + "values (?, ?, ?, ?) on conflict (id) do update set tenant_type = excluded.tenant_type",
-                id, code, code, type);
-    }
-
-    private static <T> T as(LxTenant tenant, Supplier<T> action) {
-        return TenantContextHolder.callWith(tenant, action);
-    }
-
-    private static UserCreateCmd userCmd(String username) {
-        UserCreateCmd cmd = new UserCreateCmd();
-        cmd.setUsername(username);
-        cmd.setPassword("Passw0rd!");
-        return cmd;
-    }
-
-    private static RoleCreateCmd roleCmd(String code) {
-        RoleCreateCmd cmd = new RoleCreateCmd();
-        cmd.setRoleCode(code);
-        cmd.setRoleName(code);
-        return cmd;
+            id, code, code, type);
     }
 }

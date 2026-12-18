@@ -18,11 +18,11 @@ class BffErrorHandlerTest {
     void shouldExposeRetryAfterAndSessionExpiredHeaders() {
         BffErrorHandler handler = new BffErrorHandler(new LxBffProperties());
         ResponseEntity<?> rateLimited = handler.handleBffException(new BffException(
-                HttpStatus.TOO_MANY_REQUESTS, 429, "尝试过于频繁", Duration.ofSeconds(17), false));
+            HttpStatus.TOO_MANY_REQUESTS, 429, "尝试过于频繁", Duration.ofSeconds(17), false));
         assertThat(rateLimited.getHeaders().getFirst("Retry-After")).isEqualTo("17");
 
         ResponseEntity<?> expired = handler.handleBffException(new BffException(
-                HttpStatus.UNAUTHORIZED, 401, "登录状态已失效", null, true));
+            HttpStatus.UNAUTHORIZED, 401, "登录状态已失效", null, true));
         assertThat(expired.getHeaders().getFirst("X-Lx-Session-Expired")).isEqualTo("true");
         assertThat(expired.getHeaders().getFirst("Set-Cookie")).contains("Max-Age=0");
     }

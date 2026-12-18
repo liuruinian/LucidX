@@ -16,16 +16,24 @@ public class PageQuery implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    /** 页码，从 1 开始 */
+    /**
+     * 页码，从 1 开始
+     */
     private int pageNum = LxConstants.DEFAULT_PAGE_NUM;
 
-    /** 页大小，上限 {@link LxConstants#MAX_PAGE_SIZE} */
+    /**
+     * 页大小，上限 {@link LxConstants#MAX_PAGE_SIZE}
+     */
     private int pageSize = LxConstants.DEFAULT_PAGE_SIZE;
 
-    /** 排序字段（下划线列名），真正的白名单校验在 Mapper 层 */
+    /**
+     * 排序字段（下划线列名），真正的白名单校验在 Mapper 层
+     */
     private String orderBy;
 
-    /** 排序方向：ASC / DESC */
+    /**
+     * 排序方向：ASC / DESC
+     */
     private String orderDirection = "ASC";
 
     public void setPageNum(int pageNum) {

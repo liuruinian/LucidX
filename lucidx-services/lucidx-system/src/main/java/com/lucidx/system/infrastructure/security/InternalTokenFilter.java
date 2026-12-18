@@ -29,7 +29,9 @@ import java.security.MessageDigest;
  */
 public class InternalTokenFilter extends OncePerRequestFilter {
 
-    /** 安全链（-100）之后、租户过滤器（-90）之前 */
+    /**
+     * 安全链（-100）之后、租户过滤器（-90）之前
+     */
     public static final int ORDER = -95;
 
     private static final Logger log = LoggerFactory.getLogger(InternalTokenFilter.class);
@@ -71,8 +73,8 @@ public class InternalTokenFilter extends OncePerRequestFilter {
             return false;
         }
         return MessageDigest.isEqual(
-                expected.getBytes(StandardCharsets.UTF_8),
-                supplied.getBytes(StandardCharsets.UTF_8));
+            expected.getBytes(StandardCharsets.UTF_8),
+            supplied.getBytes(StandardCharsets.UTF_8));
     }
 
     private void reject(HttpServletResponse response) throws IOException {

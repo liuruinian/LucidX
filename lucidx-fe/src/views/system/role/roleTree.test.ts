@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import type { Resource } from '@/types/system';
+import {describe, expect, it} from 'vitest';
+import type {Resource} from '@/types/system';
 import {
   collectDefaultRoleExpandedIds,
   collectRoleExpandableIds,
@@ -93,6 +93,6 @@ describe('roleTree', () => {
   it('calculates selected resource breakdown', () => {
     expect(
       roleSelectionBreakdown(filterRoleResourceTree(fixture()), ['1', '2', '21', '22']),
-    ).toEqual({ menu: 2, button: 1, api: 1, total: 4 });
+    ).toEqual({menu: 2, button: 1, api: 1, total: 4});
   });
 });

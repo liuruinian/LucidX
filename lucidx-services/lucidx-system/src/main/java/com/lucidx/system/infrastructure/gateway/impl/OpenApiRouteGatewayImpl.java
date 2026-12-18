@@ -43,15 +43,15 @@ public class OpenApiRouteGatewayImpl implements OpenApiRouteGateway {
     @Override
     public PageResult<OpenApiRoute> page(String keyword, String status, int pageNum, int pageSize) {
         Page<OpenApiRouteDO> page = routeMapper.selectPage(new Page<>(pageNum, pageSize),
-                Wrappers.<OpenApiRouteDO>lambdaQuery()
-                        .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
-                                .apply("lower(route_key) like lower({0})", "%" + keyword + "%")
-                                .or()
-                                .apply("lower(route_name) like lower({0})", "%" + keyword + "%")
-                                .or()
-                                .apply("lower(uri) like lower({0})", "%" + keyword + "%"))
-                        .eq(status != null && !status.isBlank(), OpenApiRouteDO::getStatus, status)
-                        .orderByDesc(OpenApiRouteDO::getUpdatedAt));
+            Wrappers.<OpenApiRouteDO>lambdaQuery()
+                .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
+                    .apply("lower(route_key) like lower({0})", "%" + keyword + "%")
+                    .or()
+                    .apply("lower(route_name) like lower({0})", "%" + keyword + "%")
+                    .or()
+                    .apply("lower(uri) like lower({0})", "%" + keyword + "%"))
+                .eq(status != null && !status.isBlank(), OpenApiRouteDO::getStatus, status)
+                .orderByDesc(OpenApiRouteDO::getUpdatedAt));
         List<OpenApiRoute> records = page.getRecords().stream().map(converter::toDomain).toList();
         return PageResult.of(records, page.getTotal(), pageNum, pageSize);
     }
@@ -59,24 +59,24 @@ public class OpenApiRouteGatewayImpl implements OpenApiRouteGateway {
     @Override
     public List<OpenApiRoute> listAll() {
         return routeMapper.selectList(Wrappers.<OpenApiRouteDO>lambdaQuery()
-                        .orderByAsc(OpenApiRouteDO::getRouteKey))
-                .stream().map(converter::toDomain).toList();
+                .orderByAsc(OpenApiRouteDO::getRouteKey))
+            .stream().map(converter::toDomain).toList();
     }
 
     @Override
     public List<OpenApiRoute> listActive() {
         return routeMapper.selectList(Wrappers.<OpenApiRouteDO>lambdaQuery()
-                        .eq(OpenApiRouteDO::getStatus, "ACTIVE")
-                        .orderByAsc(OpenApiRouteDO::getModule)
-                        .orderByAsc(OpenApiRouteDO::getRouteKey))
-                .stream().map(converter::toDomain).toList();
+                .eq(OpenApiRouteDO::getStatus, "ACTIVE")
+                .orderByAsc(OpenApiRouteDO::getModule)
+                .orderByAsc(OpenApiRouteDO::getRouteKey))
+            .stream().map(converter::toDomain).toList();
     }
 
     @Override
     public boolean existsByRouteKey(String routeKey, Long excludeId) {
         return routeMapper.exists(Wrappers.<OpenApiRouteDO>lambdaQuery()
-                .eq(OpenApiRouteDO::getRouteKey, routeKey)
-                .ne(excludeId != null, OpenApiRouteDO::getId, excludeId));
+            .eq(OpenApiRouteDO::getRouteKey, routeKey)
+            .ne(excludeId != null, OpenApiRouteDO::getId, excludeId));
     }
 
     @Override
@@ -96,10 +96,10 @@ public class OpenApiRouteGatewayImpl implements OpenApiRouteGateway {
             patch.setHosts(null);
         }
         int rows = routeMapper.update(patch, Wrappers.<OpenApiRouteDO>lambdaUpdate()
-                .eq(OpenApiRouteDO::getId, route.getId())
-                .eq(OpenApiRouteDO::getVersion, route.getVersion())
-                .set(route.getHosts().isEmpty(), OpenApiRouteDO::getHosts, null)
-                .setSql("version = version + 1"));
+            .eq(OpenApiRouteDO::getId, route.getId())
+            .eq(OpenApiRouteDO::getVersion, route.getVersion())
+            .set(route.getHosts().isEmpty(), OpenApiRouteDO::getHosts, null)
+            .setSql("version = version + 1"));
         if (rows == 0) {
             throw new ServiceException(ErrorCode.CONFLICT, "API 路由已被其他操作修改，请刷新后重试");
         }
@@ -118,10 +118,10 @@ public class OpenApiRouteGatewayImpl implements OpenApiRouteGateway {
     @Override
     public void updateSyncStatus(long id, String syncStatus, String message, OffsetDateTime at) {
         routeMapper.update(null, Wrappers.<OpenApiRouteDO>lambdaUpdate()
-                .eq(OpenApiRouteDO::getId, id)
-                .set(OpenApiRouteDO::getSyncStatus, syncStatus)
-                .set(OpenApiRouteDO::getSyncMessage, message)
-                .set(OpenApiRouteDO::getLastSyncAt, at));
+            .eq(OpenApiRouteDO::getId, id)
+            .set(OpenApiRouteDO::getSyncStatus, syncStatus)
+            .set(OpenApiRouteDO::getSyncMessage, message)
+            .set(OpenApiRouteDO::getLastSyncAt, at));
     }
 }
 

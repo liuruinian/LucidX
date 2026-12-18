@@ -36,27 +36,27 @@ public class DictTypeGatewayImpl implements DictTypeGateway {
             return Optional.empty();
         }
         return Optional.ofNullable(dictTypeMapper.selectOne(Wrappers.<DictTypeDO>lambdaQuery()
-                .eq(DictTypeDO::getTypeCode, typeCode)
-                .last("limit 1"))).map(DictTypeConverter::toDomain);
+            .eq(DictTypeDO::getTypeCode, typeCode)
+            .last("limit 1"))).map(DictTypeConverter::toDomain);
     }
 
     @Override
     public boolean existsByCode(String typeCode) {
         return dictTypeMapper.exists(Wrappers.<DictTypeDO>lambdaQuery()
-                .eq(DictTypeDO::getTypeCode, typeCode));
+            .eq(DictTypeDO::getTypeCode, typeCode));
     }
 
     @Override
     public List<DictType> list(String keyword, String status) {
         return dictTypeMapper.selectList(Wrappers.<DictTypeDO>lambdaQuery()
                 .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
-                        .apply("lower(type_code) like lower({0})", "%" + keyword + "%")
-                        .or()
-                        .apply("lower(type_name) like lower({0})", "%" + keyword + "%"))
+                    .apply("lower(type_code) like lower({0})", "%" + keyword + "%")
+                    .or()
+                    .apply("lower(type_name) like lower({0})", "%" + keyword + "%"))
                 .eq(status != null && !status.isBlank(), DictTypeDO::getStatus, status)
                 .orderByAsc(DictTypeDO::getTypeCode)).stream()
-                .map(DictTypeConverter::toDomain)
-                .toList();
+            .map(DictTypeConverter::toDomain)
+            .toList();
     }
 
     @Override
@@ -72,10 +72,10 @@ public class DictTypeGatewayImpl implements DictTypeGateway {
     public void update(DictType dictType) {
         DictTypeDO patch = new DictTypeDO();
         int rows = dictTypeMapper.update(patch, Wrappers.<DictTypeDO>lambdaUpdate()
-                .eq(DictTypeDO::getId, dictType.getId())
-                .set(DictTypeDO::getTypeName, dictType.getTypeName())
-                .set(DictTypeDO::getDescription, dictType.getDescription())
-                .set(DictTypeDO::getStatus, dictType.getStatus()));
+            .eq(DictTypeDO::getId, dictType.getId())
+            .set(DictTypeDO::getTypeName, dictType.getTypeName())
+            .set(DictTypeDO::getDescription, dictType.getDescription())
+            .set(DictTypeDO::getStatus, dictType.getStatus()));
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "字典类型不存在或已删除: " + dictType.getId());
         }

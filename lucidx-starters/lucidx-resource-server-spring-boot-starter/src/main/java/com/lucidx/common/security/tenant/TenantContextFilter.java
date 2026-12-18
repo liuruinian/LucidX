@@ -28,7 +28,9 @@ import java.io.IOException;
  */
 public class TenantContextFilter extends OncePerRequestFilter implements Ordered {
 
-    /** 设计 2.2 的过滤器顺序 */
+    /**
+     * 设计 2.2 的过滤器顺序
+     */
     public static final int ORDER = -90;
 
     private final LxTenantResolver tenantResolver;
@@ -42,7 +44,7 @@ public class TenantContextFilter extends OncePerRequestFilter implements Ordered
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
-            throws ServletException, IOException {
+        throws ServletException, IOException {
         try {
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
             if (authentication instanceof JwtAuthenticationToken jwtAuthentication && authentication.isAuthenticated()) {

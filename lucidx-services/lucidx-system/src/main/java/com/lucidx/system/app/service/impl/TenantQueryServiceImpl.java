@@ -39,25 +39,25 @@ public class TenantQueryServiceImpl implements TenantQueryService {
     @Override
     public PageResult<TenantVO> page(TenantPageQuery query) {
         PageResult<Tenant> result = tenantGateway.page(query.getKeyword(), query.getStatus(),
-                query.getPageNum(), query.getPageSize());
+            query.getPageNum(), query.getPageSize());
         Map<Long, String> packageNames = packageNames(result.records().stream()
-                .map(Tenant::getPackageId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet()));
+            .map(Tenant::getPackageId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet()));
         List<TenantVO> records = result.records().stream()
-                .map(tenant -> TenantAssembler.toVO(tenant,
-                        tenant.getPackageId() == null ? null : packageNames.get(tenant.getPackageId())))
-                .toList();
+            .map(tenant -> TenantAssembler.toVO(tenant,
+                tenant.getPackageId() == null ? null : packageNames.get(tenant.getPackageId())))
+            .toList();
         return PageResult.of(records, result.total(), result.pageNum(), result.pageSize());
     }
 
     @Override
     public TenantVO detail(long tenantId) {
         Tenant tenant = tenantGateway.findById(tenantId)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId));
         String packageName = tenant.getPackageId() == null ? null
-                : productPackageGateway.findById(tenant.getPackageId())
-                        .map(ProductPackage::getPackageName).orElse(null);
+            : productPackageGateway.findById(tenant.getPackageId())
+            .map(ProductPackage::getPackageName).orElse(null);
         return TenantAssembler.toVO(tenant, packageName);
     }
 
@@ -66,7 +66,7 @@ public class TenantQueryServiceImpl implements TenantQueryService {
             return Map.of();
         }
         return productPackageGateway.findByIds(packageIds).stream()
-                .collect(Collectors.toMap(ProductPackage::getId, ProductPackage::getPackageName, (a, b) -> a));
+            .collect(Collectors.toMap(ProductPackage::getId, ProductPackage::getPackageName, (a, b) -> a));
     }
 
     @Override
@@ -74,14 +74,14 @@ public class TenantQueryServiceImpl implements TenantQueryService {
         // 认证链路区分「企业编码不存在」与「密码错误」：这里必须返回 NOT_FOUND，
         // 不能抛 UNAUTHORIZED，否则用户永远不知道是编码输错了
         return tenantGateway.findByCode(tenantCode)
-                .map(TenantAssembler::toInfoDTO)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantCode));
+            .map(TenantAssembler::toInfoDTO)
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantCode));
     }
 
     @Override
     public TenantInfoDTO snapshotById(long tenantId) {
         return tenantGateway.findById(tenantId)
-                .map(TenantAssembler::toInfoDTO)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId));
+            .map(TenantAssembler::toInfoDTO)
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId));
     }
 }

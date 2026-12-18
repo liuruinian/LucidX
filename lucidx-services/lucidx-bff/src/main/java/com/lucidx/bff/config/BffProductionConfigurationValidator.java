@@ -25,16 +25,16 @@ public class BffProductionConfigurationValidator implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         boolean production = Arrays.stream(environment.getActiveProfiles())
-                .anyMatch(PRODUCTION_PROFILES::contains);
+            .anyMatch(PRODUCTION_PROFILES::contains);
         if (!production) return;
 
         String clientSecret = properties.getAuth().getClientSecret();
         if (clientSecret == null || clientSecret.isBlank()
-                || DEFAULT_DEVELOPMENT_SECRET.equals(clientSecret)) {
+            || DEFAULT_DEVELOPMENT_SECRET.equals(clientSecret)) {
             throw new IllegalStateException("生产环境必须注入非默认的 BFF 客户端密钥");
         }
         if (properties.getAuth().getInternalToken() == null
-                || properties.getAuth().getInternalToken().isBlank()) {
+            || properties.getAuth().getInternalToken().isBlank()) {
             throw new IllegalStateException("生产环境必须注入服务间内部令牌");
         }
         if (!properties.isCookieSecure()) {

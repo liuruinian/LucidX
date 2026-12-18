@@ -54,7 +54,7 @@ public class PackageResourceClosureService {
         }
         if (selected.size() > MAX_RESOURCES_PER_PACKAGE) {
             throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                    "产品包资源数超过上限 " + MAX_RESOURCES_PER_PACKAGE + "，请检查资源树粒度");
+                "产品包资源数超过上限 " + MAX_RESOURCES_PER_PACKAGE + "，请检查资源树粒度");
         }
         return selected;
     }

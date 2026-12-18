@@ -15,10 +15,14 @@ import java.util.Optional;
  */
 public interface ResourceGateway {
 
-    /** 展开用最小投影：只含父子关系与类型 */
+    /**
+     * 展开用最小投影：只含父子关系与类型
+     */
     List<ResourceRef> findAll();
 
-    /** 完整节点列表（树与导航用） */
+    /**
+     * 完整节点列表（树与导航用）
+     */
     List<Resource> findAllNodes();
 
     Optional<Resource> findById(long resourceId);
@@ -29,7 +33,9 @@ public interface ResourceGateway {
 
     void update(Resource resource);
 
-    /** 物理删除叶子节点，并清掉它在角色/权限池里的引用（由网关实现负责） */
+    /**
+     * 物理删除叶子节点，并清掉它在角色/权限池里的引用（由网关实现负责）
+     */
     void deleteById(long resourceId);
 
     long countChildren(long resourceId);

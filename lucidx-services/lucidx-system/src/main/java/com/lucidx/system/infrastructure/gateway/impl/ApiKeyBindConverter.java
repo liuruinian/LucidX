@@ -17,17 +17,17 @@ public final class ApiKeyBindConverter {
             return null;
         }
         return ApiKeyBind.restore(
-                row.getId(), row.getTenantId(), row.getTenantCode(),
-                row.getCustomerCode(), row.getCustomerName(), row.getCustomerType(),
-                row.getContactPerson(), row.getContactPhone(), row.getContactEmail(), row.getRegion(),
-                row.getAppKey(), row.getSecretKey(), row.getUserId(),
-                row.getBindStatus() == null ? 0 : row.getBindStatus(),
-                row.getBindTime(), row.getUnbindTime(), row.getBindBy(),
-                row.getStatus() == null ? 0 : row.getStatus(),
-                row.getSyncStatus(), row.getSyncMessage(), row.getLastSyncAt(),
-                row.getRemark(), row.getExtJson(),
-                row.getVersion() == null ? 0L : row.getVersion(),
-                row.getCreatedAt(), row.getUpdatedAt()
+            row.getId(), row.getTenantId(), row.getTenantCode(),
+            row.getCustomerCode(), row.getCustomerName(), row.getCustomerType(),
+            row.getContactPerson(), row.getContactPhone(), row.getContactEmail(), row.getRegion(),
+            row.getAppKey(), row.getSecretKey(), row.getUserId(),
+            row.getBindStatus() == null ? 0 : row.getBindStatus(),
+            row.getBindTime(), row.getUnbindTime(), row.getBindBy(),
+            row.getStatus() == null ? 0 : row.getStatus(),
+            row.getSyncStatus(), row.getSyncMessage(), row.getLastSyncAt(),
+            row.getRemark(), row.getExtJson(),
+            row.getVersion() == null ? 0L : row.getVersion(),
+            row.getCreatedAt(), row.getUpdatedAt()
         );
     }
 

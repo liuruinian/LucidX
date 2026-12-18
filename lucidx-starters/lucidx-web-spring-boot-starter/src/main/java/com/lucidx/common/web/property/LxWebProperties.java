@@ -14,14 +14,13 @@ import java.util.List;
 @ConfigurationProperties(prefix = "lucidx.web")
 public class LxWebProperties {
 
-    /** 总开关，关闭后本 starter 不装配任何 Bean */
-    private boolean enabled = true;
-
     private final Trace trace = new Trace();
-
     private final Xss xss = new Xss();
-
     private final Jackson jackson = new Jackson();
+    /**
+     * 总开关，关闭后本 starter 不装配任何 Bean
+     */
+    private boolean enabled = true;
 
     public boolean isEnabled() {
         return enabled;
@@ -48,10 +47,14 @@ public class LxWebProperties {
      */
     public static class Trace {
 
-        /** 是否启用 TraceIdFilter */
+        /**
+         * 是否启用 TraceIdFilter
+         */
         private boolean enabled = true;
 
-        /** 透传用的请求头 / 响应头名 */
+        /**
+         * 透传用的请求头 / 响应头名
+         */
         private String header = LxConstants.HEADER_TRACE_ID;
 
         public boolean isEnabled() {
@@ -79,10 +82,14 @@ public class LxWebProperties {
      */
     public static class Xss {
 
-        /** 是否启用 XssFilter */
+        /**
+         * 是否启用 XssFilter
+         */
         private boolean enabled = true;
 
-        /** 跳过的路径（Ant 风格），常用于文件上传、富文本接口 */
+        /**
+         * 跳过的路径（Ant 风格），常用于文件上传、富文本接口
+         */
         private List<String> ignoreUrls = new ArrayList<>(List.of("/actuator/**"));
 
         public boolean isEnabled() {
@@ -115,7 +122,9 @@ public class LxWebProperties {
          */
         private boolean longAsString = true;
 
-        /** 精确十进制默认输出字符串，避免金额经过 JS Number 时丢失精度。 */
+        /**
+         * 精确十进制默认输出字符串，避免金额经过 JS Number 时丢失精度。
+         */
         private boolean bigDecimalAsString = true;
 
         public boolean isLongAsString() {

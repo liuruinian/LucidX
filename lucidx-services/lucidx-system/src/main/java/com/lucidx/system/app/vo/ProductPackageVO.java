@@ -21,21 +21,33 @@ public class ProductPackageVO implements Serializable {
 
     private String remark;
 
-    /** 展开后的完整资源闭包 */
+    /**
+     * 展开后的完整资源闭包
+     */
     private List<Long> resourceIds;
 
-    /** DIR + MENU 数量 */
+    /**
+     * DIR + MENU 数量
+     */
     private int menuCount;
 
-    /** BUTTON 数量 */
+    /**
+     * BUTTON 数量
+     */
     private int buttonCount;
 
-    /** API 数量 */
+    /**
+     * API 数量
+     */
     private int apiCount;
 
-    /** 闭包资源总数 */
+    /**
+     * 闭包资源总数
+     */
     private int totalResourceCount;
 
-    /** 绑定该产品包的租户数 */
+    /**
+     * 绑定该产品包的租户数
+     */
     private long tenantCount;
 }

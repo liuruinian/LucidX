@@ -24,7 +24,7 @@ class LxGatewayFilterTest {
         LxTenantKeyResolver resolver = new LxTenantKeyResolver(new LxGatewayProperties());
 
         String tenantKey = resolver.resolve(exchange(MockServerHttpRequest.get("/demo")
-                .header("X-Tenant-ID", "tenant-a"))).block();
+            .header("X-Tenant-ID", "tenant-a"))).block();
         String anonymousKey = resolver.resolve(exchange(MockServerHttpRequest.get("/demo"))).block();
 
         assertThat(tenantKey).isEqualTo("tenant-a");
@@ -36,11 +36,11 @@ class LxGatewayFilterTest {
     void sanitizeShouldStripForgedInternalHeaders() {
         LxGatewayProperties properties = new LxGatewayProperties();
         ServerWebExchange seen = runChain(new LxHeaderSanitizeFilter(properties), null,
-                MockServerHttpRequest.get("/demo")
-                        .header("X-Lx-Gray", "v2")
-                        .header("X-Lx-Trace-Id", "forged")
-                        .header("X-Tenant-ID", "tenant-a")
-                        .header("X-Normal", "keep"));
+            MockServerHttpRequest.get("/demo")
+                .header("X-Lx-Gray", "v2")
+                .header("X-Lx-Trace-Id", "forged")
+                .header("X-Tenant-ID", "tenant-a")
+                .header("X-Normal", "keep"));
 
         HttpHeaders headers = seen.getRequest().getHeaders();
         assertThat(headers.containsKey("X-Lx-Gray")).isFalse();
@@ -58,7 +58,7 @@ class LxGatewayFilterTest {
         properties.getGray().setDefaultTag("v3");
 
         ServerWebExchange seen = runChain(null, new LxGrayFilter(properties),
-                MockServerHttpRequest.get("/demo").header("X-Tenant-ID", "tenant-a"));
+            MockServerHttpRequest.get("/demo").header("X-Tenant-ID", "tenant-a"));
 
         assertThat(seen.getRequest().getHeaders().getFirst("X-Lx-Gray")).isEqualTo("v2");
     }
@@ -69,12 +69,12 @@ class LxGatewayFilterTest {
         LxGatewayProperties properties = new LxGatewayProperties();
 
         ServerWebExchange none = runChain(null, new LxGrayFilter(properties),
-                MockServerHttpRequest.get("/demo").header("X-Tenant-ID", "tenant-a"));
+            MockServerHttpRequest.get("/demo").header("X-Tenant-ID", "tenant-a"));
         assertThat(none.getRequest().getHeaders().containsKey("X-Lx-Gray")).isFalse();
 
         properties.getGray().setPercentage(100);
         ServerWebExchange all = runChain(null, new LxGrayFilter(properties),
-                MockServerHttpRequest.get("/demo").header("X-Tenant-ID", "tenant-a"));
+            MockServerHttpRequest.get("/demo").header("X-Tenant-ID", "tenant-a"));
         assertThat(all.getRequest().getHeaders().getFirst("X-Lx-Gray")).isEqualTo("gray");
     }
 
@@ -85,9 +85,9 @@ class LxGatewayFilterTest {
         properties.getGray().getTenantTags().put("tenant-a", "v2");
 
         ServerWebExchange seen = runChain(new LxHeaderSanitizeFilter(properties), new LxGrayFilter(properties),
-                MockServerHttpRequest.get("/demo")
-                        .header("X-Lx-Gray", "hacked-v9")
-                        .header("X-Tenant-ID", "tenant-a"));
+            MockServerHttpRequest.get("/demo")
+                .header("X-Lx-Gray", "hacked-v9")
+                .header("X-Tenant-ID", "tenant-a"));
 
         assertThat(seen.getRequest().getHeaders().getFirst("X-Lx-Gray")).isEqualTo("v2");
     }

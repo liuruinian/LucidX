@@ -33,7 +33,7 @@ public class DictTypeCommandServiceImpl implements DictTypeCommandService {
             throw new ServiceException(ErrorCode.CONFLICT, "字典类型编码已存在: " + cmd.getTypeCode());
         }
         DictType dictType = DictType.create(IdGenerator.nextId(), cmd.getTypeCode(),
-                cmd.getTypeName(), cmd.getDescription());
+            cmd.getTypeName(), cmd.getDescription());
         dictTypeGateway.insert(dictType);
         return dictType.getId();
     }
@@ -56,13 +56,13 @@ public class DictTypeCommandServiceImpl implements DictTypeCommandService {
         dictType.checkDeletable();
         if (dictItemGateway.countByType(dictType.getTypeCode()) > 0) {
             throw new ServiceException(ErrorCode.CONFLICT,
-                    "字典类型下仍存在字典项，请先迁移或删除子项: " + dictType.getTypeCode());
+                "字典类型下仍存在字典项，请先迁移或删除子项: " + dictType.getTypeCode());
         }
         dictTypeGateway.deleteById(id);
     }
 
     private DictType require(long id) {
         return dictTypeGateway.findById(id)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典类型不存在: " + id));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典类型不存在: " + id));
     }
 }

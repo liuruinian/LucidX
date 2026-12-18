@@ -1,5 +1,5 @@
-import type { Resource, ResourceCreateInput, ResourceUpdateInput } from '@/types/system';
-import { ROOT_PARENT_ID } from './menuTree';
+import type {Resource, ResourceCreateInput, ResourceUpdateInput} from '@/types/system';
+import {ROOT_PARENT_ID} from './menuTree';
 
 export type ResourceFormMode = 'create' | 'edit';
 

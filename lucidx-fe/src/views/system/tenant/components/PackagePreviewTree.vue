@@ -1,11 +1,11 @@
-<script setup lang="ts">
-import { computed } from 'vue';
+<script lang="ts" setup>
+import {computed} from 'vue';
 import {
   PACKAGE_RESOURCE_TYPE_LABELS,
   type PackagePreviewNode,
 } from '@/views/system/package/packageTree';
 
-defineOptions({ name: 'PackagePreviewTree' });
+defineOptions({name: 'PackagePreviewTree'});
 
 const props = withDefaults(
   defineProps<{
@@ -13,7 +13,7 @@ const props = withDefaults(
     expandedIds?: string[];
     depth?: number;
   }>(),
-  { expandedIds: () => [], depth: 0 },
+  {expandedIds: () => [], depth: 0},
 );
 
 const emit = defineEmits<{ 'toggle-expand': [id: string] }>();
@@ -42,25 +42,25 @@ function totalText(node: PackagePreviewNode) {
 </script>
 
 <template>
-  <ul class="preview-tree" role="tree" :aria-label="depth === 0 ? '套餐资源预览' : undefined">
+  <ul :aria-label="depth === 0 ? '套餐资源预览' : undefined" class="preview-tree" role="tree">
     <li v-for="node in nodes" :key="node.id" role="treeitem">
-      <div class="preview-tree__row" :style="{ paddingLeft: `${depth * 18}px` }">
+      <div :style="{ paddingLeft: `${depth * 18}px` }" class="preview-tree__row">
         <button
           v-if="node.children?.length"
-          type="button"
-          class="preview-tree__toggle"
-          :aria-label="`${expanded.has(node.id) ? '收起' : '展开'} ${node.label}`"
           :aria-expanded="expanded.has(node.id)"
+          :aria-label="`${expanded.has(node.id) ? '收起' : '展开'} ${node.label}`"
+          class="preview-tree__toggle"
+          type="button"
           @click="emit('toggle-expand', node.id)"
         >
           {{ expanded.has(node.id) ? '▾' : '▸' }}
         </button>
-        <span v-else class="preview-tree__spacer" aria-hidden="true" />
+        <span v-else aria-hidden="true" class="preview-tree__spacer"/>
         <span class="preview-tree__name">{{ node.label }}</span>
         <em
           v-if="isGranularNode(node) && node.resourceType"
-          class="preview-tree__type"
           :class="`is-${node.resourceType.toLowerCase()}`"
+          class="preview-tree__type"
         >
           {{ PACKAGE_RESOURCE_TYPE_LABELS[node.resourceType] }}
         </em>
@@ -68,16 +68,16 @@ function totalText(node: PackagePreviewNode) {
       </div>
       <PackagePreviewTree
         v-if="node.children?.length && expanded.has(node.id)"
-        :nodes="node.children"
-        :expanded-ids="expandedIds"
         :depth="depth + 1"
+        :expanded-ids="expandedIds"
+        :nodes="node.children"
         @toggle-expand="emit('toggle-expand', $event)"
       />
     </li>
   </ul>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .preview-tree {
   display: grid;
   margin: 0;

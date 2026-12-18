@@ -17,13 +17,13 @@ import com.lucidx.common.core.constant.LxConstants;
  * @param status       ACTIVE / DISABLED
  */
 public record UserAuthSnapshotDTO(
-        Long userId,
-        Long tenantId,
-        String tenantCode,
-        String username,
-        String nickname,
-        String passwordHash,
-        String status
+    Long userId,
+    Long tenantId,
+    String tenantCode,
+    String username,
+    String nickname,
+    String passwordHash,
+    String status
 ) {
 
     public boolean active() {
@@ -33,9 +33,9 @@ public record UserAuthSnapshotDTO(
     @Override
     public String toString() {
         return "UserAuthSnapshotDTO[userId=" + userId
-                + ", tenantCode=" + tenantCode
-                + ", username=" + username
-                + ", status=" + status
-                + ", passwordHash=****]";
+            + ", tenantCode=" + tenantCode
+            + ", username=" + username
+            + ", status=" + status
+            + ", passwordHash=****]";
     }
 }

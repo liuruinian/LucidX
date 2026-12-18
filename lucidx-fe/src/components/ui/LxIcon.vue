@@ -1,11 +1,11 @@
-<script setup lang="ts">
+<script lang="ts" setup>
 withDefaults(
   defineProps<{
     name: string;
     size?: number | string;
     strokeWidth?: number;
   }>(),
-  { size: 16, strokeWidth: 1.7 },
+  {size: 16, strokeWidth: 1.7},
 );
 
 const paths: Record<string, string[]> = {
@@ -93,19 +93,19 @@ function resolvedName(name: string) {
 
 <template>
   <svg
-    class="lx-icon"
-    :width="size"
     :height="size"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
     :stroke-width="strokeWidth"
+    :width="size"
+    aria-hidden="true"
+    class="lx-icon"
+    fill="none"
+    focusable="false"
+    stroke="currentColor"
     stroke-linecap="round"
     stroke-linejoin="round"
-    aria-hidden="true"
-    focusable="false"
+    viewBox="0 0 24 24"
   >
-    <path v-for="(path, index) in paths[resolvedName(name)]" :key="index" :d="path" />
+    <path v-for="(path, index) in paths[resolvedName(name)]" :key="index" :d="path"/>
   </svg>
 </template>
 

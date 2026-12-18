@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { EMPTY_AUDIT_FILTERS, buildAuditFilterParams, formatAuditTime } from './auditFilters';
+import {describe, expect, it} from 'vitest';
+import {EMPTY_AUDIT_FILTERS, buildAuditFilterParams, formatAuditTime} from './auditFilters';
 
 describe('auditFilters', () => {
   it('builds trimmed filter params and converts local times to instants', () => {
@@ -28,14 +28,14 @@ describe('auditFilters', () => {
   });
 
   it('rejects invalid tenant and operation values', () => {
-    expect(() => buildAuditFilterParams({ ...EMPTY_AUDIT_FILTERS, tenantId: '0' })).toThrow(
+    expect(() => buildAuditFilterParams({...EMPTY_AUDIT_FILTERS, tenantId: '0'})).toThrow(
       '租户 ID 必须是正整数',
     );
-    expect(() => buildAuditFilterParams({ ...EMPTY_AUDIT_FILTERS, tenantId: '1 or 1=1' })).toThrow(
+    expect(() => buildAuditFilterParams({...EMPTY_AUDIT_FILTERS, tenantId: '1 or 1=1'})).toThrow(
       '租户 ID 必须是正整数',
     );
     expect(() =>
-      buildAuditFilterParams({ ...EMPTY_AUDIT_FILTERS, operation: 'system user' }),
+      buildAuditFilterParams({...EMPTY_AUDIT_FILTERS, operation: 'system user'}),
     ).toThrow('操作标识');
   });
 

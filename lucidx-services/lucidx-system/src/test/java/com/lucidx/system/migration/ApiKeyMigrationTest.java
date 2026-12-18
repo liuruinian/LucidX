@@ -21,16 +21,16 @@ class ApiKeyMigrationTest {
     @BeforeEach
     void setUp() {
         SimpleDriverDataSource dataSource = new SimpleDriverDataSource(
-                new org.postgresql.Driver(),
-                LxPostgresContainer.jdbcUrl(),
-                LxPostgresContainer.username(),
-                LxPostgresContainer.password());
+            new org.postgresql.Driver(),
+            LxPostgresContainer.jdbcUrl(),
+            LxPostgresContainer.username(),
+            LxPostgresContainer.password());
         jdbcTemplate = new JdbcTemplate(dataSource);
         Flyway flyway = Flyway.configure()
-                .dataSource(dataSource)
-                .locations("classpath:db/migration")
-                .cleanDisabled(false)
-                .load();
+            .dataSource(dataSource)
+            .locations("classpath:db/migration")
+            .cleanDisabled(false)
+            .load();
         flyway.clean();
         flyway.migrate();
     }
@@ -39,9 +39,9 @@ class ApiKeyMigrationTest {
     @DisplayName("三张表与核心约束存在")
     void tablesShouldExist() {
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from information_schema.tables where table_schema = current_schema() "
-                        + "and table_name in ('apisix_ak_custom_binds','apisix_ak_custom_routes','apisix_openapi_routes')",
-                Long.class)).isEqualTo(3L);
+            "select count(*) from information_schema.tables where table_schema = current_schema() "
+                + "and table_name in ('apisix_ak_custom_binds','apisix_ak_custom_routes','apisix_openapi_routes')",
+            Long.class)).isEqualTo(3L);
     }
 
     @Test
@@ -49,7 +49,7 @@ class ApiKeyMigrationTest {
     void appKeyAndCustomerCodeShouldBeReusableAfterPhysicalDelete() {
         insertBind(1L, 100L, "C001", "ak_reuse");
         assertThatThrownBy(() -> insertBind(2L, 200L, "C002", "ak_reuse"))
-                .hasMessageContaining("uk_apisix_app_key");
+            .hasMessageContaining("uk_apisix_app_key");
 
         jdbcTemplate.update("delete from apisix_ak_custom_binds where id = 1");
         insertBind(3L, 100L, "C001", "ak_reuse");
@@ -59,25 +59,25 @@ class ApiKeyMigrationTest {
     @DisplayName("OpenAPI route_key 唯一；物理删除后可复用且 JSONB 上游可落库")
     void routeKeyShouldBeUniqueUntilPhysicalDelete() {
         jdbcTemplate.update("insert into apisix_openapi_routes(id, route_key, route_name, http_method, uri, "
-                        + "upstream_nodes, hosts) values (10, 'user_page', '用户分页', 'GET', '/user/page', "
-                        + "'[{\"host\":\"demo-app\",\"port\":5678,\"weight\":1}]'::jsonb, '[\"api.local\"]'::jsonb)");
+            + "upstream_nodes, hosts) values (10, 'user_page', '用户分页', 'GET', '/user/page', "
+            + "'[{\"host\":\"demo-app\",\"port\":5678,\"weight\":1}]'::jsonb, '[\"api.local\"]'::jsonb)");
 
         assertThatThrownBy(() -> jdbcTemplate.update(
-                "insert into apisix_openapi_routes(id, route_key, route_name, http_method, uri, upstream_nodes) "
-                        + "values (11, 'user_page', '重复', 'GET', '/x', '[]'::jsonb)"))
-                .hasMessageContaining("uk_openapi_route_key");
+            "insert into apisix_openapi_routes(id, route_key, route_name, http_method, uri, upstream_nodes) "
+                + "values (11, 'user_page', '重复', 'GET', '/x', '[]'::jsonb)"))
+            .hasMessageContaining("uk_openapi_route_key");
 
         jdbcTemplate.update("delete from apisix_openapi_routes where id = 10");
         jdbcTemplate.update("insert into apisix_openapi_routes(id, route_key, route_name, http_method, uri, upstream_nodes) "
-                + "values (12, 'user_page', '新路由', 'GET', '/x', '[]'::jsonb)");
+            + "values (12, 'user_page', '新路由', 'GET', '/x', '[]'::jsonb)");
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from apisix_openapi_routes where route_key = 'user_page'", Long.class)).isEqualTo(1L);
+            "select count(*) from apisix_openapi_routes where route_key = 'user_page'", Long.class)).isEqualTo(1L);
     }
 
     private void insertBind(long id, long tenantId, String customerCode, String appKey) {
         jdbcTemplate.update("insert into apisix_ak_custom_binds"
-                        + "(id, tenant_id, customer_code, customer_name, app_key, secret_key) "
-                        + "values (?, ?, ?, ?, ?, ?)",
-                id, tenantId, customerCode, "客户" + id, appKey, "AK:v1:test");
+                + "(id, tenant_id, customer_code, customer_name, app_key, secret_key) "
+                + "values (?, ?, ?, ?, ?, ?)",
+            id, tenantId, customerCode, "客户" + id, appKey, "AK:v1:test");
     }
 }

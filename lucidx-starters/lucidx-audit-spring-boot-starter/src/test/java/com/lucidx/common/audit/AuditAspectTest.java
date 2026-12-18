@@ -35,7 +35,7 @@ public class AuditAspectTest {
         sent = new ArrayList<>();
         actor = new AuditActor(8L, AuditEvent.Kind.USER, "1001", "2002", "4bf92f3577b34da6a3ce929d0e0e4736");
         aspect = new AuditAspect(transactions, sent::add, () -> actor,
-                Clock.fixed(Instant.parse("2026-12-18T09:30:00Z"), ZoneOffset.UTC));
+            Clock.fixed(Instant.parse("2026-12-18T09:30:00Z"), ZoneOffset.UTC));
     }
 
     @Test
@@ -74,7 +74,7 @@ public class AuditAspectTest {
         when(invocation.getArgs()).thenReturn(new Object[]{3100L});
 
         assertThatThrownBy(() -> aspect.record(invocation, Sample.delete()))
-                .isSameAs(businessError);
+            .isSameAs(businessError);
 
         assertThat(transactions.begins).isEqualTo(2);
         assertThat(transactions.rollbacks).isEqualTo(1);
@@ -98,8 +98,8 @@ public class AuditAspectTest {
         when(invocation.getArgs()).thenReturn(new Object[]{3L});
 
         assertThatThrownBy(() -> failing.record(invocation, Sample.create()))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("outbox unavailable");
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("outbox unavailable");
 
         assertThat(transactions.begins).isEqualTo(1);
         assertThat(transactions.commits).isZero();
@@ -119,7 +119,7 @@ public class AuditAspectTest {
         when(invocation.getArgs()).thenReturn(new Object[]{3100L});
 
         assertThatThrownBy(() -> failing.record(invocation, Sample.delete()))
-                .isSameAs(businessError);
+            .isSameAs(businessError);
 
         assertThat(transactions.begins).isEqualTo(2);
         assertThat(transactions.rollbacks).isEqualTo(2);
@@ -148,19 +148,6 @@ public class AuditAspectTest {
     }
 
     static class Sample {
-        @Audited(operation = "system:user:create", targetType = "USER", fromResult = true)
-        long create(long ignored) { return 3100L; }
-
-        @Audited(operation = "system:user:delete", targetType = "USER")
-        void delete(long id) { }
-
-        @Audited(operation = "system:tenant:grant-resources", targetType = "TENANT",
-                targetIndex = 0, tenantFromTarget = true, countResult = true)
-        int grant(long tenantId) { return 2; }
-
-        @Audited(operation = "it:property", targetType = "USER", targetProperty = "id")
-        void property(Target target) { }
-
         static Audited create() throws NoSuchMethodException {
             return Sample.class.getDeclaredMethod("create", long.class).getAnnotation(Audited.class);
         }
@@ -175,6 +162,25 @@ public class AuditAspectTest {
 
         static Audited property() throws NoSuchMethodException {
             return Sample.class.getDeclaredMethod("property", Target.class).getAnnotation(Audited.class);
+        }
+
+        @Audited(operation = "system:user:create", targetType = "USER", fromResult = true)
+        long create(long ignored) {
+            return 3100L;
+        }
+
+        @Audited(operation = "system:user:delete", targetType = "USER")
+        void delete(long id) {
+        }
+
+        @Audited(operation = "system:tenant:grant-resources", targetType = "TENANT",
+            targetIndex = 0, tenantFromTarget = true, countResult = true)
+        int grant(long tenantId) {
+            return 2;
+        }
+
+        @Audited(operation = "it:property", targetType = "USER", targetProperty = "id")
+        void property(Target target) {
         }
     }
 

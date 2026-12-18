@@ -39,7 +39,9 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
     private static final String KEY_PREFIX = "lucidx:oauth2:authorization:";
     private static final String TOKEN_INDEX_PREFIX = "lucidx:oauth2:token:";
 
-    /** 与密码模式令牌中的常量一致：存放 JWT 自定义 claims 的属性名 */
+    /**
+     * 与密码模式令牌中的常量一致：存放 JWT 自定义 claims 的属性名
+     */
     private static final String CLAIMS_ATTRIBUTE = "lx_claims";
 
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
@@ -47,10 +49,14 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
 
     private final StringRedisTemplate redis;
     private final RegisteredClientRepository registeredClientRepository;
-    /** 授权属性序列化：带 Spring Security 模块（principal 等安全类型需要） */
+    /**
+     * 授权属性序列化：带 Spring Security 模块（principal 等安全类型需要）
+     */
     private final ObjectMapper objectMapper;
-    /** 外层文档的序列化：纯 Jackson。安全模块启用了类型包装，
-     * 读写普通 Map（时间戳、scope 列表）会被它的白名单校验拦下 */
+    /**
+     * 外层文档的序列化：纯 Jackson。安全模块启用了类型包装，
+     * 读写普通 Map（时间戳、scope 列表）会被它的白名单校验拦下
+     */
     private final ObjectMapper envelopeMapper = new ObjectMapper();
 
     public RedisOAuth2AuthorizationService(StringRedisTemplate redis,
@@ -66,6 +72,68 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
         mapper.registerModules(SecurityJackson2Modules.getModules(classLoader));
         mapper.registerModule(new OAuth2AuthorizationServerJackson2Module());
         return mapper;
+    }
+
+    private static Map<String, Object> tokenMap(String value, Instant issuedAt, Instant expiresAt) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("value", value);
+        map.put("issuedAt", epochMilli(issuedAt));
+        map.put("expiresAt", epochMilli(expiresAt));
+        return map;
+    }
+
+    private static Long epochMilli(Instant instant) {
+        return instant == null ? null : instant.toEpochMilli();
+    }
+
+    private static Instant instant(Object epochMilli) {
+        if (epochMilli instanceof Number number) {
+            return Instant.ofEpochMilli(number.longValue());
+        }
+        return null;
+    }
+
+    private static List<String> tokenValuesOf(OAuth2Authorization authorization) {
+        List<String> values = new ArrayList<>(3);
+        OAuth2Authorization.Token<OAuth2AuthorizationCode> code =
+            authorization.getToken(OAuth2AuthorizationCode.class);
+        if (code != null) {
+            values.add(code.getToken().getTokenValue());
+        }
+        OAuth2Authorization.Token<OAuth2AccessToken> accessToken =
+            authorization.getToken(OAuth2AccessToken.class);
+        if (accessToken != null) {
+            values.add(accessToken.getToken().getTokenValue());
+        }
+        OAuth2Authorization.Token<OAuth2RefreshToken> refreshToken =
+            authorization.getToken(OAuth2RefreshToken.class);
+        if (refreshToken != null) {
+            values.add(refreshToken.getToken().getTokenValue());
+        }
+        return values;
+    }
+
+    /**
+     * 授权记录至少活到最长有效期的那个令牌过期，再加 1 小时容错
+     */
+    private static Duration ttlOf(OAuth2Authorization authorization) {
+        Instant latest = null;
+        OAuth2Authorization.Token<OAuth2AccessToken> accessToken =
+            authorization.getToken(OAuth2AccessToken.class);
+        if (accessToken != null && accessToken.getToken().getExpiresAt() != null) {
+            latest = accessToken.getToken().getExpiresAt();
+        }
+        OAuth2Authorization.Token<OAuth2RefreshToken> refreshToken =
+            authorization.getToken(OAuth2RefreshToken.class);
+        if (refreshToken != null && refreshToken.getToken().getExpiresAt() != null
+            && (latest == null || refreshToken.getToken().getExpiresAt().isAfter(latest))) {
+            latest = refreshToken.getToken().getExpiresAt();
+        }
+        if (latest == null) {
+            return Duration.ofHours(24);
+        }
+        Duration remaining = Duration.between(Instant.now(), latest);
+        return remaining.isNegative() ? Duration.ofMinutes(5) : remaining.plusHours(1);
     }
 
     @Override
@@ -129,7 +197,7 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
             throw new IllegalStateException("序列化授权属性失败", e);
         }
         OAuth2Authorization.Token<OAuth2AccessToken> accessToken =
-                authorization.getToken(OAuth2AccessToken.class);
+            authorization.getToken(OAuth2AccessToken.class);
         if (accessToken != null) {
             OAuth2AccessToken token = accessToken.getToken();
             Map<String, Object> map = new LinkedHashMap<>();
@@ -138,20 +206,20 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
             map.put("expiresAt", epochMilli(token.getExpiresAt()));
             map.put("scopes", new ArrayList<>(token.getScopes()));
             map.put("tokenFormat", token.getTokenType() == null ? null
-                    : OAuth2TokenFormat.SELF_CONTAINED.getValue());
+                : OAuth2TokenFormat.SELF_CONTAINED.getValue());
             doc.put("accessToken", map);
         }
         OAuth2Authorization.Token<OAuth2RefreshToken> refreshToken =
-                authorization.getToken(OAuth2RefreshToken.class);
+            authorization.getToken(OAuth2RefreshToken.class);
         if (refreshToken != null) {
             doc.put("refreshToken", tokenMap(refreshToken.getToken().getTokenValue(),
-                    refreshToken.getToken().getIssuedAt(), refreshToken.getToken().getExpiresAt()));
+                refreshToken.getToken().getIssuedAt(), refreshToken.getToken().getExpiresAt()));
         }
         OAuth2Authorization.Token<OAuth2AuthorizationCode> code =
-                authorization.getToken(OAuth2AuthorizationCode.class);
+            authorization.getToken(OAuth2AuthorizationCode.class);
         if (code != null) {
             doc.put("authorizationCode", tokenMap(code.getToken().getTokenValue(),
-                    code.getToken().getIssuedAt(), code.getToken().getExpiresAt()));
+                code.getToken().getIssuedAt(), code.getToken().getExpiresAt()));
         }
         try {
             return envelopeMapper.writeValueAsString(doc);
@@ -171,11 +239,11 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
                 return null;
             }
             OAuth2Authorization.Builder builder = OAuth2Authorization.withRegisteredClient(registeredClient)
-                    .id((String) doc.get("id"))
-                    .principalName((String) doc.get("principalName"))
-                    .authorizationGrantType(new AuthorizationGrantType((String) doc.get("grantType")))
-                    .authorizedScopes(new java.util.LinkedHashSet<>((List<String>) doc.getOrDefault(
-                            "authorizedScopes", List.of())));
+                .id((String) doc.get("id"))
+                .principalName((String) doc.get("principalName"))
+                .authorizationGrantType(new AuthorizationGrantType((String) doc.get("grantType")))
+                .authorizedScopes(new java.util.LinkedHashSet<>((List<String>) doc.getOrDefault(
+                    "authorizedScopes", List.of())));
             String attributesJson = (String) doc.get("attributes");
             if (attributesJson != null) {
                 Map<String, Object> attributes = objectMapper.readValue(attributesJson, MAP_TYPE);
@@ -188,83 +256,23 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
             Map<String, Object> access = (Map<String, Object>) doc.get("accessToken");
             if (access != null) {
                 OAuth2AccessToken token = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER,
-                        (String) access.get("value"), instant(access.get("issuedAt")), instant(access.get("expiresAt")),
-                        new java.util.LinkedHashSet<>((List<String>) access.getOrDefault("scopes", List.of())));
+                    (String) access.get("value"), instant(access.get("issuedAt")), instant(access.get("expiresAt")),
+                    new java.util.LinkedHashSet<>((List<String>) access.getOrDefault("scopes", List.of())));
                 builder.token(token);
             }
             Map<String, Object> refresh = (Map<String, Object>) doc.get("refreshToken");
             if (refresh != null) {
                 builder.refreshToken(new OAuth2RefreshToken((String) refresh.get("value"),
-                        instant(refresh.get("issuedAt")), instant(refresh.get("expiresAt"))));
+                    instant(refresh.get("issuedAt")), instant(refresh.get("expiresAt"))));
             }
             Map<String, Object> code = (Map<String, Object>) doc.get("authorizationCode");
             if (code != null) {
                 builder.token(new OAuth2AuthorizationCode((String) code.get("value"),
-                        instant(code.get("issuedAt")), instant(code.get("expiresAt"))));
+                    instant(code.get("issuedAt")), instant(code.get("expiresAt"))));
             }
             return builder.build();
         } catch (Exception e) {
             throw new IllegalStateException("反序列化授权记录失败", e);
         }
-    }
-
-    private static Map<String, Object> tokenMap(String value, Instant issuedAt, Instant expiresAt) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put("value", value);
-        map.put("issuedAt", epochMilli(issuedAt));
-        map.put("expiresAt", epochMilli(expiresAt));
-        return map;
-    }
-
-    private static Long epochMilli(Instant instant) {
-        return instant == null ? null : instant.toEpochMilli();
-    }
-
-    private static Instant instant(Object epochMilli) {
-        if (epochMilli instanceof Number number) {
-            return Instant.ofEpochMilli(number.longValue());
-        }
-        return null;
-    }
-
-    private static List<String> tokenValuesOf(OAuth2Authorization authorization) {
-        List<String> values = new ArrayList<>(3);
-        OAuth2Authorization.Token<OAuth2AuthorizationCode> code =
-                authorization.getToken(OAuth2AuthorizationCode.class);
-        if (code != null) {
-            values.add(code.getToken().getTokenValue());
-        }
-        OAuth2Authorization.Token<OAuth2AccessToken> accessToken =
-                authorization.getToken(OAuth2AccessToken.class);
-        if (accessToken != null) {
-            values.add(accessToken.getToken().getTokenValue());
-        }
-        OAuth2Authorization.Token<OAuth2RefreshToken> refreshToken =
-                authorization.getToken(OAuth2RefreshToken.class);
-        if (refreshToken != null) {
-            values.add(refreshToken.getToken().getTokenValue());
-        }
-        return values;
-    }
-
-    /** 授权记录至少活到最长有效期的那个令牌过期，再加 1 小时容错 */
-    private static Duration ttlOf(OAuth2Authorization authorization) {
-        Instant latest = null;
-        OAuth2Authorization.Token<OAuth2AccessToken> accessToken =
-                authorization.getToken(OAuth2AccessToken.class);
-        if (accessToken != null && accessToken.getToken().getExpiresAt() != null) {
-            latest = accessToken.getToken().getExpiresAt();
-        }
-        OAuth2Authorization.Token<OAuth2RefreshToken> refreshToken =
-                authorization.getToken(OAuth2RefreshToken.class);
-        if (refreshToken != null && refreshToken.getToken().getExpiresAt() != null
-                && (latest == null || refreshToken.getToken().getExpiresAt().isAfter(latest))) {
-            latest = refreshToken.getToken().getExpiresAt();
-        }
-        if (latest == null) {
-            return Duration.ofHours(24);
-        }
-        Duration remaining = Duration.between(Instant.now(), latest);
-        return remaining.isNegative() ? Duration.ofMinutes(5) : remaining.plusHours(1);
     }
 }

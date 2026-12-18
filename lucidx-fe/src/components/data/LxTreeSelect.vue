@@ -1,5 +1,5 @@
-<script setup lang="ts">
-import { computed } from 'vue';
+<script lang="ts" setup>
+import {computed} from 'vue';
 
 export interface LxTreeNode {
   id: string;
@@ -13,7 +13,7 @@ const props = withDefaults(
     items: LxTreeNode[];
     modelValue?: string[];
   }>(),
-  { modelValue: () => [] },
+  {modelValue: () => []},
 );
 
 const emit = defineEmits<{ 'update:modelValue': [value: string[]] }>();
@@ -28,22 +28,22 @@ function toggle(node: LxTreeNode) {
   emit('update:modelValue', [...next]);
 }
 
-defineOptions({ name: 'LxTreeSelect' });
+defineOptions({name: 'LxTreeSelect'});
 </script>
 
 <template>
-  <div class="lx-tree-select" role="tree" :aria-label="'树选择'">
+  <div :aria-label="'树选择'" class="lx-tree-select" role="tree">
     <template v-for="node in items" :key="node.id">
       <div
+        :aria-expanded="node.children?.length ? true : undefined"
         class="lx-tree-select__node"
         role="treeitem"
-        :aria-expanded="node.children?.length ? true : undefined"
       >
         <label :class="{ 'is-disabled': node.disabled }">
           <input
-            type="checkbox"
             :checked="selected.has(node.id)"
             :disabled="node.disabled"
+            type="checkbox"
             @change="toggle(node)"
           />
           <span>{{ node.label }}</span>
@@ -60,7 +60,7 @@ defineOptions({ name: 'LxTreeSelect' });
   </div>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .lx-tree-select {
   display: grid;
   gap: var(--c-s1);

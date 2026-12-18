@@ -25,10 +25,10 @@ class ClaimBasedTenantResolverTest {
     @DisplayName("普通租户：只认本租户，平台视图为假")
     void normalTenantShouldNotBePlatformWide() {
         LxTenant tenant = resolver.resolve(authentication(Map.of(
-                "tenant_id", 1L,
-                "tenant_code", "tenant-a",
-                "tsv", 3L,
-                "roles", List.of("USER"))), null);
+            "tenant_id", 1L,
+            "tenant_code", "tenant-a",
+            "tsv", 3L,
+            "roles", List.of("USER"))), null);
 
         assertThat(tenant.tenantId()).isEqualTo(1L);
         assertThat(tenant.tenantCode()).isEqualTo("tenant-a");
@@ -41,9 +41,9 @@ class ClaimBasedTenantResolverTest {
     @DisplayName("平台租户 + ROLE_ADMIN + 未指定企业 → 平台全租户只读视图")
     void platformAdminShouldSeePlatformWide() {
         LxTenant tenant = resolver.resolve(authentication(Map.of(
-                "tenant_id", 9L,
-                "tenant_code", "platform",
-                "roles", List.of("ROLE_ADMIN"))), null);
+            "tenant_id", 9L,
+            "tenant_code", "platform",
+            "roles", List.of("ROLE_ADMIN"))), null);
 
         assertThat(tenant.platformWide()).isTrue();
         assertThat(tenant.allowsWrite()).isFalse();
@@ -53,34 +53,34 @@ class ClaimBasedTenantResolverTest {
     @DisplayName("只要不是平台租户，即使有 ROLE_ADMIN 也不能变成跨租户视图")
     void tenantAdminShouldNeverBePlatformWide() {
         LxTenant tenant = resolver.resolve(authentication(Map.of(
-                "tenant_id", 2L,
-                "tenant_code", "tenant-b",
-                "roles", List.of("ROLE_ADMIN"))), null);
+            "tenant_id", 2L,
+            "tenant_code", "tenant-b",
+            "roles", List.of("ROLE_ADMIN"))), null);
 
         assertThat(tenant.platformWide())
-                .as("只看角色会让租户管理员写操作逃逸租户边界")
-                .isFalse();
+            .as("只看角色会让租户管理员写操作逃逸租户边界")
+            .isFalse();
     }
 
     @Test
     @DisplayName("平台超管指定目标企业：默认实现显式拒绝（S3 由 DB 版 resolver 接管）")
     void actingAsShouldBeRejectedByDefaultResolver() {
         assertThatThrownBy(() -> resolver.resolve(authentication(Map.of(
-                "tenant_id", 9L,
-                "tenant_code", "platform",
-                "roles", List.of("ROLE_ADMIN"))), "1001"))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
+            "tenant_id", 9L,
+            "tenant_code", "platform",
+            "roles", List.of("ROLE_ADMIN"))), "1001"))
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
     }
 
     @Test
     @DisplayName("带 act_by 的 token 记录真实操作者")
     void actingByShouldBeKept() {
         LxTenant tenant = resolver.resolve(authentication(Map.of(
-                "tenant_id", 2L,
-                "tenant_code", "tenant-b",
-                "act_by", "root")), null);
+            "tenant_id", 2L,
+            "tenant_code", "tenant-b",
+            "act_by", "root")), null);
 
         assertThat(tenant.actingBy()).isEqualTo("root");
     }
@@ -96,17 +96,17 @@ class ClaimBasedTenantResolverTest {
     @DisplayName("隔离模式取自 claim，未知值回落 ROW")
     void isolationShouldComeFromClaim() {
         LxTenant schemaTenant = resolver.resolve(authentication(Map.of(
-                "tenant_id", 1L, "tenant_code", "a", "isolation", "SCHEMA")), null);
+            "tenant_id", 1L, "tenant_code", "a", "isolation", "SCHEMA")), null);
 
         assertThat(schemaTenant.isolation()).isEqualTo(IsolationMode.SCHEMA);
     }
 
     private JwtAuthenticationToken authentication(Map<String, Object> claims) {
         Jwt jwt = Jwt.withTokenValue("fake-token")
-                .header("alg", "none")
-                .subject("alice")
-                .claims(existing -> existing.putAll(claims))
-                .build();
+            .header("alg", "none")
+            .subject("alice")
+            .claims(existing -> existing.putAll(claims))
+            .build();
         return new JwtAuthenticationToken(jwt);
     }
 }

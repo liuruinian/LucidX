@@ -23,11 +23,11 @@ class DictTypeTest {
     @Test
     void invalidCodeAndNameShouldBeRejected() {
         assertThatThrownBy(() -> DictType.create(1L, "Bad-Code", "名称", null))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.PARAM_INVALID.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.PARAM_INVALID.getCode());
         assertThatThrownBy(() -> DictType.create(1L, "valid_code", " ", null))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
     }
 
     @Test
@@ -35,8 +35,8 @@ class DictTypeTest {
         DictType system = DictType.restore(1L, "tenant_status", "租户状态", null, true, "ACTIVE");
 
         assertThatThrownBy(system::checkDeletable)
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("系统内置字典类型不允许删除");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("系统内置字典类型不允许删除");
 
         DictType renamed = system.updateProfile("租户启用状态", "新说明");
         assertThat(renamed.getTypeCode()).isEqualTo("tenant_status");
@@ -48,6 +48,6 @@ class DictTypeTest {
         DictType type = DictType.create(1L, "order_status", "订单状态", null);
         assertThat(type.changeStatus("disabled").active()).isFalse();
         assertThatThrownBy(() -> type.changeStatus("UNKNOWN"))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
     }
 }

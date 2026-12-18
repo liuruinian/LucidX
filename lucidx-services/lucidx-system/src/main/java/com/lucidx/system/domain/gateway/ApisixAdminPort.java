@@ -11,7 +11,9 @@ import java.util.Map;
  */
 public interface ApisixAdminPort {
 
-    /** 校验 Admin API 可达性与 Admin Key */
+    /**
+     * 校验 Admin API 可达性与 Admin Key
+     */
     void preflight();
 
     void upsertConsumer(String appKey, Map<String, String> labels);

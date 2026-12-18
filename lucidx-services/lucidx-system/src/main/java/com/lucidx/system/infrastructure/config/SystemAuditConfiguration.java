@@ -13,19 +13,25 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 @Configuration(proxyBeanMethods = false)
 public class SystemAuditConfiguration {
     @Bean
-    public AuditEventSink systemAuditEventSink(AuditGateway gateway) { return gateway::appendOutbox; }
+    public AuditEventSink systemAuditEventSink(AuditGateway gateway) {
+        return gateway::appendOutbox;
+    }
+
     @Bean
     public AuditActorProvider systemAuditActorProvider() {
         return () -> {
             var tenant = TenantContextHolder.getOrNull();
             var authentication = SecurityContextHolder.getContext().getAuthentication();
             String actor = authentication instanceof JwtAuthenticationToken jwt && jwt.isAuthenticated()
-                    && AuditEvent.positiveId(jwt.getToken().getSubject()) ? jwt.getToken().getSubject() : null;
+                && AuditEvent.positiveId(jwt.getToken().getSubject()) ? jwt.getToken().getSubject() : null;
             String actingBy = tenant != null && AuditEvent.positiveId(tenant.actingBy()) ? tenant.actingBy() : null;
             return new AuditActor(tenant == null ? null : tenant.tenantId(), actor == null ? AuditEvent.Kind.UNKNOWN : AuditEvent.Kind.USER,
-                    actor, actingBy, AuditEvent.trace(TraceContext.get()));
+                actor, actingBy, AuditEvent.trace(TraceContext.get()));
         };
     }
+
     @Bean
-    public Object systemAuditPersistenceRequired(AuditAspect aspect) { return new Object(); }
+    public Object systemAuditPersistenceRequired(AuditAspect aspect) {
+        return new Object();
+    }
 }

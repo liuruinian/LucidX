@@ -28,10 +28,10 @@ class RoleTest {
     @DisplayName("编码规则：大写字母开头，禁止小写与中文")
     void roleCodeShouldFollowPattern() {
         assertThatThrownBy(() -> Role.create(1L, "role_auditor", "审计员", null))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("角色编码");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("角色编码");
         assertThatThrownBy(() -> Role.create(1L, "审计员", "审计员", null))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
         assertThat(Role.create(1L, "ROLE_ADMIN", "管理员", "all").getDataScope()).isEqualTo("ALL");
     }
 
@@ -39,8 +39,8 @@ class RoleTest {
     @DisplayName("数据范围：只接受 ALL / SELF / DEPT / CUSTOM")
     void dataScopeShouldBeValidated() {
         assertThatThrownBy(() -> Role.create(1L, "ROLE_A", "A", "EVERYTHING"))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("数据范围");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("数据范围");
     }
 
     @Test
@@ -49,11 +49,11 @@ class RoleTest {
         Role protectedRole = Role.restore(1L, "ROLE_ADMIN", "管理员", "ALL", true, "ACTIVE");
 
         assertThatThrownBy(protectedRole::checkDeletable)
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
         assertThat(Role.restore(2L, "ROLE_A", "A", "SELF", false, "ACTIVE"))
-                .extracting(Role::isProtectedRole).isEqualTo(false);
+            .extracting(Role::isProtectedRole).isEqualTo(false);
     }
 
     @Test

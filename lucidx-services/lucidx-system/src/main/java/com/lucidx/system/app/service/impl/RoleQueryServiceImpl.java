@@ -33,9 +33,9 @@ public class RoleQueryServiceImpl implements RoleQueryService {
     @Override
     public PageResult<RoleVO> page(RolePageQuery query) {
         PageResult<Role> result = roleGateway.page(query.getKeyword(), query.getStatus(),
-                query.getPageNum(), query.getPageSize());
+            query.getPageNum(), query.getPageSize());
         return PageResult.of(result.records().stream().map(RoleAssembler::toVO).toList(),
-                result.total(), result.pageNum(), result.pageSize());
+            result.total(), result.pageNum(), result.pageSize());
     }
 
     @Override
@@ -56,6 +56,6 @@ public class RoleQueryServiceImpl implements RoleQueryService {
 
     private Role require(long roleId) {
         return roleGateway.findById(roleId)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "角色不存在: " + roleId));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "角色不存在: " + roleId));
     }
 }

@@ -1,5 +1,5 @@
-<script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+<script lang="ts" setup>
+import {computed, onBeforeUnmount, onMounted, ref} from 'vue';
 import {
   bindApiKey,
   changeApiKeyStatus,
@@ -20,7 +20,7 @@ import {
   updateApiKey,
   updateOpenApiRoute,
 } from '@/api/apikey';
-import { LxDataTable, type LxColumn } from '@/components/data';
+import {LxDataTable, type LxColumn} from '@/components/data';
 import LxPagination from '@/components/data/LxPagination.vue';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
@@ -29,9 +29,9 @@ import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxStatusTag from '@/components/ui/LxStatusTag.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
-import { useTable } from '@/composables/useTable';
-import { toast } from '@/composables/useToast';
-import { useAuthStore } from '@/stores/auth';
+import {useTable} from '@/composables/useTable';
+import {toast} from '@/composables/useToast';
+import {useAuthStore} from '@/stores/auth';
 import type {
   ApiKeyCreateInput,
   ApiKeyCredential,
@@ -49,7 +49,7 @@ import ApiKeyDebugDialog from './components/ApiKeyDebugDialog.vue';
 import ApiKeyFormDialog from './components/ApiKeyFormDialog.vue';
 import OpenApiRouteFormDialog from './components/OpenApiRouteFormDialog.vue';
 
-defineOptions({ name: 'ApiKeyView' });
+defineOptions({name: 'ApiKeyView'});
 
 const authStore = useAuthStore();
 const activeTab = ref<'keys' | 'routes'>('keys');
@@ -69,7 +69,7 @@ function numberOrEmpty(value: unknown): number | '' {
 }
 
 const table = useTable<ApiKeyItem>({
-  filters: { keyword: '', status: '', bindStatus: '' },
+  filters: {keyword: '', status: '', bindStatus: ''},
   fetchData: (query) =>
     getApiKeyPage({
       ...query,
@@ -80,7 +80,7 @@ const table = useTable<ApiKeyItem>({
 });
 
 const routeTable = useTable<OpenApiRoute>({
-  filters: { keyword: '', status: '' },
+  filters: {keyword: '', status: ''},
   fetchData: (query) =>
     getOpenApiRoutePage({
       ...query,
@@ -90,32 +90,32 @@ const routeTable = useTable<OpenApiRoute>({
 });
 
 const keyColumns: LxColumn<ApiKeyItem>[] = [
-  { id: 'customer', header: '客户', width: 'long', slot: 'customer' },
-  { id: 'appKey', header: 'AppKey', key: 'appKey', width: 'long', mono: true, slot: 'appKey' },
-  { id: 'status', header: '状态', width: 'short', slot: 'status' },
-  { id: 'bind', header: '绑定用户', width: 'medium', slot: 'bind' },
-  { id: 'tenant', header: '租户', width: 'short', slot: 'tenant' },
-  { id: 'contact', header: '联系人', width: 'short', slot: 'contact' },
+  {id: 'customer', header: '客户', width: 'long', slot: 'customer'},
+  {id: 'appKey', header: 'AppKey', key: 'appKey', width: 'long', mono: true, slot: 'appKey'},
+  {id: 'status', header: '状态', width: 'short', slot: 'status'},
+  {id: 'bind', header: '绑定用户', width: 'medium', slot: 'bind'},
+  {id: 'tenant', header: '租户', width: 'short', slot: 'tenant'},
+  {id: 'contact', header: '联系人', width: 'short', slot: 'contact'},
   {
     id: 'updatedAt',
     header: '更新时间',
     width: 'medium',
     value: (row) => formatTime(row.updatedAt),
   },
-  { id: 'actions', header: '操作', width: 280, slot: 'actions' },
+  {id: 'actions', header: '操作', width: 280, slot: 'actions'},
 ];
 
 const routeColumns: LxColumn<OpenApiRoute>[] = [
-  { id: 'routeKey', header: '路由标识', key: 'routeKey', width: 120, mono: true },
-  { id: 'routeName', header: '名称', key: 'routeName', width: 120 },
-  { id: 'module', header: '模块', key: 'module', width: 80 },
-  { id: 'method', header: '方法', key: 'httpMethod', width: 64, mono: true },
-  { id: 'uri', header: '路径', key: 'uri', width: 170, mono: true },
-  { id: 'upstream', header: '上游', width: 120, value: (row) => upstreamText(row) },
-  { id: 'acl', header: 'ACL', width: 72, slot: 'acl' },
-  { id: 'status', header: '状态', width: 72, slot: 'routeStatus' },
-  { id: 'sync', header: '同步', width: 80, slot: 'routeSync' },
-  { id: 'actions', header: '操作', width: 112, slot: 'routeActions' },
+  {id: 'routeKey', header: '路由标识', key: 'routeKey', width: 120, mono: true},
+  {id: 'routeName', header: '名称', key: 'routeName', width: 120},
+  {id: 'module', header: '模块', key: 'module', width: 80},
+  {id: 'method', header: '方法', key: 'httpMethod', width: 64, mono: true},
+  {id: 'uri', header: '路径', key: 'uri', width: 170, mono: true},
+  {id: 'upstream', header: '上游', width: 120, value: (row) => upstreamText(row)},
+  {id: 'acl', header: 'ACL', width: 72, slot: 'acl'},
+  {id: 'status', header: '状态', width: 72, slot: 'routeStatus'},
+  {id: 'sync', header: '同步', width: 80, slot: 'routeSync'},
+  {id: 'actions', header: '操作', width: 112, slot: 'routeActions'},
 ];
 
 const formOpen = ref(false);
@@ -189,7 +189,7 @@ function syncTagStatus(value: string) {
 }
 
 function syncLabel(value: string) {
-  return { SYNCED: '已同步', FAILED: '同步失败', PENDING: '待同步' }[value] ?? value;
+  return {SYNCED: '已同步', FAILED: '同步失败', PENDING: '待同步'}[value] ?? value;
 }
 
 function bindText(item: ApiKeyItem) {
@@ -202,7 +202,7 @@ async function loadKeys() {
   try {
     await table.load();
   } catch (error) {
-    toast(error instanceof Error ? error.message : 'API-Key 列表加载失败', { type: 'error' });
+    toast(error instanceof Error ? error.message : 'API-Key 列表加载失败', {type: 'error'});
   }
 }
 
@@ -211,7 +211,7 @@ async function loadRoutes() {
     await routeTable.load();
     routesLoaded.value = true;
   } catch (error) {
-    toast(error instanceof Error ? error.message : 'API 路由加载失败', { type: 'error' });
+    toast(error instanceof Error ? error.message : 'API 路由加载失败', {type: 'error'});
   }
 }
 
@@ -228,7 +228,7 @@ function applyKeyFilters() {
       bindStatus: keyBindStatus.value,
     })
     .catch((error) =>
-      toast(error instanceof Error ? error.message : '查询失败', { type: 'error' }),
+      toast(error instanceof Error ? error.message : '查询失败', {type: 'error'}),
     );
 }
 
@@ -241,9 +241,9 @@ function resetKeyFilters() {
 
 function applyRouteFilters() {
   routeTable
-    .applyFilters({ keyword: routeKeyword.value.trim(), status: routeStatus.value })
+    .applyFilters({keyword: routeKeyword.value.trim(), status: routeStatus.value})
     .catch((error) =>
-      toast(error instanceof Error ? error.message : '查询失败', { type: 'error' }),
+      toast(error instanceof Error ? error.message : '查询失败', {type: 'error'}),
     );
 }
 
@@ -274,12 +274,12 @@ async function submitKeyForm(payload: ApiKeyCreateInput | ApiKeyUpdateInput) {
   try {
     if ('id' in payload) {
       await updateApiKey(payload);
-      toast('API Key 已更新', { type: 'success' });
+      toast('API Key 已更新', {type: 'success'});
     } else {
       const result = await createApiKey(payload);
       secretResult.value = result;
       secretOpen.value = true;
-      toast('API Key 已创建并同步到 APISIX', { type: 'success' });
+      toast('API Key 已创建并同步到 APISIX', {type: 'success'});
     }
     formOpen.value = false;
     await loadKeys();
@@ -293,9 +293,9 @@ async function submitKeyForm(payload: ApiKeyCreateInput | ApiKeyUpdateInput) {
 async function copyText(value: string, label: string) {
   try {
     await navigator.clipboard.writeText(value);
-    toast(`${label}已复制`, { type: 'success' });
+    toast(`${label}已复制`, {type: 'success'});
   } catch {
-    toast('复制失败，请手动选择复制', { type: 'error' });
+    toast('复制失败，请手动选择复制', {type: 'error'});
   }
 }
 
@@ -307,7 +307,7 @@ async function openCredential(item: ApiKeyItem) {
   try {
     credential.value = await getApiKeyCredential(item.id);
   } catch (error) {
-    toast(error instanceof Error ? error.message : '凭证加载失败', { type: 'error' });
+    toast(error instanceof Error ? error.message : '凭证加载失败', {type: 'error'});
     credentialOpen.value = false;
   } finally {
     credentialLoading.value = false;
@@ -324,7 +324,7 @@ async function openBind(item: ApiKeyItem) {
   try {
     bindUsers.value = await getBindableUsers();
   } catch (error) {
-    toast(error instanceof Error ? error.message : '用户列表加载失败', { type: 'error' });
+    toast(error instanceof Error ? error.message : '用户列表加载失败', {type: 'error'});
   } finally {
     bindLoading.value = false;
   }
@@ -332,17 +332,17 @@ async function openBind(item: ApiKeyItem) {
 
 async function saveBind() {
   if (!bindTarget.value || !bindUserId.value) {
-    toast('请选择要绑定的用户', { type: 'error' });
+    toast('请选择要绑定的用户', {type: 'error'});
     return;
   }
   bindSaving.value = true;
   try {
     await bindApiKey(bindTarget.value.id, bindUserId.value);
-    toast('用户绑定成功，消费者标签已同步', { type: 'success' });
+    toast('用户绑定成功，消费者标签已同步', {type: 'success'});
     bindOpen.value = false;
     await loadKeys();
   } catch (error) {
-    toast(error instanceof Error ? error.message : '绑定失败', { type: 'error' });
+    toast(error instanceof Error ? error.message : '绑定失败', {type: 'error'});
   } finally {
     bindSaving.value = false;
   }
@@ -362,7 +362,7 @@ function unbind(item: ApiKeyItem) {
     `确认解除“${item.customerName}”与当前用户的绑定？解绑后该 AppKey 将无法调用任何接口。`,
     async () => {
       await unbindApiKey(item.id);
-      toast('已解绑，消费者标签已收紧为 __none__', { type: 'success' });
+      toast('已解绑，消费者标签已收紧为 __none__', {type: 'success'});
       await loadKeys();
     },
   );
@@ -377,7 +377,7 @@ function toggleStatus(item: ApiKeyItem) {
     `确认${actionText}“${item.customerName}”的 API Key？${next === 0 ? '禁用后该 AppKey 将立即无法访问。' : '启用后仍需已绑定且已授权才能访问。'}`,
     async () => {
       await changeApiKeyStatus(item.id, next);
-      toast(`API Key 已${actionText}`, { type: 'success' });
+      toast(`API Key 已${actionText}`, {type: 'success'});
       await loadKeys();
     },
   );
@@ -395,7 +395,7 @@ async function openAuthorize(item: ApiKeyItem) {
     authorizeRoutes.value = data.routes;
     authorizeIds.value = data.authorizedRouteIds;
   } catch (error) {
-    toast(error instanceof Error ? error.message : '授权数据加载失败', { type: 'error' });
+    toast(error instanceof Error ? error.message : '授权数据加载失败', {type: 'error'});
     authorizeOpen.value = false;
   } finally {
     authorizeLoading.value = false;
@@ -407,11 +407,11 @@ async function saveAuthorize(ids: string[]) {
   authorizeSaving.value = true;
   try {
     const result = await saveApiKeyAuthorization(authorizeTarget.value.id, ids);
-    toast(`API 授权已保存，当前生效 ${result.effectiveRoutes.length} 条路由`, { type: 'success' });
+    toast(`API 授权已保存，当前生效 ${result.effectiveRoutes.length} 条路由`, {type: 'success'});
     authorizeOpen.value = false;
     await loadKeys();
   } catch (error) {
-    toast(error instanceof Error ? error.message : '保存授权失败', { type: 'error' });
+    toast(error instanceof Error ? error.message : '保存授权失败', {type: 'error'});
   } finally {
     authorizeSaving.value = false;
   }
@@ -426,7 +426,7 @@ function rotateSecret(item: ApiKeyItem) {
       const result = await rotateApiKeySecret(item.id);
       secretResult.value = result;
       secretOpen.value = true;
-      toast('Secret 已轮换，旧 Secret 已失效', { type: 'success' });
+      toast('Secret 已轮换，旧 Secret 已失效', {type: 'success'});
       await loadKeys();
     },
   );
@@ -436,9 +436,9 @@ async function syncKey(item: ApiKeyItem) {
   openMenuId.value = null;
   try {
     const result = await syncApiKey(item.id);
-    toast(`重新同步成功，当前生效 ${result.effectiveRoutes.length} 条路由`, { type: 'success' });
+    toast(`重新同步成功，当前生效 ${result.effectiveRoutes.length} 条路由`, {type: 'success'});
   } catch (error) {
-    toast(error instanceof Error ? error.message : '重新同步失败', { type: 'error' });
+    toast(error instanceof Error ? error.message : '重新同步失败', {type: 'error'});
   }
   await loadKeys();
 }
@@ -450,7 +450,7 @@ function removeKey(item: ApiKeyItem) {
     `将同步删除 APISIX Consumer / HMAC 凭证，并删除“${item.customerName}”的 API Key 记录。操作不可恢复。`,
     async () => {
       await deleteApiKey(item.id);
-      toast('API Key 已删除并清理 APISIX 凭证', { type: 'success' });
+      toast('API Key 已删除并清理 APISIX 凭证', {type: 'success'});
       await loadKeys();
     },
   );
@@ -469,7 +469,7 @@ async function runConfirm() {
     await confirmAction.value();
     confirmOpen.value = false;
   } catch (error) {
-    toast(error instanceof Error ? error.message : '操作失败', { type: 'error' });
+    toast(error instanceof Error ? error.message : '操作失败', {type: 'error'});
   } finally {
     confirming.value = false;
   }
@@ -495,10 +495,10 @@ async function submitRouteForm(payload: OpenApiRouteCreateInput | OpenApiRouteUp
   try {
     if ('id' in payload) {
       await updateOpenApiRoute(payload);
-      toast('API 路由已更新，请重新同步生效', { type: 'success' });
+      toast('API 路由已更新，请重新同步生效', {type: 'success'});
     } else {
       await createOpenApiRoute(payload);
-      toast('API 路由已创建，请点击“同步 API 路由”生效', { type: 'success' });
+      toast('API 路由已创建，请点击“同步 API 路由”生效', {type: 'success'});
     }
     routeFormOpen.value = false;
     await loadRoutes();
@@ -515,7 +515,7 @@ function removeRoute(route: OpenApiRoute) {
     `将立即停用 APISIX 路由“${route.routeKey}”，并删除本地配置。同步时勾选“清理已下线路由”可彻底删除网关侧配置。`,
     async () => {
       await deleteOpenApiRoute(route.id);
-      toast('API 路由已删除，APISIX 路由已停用', { type: 'success' });
+      toast('API 路由已删除，APISIX 路由已停用', {type: 'success'});
       await loadRoutes();
       await loadKeys();
     },
@@ -531,7 +531,7 @@ function openRouteSync() {
 
 async function runRouteSync() {
   if (!routeSyncConfirm.value) {
-    toast('请先勾选确认：已知晓未授权 AppKey 将被拒绝', { type: 'error' });
+    toast('请先勾选确认：已知晓未授权 AppKey 将被拒绝', {type: 'error'});
     return;
   }
   routeSyncSaving.value = true;
@@ -541,12 +541,12 @@ async function runRouteSync() {
     routeSyncResult.value = result;
     toast(
       `同步完成：新建 ${result.createdCount}，更新 ${result.updatedCount}，停用 ${result.disabledCount}，清理 ${result.deletedCount}，失败 ${result.failedCount}`,
-      { type: result.failedCount ? 'error' : 'success' },
+      {type: result.failedCount ? 'error' : 'success'},
     );
     await loadRoutes();
     await loadKeys();
   } catch (error) {
-    toast(error instanceof Error ? error.message : '同步 API 路由失败', { type: 'error' });
+    toast(error instanceof Error ? error.message : '同步 API 路由失败', {type: 'error'});
   } finally {
     routeSyncSaving.value = false;
   }
@@ -573,47 +573,51 @@ onBeforeUnmount(() => {
 <template>
   <div class="ak-page">
     <LxPageHeader
-      title="API Key"
       subtitle="管理客户 API-Key、绑定同租户用户、API 授权，并同步 APISIX Consumer 与 HMAC 凭证。"
+      title="API Key"
     >
       <template #actions>
         <LxButton variant="secondary" @click="activeTab === 'keys' ? loadKeys() : loadRoutes()">
-          <LxIcon name="refresh" :size="15" />刷新
+          <LxIcon :size="15" name="refresh"/>
+          刷新
         </LxButton>
         <template v-if="activeTab === 'keys'">
           <LxButton v-perm="'system:apikey:create'" variant="primary" @click="openCreateKey"
-            >新建 API Key</LxButton
+          >新建 API Key
+          </LxButton
           >
         </template>
         <template v-else>
           <LxButton v-perm="'system:apikey:create'" variant="secondary" @click="openCreateRoute"
-            >新建 API 路由</LxButton
+          >新建 API 路由
+          </LxButton
           >
           <LxButton v-perm="'system:apikey:sync'" variant="primary" @click="openRouteSync"
-            >同步 API 路由</LxButton
+          >同步 API 路由
+          </LxButton
           >
         </template>
       </template>
     </LxPageHeader>
 
-    <div class="ak-tabs" role="tablist" aria-label="API Key 视图">
+    <div aria-label="API Key 视图" class="ak-tabs" role="tablist">
       <button
-        type="button"
-        role="tab"
-        class="ak-tab"
         :aria-selected="activeTab === 'keys'"
         :class="{ 'is-active': activeTab === 'keys' }"
+        class="ak-tab"
+        role="tab"
+        type="button"
         @click="switchTab('keys')"
       >
         密钥列表
         <span>{{ table.total.value }}</span>
       </button>
       <button
-        type="button"
-        role="tab"
-        class="ak-tab"
         :aria-selected="activeTab === 'routes'"
         :class="{ 'is-active': activeTab === 'routes' }"
+        class="ak-tab"
+        role="tab"
+        type="button"
         @click="switchTab('routes')"
       >
         API 路由
@@ -622,39 +626,41 @@ onBeforeUnmount(() => {
     </div>
 
     <section v-if="activeTab === 'keys'" class="ak-sheet" role="tabpanel">
-      <div class="ak-toolbar" role="search" aria-label="API Key 筛选">
+      <div aria-label="API Key 筛选" class="ak-toolbar" role="search">
         <LxInput
           v-model="keyKeyword"
-          placeholder="搜索客户编码、客户名称、AppKey 或联系人"
           aria-label="搜索 API Key"
           clearable
+          placeholder="搜索客户编码、客户名称、AppKey 或联系人"
           @keyup.enter="applyKeyFilters"
         />
         <LxSelect
           v-model="keyStatus"
-          label="客户状态"
           :disabled="table.loading.value"
           :options="[
             { value: '', label: '全部状态' },
             { value: '1', label: '启用' },
             { value: '0', label: '禁用' },
           ]"
+          label="客户状态"
         />
         <LxSelect
           v-model="keyBindStatus"
-          label="绑定状态"
           :disabled="table.loading.value"
           :options="[
             { value: '', label: '全部绑定' },
             { value: '1', label: '已绑定' },
             { value: '0', label: '未绑定' },
           ]"
+          label="绑定状态"
         />
-        <LxButton variant="secondary" :loading="table.loading.value" @click="applyKeyFilters"
-          >查询</LxButton
+        <LxButton :loading="table.loading.value" variant="secondary" @click="applyKeyFilters"
+        >查询
+        </LxButton
         >
-        <LxButton variant="ghost" :disabled="table.loading.value" @click="resetKeyFilters"
-          >重置</LxButton
+        <LxButton :disabled="table.loading.value" variant="ghost" @click="resetKeyFilters"
+        >重置
+        </LxButton
         >
         <span class="ak-toolbar__count">共 {{ table.total.value }} 条</span>
       </div>
@@ -665,29 +671,31 @@ onBeforeUnmount(() => {
       </div>
 
       <LxDataTable
-        :rows="table.rows.value"
         :columns="keyColumns"
-        :row-key="(row: ApiKeyItem) => row.id"
         :loading="table.loading.value"
+        :row-key="(row: ApiKeyItem) => row.id"
+        :rows="table.rows.value"
         density="compact"
-        label="API Key 列表"
         empty-text="还没有 API Key，点击右上角“新建 API Key”创建并同步到 APISIX"
+        label="API Key 列表"
         @sort-change="table.changeSort"
       >
         <template #customer="{ row }">
           <div class="ak-customer">
             <strong>{{ row.customerName }}</strong>
             <small
-              >{{ row.customerCode
-              }}<template v-if="row.customerType"> · {{ row.customerType }}</template></small
+            >{{ row.customerCode
+              }}
+              <template v-if="row.customerType"> · {{ row.customerType }}</template>
+            </small
             >
           </div>
         </template>
         <template #appKey="{ row }">
           <button
-            type="button"
             class="ak-copy"
             title="复制 AppKey"
+            type="button"
             @click="copyText(row.appKey, 'AppKey')"
           >
             <code>{{ row.appKey }}</code>
@@ -696,12 +704,12 @@ onBeforeUnmount(() => {
         <template #status="{ row }">
           <div class="ak-status-stack">
             <LxStatusTag
-              :status="row.status === 1 ? 'ACTIVE' : 'DISABLED'"
               :label="row.status === 1 ? '启用' : '禁用'"
+              :status="row.status === 1 ? 'ACTIVE' : 'DISABLED'"
             />
             <LxStatusTag
-              :status="syncTagStatus(row.syncStatus)"
               :label="syncLabel(row.syncStatus)"
+              :status="syncTagStatus(row.syncStatus)"
             />
           </div>
         </template>
@@ -724,37 +732,40 @@ onBeforeUnmount(() => {
               size="sm"
               variant="ghost"
               @click="openEditKey(row)"
-              >编辑</LxButton
+            >编辑
+            </LxButton
             >
             <LxButton
               v-perm="'system:apikey:authorize'"
               size="sm"
               variant="ghost"
               @click="openAuthorize(row)"
-              >API 授权</LxButton
+            >API 授权
+            </LxButton
             >
             <div class="ak-menu-wrap">
               <LxButton
+                :aria-expanded="openMenuId === row.id"
                 size="sm"
                 variant="ghost"
-                :aria-expanded="openMenuId === row.id"
                 @click="toggleMenu(row.id)"
-                >更多 <LxIcon name="chevronDown" :size="13" />
+              >更多
+                <LxIcon :size="13" name="chevronDown"/>
               </LxButton>
               <div v-if="openMenuId === row.id" class="ak-menu" role="menu">
-                <button type="button" role="menuitem" @click="openCredential(row)">凭证</button>
+                <button role="menuitem" type="button" @click="openCredential(row)">凭证</button>
                 <button
                   v-perm="'system:apikey:update'"
-                  type="button"
                   role="menuitem"
+                  type="button"
                   @click="rotateSecret(row)"
                 >
                   更新副本
                 </button>
                 <button
                   v-perm="'system:apikey:update'"
-                  type="button"
                   role="menuitem"
+                  type="button"
                   @click="openBind(row)"
                 >
                   {{ row.bindStatus === 1 ? '更换绑定用户' : '绑定用户' }}
@@ -762,36 +773,36 @@ onBeforeUnmount(() => {
                 <button
                   v-if="row.bindStatus === 1"
                   v-perm="'system:apikey:update'"
-                  type="button"
                   role="menuitem"
+                  type="button"
                   @click="unbind(row)"
                 >
                   解绑
                 </button>
                 <button
                   v-perm="'system:apikey:update'"
-                  type="button"
                   role="menuitem"
+                  type="button"
                   @click="toggleStatus(row)"
                 >
                   {{ row.status === 1 ? '禁用' : '启用' }}
                 </button>
-                <button v-if="canDebug" type="button" role="menuitem" @click="openDebug(row)">
+                <button v-if="canDebug" role="menuitem" type="button" @click="openDebug(row)">
                   签名工具 / 请求调试
                 </button>
                 <button
                   v-perm="'system:apikey:sync'"
-                  type="button"
                   role="menuitem"
+                  type="button"
                   @click="syncKey(row)"
                 >
                   重新同步
                 </button>
                 <button
                   v-perm="'system:apikey:delete'"
-                  type="button"
-                  role="menuitem"
                   class="is-danger"
+                  role="menuitem"
+                  type="button"
                   @click="removeKey(row)"
                 >
                   删除
@@ -810,29 +821,31 @@ onBeforeUnmount(() => {
     </section>
 
     <section v-else class="ak-sheet" role="tabpanel">
-      <div class="ak-toolbar" role="search" aria-label="API 路由筛选">
+      <div aria-label="API 路由筛选" class="ak-toolbar" role="search">
         <LxInput
           v-model="routeKeyword"
-          placeholder="搜索路由标识、名称或路径"
           aria-label="搜索 API 路由"
           clearable
+          placeholder="搜索路由标识、名称或路径"
           @keyup.enter="applyRouteFilters"
         />
         <LxSelect
           v-model="routeStatus"
-          label="路由状态"
           :disabled="routeTable.loading.value"
           :options="[
             { value: '', label: '全部状态' },
             { value: 'ACTIVE', label: '启用' },
             { value: 'DISABLED', label: '停用' },
           ]"
+          label="路由状态"
         />
-        <LxButton variant="secondary" :loading="routeTable.loading.value" @click="applyRouteFilters"
-          >查询</LxButton
+        <LxButton :loading="routeTable.loading.value" variant="secondary" @click="applyRouteFilters"
+        >查询
+        </LxButton
         >
-        <LxButton variant="ghost" :disabled="routeTable.loading.value" @click="resetRouteFilters"
-          >重置</LxButton
+        <LxButton :disabled="routeTable.loading.value" variant="ghost" @click="resetRouteFilters"
+        >重置
+        </LxButton
         >
         <span class="ak-toolbar__count">共 {{ routeTable.total.value }} 条</span>
       </div>
@@ -848,24 +861,26 @@ onBeforeUnmount(() => {
       </div>
 
       <LxDataTable
-        :rows="routeTable.rows.value"
         :columns="routeColumns"
-        :row-key="(row: OpenApiRoute) => row.id"
         :loading="routeTable.loading.value"
+        :row-key="(row: OpenApiRoute) => row.id"
+        :rows="routeTable.rows.value"
         density="compact"
-        label="API 路由列表"
         empty-text="还没有 OpenAPI 路由，点击右上角“新建 API 路由”配置接口"
+        label="API 路由列表"
         @sort-change="routeTable.changeSort"
       >
         <template #acl="{ row }">
           <LxStatusTag
-            :status="row.aclEnabled ? 'ACTIVE' : 'DISABLED'"
             :label="row.aclEnabled ? '已启用' : '未启用'"
+            :status="row.aclEnabled ? 'ACTIVE' : 'DISABLED'"
           />
         </template>
-        <template #routeStatus="{ row }"><LxStatusTag :status="row.status" /></template>
+        <template #routeStatus="{ row }">
+          <LxStatusTag :status="row.status"/>
+        </template>
         <template #routeSync="{ row }">
-          <LxStatusTag :status="syncTagStatus(row.syncStatus)" :label="syncLabel(row.syncStatus)" />
+          <LxStatusTag :label="syncLabel(row.syncStatus)" :status="syncTagStatus(row.syncStatus)"/>
         </template>
         <template #routeActions="{ row }">
           <div class="table-actions">
@@ -874,14 +889,16 @@ onBeforeUnmount(() => {
               size="sm"
               variant="ghost"
               @click="openEditRoute(row)"
-              >编辑</LxButton
+            >编辑
+            </LxButton
             >
             <LxButton
               v-perm="'system:apikey:delete'"
               size="sm"
               variant="danger"
               @click="removeRoute(row)"
-              >删除</LxButton
+            >删除
+            </LxButton
             >
           </div>
         </template>
@@ -896,8 +913,8 @@ onBeforeUnmount(() => {
 
     <ApiKeyFormDialog
       v-model:open="formOpen"
-      :mode="formMode"
       :initial="editingItem"
+      :mode="formMode"
       :saving="formSaving"
       :server-error="formError"
       @submit="submitKeyForm"
@@ -907,21 +924,23 @@ onBeforeUnmount(() => {
       <div v-if="secretResult" class="ak-secret">
         <p class="ak-secret__warning">
           {{
-            secretResult.message || 'Secret 仅展示一次，关闭后无法再次查询。请立即复制并妥善保存。'
+          secretResult.message || 'Secret 仅展示一次，关闭后无法再次查询。请立即复制并妥善保存。'
           }}
         </p>
         <div class="ak-secret__row">
           <span>AppKey</span>
           <code>{{ secretResult.appKey }}</code>
           <LxButton size="sm" variant="secondary" @click="copyText(secretResult.appKey, 'AppKey')"
-            >复制</LxButton
+          >复制
+          </LxButton
           >
         </div>
         <div class="ak-secret__row">
           <span>Secret</span>
           <code>{{ secretResult.secret }}</code>
           <LxButton size="sm" variant="primary" @click="copyText(secretResult.secret, 'Secret')"
-            >复制</LxButton
+          >复制
+          </LxButton
           >
         </div>
       </div>
@@ -932,8 +951,8 @@ onBeforeUnmount(() => {
 
     <LxDialog
       v-model:open="credentialOpen"
-      title="凭证信息"
       description="APISIX Consumer 与 HMAC 凭证由系统自动维护；Secret 永不通过查询接口返回。"
+      title="凭证信息"
       width="560px"
     >
       <div v-if="credentialLoading" class="ak-loading">正在加载凭证信息…</div>
@@ -957,8 +976,8 @@ onBeforeUnmount(() => {
         <div>
           <span>同步状态</span>
           <LxStatusTag
-            :status="syncTagStatus(credential.syncStatus)"
             :label="syncLabel(credential.syncStatus)"
+            :status="syncTagStatus(credential.syncStatus)"
           />
         </div>
         <div>
@@ -976,8 +995,8 @@ onBeforeUnmount(() => {
 
     <LxDialog
       v-model:open="bindOpen"
-      title="绑定用户"
       :description="`将 ${bindTarget?.customerName || ''} 的 AppKey 绑定到当前租户启用用户；绑定后才具备访问资格。`"
+      title="绑定用户"
       width="520px"
     >
       <div class="ak-bind">
@@ -989,11 +1008,11 @@ onBeforeUnmount(() => {
           <span>选择用户</span>
           <LxSelect
             v-model="bindUserId"
-            label="绑定用户"
-            filterable
             :disabled="bindLoading"
-            placeholder="搜索昵称或用户名"
             :options="bindUserOptions"
+            filterable
+            label="绑定用户"
+            placeholder="搜索昵称或用户名"
           />
         </label>
         <p v-if="!bindLoading && bindUsers.length === 0" class="ak-muted">
@@ -1001,13 +1020,14 @@ onBeforeUnmount(() => {
         </p>
       </div>
       <template #footer>
-        <LxButton variant="ghost" :disabled="bindSaving" @click="bindOpen = false">取消</LxButton>
+        <LxButton :disabled="bindSaving" variant="ghost" @click="bindOpen = false">取消</LxButton>
         <LxButton
-          variant="primary"
-          :loading="bindSaving"
           :disabled="bindLoading || !bindUserId"
+          :loading="bindSaving"
+          variant="primary"
           @click="saveBind"
-          >确认绑定</LxButton
+        >确认绑定
+        </LxButton
         >
       </template>
     </LxDialog>
@@ -1015,17 +1035,17 @@ onBeforeUnmount(() => {
     <ApiKeyAuthorizeDialog
       v-model:open="authorizeOpen"
       :app-key="authorizeTarget?.appKey"
+      :authorized-ids="authorizeIds"
       :customer-name="authorizeTarget?.customerName"
       :routes="authorizeRoutes"
-      :authorized-ids="authorizeIds"
       :saving="authorizeSaving || authorizeLoading"
       @save="saveAuthorize"
     />
 
     <OpenApiRouteFormDialog
       v-model:open="routeFormOpen"
-      :mode="routeFormMode"
       :initial="editingRoute"
+      :mode="routeFormMode"
       :saving="routeSaving"
       :server-error="routeError"
       @submit="submitRouteForm"
@@ -1033,10 +1053,10 @@ onBeforeUnmount(() => {
 
     <LxDialog
       v-model:open="routeSyncOpen"
-      title="同步 API 路由"
-      description="按全局 OpenAPI 路由表创建或校准 APISIX 路由，并为每条路由启用 ACL。"
-      width="640px"
       :dismissible="!routeSyncSaving"
+      description="按全局 OpenAPI 路由表创建或校准 APISIX 路由，并为每条路由启用 ACL。"
+      title="同步 API 路由"
+      width="640px"
     >
       <div class="ak-sync">
         <div class="ak-sync__warning">
@@ -1044,33 +1064,33 @@ onBeforeUnmount(() => {
           <p>请确认已完成 API 授权，或已通知调用方；未授权请求将由 APISIX 网关直接返回 403。</p>
         </div>
         <label class="ak-check">
-          <input v-model="routeSyncCleanup" type="checkbox" />
+          <input v-model="routeSyncCleanup" type="checkbox"/>
           <span
-            >清理已下线路由（删除 APISIX 中带
+          >清理已下线路由（删除 APISIX 中带
             <code>lucidx-managed=true</code> 但表内不存在的路由）</span
           >
         </label>
         <label class="ak-check ak-check--required">
-          <input v-model="routeSyncConfirm" type="checkbox" />
+          <input v-model="routeSyncConfirm" type="checkbox"/>
           <span>我已知晓启用 ACL 后的影响，确认继续同步</span>
         </label>
 
         <div v-if="routeSyncResult" class="ak-sync__result">
           <div class="ak-sync__stats">
             <span
-              >总计 <strong>{{ routeSyncResult.total }}</strong></span
+            >总计 <strong>{{ routeSyncResult.total }}</strong></span
             >
             <span
-              >新建 <strong>{{ routeSyncResult.createdCount }}</strong></span
+            >新建 <strong>{{ routeSyncResult.createdCount }}</strong></span
             >
             <span
-              >更新 <strong>{{ routeSyncResult.updatedCount }}</strong></span
+            >更新 <strong>{{ routeSyncResult.updatedCount }}</strong></span
             >
             <span
-              >停用 <strong>{{ routeSyncResult.disabledCount }}</strong></span
+            >停用 <strong>{{ routeSyncResult.disabledCount }}</strong></span
             >
             <span
-              >清理 <strong>{{ routeSyncResult.deletedCount }}</strong></span
+            >清理 <strong>{{ routeSyncResult.deletedCount }}</strong></span
             >
             <span :class="{ 'is-danger': routeSyncResult.failedCount > 0 }">
               失败 <strong>{{ routeSyncResult.failedCount }}</strong>
@@ -1085,39 +1105,42 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <template #footer>
-        <LxButton variant="ghost" :disabled="routeSyncSaving" @click="routeSyncOpen = false"
-          >关闭</LxButton
+        <LxButton :disabled="routeSyncSaving" variant="ghost" @click="routeSyncOpen = false"
+        >关闭
+        </LxButton
         >
         <LxButton
-          variant="primary"
-          :loading="routeSyncSaving"
           :disabled="!routeSyncConfirm"
+          :loading="routeSyncSaving"
+          variant="primary"
           @click="runRouteSync"
-          >开始同步</LxButton
+        >开始同步
+        </LxButton
         >
       </template>
     </LxDialog>
 
-    <ApiKeyDebugDialog v-model:open="debugOpen" :item="debugTarget" />
+    <ApiKeyDebugDialog v-model:open="debugOpen" :item="debugTarget"/>
 
     <LxDialog
       v-model:open="confirmOpen"
+      :dismissible="!confirming"
       :title="confirmTitle"
       width="480px"
-      :dismissible="!confirming"
     >
       <p class="ak-confirm__text">{{ confirmDescription }}</p>
       <template #footer>
-        <LxButton variant="ghost" :disabled="confirming" @click="confirmOpen = false"
-          >取消</LxButton
+        <LxButton :disabled="confirming" variant="ghost" @click="confirmOpen = false"
+        >取消
+        </LxButton
         >
-        <LxButton variant="danger" :loading="confirming" @click="runConfirm">确认</LxButton>
+        <LxButton :loading="confirming" variant="danger" @click="runConfirm">确认</LxButton>
       </template>
     </LxDialog>
   </div>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .ak-page {
   display: grid;
   gap: var(--c-s4);

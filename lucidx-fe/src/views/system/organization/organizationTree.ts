@@ -1,5 +1,5 @@
-import type { LxTreeNode } from '@/components/data/LxTreeSelect.vue';
-import type { Department, Organization, OrganizationDirectory } from '@/types/organization';
+import type {LxTreeNode} from '@/components/data/LxTreeSelect.vue';
+import type {Department, Organization, OrganizationDirectory} from '@/types/organization';
 
 export interface DepartmentRow extends Department {
   depth: number;
@@ -24,13 +24,13 @@ export function flattenDepartments(
         (!search ||
           `${node.departmentCode} ${node.departmentName}`.toLowerCase().includes(search)) &&
         (!status || node.status === status);
-      return matches || children.length ? [{ ...node, children }] : [];
+      return matches || children.length ? [{...node, children}] : [];
     });
   }
 
   function flatten(items: Department[], depth: number): DepartmentRow[] {
     return items.flatMap((node) => [
-      { ...node, depth },
+      {...node, depth},
       ...(search || status || expanded.has(node.id) ? flatten(node.children, depth + 1) : []),
     ]);
   }
@@ -113,7 +113,7 @@ export function parentOptions(
   nodes: Department[],
   editingId?: string,
 ): { value: string; label: string }[] {
-  const options = [{ value: '0', label: '根部门' }];
+  const options = [{value: '0', label: '根部门'}];
 
   function walk(items: Department[], depth: number) {
     for (const node of items) {

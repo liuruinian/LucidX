@@ -22,9 +22,9 @@ final class ProductPackageConverter {
 
     static ProductPackage toDomain(ProductPackageDO dataObject) {
         return ProductPackage.restore(
-                dataObject.getId(),
-                dataObject.getPackageCode(),
-                dataObject.getPackageName(),
-                dataObject.getRemark());
+            dataObject.getId(),
+            dataObject.getPackageCode(),
+            dataObject.getPackageName(),
+            dataObject.getRemark());
     }
 }

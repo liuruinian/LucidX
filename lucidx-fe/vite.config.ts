@@ -1,7 +1,7 @@
-import { availableParallelism } from 'node:os';
-import { fileURLToPath, URL } from 'node:url';
+import {availableParallelism} from 'node:os';
+import {fileURLToPath, URL} from 'node:url';
 import vue from '@vitejs/plugin-vue';
-import { defineConfig } from 'vitest/config';
+import {defineConfig} from 'vitest/config';
 
 export default defineConfig({
   plugins: [vue()],

@@ -14,12 +14,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class ApisixAdminStub implements AutoCloseable {
 
-    public record RecordedRequest(String method, String path, String apiKey, String body) {
-    }
-
     private final HttpServer server;
     private final List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
-
     private ApisixAdminStub(HttpServer server) {
         this.server = server;
     }
@@ -74,7 +70,7 @@ public final class ApisixAdminStub implements AutoCloseable {
         String query = exchange.getRequestURI().getQuery();
         String fullPath = query == null ? path : path + "?" + query;
         requests.add(new RecordedRequest(exchange.getRequestMethod(), fullPath,
-                exchange.getRequestHeaders().getFirst("X-API-KEY"), body));
+            exchange.getRequestHeaders().getFirst("X-API-KEY"), body));
         byte[] response;
         if ("GET".equals(exchange.getRequestMethod()) && path.endsWith("/routes")) {
             response = "{\"total\":0,\"list\":[]}".getBytes(StandardCharsets.UTF_8);
@@ -90,5 +86,8 @@ public final class ApisixAdminStub implements AutoCloseable {
     @Override
     public void close() {
         server.stop(0);
+    }
+
+    public record RecordedRequest(String method, String path, String apiKey, String body) {
     }
 }

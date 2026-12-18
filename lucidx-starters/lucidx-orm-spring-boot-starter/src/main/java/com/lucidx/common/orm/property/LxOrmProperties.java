@@ -8,10 +8,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "lucidx.orm")
 public class LxOrmProperties {
 
-    /** 总开关（同时由 {@code @ConditionalOnProperty} 守门，这里保留是为了元数据完整） */
+    /**
+     * 总开关（同时由 {@code @ConditionalOnProperty} 守门，这里保留是为了元数据完整）
+     */
     private boolean enabled = true;
 
-    /** 是否注册分页拦截器 */
+    /**
+     * 是否注册分页拦截器
+     */
     private boolean paginationEnabled = true;
 
     public boolean isEnabled() {

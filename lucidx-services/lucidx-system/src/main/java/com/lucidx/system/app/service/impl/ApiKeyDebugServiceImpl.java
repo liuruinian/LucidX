@@ -22,7 +22,7 @@ public class ApiKeyDebugServiceImpl implements ApiKeyDebugService {
     @Override
     public GatewayDebugVO debug(ApiKeyDebugRequestCmd cmd) {
         GatewayDebugResponse response = gatewayPort.send(cmd.getMethod(), cmd.getPath(), cmd.getHeaders(),
-                cmd.getBody());
+            cmd.getBody());
         GatewayDebugVO vo = new GatewayDebugVO();
         vo.setStatus(response.status());
         vo.setElapsedMs(response.elapsedMs());

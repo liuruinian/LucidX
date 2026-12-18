@@ -39,8 +39,8 @@ public class LxGrayFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         }
         ServerHttpRequest tagged = exchange.getRequest().mutate()
-                .headers(headers -> headers.set(gray.getHeader(), tag))
-                .build();
+            .headers(headers -> headers.set(gray.getHeader(), tag))
+            .build();
         return chain.filter(exchange.mutate().request(tagged).build());
     }
 

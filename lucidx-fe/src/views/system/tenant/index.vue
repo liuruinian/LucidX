@@ -1,6 +1,6 @@
-<script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+<script lang="ts" setup>
+import {onMounted, reactive, ref} from 'vue';
+import {useRouter} from 'vue-router';
 import {
   changeTenantStatus,
   createTenant,
@@ -15,20 +15,20 @@ import LxInput from '@/components/ui/LxInput.vue';
 import LxInputNumber from '@/components/ui/LxInputNumber.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxStatusTag from '@/components/ui/LxStatusTag.vue';
-import { LxDataTable, type LxColumn } from '@/components/data';
+import {LxDataTable, type LxColumn} from '@/components/data';
 import LxFilterBar from '@/components/data/LxFilterBar.vue';
 import LxPagination from '@/components/data/LxPagination.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
-import { toast } from '@/composables/useToast';
-import { useTable } from '@/composables/useTable';
-import type { Tenant } from '@/types/system';
+import {toast} from '@/composables/useToast';
+import {useTable} from '@/composables/useTable';
+import type {Tenant} from '@/types/system';
 import TenantPackageDialog from './components/TenantPackageDialog.vue';
 
-defineOptions({ name: 'TenantView' });
+defineOptions({name: 'TenantView'});
 
 const router = useRouter();
-const { rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort } =
-  useTable<Tenant>({ fetchData: getTenantPage });
+const {rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort} =
+  useTable<Tenant>({fetchData: getTenantPage});
 
 const keyword = ref('');
 const status = ref('');
@@ -56,8 +56,8 @@ function emptyForm() {
 const form = reactive(emptyForm());
 
 const columns: LxColumn<Tenant>[] = [
-  { id: 'tenantCode', header: '租户编码', key: 'tenantCode', width: 'medium' },
-  { id: 'tenantName', header: '租户名称', key: 'tenantName', width: 'medium', slot: 'tenantName' },
+  {id: 'tenantCode', header: '租户编码', key: 'tenantCode', width: 'medium'},
+  {id: 'tenantName', header: '租户名称', key: 'tenantName', width: 'medium', slot: 'tenantName'},
   {
     id: 'contactPerson',
     header: '联系人',
@@ -72,8 +72,8 @@ const columns: LxColumn<Tenant>[] = [
     width: 'medium',
     value: (row) => row.contactPhone || '—',
   },
-  { id: 'maxUsers', header: '账号额度', key: 'maxUsers', width: 'short', slot: 'quota' },
-  { id: 'expireAt', header: '过期时间', key: 'expireAt', width: 'medium', slot: 'expireAt' },
+  {id: 'maxUsers', header: '账号额度', key: 'maxUsers', width: 'short', slot: 'quota'},
+  {id: 'expireAt', header: '过期时间', key: 'expireAt', width: 'medium', slot: 'expireAt'},
   {
     id: 'boundDomain',
     header: '绑定域名',
@@ -81,9 +81,9 @@ const columns: LxColumn<Tenant>[] = [
     width: 'medium',
     value: (row) => row.boundDomain || '—',
   },
-  { id: 'packageName', header: '产品包', key: 'packageName', width: 'medium', slot: 'package' },
-  { id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status' },
-  { id: 'actions', header: '操作', width: 'wide', slot: 'actions' },
+  {id: 'packageName', header: '产品包', key: 'packageName', width: 'medium', slot: 'package'},
+  {id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status'},
+  {id: 'actions', header: '操作', width: 'wide', slot: 'actions'},
 ];
 
 function toExpireAt(date: string): string | undefined {
@@ -163,8 +163,8 @@ async function save() {
       boundDomain: form.boundDomain.trim(),
     };
     if (editingId.value) {
-      await updateTenant({ id: editingId.value, ...payloadBase });
-      toast('租户已更新', { type: 'success' });
+      await updateTenant({id: editingId.value, ...payloadBase});
+      toast('租户已更新', {type: 'success'});
     } else {
       await createTenant({
         tenantCode: form.tenantCode.trim(),
@@ -172,7 +172,7 @@ async function save() {
         isolationMode: 'ROW',
         ...payloadBase,
       });
-      toast('租户已创建', { type: 'success' });
+      toast('租户已创建', {type: 'success'});
     }
     dialogOpen.value = false;
     await load();
@@ -188,7 +188,7 @@ async function toggleStatus(row: Tenant) {
     await changeTenantStatus(row.id, row.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE');
     await load();
   } catch (e) {
-    toast(e instanceof Error ? e.message : '状态更新失败', { type: 'error' });
+    toast(e instanceof Error ? e.message : '状态更新失败', {type: 'error'});
   }
 }
 
@@ -196,10 +196,10 @@ async function remove(row: Tenant) {
   if (!window.confirm(`确认删除租户「${row.tenantName}」？`)) return;
   try {
     await deleteTenant(row.id);
-    toast('租户已删除', { type: 'success' });
+    toast('租户已删除', {type: 'success'});
     await load();
   } catch (e) {
-    toast(e instanceof Error ? e.message : '删除失败', { type: 'error' });
+    toast(e instanceof Error ? e.message : '删除失败', {type: 'error'});
   }
 }
 
@@ -220,40 +220,42 @@ onMounted(() => {
 <template>
   <div class="tenant-page">
     <LxPageHeader
-      title="租户管理"
       subtitle="维护共享库多租户身份、联系人、账号额度与产品包；产品包会自动同步租户权限池。"
+      title="租户管理"
     >
       <template #actions>
         <LxButton
           v-perm="'system:package:list'"
           variant="secondary"
           @click="router.push('/system/package')"
-          >产品包管理</LxButton
+        >产品包管理
+        </LxButton
         >
         <LxButton v-perm="'system:tenant:create'" variant="primary" @click="openCreate"
-          >新建租户</LxButton
+        >新建租户
+        </LxButton
         >
       </template>
     </LxPageHeader>
 
     <LxFilterBar
       :loading="loading"
-      @search="applyFilters({ keyword: keyword, status: status })"
       @reset="
         keyword = '';
         status = '';
         applyFilters({});
       "
+      @search="applyFilters({ keyword: keyword, status: status })"
     >
-      <LxInput v-model="keyword" placeholder="租户编码、名称或联系人" aria-label="租户关键字" />
+      <LxInput v-model="keyword" aria-label="租户关键字" placeholder="租户编码、名称或联系人"/>
       <LxSelect
         v-model="status"
-        label="租户状态"
         :options="[
           { value: '', label: '全部' },
           { value: 'ACTIVE', label: '启用' },
           { value: 'DISABLED', label: '停用' },
         ]"
+        label="租户状态"
       />
     </LxFilterBar>
 
@@ -263,10 +265,10 @@ onMounted(() => {
     </div>
 
     <LxDataTable
-      :rows="rows"
       :columns="columns"
-      :row-key="(row: Tenant) => row.id"
       :loading="loading"
+      :row-key="(row: Tenant) => row.id"
+      :rows="rows"
       density="compact"
       label="租户列表"
       @sort-change="changeSort"
@@ -292,12 +294,13 @@ onMounted(() => {
         <span v-else class="package-empty">未绑定</span>
       </template>
       <template #status="{ row }">
-        <LxStatusTag :status="row.status" />
+        <LxStatusTag :status="row.status"/>
       </template>
       <template #actions="{ row }">
         <div class="table-actions">
           <LxButton v-perm="'system:tenant:update'" size="sm" variant="ghost" @click="openEdit(row)"
-            >编辑</LxButton
+          >编辑
+          </LxButton
           >
           <LxButton
             v-if="row.tenantType !== 'PLATFORM'"
@@ -305,7 +308,8 @@ onMounted(() => {
             size="sm"
             variant="ghost"
             @click="openPackageConfig(row)"
-            >产品包</LxButton
+          >产品包
+          </LxButton
           >
           <LxButton
             v-perm="'system:tenant:update'"
@@ -316,39 +320,56 @@ onMounted(() => {
             {{ row.status === 'ACTIVE' ? '停用' : '启用' }}
           </LxButton>
           <LxButton v-perm="'system:tenant:delete'" size="sm" variant="danger" @click="remove(row)"
-            >删除</LxButton
+          >删除
+          </LxButton
           >
         </div>
       </template>
     </LxDataTable>
-    <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load" />
+    <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load"/>
 
     <LxDialog v-model:open="dialogOpen" :title="editingId ? '编辑租户' : '新建租户'" width="680px">
       <form class="form-grid" @submit.prevent="save">
         <div v-if="formError" class="form-error" role="alert">{{ formError }}</div>
-        <label>租户编码<LxInput v-model="form.tenantCode" :disabled="!!editingId" /></label>
-        <label>租户名称<LxInput v-model="form.tenantName" /></label>
+        <label>租户编码
+          <LxInput v-model="form.tenantCode" :disabled="!!editingId"/>
+        </label>
+        <label>租户名称
+          <LxInput v-model="form.tenantName"/>
+        </label>
         <label
-          >租户类型<LxSelect
+        >租户类型
+          <LxSelect
             v-model="form.tenantType"
-            label="租户类型"
+            :disabled="!!editingId"
             :options="[
               { value: 'ENTERPRISE', label: '企业租户' },
               { value: 'PLATFORM', label: '平台租户' },
             ]"
-            :disabled="!!editingId"
-        /></label>
-        <label>联系人<LxInput v-model="form.contactPerson" placeholder="请输入联系人" /></label>
-        <label>联系电话<LxInput v-model="form.contactPhone" placeholder="请输入联系电话" /></label>
+            label="租户类型"
+          />
+        </label>
+        <label>联系人
+          <LxInput v-model="form.contactPerson" placeholder="请输入联系人"/>
+        </label>
+        <label>联系电话
+          <LxInput v-model="form.contactPhone" placeholder="请输入联系电话"/>
+        </label>
         <label
-          >绑定域名<LxInput v-model="form.boundDomain" placeholder="如 app.example.com"
-        /></label>
+        >绑定域名
+          <LxInput v-model="form.boundDomain" placeholder="如 app.example.com"
+          />
+        </label>
         <label
-          >账号额度<LxInputNumber v-model="form.maxUsers" :min="1" placeholder="留空表示不限制"
-        /></label>
+        >账号额度
+          <LxInputNumber v-model="form.maxUsers" :min="1" placeholder="留空表示不限制"
+          />
+        </label>
         <label
-          >过期时间<LxDatePicker v-model="form.expireDate" clearable placeholder="留空表示不限制"
-        /></label>
+        >过期时间
+          <LxDatePicker v-model="form.expireDate" clearable placeholder="留空表示不限制"
+          />
+        </label>
         <label class="form-field--full">
           隔离模式
           <span class="isolation-readonly">共享库（ROW）</span>
@@ -356,7 +377,7 @@ onMounted(() => {
       </form>
       <template #footer>
         <LxButton variant="ghost" @click="dialogOpen = false">取消</LxButton>
-        <LxButton variant="primary" :loading="saving" @click="save">保存</LxButton>
+        <LxButton :loading="saving" variant="primary" @click="save">保存</LxButton>
       </template>
     </LxDialog>
 
@@ -368,7 +389,7 @@ onMounted(() => {
   </div>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .tenant-page {
   display: grid;
   gap: var(--c-s4);

@@ -31,7 +31,7 @@ public class DictTypeQueryServiceImpl implements DictTypeQueryService {
     public List<DictTypeVO> tree(String keyword, String status) {
         Map<String, Long> counts = dictItemGateway.countByType();
         return dictTypeGateway.list(keyword, status).stream()
-                .map(type -> DictTypeAssembler.toVO(type, counts.getOrDefault(type.getTypeCode(), 0L)))
-                .toList();
+            .map(type -> DictTypeAssembler.toVO(type, counts.getOrDefault(type.getTypeCode(), 0L)))
+            .toList();
     }
 }

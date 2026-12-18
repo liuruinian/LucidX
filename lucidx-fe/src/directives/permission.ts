@@ -1,5 +1,5 @@
-import type { Directive } from 'vue';
-import { useAuthStore } from '@/stores/auth';
+import type {Directive} from 'vue';
+import {useAuthStore} from '@/stores/auth';
 
 function allowed(value: string | string[]) {
   const required = Array.isArray(value) ? value : [value];

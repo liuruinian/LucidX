@@ -24,11 +24,11 @@ final class RoleConverter {
 
     static Role toDomain(RoleDO dataObject) {
         return Role.restore(
-                dataObject.getId(),
-                dataObject.getRoleCode(),
-                dataObject.getRoleName(),
-                dataObject.getDataScope(),
-                Boolean.TRUE.equals(dataObject.getProtectedRole()),
-                dataObject.getStatus());
+            dataObject.getId(),
+            dataObject.getRoleCode(),
+            dataObject.getRoleName(),
+            dataObject.getDataScope(),
+            Boolean.TRUE.equals(dataObject.getProtectedRole()),
+            dataObject.getStatus());
     }
 }

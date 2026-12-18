@@ -39,7 +39,7 @@ public final class DictCsvCodec {
         for (int i = 0; i < HEADER.size(); i++) {
             if (!HEADER.get(i).equalsIgnoreCase(header.get(i).trim())) {
                 throw new ServiceException(ErrorCode.PARAM_INVALID,
-                        "CSV 第 " + (i + 1) + " 列表头应为 " + HEADER.get(i));
+                    "CSV 第 " + (i + 1) + " 列表头应为 " + HEADER.get(i));
             }
         }
         List<String[]> rows = new ArrayList<>();
@@ -50,7 +50,7 @@ public final class DictCsvCodec {
             }
             if (record.size() != HEADER.size()) {
                 throw new ServiceException(ErrorCode.PARAM_INVALID,
-                        "CSV 第 " + (i + 1) + " 行列数不正确，应为 " + HEADER.size() + " 列");
+                    "CSV 第 " + (i + 1) + " 行列数不正确，应为 " + HEADER.size() + " 列");
             }
             rows.add(record.toArray(String[]::new));
         }

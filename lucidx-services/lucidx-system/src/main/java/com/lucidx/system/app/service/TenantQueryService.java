@@ -14,9 +14,13 @@ public interface TenantQueryService {
 
     TenantVO detail(long tenantId);
 
-    /** auth 登录用：按企业编码取认证快照；不存在抛 {@code ErrorCode.NOT_FOUND} */
+    /**
+     * auth 登录用：按企业编码取认证快照；不存在抛 {@code ErrorCode.NOT_FOUND}
+     */
     TenantInfoDTO snapshotByCode(String tenantCode);
 
-    /** 网关/会话核对用：按主键取认证快照 */
+    /**
+     * 网关/会话核对用：按主键取认证快照
+     */
     TenantInfoDTO snapshotById(long tenantId);
 }

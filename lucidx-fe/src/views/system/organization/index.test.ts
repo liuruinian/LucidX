@@ -1,11 +1,11 @@
-import { createPinia } from 'pinia';
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {createPinia} from 'pinia';
+import {enableAutoUnmount, flushPromises, mount} from '@vue/test-utils';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import * as api from '@/api/organization';
-import { vPerm } from '@/directives/permission';
-import { useAuthStore } from '@/stores/auth';
+import {vPerm} from '@/directives/permission';
+import {useAuthStore} from '@/stores/auth';
 import OrganizationUnitView from './components/OrganizationUnitView.vue';
-import type { DirectoryKind } from './organizationModel';
+import type {DirectoryKind} from './organizationModel';
 
 vi.mock('@/api/organization', () => ({
   getOrganizationPage: vi.fn(),
@@ -26,7 +26,7 @@ enableAutoUnmount(afterEach);
 beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',
-    vi.fn(() => ({ observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() })),
+    vi.fn(() => ({observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn()})),
   );
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -34,14 +34,14 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(api.getOrganizationPage).mockResolvedValue({
     records: [
-      { id: '10', organizationCode: 'HQ', organizationName: '总部', sortNo: 0, status: 'ACTIVE' },
+      {id: '10', organizationCode: 'HQ', organizationName: '总部', sortNo: 0, status: 'ACTIVE'},
     ],
     total: '1',
     pageNum: 1,
     pageSize: 10,
   });
   vi.mocked(api.getOrganizationOptions).mockResolvedValue([
-    { id: '10', organizationCode: 'HQ', organizationName: '总部', sortNo: 0, status: 'ACTIVE' },
+    {id: '10', organizationCode: 'HQ', organizationName: '总部', sortNo: 0, status: 'ACTIVE'},
   ]);
   vi.mocked(api.getPostPage).mockResolvedValue({
     records: [
@@ -98,9 +98,9 @@ function render(kind: DirectoryKind, permissions?: string[]) {
       ['list', 'create', 'update', 'delete'].map((action) => `system:${kind}:${action}`),
   };
   return mount(OrganizationUnitView, {
-    props: { kind },
+    props: {kind},
     attachTo: document.body,
-    global: { plugins: [pinia], directives: { perm: vPerm } },
+    global: {plugins: [pinia], directives: {perm: vPerm}},
   });
 }
 
@@ -122,10 +122,10 @@ describe('A1 directory management', () => {
     await flushPromises();
     const code = document.querySelector<HTMLInputElement>('[aria-label="组织编码"]')!;
     code.value = 'NEW';
-    code.dispatchEvent(new Event('input', { bubbles: true }));
+    code.dispatchEvent(new Event('input', {bubbles: true}));
     const name = document.querySelector<HTMLInputElement>('[aria-label="组织名称"]')!;
     name.value = '新组织';
-    name.dispatchEvent(new Event('input', { bubbles: true }));
+    name.dispatchEvent(new Event('input', {bubbles: true}));
     button('保存').click();
     await flushPromises();
     expect(api.createOrganization).toHaveBeenCalledWith({
@@ -184,10 +184,10 @@ describe('A1 directory management', () => {
     await flushPromises();
     const code = document.querySelector<HTMLInputElement>('[aria-label="岗位编码"]')!;
     code.value = 'OPS';
-    code.dispatchEvent(new Event('input', { bubbles: true }));
+    code.dispatchEvent(new Event('input', {bubbles: true}));
     const name = document.querySelector<HTMLInputElement>('[aria-label="岗位名称"]')!;
     name.value = '运维岗位';
-    name.dispatchEvent(new Event('input', { bubbles: true }));
+    name.dispatchEvent(new Event('input', {bubbles: true}));
     button('保存').click();
     await flushPromises();
     expect(api.createPost).toHaveBeenCalledWith({

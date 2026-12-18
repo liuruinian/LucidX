@@ -35,6 +35,19 @@ class AuditQueueIntegrationTest {
     private StringRedisTemplate blocking;
     private AuditProperties properties;
 
+    private static LettuceConnectionFactory newFactory() {
+        LxRedisContainer.get();
+        LettuceConnectionFactory created = new LettuceConnectionFactory(LxRedisContainer.host(), LxRedisContainer.port());
+        created.afterPropertiesSet();
+        return created;
+    }
+
+    private static AuditEvent event(AuditEvent.Source source, String operation) {
+        return new AuditEvent(UUID.randomUUID().toString(), source, 8L, AuditEvent.Kind.USER, "1001", null,
+            operation, "USER", "1001", AuditEvent.Outcome.SUCCESS, Instant.now(), null,
+            Map.of("reasonCode", "SUCCESS"));
+    }
+
     @BeforeEach
     void setUp() {
         factory = newFactory();
@@ -50,7 +63,8 @@ class AuditQueueIntegrationTest {
 
     @AfterEach
     void tearDown() {
-        if (blocking != null) blocking.delete(List.of(AuditRedisScripts.key(AuditEvent.Source.BFF), AuditRedisScripts.key(AuditEvent.Source.AUTH)));
+        if (blocking != null)
+            blocking.delete(List.of(AuditRedisScripts.key(AuditEvent.Source.BFF), AuditRedisScripts.key(AuditEvent.Source.AUTH)));
         if (factory != null) factory.destroy();
     }
 
@@ -71,9 +85,9 @@ class AuditQueueIntegrationTest {
 
         List<ReactiveAuditQueue.Pending> pending = reconnected.pending().collectList().block();
         assertThat(pending).extracting(item -> item.event().eventId())
-                .containsExactly(first.eventId(), second.eventId());
+            .containsExactly(first.eventId(), second.eventId());
         assertThat(pending).extracting(item -> item.event().operation())
-                .containsExactly("bff:login", "bff:refresh");
+            .containsExactly("bff:login", "bff:refresh");
     }
 
     @Test
@@ -86,21 +100,21 @@ class AuditQueueIntegrationTest {
 
         queue.append(first).block();
         StepVerifier.create(queue.append(second))
-                .expectErrorSatisfies(error -> {
-                    assertThat(error).isInstanceOf(ServiceException.class);
-                    assertThat(error.getMessage()).contains("队列已满");
-                })
-                .verify();
+            .expectErrorSatisfies(error -> {
+                assertThat(error).isInstanceOf(ServiceException.class);
+                assertThat(error.getMessage()).contains("队列已满");
+            })
+            .verify();
         assertThat(queue.pending().collectList().block())
-                .extracting(item -> item.event().eventId()).containsExactly(first.eventId());
+            .extracting(item -> item.event().eventId()).containsExactly(first.eventId());
 
         properties.setDurabilityConfirmed(false);
         StepVerifier.create(queue.append(event(AuditEvent.Source.BFF, "bff:logout")))
-                .expectErrorSatisfies(error -> {
-                    assertThat(error).isInstanceOf(ServiceException.class);
-                    assertThat(error.getMessage()).contains("Redis 审计持久化未确认");
-                })
-                .verify();
+            .expectErrorSatisfies(error -> {
+                assertThat(error).isInstanceOf(ServiceException.class);
+                assertThat(error.getMessage()).contains("Redis 审计持久化未确认");
+            })
+            .verify();
         assertThat(streamSize(AuditEvent.Source.BFF)).isEqualTo(1L);
     }
 
@@ -111,19 +125,19 @@ class AuditQueueIntegrationTest {
         AuditEvent wrongSource = event(AuditEvent.Source.AUTH, "auth:credential");
 
         StepVerifier.create(queue.append(wrongSource))
-                .expectErrorSatisfies(error -> {
-                    assertThat(error).isInstanceOf(ServiceException.class);
-                    assertThat(error.getMessage()).contains("审计发送源不匹配");
-                })
-                .verify();
+            .expectErrorSatisfies(error -> {
+                assertThat(error).isInstanceOf(ServiceException.class);
+                assertThat(error.getMessage()).contains("审计发送源不匹配");
+            })
+            .verify();
 
         properties.setDurabilityConfirmed(false);
         StepVerifier.create(queue.append(event(AuditEvent.Source.BFF, "bff:login")))
-                .expectErrorSatisfies(error -> {
-                    assertThat(error).isInstanceOf(ServiceException.class);
-                    assertThat(error.getMessage()).contains("Redis 审计持久化未确认");
-                })
-                .verify();
+            .expectErrorSatisfies(error -> {
+                assertThat(error).isInstanceOf(ServiceException.class);
+                assertThat(error.getMessage()).contains("Redis 审计持久化未确认");
+            })
+            .verify();
         assertThat(streamSize(AuditEvent.Source.BFF)).isZero();
     }
 
@@ -170,31 +184,18 @@ class AuditQueueIntegrationTest {
         assertThat(streamSize(AuditEvent.Source.AUTH)).isEqualTo(1L);
 
         assertThatThrownBy(() -> publisher.append(event(AuditEvent.Source.AUTH, "auth:credential")))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("队列已满");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("队列已满");
         assertThat(streamSize(AuditEvent.Source.AUTH)).isEqualTo(1L);
 
         properties.setDurabilityConfirmed(false);
         assertThatThrownBy(() -> publisher.append(event(AuditEvent.Source.AUTH, "auth:credential")))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("Redis 审计持久化未确认");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("Redis 审计持久化未确认");
     }
 
     private long streamSize(AuditEvent.Source source) {
         Long size = blocking.opsForStream().size(AuditRedisScripts.key(source));
         return size == null ? 0 : size;
-    }
-
-    private static LettuceConnectionFactory newFactory() {
-        LxRedisContainer.get();
-        LettuceConnectionFactory created = new LettuceConnectionFactory(LxRedisContainer.host(), LxRedisContainer.port());
-        created.afterPropertiesSet();
-        return created;
-    }
-
-    private static AuditEvent event(AuditEvent.Source source, String operation) {
-        return new AuditEvent(UUID.randomUUID().toString(), source, 8L, AuditEvent.Kind.USER, "1001", null,
-                operation, "USER", "1001", AuditEvent.Outcome.SUCCESS, Instant.now(), null,
-                Map.of("reasonCode", "SUCCESS"));
     }
 }

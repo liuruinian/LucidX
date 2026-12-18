@@ -27,17 +27,17 @@ final class UserConverter {
 
     static User toDomain(UserDO dataObject) {
         return User.restore(
-                dataObject.getId(),
-                dataObject.getUsername(),
-                dataObject.getPasswordHash(),
-                dataObject.getNickname(),
-                dataObject.getEmail(),
-                dataObject.getMobile(),
-                dataObject.getStatus());
+            dataObject.getId(),
+            dataObject.getUsername(),
+            dataObject.getPasswordHash(),
+            dataObject.getNickname(),
+            dataObject.getEmail(),
+            dataObject.getMobile(),
+            dataObject.getStatus());
     }
 
     static UserAuth toAuth(UserAuthRow row) {
         return new UserAuth(row.getUserId(), row.getTenantId(), row.getTenantCode(), row.getUsername(),
-                row.getNickname(), row.getPasswordHash(), row.getStatus());
+            row.getNickname(), row.getPasswordHash(), row.getStatus());
     }
 }

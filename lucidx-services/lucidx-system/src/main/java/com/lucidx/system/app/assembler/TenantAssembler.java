@@ -42,15 +42,15 @@ public final class TenantAssembler {
 
     public static TenantInfoDTO toInfoDTO(Tenant tenant) {
         return new TenantInfoDTO(
-                tenant.getId(),
-                tenant.getTenantCode(),
-                tenant.getTenantName(),
-                tenant.getTenantType(),
-                tenant.getIsolationMode(),
-                tenant.getSchemaName(),
-                tenant.getDsKey(),
-                tenant.getStatus(),
-                tenant.getExpireAt(),
-                tenant.getSessionVersion());
+            tenant.getId(),
+            tenant.getTenantCode(),
+            tenant.getTenantName(),
+            tenant.getTenantType(),
+            tenant.getIsolationMode(),
+            tenant.getSchemaName(),
+            tenant.getDsKey(),
+            tenant.getStatus(),
+            tenant.getExpireAt(),
+            tenant.getSessionVersion());
     }
 }

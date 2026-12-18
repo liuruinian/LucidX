@@ -36,67 +36,13 @@ public class DictItem {
     public static DictItem create(Long id, String typeCode, String label, String value,
                                   int sortNo, String remark) {
         return new DictItem(id, normalizeTypeCode(typeCode), normalizeText(label, "标签", 128, false),
-                normalizeText(value, "值", 128, false), normalizeSort(sortNo),
-                LxConstants.STATUS_ACTIVE, normalizeRemark(remark));
+            normalizeText(value, "值", 128, false), normalizeSort(sortNo),
+            LxConstants.STATUS_ACTIVE, normalizeRemark(remark));
     }
 
     public static DictItem restore(Long id, String typeCode, String label, String value,
                                    int sortNo, String status, String remark) {
         return new DictItem(id, typeCode, label, value, sortNo, status, remark);
-    }
-
-    public DictItem update(String newLabel, String newValue, int newSortNo, String newRemark,
-                           boolean systemType) {
-        String normalizedValue = normalizeText(newValue, "值", 128, false);
-        if (systemType && !Objects.equals(value, normalizedValue)) {
-            throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                    "系统内置字典项不允许修改值: " + typeCode + "=" + value);
-        }
-        return new DictItem(id, typeCode, normalizeText(newLabel, "标签", 128, false),
-                normalizedValue, normalizeSort(newSortNo), status, normalizeRemark(newRemark));
-    }
-
-    public DictItem changeStatus(String targetStatus) {
-        return new DictItem(id, typeCode, label, value, sortNo, normalizeStatus(targetStatus), remark);
-    }
-
-    public void checkDeletable(boolean systemType) {
-        if (systemType) {
-            throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                    "系统内置字典项不允许删除: " + typeCode + "=" + value);
-        }
-    }
-
-    public boolean active() {
-        return LxConstants.STATUS_ACTIVE.equals(status);
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getTypeCode() {
-        return typeCode;
-    }
-
-    public String getLabel() {
-        return label;
-    }
-
-    public String getValue() {
-        return value;
-    }
-
-    public int getSortNo() {
-        return sortNo;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public String getRemark() {
-        return remark;
     }
 
     private static String normalizeTypeCode(String typeCode) {
@@ -148,6 +94,60 @@ public class DictItem {
             throw new ServiceException(ErrorCode.PARAM_INVALID, "状态只能是 ACTIVE 或 DISABLED");
         }
         return target;
+    }
+
+    public DictItem update(String newLabel, String newValue, int newSortNo, String newRemark,
+                           boolean systemType) {
+        String normalizedValue = normalizeText(newValue, "值", 128, false);
+        if (systemType && !Objects.equals(value, normalizedValue)) {
+            throw new ServiceException(ErrorCode.OPERATION_REJECTED,
+                "系统内置字典项不允许修改值: " + typeCode + "=" + value);
+        }
+        return new DictItem(id, typeCode, normalizeText(newLabel, "标签", 128, false),
+            normalizedValue, normalizeSort(newSortNo), status, normalizeRemark(newRemark));
+    }
+
+    public DictItem changeStatus(String targetStatus) {
+        return new DictItem(id, typeCode, label, value, sortNo, normalizeStatus(targetStatus), remark);
+    }
+
+    public void checkDeletable(boolean systemType) {
+        if (systemType) {
+            throw new ServiceException(ErrorCode.OPERATION_REJECTED,
+                "系统内置字典项不允许删除: " + typeCode + "=" + value);
+        }
+    }
+
+    public boolean active() {
+        return LxConstants.STATUS_ACTIVE.equals(status);
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getTypeCode() {
+        return typeCode;
+    }
+
+    public String getLabel() {
+        return label;
+    }
+
+    public String getValue() {
+        return value;
+    }
+
+    public int getSortNo() {
+        return sortNo;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public String getRemark() {
+        return remark;
     }
 
     @Override

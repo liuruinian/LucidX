@@ -13,7 +13,7 @@ public class DictTypeCreateCmd {
 
     @NotBlank(message = "字典类型编码不能为空")
     @Pattern(regexp = "^[a-z][a-z0-9_]{2,63}$",
-            message = "字典类型编码必须是小写字母开头、仅含小写字母/数字/下划线，长度 3~64")
+        message = "字典类型编码必须是小写字母开头、仅含小写字母/数字/下划线，长度 3~64")
     private String typeCode;
 
     @NotBlank(message = "字典类型名称不能为空")

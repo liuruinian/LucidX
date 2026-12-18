@@ -43,6 +43,18 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    private static <T> T as(LxTenant tenant, Supplier<T> action) {
+        return TenantContextHolder.callWith(tenant, action);
+    }
+
+    private static UserCreateCmd userCmd(String username, String password) {
+        UserCreateCmd cmd = new UserCreateCmd();
+        cmd.setUsername(username);
+        cmd.setPassword(password);
+        cmd.setNickname(username + "-nick");
+        return cmd;
+    }
+
     @BeforeEach
     void cleanUp() {
         jdbcTemplate.execute("truncate table lx_sys_user_role");
@@ -58,7 +70,7 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         long userId = as(TENANT_A, () -> userCommandService.create(userCmd("alice", "Passw0rd!")));
 
         String storedHash = jdbcTemplate.queryForObject(
-                "select password_hash from lx_sys_user where id = ?", String.class, userId);
+            "select password_hash from lx_sys_user where id = ?", String.class, userId);
         assertThat(storedHash).startsWith("$2").doesNotContain("Passw0rd!");
         assertThat(passwordEncoder.matches("Passw0rd!", storedHash)).isTrue();
 
@@ -76,9 +88,9 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         as(TENANT_A, () -> userCommandService.create(userCmd("alice", "Passw0rd!")));
 
         assertThatThrownBy(() -> as(TENANT_A, () -> userCommandService.create(userCmd("alice", "Passw0rd!"))))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.CONFLICT.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.CONFLICT.getCode());
 
         long otherTenantUserId = as(TENANT_B, () -> userCommandService.create(userCmd("alice", "Passw0rd!")));
         assertThat(userQueryService.snapshotById(otherTenantUserId).tenantCode()).isEqualTo("tenant-b");
@@ -120,7 +132,7 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         });
 
         String hash = jdbcTemplate.queryForObject(
-                "select password_hash from lx_sys_user where id = ?", String.class, userId);
+            "select password_hash from lx_sys_user where id = ?", String.class, userId);
         assertThat(passwordEncoder.matches("N3wPassw0rd!", hash)).isTrue();
         assertThat(passwordEncoder.matches("Passw0rd!", hash)).isFalse();
     }
@@ -139,11 +151,11 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         });
 
         assertThat(jdbcTemplate.queryForList(
-                "select role_id from lx_sys_user_role where user_id = ? order by role_id",
-                Long.class, userId)).containsExactly(10L, 20L);
+            "select role_id from lx_sys_user_role where user_id = ? order by role_id",
+            Long.class, userId)).containsExactly(10L, 20L);
         assertThat(tenantVersion(9001L)).isEqualTo(versionBefore + 1);
         assertThat(as(TENANT_A, () -> userQueryService.detail(userId)).getRoleIds())
-                .containsExactly(10L, 20L);
+            .containsExactly(10L, 20L);
     }
 
     @Test
@@ -152,9 +164,9 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         long userA = as(TENANT_A, () -> userCommandService.create(userCmd("alice", "Passw0rd!")));
 
         assertThatThrownBy(() -> as(TENANT_B, () -> userQueryService.detail(userA)))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.NOT_FOUND.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.NOT_FOUND.getCode());
 
         UserRoleCmd cmd = new UserRoleCmd();
         cmd.setRoleIds(List.of(99L));
@@ -163,7 +175,7 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
             return null;
         })).isInstanceOf(ServiceException.class);
         assertThat(jdbcTemplate.queryForList(
-                "select role_id from lx_sys_user_role where user_id = ?", Long.class, userA)).isEmpty();
+            "select role_id from lx_sys_user_role where user_id = ?", Long.class, userA)).isEmpty();
     }
 
     @Test
@@ -181,7 +193,7 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
             return null;
         });
         assertThatThrownBy(() -> as(TENANT_A, () -> userQueryService.detail(userA)))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
 
         long recreated = as(TENANT_A, () -> userCommandService.create(userCmd("alice", "Passw0rd!")));
         assertThat(recreated).isNotEqualTo(userA);
@@ -189,23 +201,11 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 
     private long tenantVersion(long tenantId) {
         return jdbcTemplate.queryForObject(
-                "select session_version from lx_sys_tenant where id = ?", Long.class, tenantId);
+            "select session_version from lx_sys_tenant where id = ?", Long.class, tenantId);
     }
 
     private void ensureTenant(long id, String code) {
         jdbcTemplate.update("insert into lx_sys_tenant (id, tenant_code, tenant_name) values (?, ?, ?) "
-                + "on conflict (id) do nothing", id, code, code);
-    }
-
-    private static <T> T as(LxTenant tenant, Supplier<T> action) {
-        return TenantContextHolder.callWith(tenant, action);
-    }
-
-    private static UserCreateCmd userCmd(String username, String password) {
-        UserCreateCmd cmd = new UserCreateCmd();
-        cmd.setUsername(username);
-        cmd.setPassword(password);
-        cmd.setNickname(username + "-nick");
-        return cmd;
+            + "on conflict (id) do nothing", id, code, code);
     }
 }

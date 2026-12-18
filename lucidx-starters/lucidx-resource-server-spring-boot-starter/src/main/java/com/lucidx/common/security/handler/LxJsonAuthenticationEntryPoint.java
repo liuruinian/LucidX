@@ -34,6 +34,6 @@ public class LxJsonAuthenticationEntryPoint implements AuthenticationEntryPoint 
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         objectMapper.writeValue(response.getOutputStream(),
-                R.fail(ErrorCode.UNAUTHORIZED).withTraceId(TraceContext.get()));
+            R.fail(ErrorCode.UNAUTHORIZED).withTraceId(TraceContext.get()));
     }
 }

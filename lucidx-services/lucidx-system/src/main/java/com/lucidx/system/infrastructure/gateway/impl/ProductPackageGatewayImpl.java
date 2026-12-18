@@ -38,13 +38,13 @@ public class ProductPackageGatewayImpl implements ProductPackageGateway {
     @Override
     public PageResult<ProductPackage> page(String keyword, int pageNum, int pageSize) {
         Page<ProductPackageDO> page = productPackageMapper.selectPage(new Page<>(pageNum, pageSize),
-                Wrappers.<ProductPackageDO>lambdaQuery()
-                        .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
-                                .apply("lower(package_code) like lower({0})", "%" + keyword + "%")
-                                .or()
-                                .apply("lower(package_name) like lower({0})", "%" + keyword + "%"))
-                        .orderByDesc(ProductPackageDO::getCreatedAt)
-                        .orderByDesc(ProductPackageDO::getId));
+            Wrappers.<ProductPackageDO>lambdaQuery()
+                .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
+                    .apply("lower(package_code) like lower({0})", "%" + keyword + "%")
+                    .or()
+                    .apply("lower(package_name) like lower({0})", "%" + keyword + "%"))
+                .orderByDesc(ProductPackageDO::getCreatedAt)
+                .orderByDesc(ProductPackageDO::getId));
         List<ProductPackage> records = page.getRecords().stream().map(ProductPackageConverter::toDomain).toList();
         return PageResult.of(records, page.getTotal(), pageNum, pageSize);
     }
@@ -52,7 +52,7 @@ public class ProductPackageGatewayImpl implements ProductPackageGateway {
     @Override
     public Optional<ProductPackage> findById(long packageId) {
         return Optional.ofNullable(productPackageMapper.selectById(packageId))
-                .map(ProductPackageConverter::toDomain);
+            .map(ProductPackageConverter::toDomain);
     }
 
     @Override
@@ -61,34 +61,34 @@ public class ProductPackageGatewayImpl implements ProductPackageGateway {
             return List.of();
         }
         return productPackageMapper.selectList(Wrappers.<ProductPackageDO>lambdaQuery()
-                        .in(ProductPackageDO::getId, packageIds))
-                .stream()
-                .map(ProductPackageConverter::toDomain)
-                .toList();
+                .in(ProductPackageDO::getId, packageIds))
+            .stream()
+            .map(ProductPackageConverter::toDomain)
+            .toList();
     }
 
     @Override
     public List<ProductPackage> listAll() {
         return productPackageMapper.selectList(Wrappers.<ProductPackageDO>lambdaQuery()
-                        .orderByAsc(ProductPackageDO::getPackageName)
-                        .orderByAsc(ProductPackageDO::getId))
-                .stream()
-                .map(ProductPackageConverter::toDomain)
-                .toList();
+                .orderByAsc(ProductPackageDO::getPackageName)
+                .orderByAsc(ProductPackageDO::getId))
+            .stream()
+            .map(ProductPackageConverter::toDomain)
+            .toList();
     }
 
     @Override
     public boolean existsByCode(String packageCode, Long excludeId) {
         return productPackageMapper.exists(Wrappers.<ProductPackageDO>lambdaQuery()
-                .eq(ProductPackageDO::getPackageCode, packageCode)
-                .ne(excludeId != null, ProductPackageDO::getId, excludeId));
+            .eq(ProductPackageDO::getPackageCode, packageCode)
+            .ne(excludeId != null, ProductPackageDO::getId, excludeId));
     }
 
     @Override
     public boolean existsByName(String packageName, Long excludeId) {
         return productPackageMapper.exists(Wrappers.<ProductPackageDO>lambdaQuery()
-                .eq(ProductPackageDO::getPackageName, packageName)
-                .ne(excludeId != null, ProductPackageDO::getId, excludeId));
+            .eq(ProductPackageDO::getPackageName, packageName)
+            .ne(excludeId != null, ProductPackageDO::getId, excludeId));
     }
 
     @Override
@@ -104,9 +104,9 @@ public class ProductPackageGatewayImpl implements ProductPackageGateway {
     public void update(ProductPackage productPackage) {
         ProductPackageDO patch = new ProductPackageDO();
         int rows = productPackageMapper.update(patch, Wrappers.<ProductPackageDO>lambdaUpdate()
-                .eq(ProductPackageDO::getId, productPackage.getId())
-                .set(ProductPackageDO::getPackageName, productPackage.getPackageName())
-                .set(ProductPackageDO::getRemark, productPackage.getRemark()));
+            .eq(ProductPackageDO::getId, productPackage.getId())
+            .set(ProductPackageDO::getPackageName, productPackage.getPackageName())
+            .set(ProductPackageDO::getRemark, productPackage.getRemark()));
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "产品包不存在或已删除: " + productPackage.getId());
         }

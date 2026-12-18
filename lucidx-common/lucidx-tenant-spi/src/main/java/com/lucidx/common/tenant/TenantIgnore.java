@@ -27,13 +27,19 @@ public @interface TenantIgnore {
      */
     enum Reason {
 
-        /** 本身就不带 tenant_id 的全局表（如资源字典、字典项） */
+        /**
+         * 本身就不带 tenant_id 的全局表（如资源字典、字典项）
+         */
         SELF_TABLE,
 
-        /** 全局配置表，平台级数据 */
+        /**
+         * 全局配置表，平台级数据
+         */
         GLOBAL_TABLE,
 
-        /** 显式的跨租户查询：平台视图、租户列表、审计检索 */
+        /**
+         * 显式的跨租户查询：平台视图、租户列表、审计检索
+         */
         CROSS_TENANT_QUERY
     }
 }

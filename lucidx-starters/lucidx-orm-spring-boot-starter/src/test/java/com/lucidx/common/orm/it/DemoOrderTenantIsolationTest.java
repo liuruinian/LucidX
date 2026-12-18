@@ -33,18 +33,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("ORM 租户隔离（真实 PG）")
 class DemoOrderTenantIsolationTest extends TenantIsolationTestSupport {
 
-    /** 不含 tenant_id 的全局表不出现在这里；本表带 tenant_id，因此不进 ignore-tables */
+    /**
+     * 不含 tenant_id 的全局表不出现在这里；本表带 tenant_id，因此不进 ignore-tables
+     */
     private static final String CREATE_TABLE = """
-            create table if not exists t_demo_order (
-                id         bigint       primary key,
-                tenant_id  bigint       not null,
-                name       varchar(64)  not null,
-                created_by varchar(64),
-                created_at timestamptz,
-                updated_by varchar(64),
-                updated_at timestamptz
-            )
-            """;
+        create table if not exists t_demo_order (
+            id         bigint       primary key,
+            tenant_id  bigint       not null,
+            name       varchar(64)  not null,
+            created_by varchar(64),
+            created_at timestamptz,
+            updated_by varchar(64),
+            updated_at timestamptz
+        )
+        """;
 
     @Autowired
     private DemoOrderMapper demoOrderMapper;
@@ -106,7 +108,7 @@ class DemoOrderTenantIsolationTest extends TenantIsolationTestSupport {
         writeAs(tenantA, id);
 
         Map<String, Object> row = jdbcTemplate.queryForMap(
-                "select tenant_id, created_by, created_at from t_demo_order where id = ?", id);
+            "select tenant_id, created_by, created_at from t_demo_order where id = ?", id);
 
         assertThat(((Number) row.get("tenant_id")).longValue()).isEqualTo(tenantA.tenantId());
         assertThat(row.get("created_by")).isEqualTo(tenantA.tenantCode());
@@ -122,7 +124,7 @@ class DemoOrderTenantIsolationTest extends TenantIsolationTestSupport {
         TenantContextHolder.runWith(tenantA, () -> demoOrderMapper.deleteById(id));
 
         Long remaining = jdbcTemplate.queryForObject(
-                "select count(*) from t_demo_order where id = ?", Long.class, id);
+            "select count(*) from t_demo_order where id = ?", Long.class, id);
         assertThat(remaining).isZero();
     }
 
@@ -136,10 +138,10 @@ class DemoOrderTenantIsolationTest extends TenantIsolationTestSupport {
         long tenantScopedCount = TenantContextHolder.callWith(tenantA, () -> demoOrderMapper.selectCount(null));
 
         assertThat(crossTenantCount)
-                .as("跨租户查询应该看到全部 2 条")
-                .isEqualTo(2L);
+            .as("跨租户查询应该看到全部 2 条")
+            .isEqualTo(2L);
         assertThat(tenantScopedCount)
-                .as("普通查询只能看到本租户 1 条")
-                .isEqualTo(1L);
+            .as("普通查询只能看到本租户 1 条")
+            .isEqualTo(1L);
     }
 }

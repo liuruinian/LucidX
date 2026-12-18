@@ -35,7 +35,15 @@ import static org.mockito.Mockito.mock;
 class AuditAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(AuditAutoConfiguration.class));
+        .withConfiguration(AutoConfigurations.of(AuditAutoConfiguration.class));
+
+    private static ApplicationContextRunner transport(String source) {
+        return new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(AuditTransportAutoConfiguration.class))
+            .withPropertyValues("lucidx.audit.source=" + source)
+            .withBean(ReactiveStringRedisTemplate.class, () -> mock(ReactiveStringRedisTemplate.class))
+            .withBean(WebClient.Builder.class, WebClient::builder);
+    }
 
     @Test
     @DisplayName("有条件装配：存在事务管理器时创建切面、默认主体与失败关闭的发送源")
@@ -45,13 +53,13 @@ class AuditAutoConfigurationTest {
             assertThat(context).hasSingleBean(AuditActorProvider.class);
             assertThat(context).hasSingleBean(AuditEventSink.class);
             assertThat(context.getBean(AuditActorProvider.class).currentActor())
-                    .isEqualTo(AuditActor.unknown(null));
+                .isEqualTo(AuditActor.unknown(null));
             AuditEvent event = new AuditEvent("8f4b5e8e-2c6d-4ad4-9f4c-5b1f0d2a8c11", AuditEvent.Source.SYSTEM,
-                    8L, AuditEvent.Kind.UNKNOWN, null, null, "it:op", "USER", "3100",
-                    AuditEvent.Outcome.SUCCESS, Instant.parse("2026-12-18T09:30:00Z"), null, Map.of());
+                8L, AuditEvent.Kind.UNKNOWN, null, null, "it:op", "USER", "3100",
+                AuditEvent.Outcome.SUCCESS, Instant.parse("2026-12-18T09:30:00Z"), null, Map.of());
             assertThatThrownBy(() -> context.getBean(AuditEventSink.class).append(event))
-                    .isInstanceOf(ServiceException.class)
-                    .hasMessageContaining("未配置审计持久发送源");
+                .isInstanceOf(ServiceException.class)
+                .hasMessageContaining("未配置审计持久发送源");
         });
     }
 
@@ -67,12 +75,12 @@ class AuditAutoConfigurationTest {
     @DisplayName("开关关闭不装配：enabled=false 时所有审计 Bean 均不创建")
     void shouldBackOffWhenDisabled() {
         runner.withBean(PlatformTransactionManager.class, NoopTransactions::new)
-                .withPropertyValues("lucidx.audit.enabled=false")
-                .run(context -> {
-                    assertThat(context).doesNotHaveBean(AuditAspect.class);
-                    assertThat(context).doesNotHaveBean(AuditActorProvider.class);
-                    assertThat(context).doesNotHaveBean(AuditEventSink.class);
-                });
+            .withPropertyValues("lucidx.audit.enabled=false")
+            .run(context -> {
+                assertThat(context).doesNotHaveBean(AuditAspect.class);
+                assertThat(context).doesNotHaveBean(AuditActorProvider.class);
+                assertThat(context).doesNotHaveBean(AuditEventSink.class);
+            });
     }
 
     @Test
@@ -82,14 +90,14 @@ class AuditAutoConfigurationTest {
         AuditEventSink sink = events::add;
         AuditActorProvider actor = () -> AuditActor.unknown(8L);
         runner.withBean(PlatformTransactionManager.class, NoopTransactions::new)
-                .withBean(AuditEventSink.class, () -> sink)
-                .withBean(AuditActorProvider.class, () -> actor)
-                .run(context -> {
-                    assertThat(context).hasSingleBean(AuditEventSink.class);
-                    assertThat(context).hasSingleBean(AuditActorProvider.class);
-                    assertThat(context.getBean(AuditEventSink.class)).isSameAs(sink);
-                    assertThat(context.getBean(AuditActorProvider.class)).isSameAs(actor);
-                });
+            .withBean(AuditEventSink.class, () -> sink)
+            .withBean(AuditActorProvider.class, () -> actor)
+            .run(context -> {
+                assertThat(context).hasSingleBean(AuditEventSink.class);
+                assertThat(context).hasSingleBean(AuditActorProvider.class);
+                assertThat(context.getBean(AuditEventSink.class)).isSameAs(sink);
+                assertThat(context.getBean(AuditActorProvider.class)).isSameAs(actor);
+            });
     }
 
     @Test
@@ -103,26 +111,18 @@ class AuditAutoConfigurationTest {
         });
 
         transport("AUTH")
-                .withBean(StringRedisTemplate.class, () -> mock(StringRedisTemplate.class))
-                .run(context -> {
-                    assertThat(context).hasSingleBean(SyncAuditPublisher.class);
-                    assertThat(context).hasSingleBean(ReactiveAuditQueue.class);
-                    assertThat(context).hasSingleBean(AuditRelay.class);
-                });
+            .withBean(StringRedisTemplate.class, () -> mock(StringRedisTemplate.class))
+            .run(context -> {
+                assertThat(context).hasSingleBean(SyncAuditPublisher.class);
+                assertThat(context).hasSingleBean(ReactiveAuditQueue.class);
+                assertThat(context).hasSingleBean(AuditRelay.class);
+            });
 
         transport("SYSTEM").run(context -> {
             assertThat(context).doesNotHaveBean(ReactiveAuditQueue.class);
             assertThat(context).doesNotHaveBean(AuditDelivery.class);
             assertThat(context).doesNotHaveBean(SyncAuditPublisher.class);
         });
-    }
-
-    private static ApplicationContextRunner transport(String source) {
-        return new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(AuditTransportAutoConfiguration.class))
-                .withPropertyValues("lucidx.audit.source=" + source)
-                .withBean(ReactiveStringRedisTemplate.class, () -> mock(ReactiveStringRedisTemplate.class))
-                .withBean(WebClient.Builder.class, WebClient::builder);
     }
 
     static class NoopTransactions implements PlatformTransactionManager {

@@ -63,7 +63,7 @@ public class LxLock {
         RLock lock = lockFor(businessKey);
         if (!tryLock(lock, waitTime, leaseTime)) {
             throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                    "获取分布式锁超时，请稍后重试: " + lock.getName());
+                "获取分布式锁超时，请稍后重试: " + lock.getName());
         }
         try {
             return action.get();

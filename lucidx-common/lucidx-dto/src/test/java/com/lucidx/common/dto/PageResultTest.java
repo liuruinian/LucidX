@@ -38,7 +38,7 @@ class PageResultTest {
 
         assertThat(result.records()).containsExactly("a");
         assertThatThrownBy(() -> result.records().add("c"))
-                .isInstanceOf(UnsupportedOperationException.class);
+            .isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test

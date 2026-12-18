@@ -1,9 +1,9 @@
-<script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+<script lang="ts" setup>
+import {computed, reactive, ref, watch} from 'vue';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
-import type { ApiKeyCreateInput, ApiKeyItem, ApiKeyUpdateInput } from '@/types/apikey';
+import type {ApiKeyCreateInput, ApiKeyItem, ApiKeyUpdateInput} from '@/types/apikey';
 
 const props = withDefaults(
   defineProps<{
@@ -12,14 +12,14 @@ const props = withDefaults(
     saving?: boolean;
     serverError?: string;
   }>(),
-  { initial: null, saving: false, serverError: '' },
+  {initial: null, saving: false, serverError: ''},
 );
 
 const emit = defineEmits<{
   submit: [payload: ApiKeyCreateInput | ApiKeyUpdateInput];
 }>();
 
-const open = defineModel<boolean>('open', { default: false });
+const open = defineModel<boolean>('open', {default: false});
 const formError = ref('');
 const form = reactive({
   customerCode: '',
@@ -53,7 +53,7 @@ watch(
       extJson: source?.extJson ?? '',
     });
   },
-  { immediate: true },
+  {immediate: true},
 );
 
 function submit() {
@@ -90,29 +90,29 @@ function submit() {
     extJson: form.extJson.trim() || undefined,
   };
   if (isEdit.value && props.initial) {
-    const { customerCode: _customerCode, ...rest } = base;
+    const {customerCode: _customerCode, ...rest} = base;
     void _customerCode;
-    emit('submit', { ...rest, id: props.initial.id });
+    emit('submit', {...rest, id: props.initial.id});
   } else {
     emit('submit', base);
   }
 }
 
-defineOptions({ name: 'ApiKeyFormDialog' });
+defineOptions({name: 'ApiKeyFormDialog'});
 </script>
 
 <template>
   <LxDialog
     v-model:open="open"
-    :title="isEdit ? '编辑 API Key' : '新建 API Key'"
     :description="
       isEdit
         ? '修改客户资料与备注；AppKey 与归属租户不可修改。'
         : '创建后将自动同步 APISIX Consumer 与 HMAC 凭证。'
     "
+    :dismissible="!saving"
+    :title="isEdit ? '编辑 API Key' : '新建 API Key'"
     placement="right"
     width="560px"
-    :dismissible="!saving"
   >
     <form class="ak-form" @submit.prevent="submit">
       <div class="ak-form__grid">
@@ -120,46 +120,46 @@ defineOptions({ name: 'ApiKeyFormDialog' });
           <span>客户编码 <i>*</i></span>
           <LxInput
             v-model="form.customerCode"
-            placeholder="如 1020008142530022"
             :disabled="isEdit"
             autocomplete="off"
+            placeholder="如 1020008142530022"
           />
         </label>
         <label class="ak-field">
           <span>客户名称 <i>*</i></span>
-          <LxInput v-model="form.customerName" placeholder="客户或企业名称" autocomplete="off" />
+          <LxInput v-model="form.customerName" autocomplete="off" placeholder="客户或企业名称"/>
         </label>
         <label class="ak-field">
           <span>客户类型</span>
-          <LxInput v-model="form.customerType" placeholder="ENTERPRISE / PARTNER" />
+          <LxInput v-model="form.customerType" placeholder="ENTERPRISE / PARTNER"/>
         </label>
         <label class="ak-field">
           <span>联系人</span>
-          <LxInput v-model="form.contactPerson" placeholder="联系人姓名" />
+          <LxInput v-model="form.contactPerson" placeholder="联系人姓名"/>
         </label>
         <label class="ak-field">
           <span>联系电话</span>
-          <LxInput v-model="form.contactPhone" placeholder="手机或座机" />
+          <LxInput v-model="form.contactPhone" placeholder="手机或座机"/>
         </label>
         <label class="ak-field">
           <span>联系邮箱</span>
-          <LxInput v-model="form.contactEmail" type="email" placeholder="name@example.com" />
+          <LxInput v-model="form.contactEmail" placeholder="name@example.com" type="email"/>
         </label>
         <label class="ak-field">
           <span>所属区域</span>
-          <LxInput v-model="form.region" placeholder="如 华东" />
+          <LxInput v-model="form.region" placeholder="如 华东"/>
         </label>
         <label class="ak-field ak-field--full">
           <span>备注</span>
-          <LxInput v-model="form.remark" placeholder="用途、归属项目或注意事项" />
+          <LxInput v-model="form.remark" placeholder="用途、归属项目或注意事项"/>
         </label>
         <label class="ak-field ak-field--full">
           <span>扩展 JSON（可选，对象，≤ 8192 字节）</span>
           <textarea
             v-model="form.extJson"
             class="ak-textarea ak-textarea--mono"
-            rows="4"
             placeholder="扩展 JSON 对象"
+            rows="4"
           />
         </label>
       </div>
@@ -168,15 +168,15 @@ defineOptions({ name: 'ApiKeyFormDialog' });
       </p>
     </form>
     <template #footer>
-      <LxButton variant="ghost" :disabled="saving" @click="open = false">取消</LxButton>
-      <LxButton variant="primary" :loading="saving" @click="submit">
+      <LxButton :disabled="saving" variant="ghost" @click="open = false">取消</LxButton>
+      <LxButton :loading="saving" variant="primary" @click="submit">
         {{ isEdit ? '保存修改' : '创建并同步凭证' }}
       </LxButton>
     </template>
   </LxDialog>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .ak-form__grid {
   display: grid;
   gap: var(--c-s4);

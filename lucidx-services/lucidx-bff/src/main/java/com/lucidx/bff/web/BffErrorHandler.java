@@ -24,14 +24,14 @@ public class BffErrorHandler {
     @ExceptionHandler(BffException.class)
     public ResponseEntity<R<Void>> handleBffException(BffException error) {
         var builder = ResponseEntity.status(error.getStatus())
-                .header("Cache-Control", "no-store");
+            .header("Cache-Control", "no-store");
         if (error.getRetryAfter() != null) {
             builder.header("Retry-After", String.valueOf(error.getRetryAfter().toSeconds()));
         }
         if (error.isSessionExpired()) {
             builder.header("X-Lx-Session-Expired", "true")
-                    .header(org.springframework.http.HttpHeaders.SET_COOKIE,
-                            BffCookies.clearSessionCookie(properties).toString());
+                .header(org.springframework.http.HttpHeaders.SET_COOKIE,
+                    BffCookies.clearSessionCookie(properties).toString());
         }
         return builder.body(R.fail(error.getCode(), error.getMessage()));
     }
@@ -39,15 +39,15 @@ public class BffErrorHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<R<Void>> handleBadRequest(IllegalArgumentException error) {
         return ResponseEntity.badRequest()
-                .header("Cache-Control", "no-store")
-                .body(R.fail(1001, error.getMessage() == null ? "请求参数错误" : error.getMessage()));
+            .header("Cache-Control", "no-store")
+            .body(R.fail(1001, error.getMessage() == null ? "请求参数错误" : error.getMessage()));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<R<Void>> handleUnexpected(Exception error) {
         log.error("BFF 未预期异常: type={}", error.getClass().getSimpleName(), error);
         return ResponseEntity.status(500)
-                .header("Cache-Control", "no-store")
-                .body(R.fail(500, "服务暂不可用，请稍后重试"));
+            .header("Cache-Control", "no-store")
+            .body(R.fail(500, "服务暂不可用，请稍后重试"));
     }
 }

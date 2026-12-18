@@ -52,13 +52,13 @@ class RedisOAuth2AuthorizationServiceTest {
         StringRedisTemplate template = new StringRedisTemplate(connectionFactory);
         template.afterPropertiesSet();
         RegisteredClient client = RegisteredClient.withId("client-1")
-                .clientId("lucidx-web")
-                .clientSecret("{noop}secret")
-                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
-                .authorizationGrantType(new AuthorizationGrantType("password"))
-                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
-                .scope("api")
-                .build();
+            .clientId("lucidx-web")
+            .clientSecret("{noop}secret")
+            .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+            .authorizationGrantType(new AuthorizationGrantType("password"))
+            .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
+            .scope("api")
+            .build();
         registeredClientRepository = new InMemoryRegisteredClientRepository(client);
         service = new RedisOAuth2AuthorizationService(template, registeredClientRepository);
     }
@@ -74,18 +74,18 @@ class RedisOAuth2AuthorizationServiceTest {
     @DisplayName("保存后可按 id、access_token、refresh_token 三种方式取回，属性不丢")
     void shouldRoundTripByAllLookups() {
         RegisteredClient client = RegisteredClient.withId("client-1")
-                .clientId("lucidx-web")
-                .clientSecret("{noop}secret")
-                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
-                .authorizationGrantType(new AuthorizationGrantType("password"))
-                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
-                .scope("api")
-                .build();
+            .clientId("lucidx-web")
+            .clientSecret("{noop}secret")
+            .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+            .authorizationGrantType(new AuthorizationGrantType("password"))
+            .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
+            .scope("api")
+            .build();
         Instant now = Instant.now();
         String accessValue = "access-" + UUID.randomUUID();
         String refreshValue = "refresh-" + UUID.randomUUID();
         OAuth2AccessToken accessToken = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER,
-                accessValue, now, now.plus(Duration.ofHours(2)), Set.of(OAuth2TokenFormat.SELF_CONTAINED.getValue()));
+            accessValue, now, now.plus(Duration.ofHours(2)), Set.of(OAuth2TokenFormat.SELF_CONTAINED.getValue()));
         OAuth2RefreshToken refreshToken = new OAuth2RefreshToken(refreshValue, now, now.plus(Duration.ofDays(7)));
 
         Map<String, Object> claims = new LinkedHashMap<>();
@@ -98,15 +98,15 @@ class RedisOAuth2AuthorizationServiceTest {
         Authentication principal = new UsernamePasswordAuthenticationToken("1001", null, List.of());
 
         OAuth2Authorization authorization = OAuth2Authorization.withRegisteredClient(client)
-                .id(UUID.randomUUID().toString())
-                .principalName("1001")
-                .authorizationGrantType(new AuthorizationGrantType("password"))
-                .authorizedScopes(Set.of("api"))
-                .attribute(Authentication.class.getName(), principal)
-                .attribute("lx_claims", claims)
-                .accessToken(accessToken)
-                .refreshToken(refreshToken)
-                .build();
+            .id(UUID.randomUUID().toString())
+            .principalName("1001")
+            .authorizationGrantType(new AuthorizationGrantType("password"))
+            .authorizedScopes(Set.of("api"))
+            .attribute(Authentication.class.getName(), principal)
+            .attribute("lx_claims", claims)
+            .accessToken(accessToken)
+            .refreshToken(refreshToken)
+            .build();
 
         service.save(authorization);
 
@@ -116,13 +116,13 @@ class RedisOAuth2AuthorizationServiceTest {
         assertThat(byId.getRegisteredClientId()).isEqualTo("client-1");
         assertThat(byId.getPrincipalName()).isEqualTo("1001");
         assertThat((Object) byId.getAttribute(Authentication.class.getName()))
-                .isInstanceOf(UsernamePasswordAuthenticationToken.class);
+            .isInstanceOf(UsernamePasswordAuthenticationToken.class);
         @SuppressWarnings("unchecked")
         Map<String, Object> restoredClaims = (Map<String, Object>) byId.getAttribute("lx_claims");
         assertThat(restoredClaims)
-                .containsEntry("tenant_code", "acme")
-                .containsEntry("permissions", List.of("system:user:list"))
-                .containsEntry("roles", List.of("ROLE_OPS"));
+            .containsEntry("tenant_code", "acme")
+            .containsEntry("permissions", List.of("system:user:list"))
+            .containsEntry("roles", List.of("ROLE_OPS"));
         assertThat(((Number) restoredClaims.get("tsv")).longValue()).isEqualTo(3L);
 
         assertThat(service.findByToken(accessValue, OAuth2TokenType.ACCESS_TOKEN)).isNotNull();

@@ -10,21 +10,22 @@ package com.lucidx.common.core.util;
  */
 public final class IdGenerator {
 
-    /** 起始纪元：2025-01-01T00:00:00Z，决定了 41 位时间戳可用到 2094 年 */
+    /**
+     * 起始纪元：2025-01-01T00:00:00Z，决定了 41 位时间戳可用到 2094 年
+     */
     private static final long EPOCH = 1735689600000L;
 
     private static final long WORKER_ID_BITS = 10L;
     private static final long SEQUENCE_BITS = 12L;
     private static final long MAX_WORKER_ID = ~(-1L << WORKER_ID_BITS);
+    private static final long WORKER_ID = resolveWorkerId();
     private static final long SEQUENCE_MASK = ~(-1L << SEQUENCE_BITS);
     private static final long WORKER_ID_SHIFT = SEQUENCE_BITS;
     private static final long TIMESTAMP_SHIFT = SEQUENCE_BITS + WORKER_ID_BITS;
-
-    /** 允许的回拨容忍窗口（毫秒） */
+    /**
+     * 允许的回拨容忍窗口（毫秒）
+     */
     private static final long MAX_BACKWARD_MS = 5L;
-
-    private static final long WORKER_ID = resolveWorkerId();
-
     private static long lastTimestamp = -1L;
     private static long sequence = 0L;
 

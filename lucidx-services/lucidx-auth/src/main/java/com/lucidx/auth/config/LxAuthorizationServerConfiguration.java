@@ -83,6 +83,26 @@ import java.util.UUID;
 @EnableWebSecurity
 public class LxAuthorizationServerConfiguration {
 
+    private static AuthorizationGrantType toGrantType(String raw) {
+        return switch (raw == null ? "" : raw.trim().toLowerCase()) {
+            case "authorization_code" -> AuthorizationGrantType.AUTHORIZATION_CODE;
+            case "refresh_token" -> AuthorizationGrantType.REFRESH_TOKEN;
+            case "client_credentials" -> AuthorizationGrantType.CLIENT_CREDENTIALS;
+            case "password" -> LxPasswordGrantAuthenticationToken.PASSWORD_GRANT_TYPE;
+            default -> throw new IllegalStateException("不支持的授权类型: " + raw);
+        };
+    }
+
+    private static KeyPair generateRsaKey() {
+        try {
+            KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+            generator.initialize(2048);
+            return generator.generateKeyPair();
+        } catch (Exception e) {
+            throw new IllegalStateException("生成 RSA 密钥失败", e);
+        }
+    }
+
     /**
      * 统一口令编码器：支持 {@code {noop}/{bcrypt} 前缀}（客户端密钥），
      * 并把无前缀的哈希按 BCrypt 处理（user 表里存的就是裸 {@code $2a$} 哈希）。
@@ -95,7 +115,7 @@ public class LxAuthorizationServerConfiguration {
     @Bean
     public PasswordEncoder passwordEncoder() {
         DelegatingPasswordEncoder encoder =
-                (DelegatingPasswordEncoder) PasswordEncoderFactories.createDelegatingPasswordEncoder();
+            (DelegatingPasswordEncoder) PasswordEncoderFactories.createDelegatingPasswordEncoder();
         encoder.setDefaultPasswordEncoderForMatches(new BCryptPasswordEncoder());
         return encoder;
     }
@@ -121,18 +141,18 @@ public class LxAuthorizationServerConfiguration {
             secret = passwordEncoder.encode(secret);
         }
         RegisteredClient.Builder builder = RegisteredClient.withId(UUID.randomUUID().toString())
-                .clientId(client.getClientId())
-                .clientName(client.getClientId())
-                .clientSecret(secret)
-                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
-                .clientSettings(ClientSettings.builder()
-                        .requireProofKey(client.isRequireProofKey())
-                        .requireAuthorizationConsent(false)
-                        .build())
-                .tokenSettings(TokenSettings.builder()
-                        .accessTokenTimeToLive(Duration.ofHours(2))
-                        .refreshTokenTimeToLive(Duration.ofDays(7))
-                        .build());
+            .clientId(client.getClientId())
+            .clientName(client.getClientId())
+            .clientSecret(secret)
+            .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+            .clientSettings(ClientSettings.builder()
+                .requireProofKey(client.isRequireProofKey())
+                .requireAuthorizationConsent(false)
+                .build())
+            .tokenSettings(TokenSettings.builder()
+                .accessTokenTimeToLive(Duration.ofHours(2))
+                .refreshTokenTimeToLive(Duration.ofDays(7))
+                .build());
         for (String grantType : client.getGrantTypes()) {
             builder.authorizationGrantType(toGrantType(grantType));
         }
@@ -140,16 +160,6 @@ public class LxAuthorizationServerConfiguration {
         client.getPostLogoutRedirectUris().forEach(builder::postLogoutRedirectUri);
         client.getScopes().forEach(builder::scope);
         return builder.build();
-    }
-
-    private static AuthorizationGrantType toGrantType(String raw) {
-        return switch (raw == null ? "" : raw.trim().toLowerCase()) {
-            case "authorization_code" -> AuthorizationGrantType.AUTHORIZATION_CODE;
-            case "refresh_token" -> AuthorizationGrantType.REFRESH_TOKEN;
-            case "client_credentials" -> AuthorizationGrantType.CLIENT_CREDENTIALS;
-            case "password" -> LxPasswordGrantAuthenticationToken.PASSWORD_GRANT_TYPE;
-            default -> throw new IllegalStateException("不支持的授权类型: " + raw);
-        };
     }
 
     /**
@@ -164,20 +174,10 @@ public class LxAuthorizationServerConfiguration {
         RSAPublicKey publicKey = (RSAPublicKey) keyPair.getPublic();
         RSAPrivateKey privateKey = (RSAPrivateKey) keyPair.getPrivate();
         RSAKey rsaKey = new RSAKey.Builder(publicKey)
-                .privateKey(privateKey)
-                .keyID(UUID.randomUUID().toString())
-                .build();
+            .privateKey(privateKey)
+            .keyID(UUID.randomUUID().toString())
+            .build();
         return new ImmutableJWKSet<>(new JWKSet(rsaKey));
-    }
-
-    private static KeyPair generateRsaKey() {
-        try {
-            KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
-            generator.initialize(2048);
-            return generator.generateKeyPair();
-        } catch (Exception e) {
-            throw new IllegalStateException("生成 RSA 密钥失败", e);
-        }
     }
 
     @Bean
@@ -196,7 +196,7 @@ public class LxAuthorizationServerConfiguration {
         JwtGenerator jwtGenerator = new JwtGenerator(jwtEncoder);
         jwtGenerator.setJwtCustomizer(new LxJwtClaimsCustomizer());
         return new DelegatingOAuth2TokenGenerator(jwtGenerator,
-                new OAuth2AccessTokenGenerator(), new OAuth2RefreshTokenGenerator());
+            new OAuth2AccessTokenGenerator(), new OAuth2RefreshTokenGenerator());
     }
 
     @Bean
@@ -204,7 +204,7 @@ public class LxAuthorizationServerConfiguration {
                                                                  RegisteredClientRepository registeredClientRepository,
                                                                  com.lucidx.auth.audit.AuthAuditService audit) {
         return new com.lucidx.auth.audit.AuditAuthorizationService(
-                new RedisOAuth2AuthorizationService(redisTemplate, registeredClientRepository), audit);
+            new RedisOAuth2AuthorizationService(redisTemplate, registeredClientRepository), audit);
     }
 
     @Bean
@@ -215,11 +215,11 @@ public class LxAuthorizationServerConfiguration {
 
     @Bean
     public LxPasswordGrantAuthenticationProvider lxPasswordGrantAuthenticationProvider(
-            LxCredentialAuthenticator credentialAuthenticator,
-            OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator,
-            OAuth2AuthorizationService authorizationService) {
+        LxCredentialAuthenticator credentialAuthenticator,
+        OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator,
+        OAuth2AuthorizationService authorizationService) {
         return new LxPasswordGrantAuthenticationProvider(credentialAuthenticator,
-                tokenGenerator, authorizationService);
+            tokenGenerator, authorizationService);
     }
 
     @Bean
@@ -231,36 +231,36 @@ public class LxAuthorizationServerConfiguration {
     @Bean
     @Order(1)
     public SecurityFilterChain authorizationServerSecurityFilterChain(
-            HttpSecurity http,
-            RegisteredClientRepository registeredClientRepository,
-            OAuth2AuthorizationService authorizationService,
-            OAuth2AuthorizationConsentService authorizationConsentService,
-            AuthorizationServerSettings authorizationServerSettings,
-            OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator,
-            LxPasswordGrantAuthenticationProvider passwordGrantAuthenticationProvider) throws Exception {
+        HttpSecurity http,
+        RegisteredClientRepository registeredClientRepository,
+        OAuth2AuthorizationService authorizationService,
+        OAuth2AuthorizationConsentService authorizationConsentService,
+        AuthorizationServerSettings authorizationServerSettings,
+        OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator,
+        LxPasswordGrantAuthenticationProvider passwordGrantAuthenticationProvider) throws Exception {
         OAuth2AuthorizationServerConfigurer authorizationServer =
-                OAuth2AuthorizationServerConfigurer.authorizationServer();
+            OAuth2AuthorizationServerConfigurer.authorizationServer();
 
         http
-                .securityMatcher(authorizationServer.getEndpointsMatcher())
-                .with(authorizationServer, configurer -> configurer
-                        .registeredClientRepository(registeredClientRepository)
-                        .authorizationService(authorizationService)
-                        .authorizationConsentService(authorizationConsentService)
-                        .authorizationServerSettings(authorizationServerSettings)
-                        .tokenGenerator(tokenGenerator)
-                        .tokenEndpoint(tokenEndpoint -> tokenEndpoint
-                                .accessTokenRequestConverter(new DelegatingAuthenticationConverter(java.util.List.of(
-                                        new OAuth2AuthorizationCodeAuthenticationConverter(),
-                                        new OAuth2RefreshTokenAuthenticationConverter(),
-                                        new OAuth2ClientCredentialsAuthenticationConverter(),
-                                        new LxPasswordGrantAuthenticationConverter())))
-                                .authenticationProvider(passwordGrantAuthenticationProvider)))
-                .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
-                .csrf(csrf -> csrf.ignoringRequestMatchers(authorizationServer.getEndpointsMatcher()))
-                .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(
-                        new LoginUrlAuthenticationEntryPoint("/login"),
-                        new MediaTypeRequestMatcher(MediaType.TEXT_HTML)));
+            .securityMatcher(authorizationServer.getEndpointsMatcher())
+            .with(authorizationServer, configurer -> configurer
+                .registeredClientRepository(registeredClientRepository)
+                .authorizationService(authorizationService)
+                .authorizationConsentService(authorizationConsentService)
+                .authorizationServerSettings(authorizationServerSettings)
+                .tokenGenerator(tokenGenerator)
+                .tokenEndpoint(tokenEndpoint -> tokenEndpoint
+                    .accessTokenRequestConverter(new DelegatingAuthenticationConverter(java.util.List.of(
+                        new OAuth2AuthorizationCodeAuthenticationConverter(),
+                        new OAuth2RefreshTokenAuthenticationConverter(),
+                        new OAuth2ClientCredentialsAuthenticationConverter(),
+                        new LxPasswordGrantAuthenticationConverter())))
+                    .authenticationProvider(passwordGrantAuthenticationProvider)))
+            .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+            .csrf(csrf -> csrf.ignoringRequestMatchers(authorizationServer.getEndpointsMatcher()))
+            .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(
+                new LoginUrlAuthenticationEntryPoint("/login"),
+                new MediaTypeRequestMatcher(MediaType.TEXT_HTML)));
         return http.build();
     }
 
@@ -268,11 +268,11 @@ public class LxAuthorizationServerConfiguration {
     @Order(2)
     public SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) throws Exception {
         http
-                .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/actuator/health/**", "/actuator/info", "/error", "/internal/bff/**").permitAll()
-                        .anyRequest().authenticated())
-                .csrf(csrf -> csrf.ignoringRequestMatchers(new AntPathRequestMatcher("/internal/bff/**")))
-                .formLogin(Customizer.withDefaults());
+            .authorizeHttpRequests(authorize -> authorize
+                .requestMatchers("/actuator/health/**", "/actuator/info", "/error", "/internal/bff/**").permitAll()
+                .anyRequest().authenticated())
+            .csrf(csrf -> csrf.ignoringRequestMatchers(new AntPathRequestMatcher("/internal/bff/**")))
+            .formLogin(Customizer.withDefaults());
         return http.build();
     }
 }

@@ -61,26 +61,26 @@ class ApisixAdminClientTest {
         assertThat(consumerBody.path("labels").path("ak_routes").asText()).isEqualTo("user_list");
 
         ApisixAdminStub.RecordedRequest credential = stub.last("PUT",
-                "/apisix/admin/consumers/ak_demo/credentials/lucidx-hmac-ak_demo");
+            "/apisix/admin/consumers/ak_demo/credentials/lucidx-hmac-ak_demo");
         assertThat(credential).isNotNull();
         JsonNode credentialBody = objectMapper.readTree(credential.body());
         assertThat(credentialBody.path("plugins").path("hmac-auth").path("key_id").asText())
-                .isEqualTo("ak_demo");
+            .isEqualTo("ak_demo");
         assertThat(credentialBody.path("plugins").path("hmac-auth").path("secret_key").asText())
-                .isEqualTo("sk_secret");
+            .isEqualTo("sk_secret");
     }
 
     @Test
     @DisplayName("同步路由写入 hmac-auth + acl + 上游 + managed 标签")
     void routeWireFormat() throws Exception {
         ApisixRouteSpec spec = new ApisixRouteSpec("lucidx_user_list", "user_list", "用户列表", "GET",
-                "/system/user/page", List.of("api.local"),
-                List.of(new UpstreamNode("demo-app", 5678, 1)), "upstream.local", true);
+            "/system/user/page", List.of("api.local"),
+            List.of(new UpstreamNode("demo-app", 5678, 1)), "upstream.local", true);
 
         client.upsertRoute(spec);
 
         ApisixAdminStub.RecordedRequest request = stub.last("PUT",
-                "/apisix/admin/routes/lucidx_user_list");
+            "/apisix/admin/routes/lucidx_user_list");
         assertThat(request).isNotNull();
         JsonNode body = objectMapper.readTree(request.body());
         assertThat(body.path("uri").asText()).isEqualTo("/system/user/page");
@@ -88,7 +88,7 @@ class ApisixAdminClientTest {
         assertThat(body.path("status").asInt()).isEqualTo(1);
         assertThat(body.path("plugins").has("hmac-auth")).isTrue();
         assertThat(body.path("plugins").path("acl").path("allow_labels").path("ak_routes").get(0).asText())
-                .isEqualTo("user_list");
+            .isEqualTo("user_list");
         assertThat(body.path("plugins").path("acl").path("rejected_code").asInt()).isEqualTo(403);
         assertThat(body.path("upstream").path("nodes").path("demo-app:5678").asInt()).isEqualTo(1);
         assertThat(body.path("upstream").path("upstream_host").asText()).isEqualTo("upstream.local");
@@ -100,7 +100,7 @@ class ApisixAdminClientTest {
     @DisplayName("ACL 未启用时路由同步为停用，避免无 ACL 裸奔")
     void aclDisabledShouldSyncAsDisabled() throws Exception {
         ApisixRouteSpec spec = new ApisixRouteSpec("lucidx_open", "open", "开放", "GET", "/open",
-                List.of(), List.of(new UpstreamNode("demo-app", 5678, 1)), "", false);
+            List.of(), List.of(new UpstreamNode("demo-app", 5678, 1)), "", false);
 
         client.upsertRoute(spec);
 
@@ -115,7 +115,7 @@ class ApisixAdminClientTest {
         client.deleteConsumer("ak_demo");
 
         assertThat(stub.last("DELETE", "/apisix/admin/consumers/ak_demo/credentials/lucidx-hmac-ak_demo"))
-                .isNotNull();
+            .isNotNull();
         assertThat(stub.last("DELETE", "/apisix/admin/consumers/ak_demo")).isNotNull();
     }
 }

@@ -20,34 +20,34 @@ public interface UserMapper extends BaseMapper<UserDO> {
 
     @TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
     @Select("""
-            select * from lx_sys_user
-            where id = #{userId}
-              and tenant_id = #{tenantId}
-            limit 1
-            """)
+        select * from lx_sys_user
+        where id = #{userId}
+          and tenant_id = #{tenantId}
+        limit 1
+        """)
     UserDO selectByIdAndTenant(@Param("userId") long userId, @Param("tenantId") long tenantId);
 
     @TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
     @Select("""
-            select u.id as user_id, u.tenant_id, t.tenant_code, u.username, u.nickname,
-                   u.password_hash, u.status
-            from lx_sys_user u
-            join lx_sys_tenant t on t.id = u.tenant_id
-            where t.tenant_code = #{tenantCode}
-              and u.username = #{username}
-            limit 1
-            """)
+        select u.id as user_id, u.tenant_id, t.tenant_code, u.username, u.nickname,
+               u.password_hash, u.status
+        from lx_sys_user u
+        join lx_sys_tenant t on t.id = u.tenant_id
+        where t.tenant_code = #{tenantCode}
+          and u.username = #{username}
+        limit 1
+        """)
     UserAuthRow selectAuthByTenantCode(@Param("tenantCode") String tenantCode,
                                        @Param("username") String username);
 
     @TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
     @Select("""
-            select u.id as user_id, u.tenant_id, t.tenant_code, u.username, u.nickname,
-                   u.password_hash, u.status
-            from lx_sys_user u
-            join lx_sys_tenant t on t.id = u.tenant_id
-            where u.id = #{userId}
-            limit 1
-            """)
+        select u.id as user_id, u.tenant_id, t.tenant_code, u.username, u.nickname,
+               u.password_hash, u.status
+        from lx_sys_user u
+        join lx_sys_tenant t on t.id = u.tenant_id
+        where u.id = #{userId}
+        limit 1
+        """)
     UserAuthRow selectAuthById(@Param("userId") long userId);
 }

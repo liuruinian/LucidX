@@ -24,7 +24,9 @@ import java.nio.charset.StandardCharsets;
  */
 public class TenantAwareKeySerializer implements RedisSerializer<String> {
 
-    /** 无租户上下文时使用的 key 段 */
+    /**
+     * 无租户上下文时使用的 key 段
+     */
     public static final String PLATFORM_SEGMENT = "platform";
 
     private final StringRedisSerializer delegate = StringRedisSerializer.UTF_8;

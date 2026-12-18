@@ -15,15 +15,16 @@ import java.util.Map;
 @ConfigurationProperties(prefix = "lucidx.gateway")
 public class LxGatewayProperties {
 
-    /** 总开关 */
-    private boolean enabled = true;
-
-    /** 租户请求头，限流与灰度都基于它 */
-    private String tenantHeader = LxConstants.HEADER_TENANT_ID;
-
     private final Sanitize sanitize = new Sanitize();
-
     private final Gray gray = new Gray();
+    /**
+     * 总开关
+     */
+    private boolean enabled = true;
+    /**
+     * 租户请求头，限流与灰度都基于它
+     */
+    private String tenantHeader = LxConstants.HEADER_TENANT_ID;
 
     public boolean isEnabled() {
         return enabled;
@@ -54,7 +55,9 @@ public class LxGatewayProperties {
      */
     public static class Sanitize {
 
-        /** 是否启用剥离 */
+        /**
+         * 是否启用剥离
+         */
         private boolean enabled = true;
 
         public boolean isEnabled() {
@@ -71,19 +74,29 @@ public class LxGatewayProperties {
      */
     public static class Gray {
 
-        /** 是否启用灰度标记 */
+        /**
+         * 是否启用灰度标记
+         */
         private boolean enabled = true;
 
-        /** 下发的灰度标记头 */
+        /**
+         * 下发的灰度标记头
+         */
         private String header = "X-Lx-Gray";
 
-        /** 显式指定某些租户的灰度标记 */
+        /**
+         * 显式指定某些租户的灰度标记
+         */
         private Map<String, String> tenantTags = new LinkedHashMap<>();
 
-        /** 未显式指定时按租户哈希分配的百分比（0=关闭，100=全量） */
+        /**
+         * 未显式指定时按租户哈希分配的百分比（0=关闭，100=全量）
+         */
         private int percentage = 0;
 
-        /** 命中时使用的标记值 */
+        /**
+         * 命中时使用的标记值
+         */
         private String defaultTag = "gray";
 
         public boolean isEnabled() {

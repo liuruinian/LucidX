@@ -6,8 +6,8 @@ import type {
   TenantUpdateInput,
   SystemPageQuery,
 } from '@/types/system';
-import { getPage } from './system';
-import { http } from './http';
+import {getPage} from './system';
+import {http} from './http';
 
 export function getTenantPage(query: SystemPageQuery) {
   return getPage<Tenant>('/system/tenant/page', query);
@@ -27,7 +27,7 @@ export function updateTenant(input: TenantUpdateInput) {
 }
 
 export function changeTenantStatus(id: string, status: string) {
-  return http.put<void>(`/system/tenant/${id}/status`, { status });
+  return http.put<void>(`/system/tenant/${id}/status`, {status});
 }
 
 export function deleteTenant(id: string) {

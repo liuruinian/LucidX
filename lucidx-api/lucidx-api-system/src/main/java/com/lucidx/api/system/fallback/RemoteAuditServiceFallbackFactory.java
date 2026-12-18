@@ -9,7 +9,7 @@ import org.springframework.cloud.openfeign.FallbackFactory;
 public class RemoteAuditServiceFallbackFactory implements FallbackFactory<RemoteAuditService> {
     @Override
     public RemoteAuditService create(Throwable cause) {
-        String reason=RemoteCallFailures.describe(SystemApiConstants.SERVICE_NAME,cause);
-        return (source,events) -> R.fail(ErrorCode.REMOTE_CALL_FAILED,reason);
+        String reason = RemoteCallFailures.describe(SystemApiConstants.SERVICE_NAME, cause);
+        return (source, events) -> R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
     }
 }

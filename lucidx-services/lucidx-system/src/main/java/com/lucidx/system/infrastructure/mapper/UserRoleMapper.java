@@ -22,7 +22,7 @@ public interface UserRoleMapper {
     List<Long> selectRoleIds(@Param("userId") long userId);
 
     @Insert("insert into lx_sys_user_role (user_id, role_id) values (#{userId}, #{roleId}) "
-            + "on conflict do nothing")
+        + "on conflict do nothing")
     int insertIgnore(@Param("userId") long userId, @Param("roleId") long roleId);
 
     @Delete("delete from lx_sys_user_role where user_id = #{userId}")

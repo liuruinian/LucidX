@@ -27,8 +27,8 @@ public class BffSecurityHeadersFilter implements WebFilter {
         headers.add("Cross-Origin-Embedder-Policy", "require-corp");
         headers.add("Cross-Origin-Resource-Policy", "same-origin");
         headers.add("Content-Security-Policy", "default-src 'self'; script-src 'self'; "
-                + "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
-                + "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+            + "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
+            + "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
         if (properties.isCookieSecure()) {
             headers.add("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
         }

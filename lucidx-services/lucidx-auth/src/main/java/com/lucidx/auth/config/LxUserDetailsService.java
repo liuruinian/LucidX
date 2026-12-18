@@ -44,7 +44,7 @@ public class LxUserDetailsService implements UserDetailsService {
 
         R<TenantInfoDTO> tenantResult = remoteTenantService.findByCode(tenantCode);
         if (!tenantResult.isSuccess() || tenantResult.data() == null
-                || !tenantResult.data().usable(OffsetDateTime.now())) {
+            || !tenantResult.data().usable(OffsetDateTime.now())) {
             throw new UsernameNotFoundException("租户不可用");
         }
         R<UserAuthSnapshotDTO> userResult = remoteUserService.findForAuthentication(tenantCode, username);
@@ -53,8 +53,8 @@ public class LxUserDetailsService implements UserDetailsService {
         }
         UserAuthSnapshotDTO snapshot = userResult.data();
         return User.withUsername(combinedUsername)
-                .password(snapshot.passwordHash())
-                .authorities(List.of())
-                .build();
+            .password(snapshot.passwordHash())
+            .authorities(List.of())
+            .build();
     }
 }

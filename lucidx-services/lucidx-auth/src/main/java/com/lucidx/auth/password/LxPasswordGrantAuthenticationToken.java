@@ -14,21 +14,22 @@ import java.util.Map;
  */
 public class LxPasswordGrantAuthenticationToken extends OAuth2AuthorizationGrantAuthenticationToken {
 
-    private static final long serialVersionUID = 1L;
-
-    /** 自定义 grant type：密码模式 */
+    /**
+     * 自定义 grant type：密码模式
+     */
     public static final AuthorizationGrantType PASSWORD_GRANT_TYPE = new AuthorizationGrantType("password");
-
     public static final String PARAM_USERNAME = "username";
     public static final String PARAM_PASSWORD = "password";
     public static final String PARAM_TENANT_CODE = "tenant_code";
     public static final String PARAM_SCOPES = "scopes";
-
-    /** 签发令牌时写入 JWT 的自定义 claims（同时作为 authorization 属性跨刷新保留） */
+    /**
+     * 签发令牌时写入 JWT 的自定义 claims（同时作为 authorization 属性跨刷新保留）
+     */
     public static final String PARAM_CLAIMS = "lx_claims";
+    private static final long serialVersionUID = 1L;
 
     public LxPasswordGrantAuthenticationToken(Authentication clientPrincipal,
-                                               Map<String, Object> additionalParameters) {
+                                              Map<String, Object> additionalParameters) {
         super(PASSWORD_GRANT_TYPE, clientPrincipal, additionalParameters);
     }
 }

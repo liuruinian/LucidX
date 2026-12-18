@@ -18,46 +18,46 @@
 
 ## 2. 已确认决策
 
-| 议题 | 决策 |
-|---|---|
-| 落地范围 | 完整后端 + 前端 |
-| 数据归属 | 全局共享，无 `tenant_id` |
-| 类型模型 | 独立 `lx_sys_dict_type` + `lx_sys_dict_item` |
-| 内置保护 | 内置类型不可删除、不可改编码；内置项不可改值 |
-| 体验优先级 | 分组检索、表单反馈、批量/导入导出、查询 API 与缓存 |
-| 导入格式 | CSV，UTF-8 BOM |
-| 缓存 TTL | 5 分钟，写操作后失效 |
+| 议题     | 决策                                         |
+|--------|--------------------------------------------|
+| 落地范围   | 完整后端 + 前端                                  |
+| 数据归属   | 全局共享，无 `tenant_id`                         |
+| 类型模型   | 独立 `lx_sys_dict_type` + `lx_sys_dict_item` |
+| 内置保护   | 内置类型不可删除、不可改编码；内置项不可改值                     |
+| 体验优先级  | 分组检索、表单反馈、批量/导入导出、查询 API 与缓存               |
+| 导入格式   | CSV，UTF-8 BOM                              |
+| 缓存 TTL | 5 分钟，写操作后失效                                |
 
 ## 3. 领域模型
 
 ### 3.1 `lx_sys_dict_type`
 
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `id` | BIGINT | 雪花主键 |
-| `type_code` | VARCHAR(64) | 类型编码，全局唯一 |
-| `type_name` | VARCHAR(128) | 类型名称 |
-| `description` | VARCHAR(255) | 类型说明 |
-| `system_flag` | BOOLEAN | 是否系统内置 |
-| `status` | VARCHAR(16) | `ACTIVE / DISABLED` |
-| `created_by/at` | 审计字段 | 创建人与时间 |
-| `updated_by/at` | 审计字段 | 更新人与时间 |
+| 字段              | 类型           | 说明                  |
+|-----------------|--------------|---------------------|
+| `id`            | BIGINT       | 雪花主键                |
+| `type_code`     | VARCHAR(64)  | 类型编码，全局唯一           |
+| `type_name`     | VARCHAR(128) | 类型名称                |
+| `description`   | VARCHAR(255) | 类型说明                |
+| `system_flag`   | BOOLEAN      | 是否系统内置              |
+| `status`        | VARCHAR(16)  | `ACTIVE / DISABLED` |
+| `created_by/at` | 审计字段         | 创建人与时间              |
+| `updated_by/at` | 审计字段         | 更新人与时间              |
 
 唯一索引：`uk_lx_dict_type_code ON lx_sys_dict_type(type_code)`（物理删除后编码可复用）。
 
 ### 3.2 `lx_sys_dict_item`
 
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `id` | BIGINT | 雪花主键 |
-| `type_code` | VARCHAR(64) | 所属类型编码 |
-| `label` | VARCHAR(128) | 显示标签 |
-| `value` | VARCHAR(128) | 实际值 |
-| `sort_no` | INT | 排序，默认 0 |
-| `status` | VARCHAR(16) | `ACTIVE / DISABLED` |
-| `remark` | VARCHAR(255) | 备注 |
-| `created_by/at` | 审计字段 | 创建人与时间 |
-| `updated_by/at` | 审计字段 | 更新人与时间 |
+| 字段              | 类型           | 说明                  |
+|-----------------|--------------|---------------------|
+| `id`            | BIGINT       | 雪花主键                |
+| `type_code`     | VARCHAR(64)  | 所属类型编码              |
+| `label`         | VARCHAR(128) | 显示标签                |
+| `value`         | VARCHAR(128) | 实际值                 |
+| `sort_no`       | INT          | 排序，默认 0             |
+| `status`        | VARCHAR(16)  | `ACTIVE / DISABLED` |
+| `remark`        | VARCHAR(255) | 备注                  |
+| `created_by/at` | 审计字段         | 创建人与时间              |
+| `updated_by/at` | 审计字段         | 更新人与时间              |
 
 唯一索引：`uk_lx_dict_item_type_value ON lx_sys_dict_item(type_code,value)`（物理删除后值可复用）。
 
@@ -168,8 +168,8 @@
 - 单次最多 1000 行。
 - 导入前完整校验，返回逐行错误报告。
 - 支持两种模式：
-  - `CREATE_ONLY`：仅新增，冲突行报错。
-  - `UPSERT`：新增或更新已存在记录。
+    - `CREATE_ONLY`：仅新增，冲突行报错。
+    - `UPSERT`：新增或更新已存在记录。
 - 内置项允许更新标签、排序、状态、备注，不允许改值。
 - 返回成功数、更新数、失败数、错误行号与原因。
 - 任一错误不写入部分数据，保证原子性。
@@ -191,15 +191,15 @@
 
 ## 10. 错误与异常
 
-| 场景 | 处理 |
-|---|---|
-| 类型编码重复 | `CONFLICT`，指出类型编码 |
-| 同类型值重复 | `CONFLICT`，指出类型与值 |
-| 内置对象受保护操作 | `OPERATION_REJECTED`，说明保护原因 |
-| 类型下仍有字典项 | 拒绝删除，提示先处理子项 |
-| 导入行错误 | 结构化行级报告，不静默跳过 |
-| 关键字搜索 | `lower(column) like lower(?)`，避免 PG 大小写问题 |
-| 未捕获异常 | 统一 `R` 错误体，不泄露堆栈 |
+| 场景        | 处理                                        |
+|-----------|-------------------------------------------|
+| 类型编码重复    | `CONFLICT`，指出类型编码                         |
+| 同类型值重复    | `CONFLICT`，指出类型与值                         |
+| 内置对象受保护操作 | `OPERATION_REJECTED`，说明保护原因               |
+| 类型下仍有字典项  | 拒绝删除，提示先处理子项                              |
+| 导入行错误     | 结构化行级报告，不静默跳过                             |
+| 关键字搜索     | `lower(column) like lower(?)`，避免 PG 大小写问题 |
+| 未捕获异常     | 统一 `R` 错误体，不泄露堆栈                          |
 
 ## 11. 测试与验收
 

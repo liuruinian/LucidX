@@ -1,5 +1,5 @@
-import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import {defineStore} from 'pinia';
+import {ref} from 'vue';
 import {
   batchDeleteDictItems,
   changeDictItemStatus,
@@ -66,7 +66,7 @@ export const useDictStore = defineStore('dict', () => {
     const data = await getDictItems(typeCode);
     cache.value = {
       ...cache.value,
-      [typeCode]: { data, expiresAt: Date.now() + CACHE_TTL },
+      [typeCode]: {data, expiresAt: Date.now() + CACHE_TTL},
     };
     persistCache(cache.value);
     return data;
@@ -74,7 +74,7 @@ export const useDictStore = defineStore('dict', () => {
 
   function invalidate(typeCode?: string) {
     if (typeCode) {
-      const next = { ...cache.value };
+      const next = {...cache.value};
       delete next[typeCode];
       cache.value = next;
     } else {

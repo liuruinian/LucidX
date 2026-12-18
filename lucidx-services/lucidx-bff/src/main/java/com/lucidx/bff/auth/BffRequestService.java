@@ -21,7 +21,7 @@ public class BffRequestService {
 
     public String clientIp(ServerWebExchange exchange) {
         String remoteAddress = exchange.getRequest().getRemoteAddress() == null
-                ? "unknown" : exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
+            ? "unknown" : exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
         if (properties.getTrustedProxies().contains(remoteAddress)) {
             String forwarded = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
             if (forwarded != null && !forwarded.isBlank()) {

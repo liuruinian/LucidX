@@ -22,6 +22,12 @@ class AuthAuditServiceTest {
 
     private static final String TRACE = "4bf92f3577b34da6a3ce929d0e0e4736";
 
+    private static AuditEvent capture(SyncAuditPublisher publisher) {
+        ArgumentCaptor<AuditEvent> captor = ArgumentCaptor.forClass(AuditEvent.class);
+        verify(publisher).append(captor.capture());
+        return captor.getValue();
+    }
+
     @AfterEach
     void clearTrace() {
         TraceContext.clear();
@@ -47,11 +53,11 @@ class AuthAuditServiceTest {
         assertThat(event.outcome()).isEqualTo(AuditEvent.Outcome.SUCCESS);
         assertThat(event.traceId()).isEqualTo(TRACE);
         assertThat(event.metadata())
-                .containsEntry("subjectHash", AuditJson.hash("acme|alice"))
-                .containsEntry("tenantCodeHash", AuditJson.hash("acme"))
-                .containsEntry("reasonCode", "SUCCESS")
-                .doesNotContainValue("alice")
-                .doesNotContainValue("acme");
+            .containsEntry("subjectHash", AuditJson.hash("acme|alice"))
+            .containsEntry("tenantCodeHash", AuditJson.hash("acme"))
+            .containsEntry("reasonCode", "SUCCESS")
+            .doesNotContainValue("alice")
+            .doesNotContainValue("acme");
         assertThat(AuditJson.encode(event)).doesNotContain("alice");
     }
 
@@ -71,9 +77,9 @@ class AuthAuditServiceTest {
         assertThat(event.outcome()).isEqualTo(AuditEvent.Outcome.FAILURE);
         assertThat(event.traceId()).isNull();
         assertThat(event.metadata())
-                .containsEntry("subjectHash", AuditJson.hash("|alice"))
-                .containsEntry("tenantCodeHash", AuditJson.hash(null))
-                .containsEntry("reasonCode", "INVALID_CREDENTIALS");
+            .containsEntry("subjectHash", AuditJson.hash("|alice"))
+            .containsEntry("tenantCodeHash", AuditJson.hash(null))
+            .containsEntry("reasonCode", "INVALID_CREDENTIALS");
     }
 
     @Test
@@ -90,13 +96,7 @@ class AuthAuditServiceTest {
 
         doThrow(new IllegalStateException("redis unavailable")).when(publisher).append(org.mockito.ArgumentMatchers.any());
         assertThatThrownBy(() -> service.emit(8L, "1001", "auth:logout", true,
-                Map.of("reasonCode", "SUCCESS")))
-                .isInstanceOf(IllegalStateException.class);
-    }
-
-    private static AuditEvent capture(SyncAuditPublisher publisher) {
-        ArgumentCaptor<AuditEvent> captor = ArgumentCaptor.forClass(AuditEvent.class);
-        verify(publisher).append(captor.capture());
-        return captor.getValue();
+            Map.of("reasonCode", "SUCCESS")))
+            .isInstanceOf(IllegalStateException.class);
     }
 }

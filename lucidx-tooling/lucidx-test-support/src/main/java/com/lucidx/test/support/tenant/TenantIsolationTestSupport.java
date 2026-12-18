@@ -18,13 +18,19 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 public abstract class TenantIsolationTestSupport {
 
-    /** 测试租户 A */
+    /**
+     * 测试租户 A
+     */
     protected final LxTenant tenantA = LxTenant.of(9001L, "tenant-a", IsolationMode.ROW, 0L);
 
-    /** 测试租户 B */
+    /**
+     * 测试租户 B
+     */
     protected final LxTenant tenantB = LxTenant.of(9002L, "tenant-b", IsolationMode.ROW, 0L);
 
-    /** 平台全租户只读视图 */
+    /**
+     * 平台全租户只读视图
+     */
     protected final LxTenant platformWide = LxTenant.platformWide(9000L, "platform", 0L);
 
     /**
@@ -77,7 +83,7 @@ public abstract class TenantIsolationTestSupport {
         writeAs(tenantB, id);
 
         assertThat(tenantIdOf(id))
-                .as("写入必须落在发起写操作的租户上，而不是上下文里的其他身份")
-                .isEqualTo(tenantB.tenantId());
+            .as("写入必须落在发起写操作的租户上，而不是上下文里的其他身份")
+            .isEqualTo(tenantB.tenantId());
     }
 }

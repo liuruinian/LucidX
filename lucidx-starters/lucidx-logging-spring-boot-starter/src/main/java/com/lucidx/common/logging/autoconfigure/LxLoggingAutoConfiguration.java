@@ -29,7 +29,9 @@ import org.zalando.logbook.servlet.LogbookFilter;
 @EnableConfigurationProperties(LxLoggingProperties.class)
 public class LxLoggingAutoConfiguration {
 
-    /** 与设计 2.2 的过滤器顺序一致：租户上下文（-90）之后，业务之前 */
+    /**
+     * 与设计 2.2 的过滤器顺序一致：租户上下文（-90）之后，业务之前
+     */
     public static final int LOGBOOK_FILTER_ORDER = -80;
 
     @Bean
@@ -38,12 +40,12 @@ public class LxLoggingAutoConfiguration {
     public Logbook logbook(LxLoggingProperties properties) {
         LxLoggingProperties.Logbook logbookProperties = properties.getLogbook();
         LogbookCreator.Builder builder = Logbook.builder()
-                .condition(new LxLogbookCondition(logbookProperties.getExcludePaths()))
-                // 认证类头一律不落盘；Cookie 同理
-                .headerFilter(HeaderFilters.removeHeaders("Authorization", "Cookie", "Set-Cookie", "X-Lx-Internal-Token"))
-                .headerFilter(HeaderFilters.defaultValue())
-                .bodyFilter(new com.lucidx.common.logging.logbook.SensitiveLogbookFilter())
-                .queryFilter(new com.lucidx.common.logging.logbook.SensitiveLogbookFilter());
+            .condition(new LxLogbookCondition(logbookProperties.getExcludePaths()))
+            // 认证类头一律不落盘；Cookie 同理
+            .headerFilter(HeaderFilters.removeHeaders("Authorization", "Cookie", "Set-Cookie", "X-Lx-Internal-Token"))
+            .headerFilter(HeaderFilters.defaultValue())
+            .bodyFilter(new com.lucidx.common.logging.logbook.SensitiveLogbookFilter())
+            .queryFilter(new com.lucidx.common.logging.logbook.SensitiveLogbookFilter());
         if (!logbookProperties.isIncludeBody()) {
             // 默认不记 body：登录/改密的请求体里是明文口令，落盘即事故
             builder.strategy(new WithoutBodyStrategy());
@@ -70,7 +72,7 @@ public class LxLoggingAutoConfiguration {
         @ConditionalOnMissingBean(name = "lxLogbookFilter")
         public FilterRegistrationBean<LogbookFilter> lxLogbookFilter(Logbook logbook) {
             FilterRegistrationBean<LogbookFilter> registration =
-                    new FilterRegistrationBean<>(new LogbookFilter(logbook));
+                new FilterRegistrationBean<>(new LogbookFilter(logbook));
             registration.setName("lxLogbookFilter");
             registration.setOrder(LOGBOOK_FILTER_ORDER);
             registration.addUrlPatterns("/*");

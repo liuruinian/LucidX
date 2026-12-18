@@ -1,5 +1,5 @@
-<script setup lang="ts">
-import { useRouter } from 'vue-router';
+<script lang="ts" setup>
+import {useRouter} from 'vue-router';
 import LxEmptyState from '@/components/patterns/LxEmptyState.vue';
 
 const router = useRouter();
@@ -8,15 +8,15 @@ const router = useRouter();
 <template>
   <main class="not-found-view">
     <LxEmptyState
-      title="404"
-      description="页面不存在，或当前账号没有访问该路由的权限。"
       action-text="返回工作台"
+      description="页面不存在，或当前账号没有访问该路由的权限。"
+      title="404"
       @action="router.push('/workspace')"
     />
   </main>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .not-found-view {
   display: grid;
   min-height: 100vh;

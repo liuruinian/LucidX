@@ -52,7 +52,7 @@ public class UserMembershipServiceImpl implements UserMembershipService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:user:assign-membership", targetType="MEMBERSHIP")
+    @com.lucidx.common.audit.Audited(operation = "system:user:assign-membership", targetType = "MEMBERSHIP")
     public void replace(long userId, UserMembershipCmd cmd) {
         if (TenantContextHolder.require().platformWide()) {
             throw new ServiceException(ErrorCode.CROSS_TENANT_DENIED, "平台全租户视图只读，请先代入目标租户");

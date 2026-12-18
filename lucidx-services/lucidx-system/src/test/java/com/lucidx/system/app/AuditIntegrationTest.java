@@ -51,13 +51,55 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
     private static final LxTenant B = LxTenant.of(TENANT_B, "audit-b", IsolationMode.ROW, 0L);
     private static final LxTenant PLATFORM = LxTenant.platformWide(1L, "platform", 0L);
 
-    @Autowired AuditService auditService;
-    @Autowired AuditGateway auditGateway;
-    @Autowired AuditProperties auditProperties;
-    @Autowired AuditAspect auditAspect;
-    @Autowired AuditActorProvider auditActorProvider;
-    @Autowired UserCommandService userCommandService;
-    @Autowired PlatformTransactionManager transactions;
+    @Autowired
+    AuditService auditService;
+    @Autowired
+    AuditGateway auditGateway;
+    @Autowired
+    AuditProperties auditProperties;
+    @Autowired
+    AuditAspect auditAspect;
+    @Autowired
+    AuditActorProvider auditActorProvider;
+    @Autowired
+    UserCommandService userCommandService;
+    @Autowired
+    PlatformTransactionManager transactions;
+
+    private static UserCreateCmd userCmd(String username, String password) {
+        UserCreateCmd cmd = new UserCreateCmd();
+        cmd.setUsername(username);
+        cmd.setPassword(password);
+        cmd.setNickname(username + "-nick");
+        return cmd;
+    }
+
+    private static Jwt jwt(String subject) {
+        Instant now = Instant.now();
+        return Jwt.withTokenValue("test-token").header("alg", "none").subject(subject)
+            .issuedAt(now).expiresAt(now.plusSeconds(300)).build();
+    }
+
+    private static AuditEvent systemEvent(long tenantId, String operation, AuditEvent.Outcome outcome,
+                                          String targetId, Map<String, String> metadata) {
+        return new AuditEvent(UUID.randomUUID().toString(), AuditEvent.Source.SYSTEM, tenantId,
+            AuditEvent.Kind.USER, "10001", "20002", operation, "USER", targetId, outcome,
+            Instant.now(), "4bf92f3577b34da6a3ce929d0e0e4736", metadata);
+    }
+
+    private static AuditEvent authEvent(long tenantId, String operation, String reason) {
+        return new AuditEvent(UUID.randomUUID().toString(), AuditEvent.Source.AUTH, tenantId,
+            AuditEvent.Kind.UNKNOWN, null, null, operation, "USER", null,
+            AuditEvent.Outcome.FAILURE, Instant.now(), null,
+            Map.of("subjectHash", AuditJson.hash("audit-a|alice"), "reasonCode", reason));
+    }
+
+    private static AuditEvent bffEvent(long tenantId, String operation) {
+        return new AuditEvent(UUID.randomUUID().toString(), AuditEvent.Source.BFF, tenantId,
+            AuditEvent.Kind.UNKNOWN, null, null, operation, "USER", null,
+            AuditEvent.Outcome.SUCCESS, Instant.now(), null,
+            Map.of("ipHash", AuditJson.hash("127.0.0.1"), "reasonCode", "SUCCESS"));
+    }
 
     @BeforeEach
     void cleanUp() {
@@ -87,9 +129,9 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
 
         Jwt jwt = jwt("10001");
         SecurityContextHolder.getContext().setAuthentication(
-                new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority("system:user:create"))));
+            new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority("system:user:create"))));
         AuditActor actor = TenantContextHolder.callWith(
-                LxTenant.actingAs(A, "20002"), auditActorProvider::currentActor);
+            LxTenant.actingAs(A, "20002"), auditActorProvider::currentActor);
         assertThat(actor.tenantId()).isEqualTo(TENANT_A);
         assertThat(actor.kind()).isEqualTo(AuditEvent.Kind.USER);
         assertThat(actor.actorId()).isEqualTo("10001");
@@ -141,12 +183,12 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
         jdbcTemplate.update("delete from lx_sys_audit_receipt");
 
         assertThatThrownBy(() -> as(A, "10001", () -> userCommandService.create(userCmd("audit-alice", "Passw0rd!"))))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.CONFLICT.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.CONFLICT.getCode());
 
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from lx_sys_user where username = 'audit-alice'", Long.class)).isEqualTo(1L);
+            "select count(*) from lx_sys_user where username = 'audit-alice'", Long.class)).isEqualTo(1L);
         List<String> outbox = outboxJson();
         assertThat(outbox).hasSize(1);
         AuditEvent failure = AuditJson.decode(outbox.get(0));
@@ -165,10 +207,10 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
     @DisplayName("outbox 必须依附真实事务：无事务拒绝，回滚时 outbox 一起消失")
     void outboxShouldParticipateInBusinessTransaction() {
         AuditEvent event = systemEvent(TENANT_A, "system:user:delete", AuditEvent.Outcome.SUCCESS,
-                "3100", Map.of());
+            "3100", Map.of());
         assertThatThrownBy(() -> auditGateway.appendOutbox(event))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("必须与业务同事务");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("必须与业务同事务");
 
         TransactionTemplate template = new TransactionTemplate(transactions);
         assertThatThrownBy(() -> template.executeWithoutResult(status -> {
@@ -183,38 +225,38 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
     void ingestShouldBeIdempotentAndRejectConflictsAtomically() {
         AuditEvent auth = authEvent(TENANT_A, "auth:credential", "INVALID_CREDENTIALS");
         assertThat(auditService.ingest(AuditEvent.Source.AUTH, List.of(auth)))
-                .containsExactly(auth.eventId());
+            .containsExactly(auth.eventId());
         assertThat(auditService.ingest(AuditEvent.Source.AUTH, List.of(auth)))
-                .containsExactly(auth.eventId());
+            .containsExactly(auth.eventId());
         assertThat(count("lx_sys_audit_event")).isEqualTo(1L);
         assertThat(count("lx_sys_audit_receipt")).isEqualTo(1L);
 
         AuditEvent conflict = new AuditEvent(auth.eventId(), AuditEvent.Source.AUTH, TENANT_A,
-                AuditEvent.Kind.UNKNOWN, null, null, "auth:credential", "USER", null,
-                AuditEvent.Outcome.SUCCESS, auth.occurredAt(), auth.traceId(), auth.metadata());
+            AuditEvent.Kind.UNKNOWN, null, null, "auth:credential", "USER", null,
+            AuditEvent.Outcome.SUCCESS, auth.occurredAt(), auth.traceId(), auth.metadata());
         AuditEvent fresh = bffEvent(TENANT_A, "bff:refresh");
         assertThatCode(() -> auditService.ingest(AuditEvent.Source.AUTH, List.of(auth)))
-                .doesNotThrowAnyException();
+            .doesNotThrowAnyException();
         assertThatThrownBy(() -> auditService.ingest(AuditEvent.Source.BFF, List.of(fresh, conflict)))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("来源");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("来源");
         assertThat(count("lx_sys_audit_event")).isEqualTo(1L);
 
         AuditEvent conflictSameSource = new AuditEvent(auth.eventId(), AuditEvent.Source.AUTH, TENANT_A,
-                AuditEvent.Kind.UNKNOWN, null, null, "auth:credential", "USER", null,
-                AuditEvent.Outcome.SUCCESS, auth.occurredAt(), auth.traceId(), auth.metadata());
+            AuditEvent.Kind.UNKNOWN, null, null, "auth:credential", "USER", null,
+            AuditEvent.Outcome.SUCCESS, auth.occurredAt(), auth.traceId(), auth.metadata());
         AuditEvent freshSameSource = authEvent(TENANT_A, "auth:credential", "SUCCESS");
         assertThatThrownBy(() -> auditService.ingest(AuditEvent.Source.AUTH,
-                List.of(freshSameSource, conflictSameSource)))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.CONFLICT.getCode());
+            List.of(freshSameSource, conflictSameSource)))
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.CONFLICT.getCode());
 
         assertThat(count("lx_sys_audit_event")).isEqualTo(1L);
         assertThat(count("lx_sys_audit_receipt")).isEqualTo(1L);
         String original = jdbcTemplate.queryForObject(
-                "select event_json::text from lx_sys_audit_event where event_id = ?", String.class,
-                UUID.fromString(auth.eventId()));
+            "select event_json::text from lx_sys_audit_event where event_id = ?", String.class,
+            UUID.fromString(auth.eventId()));
         assertThat(AuditJson.decode(original).outcome()).isEqualTo(AuditEvent.Outcome.FAILURE);
     }
 
@@ -224,27 +266,27 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
         AuditEvent auth = authEvent(TENANT_A, "auth:credential", "SUCCESS");
 
         assertThatThrownBy(() -> auditService.ingest(AuditEvent.Source.SYSTEM, List.of(auth)))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
         assertThatThrownBy(() -> auditService.ingest(AuditEvent.Source.BFF, List.of(auth)))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
         assertThatThrownBy(() -> auditService.ingest(AuditEvent.Source.AUTH, List.of()))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
         assertThatThrownBy(() -> auditService.ingest(AuditEvent.Source.AUTH, null))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
         List<AuditEvent> tooMany = new ArrayList<>();
         for (int index = 0; index < 51; index++) tooMany.add(authEvent(TENANT_A, "auth:credential", "SUCCESS"));
         assertThatThrownBy(() -> auditService.ingest(AuditEvent.Source.AUTH, tooMany))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
         assertThatCode(() -> auditService.ingest(AuditEvent.Source.AUTH, List.of(auth)))
-                .doesNotThrowAnyException();
+            .doesNotThrowAnyException();
 
         AuditEvent future = new AuditEvent(UUID.randomUUID().toString(), AuditEvent.Source.AUTH, TENANT_A,
-                AuditEvent.Kind.UNKNOWN, null, null, "auth:credential", "USER", null,
-                AuditEvent.Outcome.FAILURE, Instant.now().plus(10, ChronoUnit.MINUTES), null,
-                Map.of("reasonCode", "ERROR"));
+            AuditEvent.Kind.UNKNOWN, null, null, "auth:credential", "USER", null,
+            AuditEvent.Outcome.FAILURE, Instant.now().plus(10, ChronoUnit.MINUTES), null,
+            Map.of("reasonCode", "ERROR"));
         assertThatThrownBy(() -> auditService.ingest(AuditEvent.Source.AUTH, List.of(future)))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("时间");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("时间");
         assertThat(count("lx_sys_audit_event")).isEqualTo(1L);
     }
 
@@ -254,8 +296,8 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
         AuditEvent eventA = bffEvent(TENANT_A, "bff:login");
         AuditEvent eventB = bffEvent(TENANT_B, "bff:login");
         AuditEvent noTenant = new AuditEvent(UUID.randomUUID().toString(), AuditEvent.Source.AUTH, null,
-                AuditEvent.Kind.UNKNOWN, null, null, "auth:credential", "USER", null,
-                AuditEvent.Outcome.FAILURE, Instant.now(), null, Map.of("reasonCode", "INVALID_CREDENTIALS"));
+            AuditEvent.Kind.UNKNOWN, null, null, "auth:credential", "USER", null,
+            AuditEvent.Outcome.FAILURE, Instant.now(), null, Map.of("reasonCode", "INVALID_CREDENTIALS"));
         auditService.ingest(AuditEvent.Source.BFF, List.of(eventA));
         auditService.ingest(AuditEvent.Source.BFF, List.of(eventB));
         auditService.ingest(AuditEvent.Source.AUTH, List.of(noTenant));
@@ -271,13 +313,13 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
         AuditPageQuery cross = new AuditPageQuery();
         cross.setTenantId(TENANT_B);
         assertThatThrownBy(() -> inTenant(A, () -> auditService.page(cross)))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.CROSS_TENANT_DENIED.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.CROSS_TENANT_DENIED.getCode());
         assertThatThrownBy(() -> inTenant(A, () -> auditService.detail(eventB.eventId())))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.NOT_FOUND.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.NOT_FOUND.getCode());
 
         AuditPageQuery platformAll = new AuditPageQuery();
         assertThat(inTenant(PLATFORM, () -> auditService.page(platformAll)).total()).isEqualTo(3L);
@@ -295,16 +337,16 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
         invalidRange.setFrom(Instant.now());
         invalidRange.setTo(Instant.now().minus(1, ChronoUnit.HOURS));
         assertThatThrownBy(() -> inTenant(PLATFORM, () -> auditService.page(invalidRange)))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("筛选条件无效");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("筛选条件无效");
         assertThatThrownBy(() -> inTenant(PLATFORM, () -> auditService.detail("not-a-uuid")))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.PARAM_INVALID.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.PARAM_INVALID.getCode());
         assertThatThrownBy(() -> inTenant(PLATFORM, () -> auditService.detail(UUID.randomUUID().toString())))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.NOT_FOUND.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.NOT_FOUND.getCode());
     }
 
     @Test
@@ -329,9 +371,9 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
 
         insertEventsDirectly(1001);
         assertThatThrownBy(() -> inTenant(PLATFORM, () -> auditService.export(new AuditPageQuery())))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
     }
 
     @Test
@@ -340,14 +382,14 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
         AuditEvent event = authEvent(TENANT_A, "auth:credential", "SUCCESS");
         auditService.ingest(AuditEvent.Source.AUTH, List.of(event));
         jdbcTemplate.update("update lx_sys_audit_event set received_at = ?",
-                Timestamp.from(Instant.now().minus(100, ChronoUnit.DAYS)));
+            Timestamp.from(Instant.now().minus(100, ChronoUnit.DAYS)));
 
         assertThat(auditService.purgeExpired()).isEqualTo(1);
         assertThat(count("lx_sys_audit_event")).isZero();
         assertThat(count("lx_sys_audit_receipt")).isEqualTo(1L);
 
         assertThat(auditService.ingest(AuditEvent.Source.AUTH, List.of(event)))
-                .containsExactly(event.eventId());
+            .containsExactly(event.eventId());
         assertThat(count("lx_sys_audit_event")).isZero();
         assertThat(count("lx_sys_audit_receipt")).isEqualTo(1L);
     }
@@ -357,14 +399,14 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
         Instant now = Instant.now();
         for (int index = 0; index < count; index++) {
             AuditEvent event = new AuditEvent(UUID.randomUUID().toString(), AuditEvent.Source.AUTH, 1L,
-                    AuditEvent.Kind.UNKNOWN, null, null, "auth:credential", "USER", null,
-                    AuditEvent.Outcome.SUCCESS, now, null, Map.of("reasonCode", "SUCCESS"));
+                AuditEvent.Kind.UNKNOWN, null, null, "auth:credential", "USER", null,
+                AuditEvent.Outcome.SUCCESS, now, null, Map.of("reasonCode", "SUCCESS"));
             rows.add(new Object[]{UUID.fromString(event.eventId()), event.tenantId(), event.source().name(),
-                    event.operation(), event.outcome().name(), AuditJson.encode(event),
-                    Timestamp.from(event.occurredAt())});
+                event.operation(), event.outcome().name(), AuditJson.encode(event),
+                Timestamp.from(event.occurredAt())});
         }
         jdbcTemplate.batchUpdate("insert into lx_sys_audit_event(event_id,tenant_id,source,operation,outcome,event_json,occurred_at) "
-                + "values(?,?,?,?,?,cast(? as jsonb),?)", rows);
+            + "values(?,?,?,?,?,cast(? as jsonb),?)", rows);
     }
 
     private long count(String table) {
@@ -374,54 +416,19 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
 
     private List<String> outboxJson() {
         return jdbcTemplate.queryForList(
-                "select event_json::text from lx_sys_audit_outbox order by created_at,event_id", String.class);
+            "select event_json::text from lx_sys_audit_outbox order by created_at,event_id", String.class);
     }
 
     private void ensureTenant(long id, String code) {
         jdbcTemplate.update("insert into lx_sys_tenant(id,tenant_code,tenant_name,tenant_type) "
-                        + "values(?,?,?,'ENTERPRISE') on conflict (id) do update set tenant_code=excluded.tenant_code",
-                id, code, code);
-    }
-
-    private static UserCreateCmd userCmd(String username, String password) {
-        UserCreateCmd cmd = new UserCreateCmd();
-        cmd.setUsername(username);
-        cmd.setPassword(password);
-        cmd.setNickname(username + "-nick");
-        return cmd;
-    }
-
-    private static Jwt jwt(String subject) {
-        Instant now = Instant.now();
-        return Jwt.withTokenValue("test-token").header("alg", "none").subject(subject)
-                .issuedAt(now).expiresAt(now.plusSeconds(300)).build();
-    }
-
-    private static AuditEvent systemEvent(long tenantId, String operation, AuditEvent.Outcome outcome,
-                                          String targetId, Map<String, String> metadata) {
-        return new AuditEvent(UUID.randomUUID().toString(), AuditEvent.Source.SYSTEM, tenantId,
-                AuditEvent.Kind.USER, "10001", "20002", operation, "USER", targetId, outcome,
-                Instant.now(), "4bf92f3577b34da6a3ce929d0e0e4736", metadata);
-    }
-
-    private static AuditEvent authEvent(long tenantId, String operation, String reason) {
-        return new AuditEvent(UUID.randomUUID().toString(), AuditEvent.Source.AUTH, tenantId,
-                AuditEvent.Kind.UNKNOWN, null, null, operation, "USER", null,
-                AuditEvent.Outcome.FAILURE, Instant.now(), null,
-                Map.of("subjectHash", AuditJson.hash("audit-a|alice"), "reasonCode", reason));
-    }
-
-    private static AuditEvent bffEvent(long tenantId, String operation) {
-        return new AuditEvent(UUID.randomUUID().toString(), AuditEvent.Source.BFF, tenantId,
-                AuditEvent.Kind.UNKNOWN, null, null, operation, "USER", null,
-                AuditEvent.Outcome.SUCCESS, Instant.now(), null,
-                Map.of("ipHash", AuditJson.hash("127.0.0.1"), "reasonCode", "SUCCESS"));
+                + "values(?,?,?,'ENTERPRISE') on conflict (id) do update set tenant_code=excluded.tenant_code",
+            id, code, code);
     }
 
     private <T> T as(LxTenant tenant, String actorId, Supplier<T> action) {
         Jwt jwt = jwt(actorId);
         SecurityContextHolder.getContext().setAuthentication(
-                new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority("system:user:create"))));
+            new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority("system:user:create"))));
         try {
             return TenantContextHolder.callWith(tenant, action);
         } finally {

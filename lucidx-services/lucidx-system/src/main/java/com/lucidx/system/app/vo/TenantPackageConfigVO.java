@@ -25,12 +25,18 @@ public class TenantPackageConfigVO implements Serializable {
 
     private String packageName;
 
-    /** 当前产品包来源的权限池资源 */
+    /**
+     * 当前产品包来源的权限池资源
+     */
     private List<Long> packageResourceIds;
 
-    /** 当前手工补充的权限池资源 */
+    /**
+     * 当前手工补充的权限池资源
+     */
     private List<Long> manualResourceIds;
 
-    /** 有效权限池（PACKAGE ∪ MANUAL） */
+    /**
+     * 有效权限池（PACKAGE ∪ MANUAL）
+     */
     private List<Long> effectiveResourceIds;
 }

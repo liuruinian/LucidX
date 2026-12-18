@@ -33,20 +33,20 @@ final class ResourceConverter {
 
     static Resource toDomain(ResourceDO dataObject) {
         return Resource.restore(
-                dataObject.getId(),
-                dataObject.getParentId(),
-                dataObject.getResourceType(),
-                dataObject.getScope(),
-                dataObject.getResourceCode(),
-                dataObject.getResourceName(),
-                dataObject.getPerms(),
-                dataObject.getRoutePath(),
-                dataObject.getComponent(),
-                dataObject.getIcon(),
-                dataObject.getSortNo() == null ? 0 : dataObject.getSortNo(),
-                Boolean.TRUE.equals(dataObject.getVisible()),
-                dataObject.getHttpMethod(),
-                dataObject.getApiPattern(),
-                dataObject.getStatus());
+            dataObject.getId(),
+            dataObject.getParentId(),
+            dataObject.getResourceType(),
+            dataObject.getScope(),
+            dataObject.getResourceCode(),
+            dataObject.getResourceName(),
+            dataObject.getPerms(),
+            dataObject.getRoutePath(),
+            dataObject.getComponent(),
+            dataObject.getIcon(),
+            dataObject.getSortNo() == null ? 0 : dataObject.getSortNo(),
+            Boolean.TRUE.equals(dataObject.getVisible()),
+            dataObject.getHttpMethod(),
+            dataObject.getApiPattern(),
+            dataObject.getStatus());
     }
 }

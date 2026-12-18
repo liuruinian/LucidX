@@ -15,10 +15,10 @@ import org.springframework.web.bind.annotation.RequestParam;
  * 网关不转发 {@code /internal/**}，服务侧再校验内部令牌。</p>
  */
 @FeignClient(
-        name = SystemApiConstants.SERVICE_NAME,
-        contextId = "remoteUserService",
-        path = SystemApiConstants.INTERNAL_PREFIX + "/user",
-        fallbackFactory = RemoteUserServiceFallbackFactory.class)
+    name = SystemApiConstants.SERVICE_NAME,
+    contextId = "remoteUserService",
+    path = SystemApiConstants.INTERNAL_PREFIX + "/user",
+    fallbackFactory = RemoteUserServiceFallbackFactory.class)
 public interface RemoteUserService {
 
     /**
@@ -30,7 +30,9 @@ public interface RemoteUserService {
     R<UserAuthSnapshotDTO> findForAuthentication(@RequestParam("tenantCode") String tenantCode,
                                                  @RequestParam("username") String username);
 
-    /** 按主键查用户：刷新令牌、会话核对用 */
+    /**
+     * 按主键查用户：刷新令牌、会话核对用
+     */
     @GetMapping("/{userId}")
     R<UserAuthSnapshotDTO> findById(@PathVariable("userId") Long userId);
 }

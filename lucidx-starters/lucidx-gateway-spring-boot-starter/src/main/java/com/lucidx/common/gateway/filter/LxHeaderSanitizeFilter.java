@@ -24,29 +24,15 @@ import java.util.Locale;
  */
 public class LxHeaderSanitizeFilter implements GlobalFilter, Ordered {
 
-    /** 尽早执行：后续过滤器（灰度、日志）看到的头必须是净化后的 */
+    /**
+     * 尽早执行：后续过滤器（灰度、日志）看到的头必须是净化后的
+     */
     public static final int ORDER = Ordered.HIGHEST_PRECEDENCE + 100;
 
     private final LxGatewayProperties properties;
 
     public LxHeaderSanitizeFilter(LxGatewayProperties properties) {
         this.properties = properties;
-    }
-
-    @Override
-    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        if (!properties.getSanitize().isEnabled()) {
-            return chain.filter(exchange);
-        }
-        ServerHttpRequest sanitized = exchange.getRequest().mutate()
-                .headers(headers -> strip(headers, properties.getTenantHeader()))
-                .build();
-        return chain.filter(exchange.mutate().request(sanitized).build());
-    }
-
-    @Override
-    public int getOrder() {
-        return ORDER;
     }
 
     /**
@@ -65,5 +51,21 @@ public class LxHeaderSanitizeFilter implements GlobalFilter, Ordered {
         });
         headers.clear();
         headers.putAll(kept);
+    }
+
+    @Override
+    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+        if (!properties.getSanitize().isEnabled()) {
+            return chain.filter(exchange);
+        }
+        ServerHttpRequest sanitized = exchange.getRequest().mutate()
+            .headers(headers -> strip(headers, properties.getTenantHeader()))
+            .build();
+        return chain.filter(exchange.mutate().request(sanitized).build());
+    }
+
+    @Override
+    public int getOrder() {
+        return ORDER;
     }
 }

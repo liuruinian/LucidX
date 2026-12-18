@@ -1,15 +1,15 @@
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getRoleScopeOptions } from '@/api/role';
+import {enableAutoUnmount, flushPromises, mount} from '@vue/test-utils';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {getRoleScopeOptions} from '@/api/role';
 import RoleDataScopeFields from './RoleDataScopeFields.vue';
 
-vi.mock('@/api/role', () => ({ getRoleScopeOptions: vi.fn() }));
+vi.mock('@/api/role', () => ({getRoleScopeOptions: vi.fn()}));
 enableAutoUnmount(afterEach);
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getRoleScopeOptions).mockResolvedValue({
     organizations: [
-      { id: '10', organizationCode: 'HQ', organizationName: '总部', status: 'ACTIVE', sortNo: 0 },
+      {id: '10', organizationCode: 'HQ', organizationName: '总部', status: 'ACTIVE', sortNo: 0},
     ],
     departments: [
       {
@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 describe('角色自定义数据范围', () => {
   it('加载完成才允许提交并显示范围边界说明', async () => {
-    const wrapper = mount(RoleDataScopeFields, { props: { organizations: [], departments: [] } });
+    const wrapper = mount(RoleDataScopeFields, {props: {organizations: [], departments: []}});
     expect(wrapper.emitted('ready')).toEqual([[false]]);
     await flushPromises();
     expect(wrapper.emitted('ready')).toEqual([[false], [true]]);
@@ -46,7 +46,7 @@ describe('角色自定义数据范围', () => {
     expect(wrapper.text()).toContain('不自动选择子部门');
   });
   it('显式选择父部门不联动子部门或组织', async () => {
-    const wrapper = mount(RoleDataScopeFields, { props: { organizations: [], departments: [] } });
+    const wrapper = mount(RoleDataScopeFields, {props: {organizations: [], departments: []}});
     await flushPromises();
     await wrapper
       .findAll('label')
@@ -58,7 +58,7 @@ describe('角色自定义数据范围', () => {
   });
   it('目录加载失败不产生可提交状态，重试恢复', async () => {
     vi.mocked(getRoleScopeOptions).mockRejectedValueOnce(new Error('目录读取失败'));
-    const wrapper = mount(RoleDataScopeFields, { props: { organizations: [], departments: [] } });
+    const wrapper = mount(RoleDataScopeFields, {props: {organizations: [], departments: []}});
     await flushPromises();
     expect(wrapper.get('[role="alert"]').text()).toContain('目录读取失败');
     expect(wrapper.emitted('ready')).toEqual([[false]]);
@@ -75,7 +75,7 @@ describe('角色自定义数据范围', () => {
           resolve = done;
         }),
     );
-    const wrapper = mount(RoleDataScopeFields, { props: { organizations: [], departments: [] } });
+    const wrapper = mount(RoleDataScopeFields, {props: {organizations: [], departments: []}});
     wrapper.unmount();
     resolve(data);
     await flushPromises();

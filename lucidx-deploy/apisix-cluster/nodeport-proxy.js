@@ -4,16 +4,16 @@ const net = require('net');
 
 const target = process.env.TARGET || 'desktop-control-plane';
 const ports = (process.env.PORTS || '9080:31080,9443:31443,9180:31180,9000:31900')
-    .split(',')
-    .map((p) => p.split(':').map(Number));
+  .split(',')
+  .map((p) => p.split(':').map(Number));
 
 for (const [local, remote] of ports) {
-    net.createServer((client) => {
-        const upstream = net.connect(remote, target);
-        client.pipe(upstream).pipe(client);
-        upstream.on('error', () => client.destroy());
-        client.on('error', () => upstream.destroy());
-    }).listen(local, '0.0.0.0', () => {
-        console.log(`forward 0.0.0.0:${local} -> ${target}:${remote}`);
-    });
+  net.createServer((client) => {
+    const upstream = net.connect(remote, target);
+    client.pipe(upstream).pipe(client);
+    upstream.on('error', () => client.destroy());
+    client.on('error', () => upstream.destroy());
+  }).listen(local, '0.0.0.0', () => {
+    console.log(`forward 0.0.0.0:${local} -> ${target}:${remote}`);
+  });
 }

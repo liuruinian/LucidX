@@ -18,7 +18,9 @@ import java.util.regex.Pattern;
  */
 public class User {
 
-    /** 登录名规则：字母数字开头，允许 {@code . _ @ -}，长度 3~64 */
+    /**
+     * 登录名规则：字母数字开头，允许 {@code . _ @ -}，长度 3~64
+     */
     private static final Pattern USERNAME_PATTERN = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9_.@-]{2,63}$");
 
     private final Long id;
@@ -47,10 +49,25 @@ public class User {
         return new User(id, username, passwordHash, nickname, email, mobile, LxConstants.STATUS_ACTIVE);
     }
 
-    /** 从持久化层重建：不做业务校验，避免历史数据一读就抛异常 */
+    /**
+     * 从持久化层重建：不做业务校验，避免历史数据一读就抛异常
+     */
     public static User restore(Long id, String username, String passwordHash, String nickname,
                                String email, String mobile, String status) {
         return new User(id, username, passwordHash, nickname, email, mobile, status);
+    }
+
+    private static void validateUsername(String username) {
+        if (username == null || !USERNAME_PATTERN.matcher(username).matches()) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID,
+                "用户名必须是 3~64 位字母、数字或 . _ @ -，且以字母或数字开头");
+        }
+    }
+
+    private static void validatePasswordHash(String passwordHash) {
+        if (passwordHash == null || passwordHash.isBlank()) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "密码哈希不能为空");
+        }
     }
 
     public User updateProfile(String newNickname, String newEmail, String newMobile) {
@@ -100,19 +117,6 @@ public class User {
 
     public String getStatus() {
         return status;
-    }
-
-    private static void validateUsername(String username) {
-        if (username == null || !USERNAME_PATTERN.matcher(username).matches()) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID,
-                    "用户名必须是 3~64 位字母、数字或 . _ @ -，且以字母或数字开头");
-        }
-    }
-
-    private static void validatePasswordHash(String passwordHash) {
-        if (passwordHash == null || passwordHash.isBlank()) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "密码哈希不能为空");
-        }
     }
 
     @Override

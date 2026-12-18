@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LogLineContainsTenantCodeTest {
 
     private static final Pattern PATTERN_PROPERTY =
-            Pattern.compile("name=\"LX_MDC_PATTERN\"\\s+value=\"([^\"]*)\"");
+        Pattern.compile("name=\"LX_MDC_PATTERN\"\\s+value=\"([^\"]*)\"");
 
     @Test
     @DisplayName("默认格式渲染出的日志行同时包含 traceId 与 tenantCode")
@@ -40,10 +40,10 @@ class LogLineContainsTenantCodeTest {
         String line = renderOneLine(pattern);
 
         assertThat(line)
-                .contains("traceId=trace-123")
-                .contains("tenant=tenant-a")
-                .contains("处理订单")
-                .contains("lx.logging.contract");
+            .contains("traceId=trace-123")
+            .contains("tenant=tenant-a")
+            .contains("处理订单")
+            .contains("lx.logging.contract");
     }
 
     @Test
@@ -52,9 +52,9 @@ class LogLineContainsTenantCodeTest {
         String jsonInclude = readResource("lucidx-logback-json.xml");
 
         assertThat(jsonInclude)
-                .contains("<includeMdcKeyName>traceId</includeMdcKeyName>")
-                .contains("<includeMdcKeyName>tenantCode</includeMdcKeyName>")
-                .contains("LogstashEncoder");
+            .contains("<includeMdcKeyName>traceId</includeMdcKeyName>")
+            .contains("<includeMdcKeyName>tenantCode</includeMdcKeyName>")
+            .contains("LogstashEncoder");
     }
 
     private String renderOneLine(String pattern) {

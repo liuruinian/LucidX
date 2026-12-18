@@ -28,33 +28,33 @@ import java.util.Map;
 @EnableMethodSecurity
 class LxSecurityTestApplication {
 
+    private static Jwt jwt(String token, Map<String, Object> claims) {
+        return Jwt.withTokenValue(token)
+            .header("alg", "none")
+            .subject("alice")
+            .claims(existing -> existing.putAll(claims))
+            .build();
+    }
+
     @Bean
     JwtDecoder stubJwtDecoder() {
         return token -> switch (token) {
             case "admin-token" -> jwt(token, Map.of(
-                    "tenant_id", 1L,
-                    "tenant_code", "tenant-a",
-                    "permissions", List.of("system:user:create"),
-                    "roles", List.of("ROLE_ADMIN")));
+                "tenant_id", 1L,
+                "tenant_code", "tenant-a",
+                "permissions", List.of("system:user:create"),
+                "roles", List.of("ROLE_ADMIN")));
             case "viewer-token" -> jwt(token, Map.of(
-                    "tenant_id", 2L,
-                    "tenant_code", "tenant-b",
-                    "permissions", List.of("system:user:list"),
-                    "roles", List.of("USER")));
+                "tenant_id", 2L,
+                "tenant_code", "tenant-b",
+                "permissions", List.of("system:user:list"),
+                "roles", List.of("USER")));
             case "platform-token" -> jwt(token, Map.of(
-                    "tenant_id", 9L,
-                    "tenant_code", "platform",
-                    "roles", List.of("ROLE_ADMIN")));
+                "tenant_id", 9L,
+                "tenant_code", "platform",
+                "roles", List.of("ROLE_ADMIN")));
             default -> throw new BadJwtException("invalid token");
         };
-    }
-
-    private static Jwt jwt(String token, Map<String, Object> claims) {
-        return Jwt.withTokenValue(token)
-                .header("alg", "none")
-                .subject("alice")
-                .claims(existing -> existing.putAll(claims))
-                .build();
     }
 
     /**

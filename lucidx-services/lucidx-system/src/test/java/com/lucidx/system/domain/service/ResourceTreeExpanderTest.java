@@ -19,25 +19,29 @@ class ResourceTreeExpanderTest {
     //  ├─ 1100 MENU ─ 1101 BUTTON, 1800 API(挂在菜单下)
     //  └─ 1200 MENU ─ 1201 BUTTON
     private static final List<ResourceRef> TREE = List.of(
-            node(1000, 0, "DIR"),
-            node(1100, 1000, "MENU"),
-            node(1101, 1100, "BUTTON"),
-            node(1800, 1100, "API"),
-            node(1200, 1000, "MENU"),
-            node(1201, 1200, "BUTTON"));
+        node(1000, 0, "DIR"),
+        node(1100, 1000, "MENU"),
+        node(1101, 1100, "BUTTON"),
+        node(1800, 1100, "API"),
+        node(1200, 1000, "MENU"),
+        node(1201, 1200, "BUTTON"));
+
+    private static ResourceRef node(long id, long parentId, String type) {
+        return new ResourceRef(id, parentId, type, "ACTIVE");
+    }
 
     @Test
     @DisplayName("勾选菜单：自身 + 全部子孙，兄弟节点的子孙不受影响")
     void selectingMenuShouldIncludeWholeSubtreeOnly() {
         assertThat(ResourceTreeExpander.expand(TREE, List.of(1100L)))
-                .containsExactly(1100L, 1101L, 1800L);
+            .containsExactly(1100L, 1101L, 1800L);
     }
 
     @Test
     @DisplayName("勾选目录：整棵树")
     void selectingDirShouldIncludeEverything() {
         assertThat(ResourceTreeExpander.expand(TREE, List.of(1000L)))
-                .containsExactlyInAnyOrder(1000L, 1100L, 1101L, 1800L, 1200L, 1201L);
+            .containsExactlyInAnyOrder(1000L, 1100L, 1101L, 1800L, 1200L, 1201L);
     }
 
     @Test
@@ -68,11 +72,7 @@ class ResourceTreeExpanderTest {
         ResourceRef disabled = new ResourceRef(1102L, 1100L, "BUTTON", "DISABLED");
 
         assertThat(ResourceTreeExpander.expand(
-                List.of(node(1100, 1000, "MENU"), disabled), List.of(1100L)))
-                .containsExactly(1100L, 1102L);
-    }
-
-    private static ResourceRef node(long id, long parentId, String type) {
-        return new ResourceRef(id, parentId, type, "ACTIVE");
+            List.of(node(1100, 1000, "MENU"), disabled), List.of(1100L)))
+            .containsExactly(1100L, 1102L);
     }
 }

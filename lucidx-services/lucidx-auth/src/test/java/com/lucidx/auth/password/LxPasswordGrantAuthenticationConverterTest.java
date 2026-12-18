@@ -20,6 +20,11 @@ class LxPasswordGrantAuthenticationConverterTest {
 
     private final LxPasswordGrantAuthenticationConverter converter = new LxPasswordGrantAuthenticationConverter();
 
+    private static void LoginAsClient() {
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken("lucidx-web", null, java.util.List.of()));
+    }
+
     @AfterEach
     void clearContext() {
         SecurityContextHolder.clearContext();
@@ -42,10 +47,10 @@ class LxPasswordGrantAuthenticationConverterTest {
         LxPasswordGrantAuthenticationToken token = (LxPasswordGrantAuthenticationToken) converted;
         assertThat(token.getGrantType()).isEqualTo(LxPasswordGrantAuthenticationToken.PASSWORD_GRANT_TYPE);
         assertThat(token.getAdditionalParameters())
-                .containsEntry("tenant_code", "acme")
-                .containsEntry("username", "alice")
-                .containsEntry("password", "Passw0rd!")
-                .containsEntry("scopes", Set.of("api", "profile"));
+            .containsEntry("tenant_code", "acme")
+            .containsEntry("username", "alice")
+            .containsEntry("password", "Passw0rd!")
+            .containsEntry("scopes", Set.of("api", "profile"));
     }
 
     @Test
@@ -58,12 +63,12 @@ class LxPasswordGrantAuthenticationConverterTest {
         request.addParameter("scope", "profile");
 
         assertThat(((LxPasswordGrantAuthenticationToken) converter.convert(request))
-                .getAdditionalParameters().get("scopes")).isEqualTo(Set.of("api", "profile"));
+            .getAdditionalParameters().get("scopes")).isEqualTo(Set.of("api", "profile"));
 
         MockHttpServletRequest noScope = new MockHttpServletRequest("POST", "/oauth2/token");
         noScope.addParameter("grant_type", "password");
         assertThat(((LxPasswordGrantAuthenticationToken) converter.convert(noScope))
-                .getAdditionalParameters().get("scopes")).isEqualTo(Set.of());
+            .getAdditionalParameters().get("scopes")).isEqualTo(Set.of());
     }
 
     @Test
@@ -74,10 +79,5 @@ class LxPasswordGrantAuthenticationConverterTest {
         request.addParameter("grant_type", "client_credentials");
 
         assertThat(converter.convert(request)).isNull();
-    }
-
-    private static void LoginAsClient() {
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken("lucidx-web", null, java.util.List.of()));
     }
 }

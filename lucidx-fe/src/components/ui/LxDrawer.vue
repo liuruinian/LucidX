@@ -1,4 +1,4 @@
-<script setup lang="ts">
+<script lang="ts" setup>
 import LxDialog from './LxDialog.vue';
 
 withDefaults(
@@ -17,24 +17,24 @@ withDefaults(
   },
 );
 
-const open = defineModel<boolean>('open', { default: false });
+const open = defineModel<boolean>('open', {default: false});
 
-defineOptions({ name: 'LxDrawer' });
+defineOptions({name: 'LxDrawer'});
 </script>
 
 <template>
   <LxDialog
     v-model:open="open"
-    :title="title"
+    :close-on-outside="closeOnOutside"
     :description="description"
+    :dismissible="dismissible"
+    :title="title"
     :width="width"
     placement="right"
-    :dismissible="dismissible"
-    :close-on-outside="closeOnOutside"
   >
-    <slot />
+    <slot/>
     <template v-if="$slots.footer" #footer>
-      <slot name="footer" />
+      <slot name="footer"/>
     </template>
   </LxDialog>
 </template>

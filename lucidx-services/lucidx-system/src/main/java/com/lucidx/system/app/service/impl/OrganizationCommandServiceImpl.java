@@ -43,7 +43,7 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:organization:create", targetType="ORGANIZATION", fromResult=true)
+    @com.lucidx.common.audit.Audited(operation = "system:organization:create", targetType = "ORGANIZATION", fromResult = true)
     public long createOrganization(OrganizationCreateCmd cmd) {
         writable();
         Organization value = Organization.create(IdGenerator.nextId(), cmd.organizationCode(), cmd.organizationName(), cmd.sortNo());
@@ -54,7 +54,7 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:organization:update", targetType="ORGANIZATION")
+    @com.lucidx.common.audit.Audited(operation = "system:organization:update", targetType = "ORGANIZATION")
     public void updateOrganization(OrganizationUpdateCmd cmd) {
         writable();
         Organization old = lockOrganization(cmd.id());
@@ -66,7 +66,7 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:organization:delete", targetType="ORGANIZATION")
+    @com.lucidx.common.audit.Audited(operation = "system:organization:delete", targetType = "ORGANIZATION")
     public void deleteOrganization(long id) {
         writable();
         lockOrganization(id);
@@ -78,7 +78,7 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:department:create", targetType="DEPARTMENT", fromResult=true)
+    @com.lucidx.common.audit.Audited(operation = "system:department:create", targetType = "DEPARTMENT", fromResult = true)
     public long createDepartment(DepartmentCreateCmd cmd) {
         writable();
         Organization organization = lockOrganization(cmd.organizationId());
@@ -96,7 +96,7 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:department:update", targetType="DEPARTMENT")
+    @com.lucidx.common.audit.Audited(operation = "system:department:update", targetType = "DEPARTMENT")
     public void updateDepartment(DepartmentUpdateCmd cmd) {
         writable();
         Department beforeLock = department(cmd.id());
@@ -118,7 +118,7 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:department:delete", targetType="DEPARTMENT")
+    @com.lucidx.common.audit.Audited(operation = "system:department:delete", targetType = "DEPARTMENT")
     public void deleteDepartment(long id) {
         writable();
         Department value = department(id);
@@ -130,7 +130,7 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:post:create", targetType="POST", fromResult=true)
+    @com.lucidx.common.audit.Audited(operation = "system:post:create", targetType = "POST", fromResult = true)
     public long createPost(PostCreateCmd cmd) {
         writable();
         Organization organization = lockOrganization(cmd.organizationId());
@@ -143,7 +143,7 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:post:update", targetType="POST")
+    @com.lucidx.common.audit.Audited(operation = "system:post:update", targetType = "POST")
     public void updatePost(PostUpdateCmd cmd) {
         writable();
         Post beforeLock = post(cmd.id());
@@ -158,7 +158,7 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:post:delete", targetType="POST")
+    @com.lucidx.common.audit.Audited(operation = "system:post:delete", targetType = "POST")
     public void deletePost(long id) {
         writable();
         Post value = post(id);

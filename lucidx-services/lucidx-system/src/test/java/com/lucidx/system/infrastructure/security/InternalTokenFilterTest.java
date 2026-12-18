@@ -19,10 +19,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 class InternalTokenFilterTest {
 
     private static final String TOKEN = "s3cr3t-token";
-
-    private InternalApiProperties properties;
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private InternalApiProperties properties;
     private InternalTokenFilter filter;
+
+    private static MockHttpServletRequest internalRequest(String uri, String token) {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
+        if (token != null) {
+            request.addHeader("X-Lx-Internal-Token", token);
+        }
+        return request;
+    }
 
     @BeforeEach
     void setUp() {
@@ -114,13 +121,5 @@ class InternalTokenFilterTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
         filter.doFilter(internalRequest(uri, token), response, new MockFilterChain());
         return response;
-    }
-
-    private static MockHttpServletRequest internalRequest(String uri, String token) {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
-        if (token != null) {
-            request.addHeader("X-Lx-Internal-Token", token);
-        }
-        return request;
     }
 }

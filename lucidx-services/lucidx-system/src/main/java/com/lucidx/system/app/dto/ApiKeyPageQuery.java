@@ -13,7 +13,9 @@ public class ApiKeyPageQuery extends PageQuery {
 
     private static final long serialVersionUID = 1L;
 
-    /** 客户编码/名称/AppKey/联系人模糊匹配 */
+    /**
+     * 客户编码/名称/AppKey/联系人模糊匹配
+     */
     private String keyword;
 
     private Integer status;

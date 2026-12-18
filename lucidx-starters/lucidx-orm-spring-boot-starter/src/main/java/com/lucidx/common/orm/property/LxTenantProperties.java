@@ -14,10 +14,14 @@ import java.util.List;
 @ConfigurationProperties(prefix = "lucidx.tenant")
 public class LxTenantProperties {
 
-    /** 租户过滤列名 */
+    /**
+     * 租户过滤列名
+     */
     private String tenantIdColumn = "tenant_id";
 
-    /** 不含 tenant_id 的全局表，比较时忽略大小写、库名前缀与引号 */
+    /**
+     * 不含 tenant_id 的全局表，比较时忽略大小写、库名前缀与引号
+     */
     private List<String> ignoreTables = new ArrayList<>();
 
     public String getTenantIdColumn() {

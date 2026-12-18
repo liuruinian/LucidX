@@ -37,7 +37,7 @@ class TraceContextTest {
 
         try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
             pool.submit(TraceContext.wrap(() -> captured.set(TraceContext.get())))
-                    .get(5, TimeUnit.SECONDS);
+                .get(5, TimeUnit.SECONDS);
         }
 
         assertThat(captured.get()).isEqualTo("trace-async");
@@ -51,7 +51,8 @@ class TraceContextTest {
             pool.submit(() -> TraceContext.set("pool-old")).get(5, TimeUnit.SECONDS);
 
             TraceContext.set("parent-new");
-            pool.submit(TraceContext.wrap(() -> { })).get(5, TimeUnit.SECONDS);
+            pool.submit(TraceContext.wrap(() -> {
+            })).get(5, TimeUnit.SECONDS);
 
             String afterRun = pool.submit(TraceContext::get).get(5, TimeUnit.SECONDS);
             assertThat(afterRun).isEqualTo("pool-old");
@@ -65,7 +66,7 @@ class TraceContextTest {
 
         try (var pool = Executors.newFixedThreadPool(1)) {
             String value = pool.submit((java.util.concurrent.Callable<String>) TraceContext::get)
-                    .get(5, TimeUnit.SECONDS);
+                .get(5, TimeUnit.SECONDS);
             assertThat(value).isNull();
         }
     }

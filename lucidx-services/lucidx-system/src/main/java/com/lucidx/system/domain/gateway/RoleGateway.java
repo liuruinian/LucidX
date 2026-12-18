@@ -29,19 +29,29 @@ public interface RoleGateway {
 
     void update(Role role);
 
-    /** 物理删除角色（受保护角色由领域层拦截），并清理授权与用户角色关系 */
+    /**
+     * 物理删除角色（受保护角色由领域层拦截），并清理授权与用户角色关系
+     */
     void deleteById(long roleId);
 
-    /** 已授权的资源主键（写时展开后的快照） */
+    /**
+     * 已授权的资源主键（写时展开后的快照）
+     */
     Set<Long> findResourceIds(long roleId);
 
-    /** 批量按主键取角色（当前租户内） */
+    /**
+     * 批量按主键取角色（当前租户内）
+     */
     List<Role> findByIds(Collection<Long> roleIds);
 
-    /** 多个角色已授权资源的并集（权限快照用） */
+    /**
+     * 多个角色已授权资源的并集（权限快照用）
+     */
     Set<Long> findResourceIdsByRoleIds(Collection<Long> roleIds);
 
-    /** 覆盖式替换授权：调用方必须已确认角色属于当前租户 */
+    /**
+     * 覆盖式替换授权：调用方必须已确认角色属于当前租户
+     */
     void replaceResources(long roleId, Collection<Long> resourceIds);
 
     /**

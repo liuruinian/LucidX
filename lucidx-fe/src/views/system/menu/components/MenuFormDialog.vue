@@ -1,12 +1,12 @@
-<script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+<script lang="ts" setup>
+import {computed, reactive, ref, watch} from 'vue';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxInputNumber from '@/components/ui/LxInputNumber.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxSwitch from '@/components/ui/LxSwitch.vue';
-import type { Resource, ResourceCreateInput, ResourceUpdateInput } from '@/types/system';
+import type {Resource, ResourceCreateInput, ResourceUpdateInput} from '@/types/system';
 import {
   applyResourceType,
   emptyResourceForm,
@@ -55,7 +55,7 @@ const emit = defineEmits<{
   submit: [payload: ResourceCreateInput | ResourceUpdateInput];
 }>();
 
-const open = defineModel<boolean>('open', { default: false });
+const open = defineModel<boolean>('open', {default: false});
 const form = reactive<ResourceFormState>(emptyResourceForm());
 const errors = ref<ResourceFormErrors>({});
 const formError = ref('');
@@ -73,7 +73,7 @@ const showComponent = computed(() => form.resourceType === 'MENU');
 const showIcon = computed(() => form.resourceType === 'DIR' || form.resourceType === 'MENU');
 const showApi = computed(() => form.resourceType === 'API');
 const showVisible = computed(() => form.resourceType === 'DIR' || form.resourceType === 'MENU');
-const httpMethodOptions = HTTP_METHOD_OPTIONS.map((method) => ({ value: method, label: method }));
+const httpMethodOptions = HTTP_METHOD_OPTIONS.map((method) => ({value: method, label: method}));
 
 watch(
   () => open.value,
@@ -93,7 +93,7 @@ watch(
       );
     }
   },
-  { immediate: true },
+  {immediate: true},
 );
 
 function handleTypeChange(value: string) {
@@ -108,7 +108,7 @@ function clearError(field: ResourceFormField) {
 
 function validateField(field: ResourceFormField) {
   const result = validateResourceForm(form, props.mode);
-  if (result[field]) errors.value = { ...errors.value, [field]: result[field] };
+  if (result[field]) errors.value = {...errors.value, [field]: result[field]};
   else clearError(field);
 }
 
@@ -125,20 +125,20 @@ function submit() {
   }
 }
 
-defineOptions({ name: 'MenuFormDialog' });
+defineOptions({name: 'MenuFormDialog'});
 </script>
 
 <template>
   <LxDialog
     v-model:open="open"
-    :title="isEdit ? '编辑资源' : '新建资源'"
     :description="
       isEdit
         ? '修改资源名称、权限标识与类型专属配置；编码、类型、范围与父节点不可修改。'
         : '先选择父节点与资源类型，再填写当前类型需要的配置。'
     "
-    width="680px"
     :dismissible="!saving"
+    :title="isEdit ? '编辑资源' : '新建资源'"
+    width="680px"
   >
     <form class="resource-form" novalidate @submit.prevent="submit">
       <p v-if="formError || serverError" class="resource-form__banner" role="alert">
@@ -153,7 +153,7 @@ defineOptions({ name: 'MenuFormDialog' });
         <div class="resource-form__summary-item">
           <span>资源类型</span>
           <strong
-            >{{ RESOURCE_TYPE_LABELS[initial.resourceType] }}（{{ initial.resourceType }}）</strong
+          >{{ RESOURCE_TYPE_LABELS[initial.resourceType] }}（{{ initial.resourceType }}）</strong
           >
         </div>
         <div class="resource-form__summary-item">
@@ -175,11 +175,11 @@ defineOptions({ name: 'MenuFormDialog' });
             <LxSelect
               id="resource-parent"
               v-model="form.parentId"
-              label="父节点"
+              :aria-describedby="errors.parentId ? 'resource-parent-error' : undefined"
+              :invalid="Boolean(errors.parentId)"
               :options="parentOptions"
               filterable
-              :invalid="Boolean(errors.parentId)"
-              :aria-describedby="errors.parentId ? 'resource-parent-error' : undefined"
+              label="父节点"
               @update:model-value="clearError('parentId')"
             />
             <p class="resource-field__hint">按钮与接口通常挂在菜单下，菜单挂在目录下。</p>
@@ -194,8 +194,8 @@ defineOptions({ name: 'MenuFormDialog' });
               <LxSelect
                 id="resource-type"
                 :model-value="form.resourceType"
-                label="资源类型"
                 :options="RESOURCE_TYPE_OPTIONS"
+                label="资源类型"
                 @update:model-value="handleTypeChange"
               />
             </div>
@@ -204,9 +204,9 @@ defineOptions({ name: 'MenuFormDialog' });
               <LxSelect
                 id="resource-scope"
                 v-model="form.scope"
-                label="资源范围"
-                :options="RESOURCE_SCOPE_OPTIONS"
                 :invalid="Boolean(errors.scope)"
+                :options="RESOURCE_SCOPE_OPTIONS"
+                label="资源范围"
                 @update:model-value="clearError('scope')"
               />
               <p v-if="errors.scope" class="resource-field__error">{{ errors.scope }}</p>
@@ -218,12 +218,12 @@ defineOptions({ name: 'MenuFormDialog' });
             <LxInput
               id="resource-name"
               v-model="form.resourceName"
-              placeholder="如 租户管理"
-              autocomplete="off"
-              :invalid="Boolean(errors.resourceName)"
               :aria-describedby="errors.resourceName ? 'resource-name-error' : undefined"
-              @update:model-value="clearError('resourceName')"
+              :invalid="Boolean(errors.resourceName)"
+              autocomplete="off"
+              placeholder="如 租户管理"
               @blur="validateField('resourceName')"
+              @update:model-value="clearError('resourceName')"
             />
             <p v-if="errors.resourceName" id="resource-name-error" class="resource-field__error">
               {{ errors.resourceName }}
@@ -235,12 +235,12 @@ defineOptions({ name: 'MenuFormDialog' });
             <LxInput
               id="resource-code"
               v-model="form.resourceCode"
-              placeholder="如 system:tenant:list"
-              autocomplete="off"
-              :invalid="Boolean(errors.resourceCode)"
               :aria-describedby="errors.resourceCode ? 'resource-code-error' : 'resource-code-hint'"
-              @update:model-value="clearError('resourceCode')"
+              :invalid="Boolean(errors.resourceCode)"
+              autocomplete="off"
+              placeholder="如 system:tenant:list"
               @blur="validateField('resourceCode')"
+              @update:model-value="clearError('resourceCode')"
             />
             <p v-if="errors.resourceCode" id="resource-code-error" class="resource-field__error">
               {{ errors.resourceCode }}
@@ -260,18 +260,18 @@ defineOptions({ name: 'MenuFormDialog' });
             <LxInput
               id="resource-perms"
               v-model="form.perms"
-              placeholder="如 system:tenant:list"
-              autocomplete="off"
-              :invalid="Boolean(errors.perms)"
               :aria-describedby="errors.perms ? 'resource-perms-error' : undefined"
-              @update:model-value="clearError('perms')"
+              :invalid="Boolean(errors.perms)"
+              autocomplete="off"
+              placeholder="如 system:tenant:list"
               @blur="validateField('perms')"
+              @update:model-value="clearError('perms')"
             />
             <p class="resource-field__hint">
               {{
-                form.resourceType === 'MENU'
-                  ? '菜单权限标识，留空表示所有登录用户可见（仍受权限池约束）。'
-                  : '按钮与接口共用同一个权限标识。'
+              form.resourceType === 'MENU'
+              ? '菜单权限标识，留空表示所有登录用户可见（仍受权限池约束）。'
+              : '按钮与接口共用同一个权限标识。'
               }}
             </p>
             <p v-if="errors.perms" id="resource-perms-error" class="resource-field__error">
@@ -284,12 +284,12 @@ defineOptions({ name: 'MenuFormDialog' });
             <LxInput
               id="resource-route"
               v-model="form.routePath"
-              placeholder="如 /system/tenant"
-              autocomplete="off"
-              :invalid="Boolean(errors.routePath)"
               :aria-describedby="errors.routePath ? 'resource-route-error' : undefined"
-              @update:model-value="clearError('routePath')"
+              :invalid="Boolean(errors.routePath)"
+              autocomplete="off"
+              placeholder="如 /system/tenant"
               @blur="validateField('routePath')"
+              @update:model-value="clearError('routePath')"
             />
             <p v-if="errors.routePath" id="resource-route-error" class="resource-field__error">
               {{ errors.routePath }}
@@ -301,12 +301,12 @@ defineOptions({ name: 'MenuFormDialog' });
             <LxInput
               id="resource-component"
               v-model="form.component"
-              placeholder="如 system/tenant/index"
-              autocomplete="off"
-              :invalid="Boolean(errors.component)"
               :aria-describedby="errors.component ? 'resource-component-error' : undefined"
-              @update:model-value="clearError('component')"
+              :invalid="Boolean(errors.component)"
+              autocomplete="off"
+              placeholder="如 system/tenant/index"
               @blur="validateField('component')"
+              @update:model-value="clearError('component')"
             />
             <p v-if="errors.component" id="resource-component-error" class="resource-field__error">
               {{ errors.component }}
@@ -318,8 +318,8 @@ defineOptions({ name: 'MenuFormDialog' });
             <LxInput
               id="resource-icon"
               v-model="form.icon"
-              placeholder="如 building / users"
               autocomplete="off"
+              placeholder="如 building / users"
               @update:model-value="clearError('icon')"
             />
           </div>
@@ -330,9 +330,9 @@ defineOptions({ name: 'MenuFormDialog' });
               <LxSelect
                 id="resource-method"
                 v-model="form.httpMethod"
-                label="HTTP 方法"
-                :options="httpMethodOptions"
                 :invalid="Boolean(errors.httpMethod)"
+                :options="httpMethodOptions"
+                label="HTTP 方法"
                 @update:model-value="clearError('httpMethod')"
               />
               <p v-if="errors.httpMethod" class="resource-field__error">
@@ -344,12 +344,12 @@ defineOptions({ name: 'MenuFormDialog' });
               <LxInput
                 id="resource-pattern"
                 v-model="form.apiPattern"
-                placeholder="如 /system/tenant/{id}"
-                autocomplete="off"
-                :invalid="Boolean(errors.apiPattern)"
                 :aria-describedby="errors.apiPattern ? 'resource-pattern-error' : undefined"
-                @update:model-value="clearError('apiPattern')"
+                :invalid="Boolean(errors.apiPattern)"
+                autocomplete="off"
+                placeholder="如 /system/tenant/{id}"
                 @blur="validateField('apiPattern')"
+                @update:model-value="clearError('apiPattern')"
               />
               <p v-if="errors.apiPattern" id="resource-pattern-error" class="resource-field__error">
                 {{ errors.apiPattern }}
@@ -367,12 +367,12 @@ defineOptions({ name: 'MenuFormDialog' });
             <LxInputNumber
               id="resource-sort"
               v-model="form.sortNo"
+              :aria-invalid="Boolean(errors.sortNo) || undefined"
               :min="0"
               :step="1"
               placeholder="0"
-              :aria-invalid="Boolean(errors.sortNo) || undefined"
-              @update:model-value="clearError('sortNo')"
               @blur="validateField('sortNo')"
+              @update:model-value="clearError('sortNo')"
             />
             <p class="resource-field__hint">同级内升序，数值越小越靠前。</p>
             <p v-if="errors.sortNo" class="resource-field__error">{{ errors.sortNo }}</p>
@@ -383,8 +383,8 @@ defineOptions({ name: 'MenuFormDialog' });
             <LxSelect
               id="resource-status"
               v-model="form.status"
-              label="资源状态"
               :options="RESOURCE_STATUS_OPTIONS"
+              label="资源状态"
               @update:model-value="clearError('status')"
             />
             <p v-if="errors.status" class="resource-field__error">{{ errors.status }}</p>
@@ -398,7 +398,7 @@ defineOptions({ name: 'MenuFormDialog' });
                   关闭后该节点不进入侧栏导航；其下菜单一并隐藏。新建后默认启用。
                 </p>
               </div>
-              <LxSwitch v-model="form.visible" label="导航可见" />
+              <LxSwitch v-model="form.visible" label="导航可见"/>
             </div>
           </div>
         </div>
@@ -406,15 +406,15 @@ defineOptions({ name: 'MenuFormDialog' });
     </form>
 
     <template #footer>
-      <LxButton variant="ghost" :disabled="saving" @click="open = false">取消</LxButton>
-      <LxButton variant="primary" :loading="saving" @click="submit">
+      <LxButton :disabled="saving" variant="ghost" @click="open = false">取消</LxButton>
+      <LxButton :loading="saving" variant="primary" @click="submit">
         {{ isEdit ? '保存修改' : '创建资源' }}
       </LxButton>
     </template>
   </LxDialog>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .resource-form {
   display: grid;
   gap: var(--c-s5);

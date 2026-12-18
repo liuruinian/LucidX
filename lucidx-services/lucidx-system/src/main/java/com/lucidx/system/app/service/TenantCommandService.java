@@ -9,15 +9,23 @@ import com.lucidx.system.app.dto.TenantUpdateCmd;
  */
 public interface TenantCommandService {
 
-    /** 建租户，返回雪花主键；编码重复抛 {@code ErrorCode.CONFLICT} */
+    /**
+     * 建租户，返回雪花主键；编码重复抛 {@code ErrorCode.CONFLICT}
+     */
     long create(TenantCreateCmd cmd);
 
-    /** 改名称 / 有效期 / 人数上限 / 联系人信息 */
+    /**
+     * 改名称 / 有效期 / 人数上限 / 联系人信息
+     */
     void update(TenantUpdateCmd cmd);
 
-    /** 启停：状态变化时 {@code sessionVersion} +1，让在线令牌失效 */
+    /**
+     * 启停：状态变化时 {@code sessionVersion} +1，让在线令牌失效
+     */
     void changeStatus(TenantStatusCmd cmd);
 
-    /** 物理删除；平台租户不可删 */
+    /**
+     * 物理删除；平台租户不可删
+     */
     void delete(long tenantId);
 }

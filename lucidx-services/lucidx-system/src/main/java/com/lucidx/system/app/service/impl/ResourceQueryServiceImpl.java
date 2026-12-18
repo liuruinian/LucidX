@@ -63,12 +63,12 @@ public class ResourceQueryServiceImpl implements ResourceQueryService {
 
         // 先筛出可见菜单：权限来自 JWT，企业租户还要同时落在权限池与 scope=T 里
         List<Resource> visibleMenus = all.stream()
-                .filter(Resource::active)
-                .filter(Resource::isVisible)
-                .filter(Resource::isMenu)
-                .filter(r -> r.getPerms() == null || authorities.contains(r.getPerms()))
-                .filter(r -> platform || (!r.platformOnly() && pool.contains(r.getId())))
-                .toList();
+            .filter(Resource::active)
+            .filter(Resource::isVisible)
+            .filter(Resource::isMenu)
+            .filter(r -> r.getPerms() == null || authorities.contains(r.getPerms()))
+            .filter(r -> platform || (!r.platformOnly() && pool.contains(r.getId())))
+            .toList();
 
         // 再补上菜单的祖先目录：权限池里只有菜单闭包，不含父目录，
         // 如果目录也要过池子检查，菜单会因为找不到父节点而整棵丢失
@@ -86,8 +86,8 @@ public class ResourceQueryServiceImpl implements ResourceQueryService {
         }
 
         List<Resource> ordered = selected.values().stream()
-                .sorted(Comparator.comparingInt(Resource::getSortNo).thenComparing(Resource::getId))
-                .toList();
+            .sorted(Comparator.comparingInt(Resource::getSortNo).thenComparing(Resource::getId))
+            .toList();
         return ResourceAssembler.buildTree(ordered);
     }
 
@@ -96,8 +96,8 @@ public class ResourceQueryServiceImpl implements ResourceQueryService {
             return true;
         }
         return tenantGateway.findByCode(tenant.tenantCode())
-                .map(Tenant::platform)
-                .orElse(false);
+            .map(Tenant::platform)
+            .orElse(false);
     }
 
     private Set<String> currentAuthorities() {
@@ -106,7 +106,7 @@ public class ResourceQueryServiceImpl implements ResourceQueryService {
             return Set.of();
         }
         return authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .collect(Collectors.toSet());
+            .map(GrantedAuthority::getAuthority)
+            .collect(Collectors.toSet());
     }
 }

@@ -13,30 +13,30 @@ public final class BffCookies {
 
     public static ResponseCookie sessionCookie(LxBffProperties properties, String sessionId, long expiresIn) {
         return baseCookie(properties, properties.getSessionCookieName(), sessionId, "/")
-                .httpOnly(true)
-                .maxAge(Duration.ofSeconds(Math.max(1, expiresIn)))
-                .build();
+            .httpOnly(true)
+            .maxAge(Duration.ofSeconds(Math.max(1, expiresIn)))
+            .build();
     }
 
     public static ResponseCookie clearSessionCookie(LxBffProperties properties) {
         return baseCookie(properties, properties.getSessionCookieName(), "", "/")
-                .httpOnly(true)
-                .maxAge(Duration.ZERO)
-                .build();
+            .httpOnly(true)
+            .maxAge(Duration.ZERO)
+            .build();
     }
 
     public static ResponseCookie csrfCookie(LxBffProperties properties, String token) {
         return baseCookie(properties, BffRequestService.CSRF_COOKIE, token, "/bff/auth")
-                .httpOnly(false)
-                .maxAge(Duration.ofMinutes(15))
-                .build();
+            .httpOnly(false)
+            .maxAge(Duration.ofMinutes(15))
+            .build();
     }
 
     public static ResponseCookie clearCsrfCookie(LxBffProperties properties) {
         return baseCookie(properties, BffRequestService.CSRF_COOKIE, "", "/bff/auth")
-                .httpOnly(false)
-                .maxAge(Duration.ZERO)
-                .build();
+            .httpOnly(false)
+            .maxAge(Duration.ZERO)
+            .build();
     }
 
     public static String sessionId(ServerWebExchange exchange, LxBffProperties properties) {
@@ -45,10 +45,10 @@ public final class BffCookies {
     }
 
     private static ResponseCookie.ResponseCookieBuilder baseCookie(
-            LxBffProperties properties, String name, String value, String path) {
+        LxBffProperties properties, String name, String value, String path) {
         return ResponseCookie.from(name, value)
-                .path(path)
-                .secure(properties.isCookieSecure())
-                .sameSite("Lax");
+            .path(path)
+            .secure(properties.isCookieSecure())
+            .sameSite("Lax");
     }
 }

@@ -22,6 +22,11 @@ import java.util.Map;
  */
 public class LxJwtClaimsCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext> {
 
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> asMap(Object value) {
+        return value instanceof Map<?, ?> map ? (Map<String, Object>) map : null;
+    }
+
     @Override
     public void customize(JwtEncodingContext context) {
         if (!OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) {
@@ -38,7 +43,7 @@ public class LxJwtClaimsCustomizer implements OAuth2TokenCustomizer<JwtEncodingC
         Authentication grant = context.getAuthorizationGrant();
         if (grant instanceof LxPasswordGrantAuthenticationToken passwordGrant) {
             Map<String, Object> claims = asMap(passwordGrant.getAdditionalParameters()
-                    .get(LxPasswordGrantAuthenticationToken.PARAM_CLAIMS));
+                .get(LxPasswordGrantAuthenticationToken.PARAM_CLAIMS));
             if (claims != null) {
                 return claims;
             }
@@ -48,10 +53,5 @@ public class LxJwtClaimsCustomizer implements OAuth2TokenCustomizer<JwtEncodingC
             return asMap(authorization.getAttribute(LxPasswordGrantAuthenticationToken.PARAM_CLAIMS));
         }
         return null;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> asMap(Object value) {
-        return value instanceof Map<?, ?> map ? (Map<String, Object>) map : null;
     }
 }

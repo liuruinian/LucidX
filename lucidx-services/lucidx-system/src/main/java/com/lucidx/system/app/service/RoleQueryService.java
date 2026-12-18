@@ -13,9 +13,13 @@ public interface RoleQueryService {
 
     PageResult<RoleVO> page(RolePageQuery query);
 
-    /** 详情带已授权资源 ID 集合 */
+    /**
+     * 详情带已授权资源 ID 集合
+     */
     RoleVO detail(long roleId);
 
-    /** 已授权资源 ID（供差集与前端树回显） */
+    /**
+     * 已授权资源 ID（供差集与前端树回显）
+     */
     Set<Long> resourceIds(long roleId);
 }

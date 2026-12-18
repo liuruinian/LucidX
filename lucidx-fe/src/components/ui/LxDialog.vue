@@ -1,4 +1,4 @@
-<script setup lang="ts">
+<script lang="ts" setup>
 import {
   DialogContent,
   DialogDescription,
@@ -28,7 +28,7 @@ const props = withDefaults(
   },
 );
 
-const open = defineModel<boolean>('open', { default: false });
+const open = defineModel<boolean>('open', {default: false});
 
 function guardDismiss(event: Event) {
   if (!props.dismissible) event.preventDefault();
@@ -38,18 +38,18 @@ function guardOutside(event: Event) {
   if (!props.dismissible || !props.closeOnOutside) event.preventDefault();
 }
 
-defineOptions({ name: 'LxDialog' });
+defineOptions({name: 'LxDialog'});
 </script>
 
 <template>
   <DialogRoot v-model:open="open" :modal="modal">
     <DialogPortal>
-      <DialogOverlay v-if="open && modal" class="lx-dialog__overlay" />
+      <DialogOverlay v-if="open && modal" class="lx-dialog__overlay"/>
       <DialogContent
         v-if="open"
-        class="lx-dialog"
         :class="`lx-dialog--${props.placement}`"
         :style="{ width }"
+        class="lx-dialog"
         @escape-key-down="guardDismiss"
         @interact-outside="guardOutside"
       >
@@ -57,34 +57,34 @@ defineOptions({ name: 'LxDialog' });
           <div>
             <DialogTitle class="lx-dialog__title">{{ title }}</DialogTitle>
             <DialogDescription
-              class="lx-dialog__description"
               :class="{ 'lx-dialog__description--hidden': !description }"
+              class="lx-dialog__description"
             >
               {{ description || title }}
             </DialogDescription>
           </div>
           <button
             v-if="dismissible"
-            type="button"
-            class="lx-dialog__close"
             aria-label="关闭窗口"
+            class="lx-dialog__close"
+            type="button"
             @click="open = false"
           >
             ×
           </button>
         </header>
         <div v-if="$slots.default" class="lx-dialog__body">
-          <slot />
+          <slot/>
         </div>
         <footer v-if="$slots.footer" class="lx-dialog__footer">
-          <slot name="footer" />
+          <slot name="footer"/>
         </footer>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .lx-dialog__overlay {
   position: fixed;
   inset: 0;

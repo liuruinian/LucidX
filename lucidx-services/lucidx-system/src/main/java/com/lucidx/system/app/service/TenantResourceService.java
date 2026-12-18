@@ -8,7 +8,9 @@ import java.util.Set;
  */
 public interface TenantResourceService {
 
-    /** 池子里的资源主键（含 DIR/MENU/BUTTON/API） */
+    /**
+     * 池子里的资源主键（含 DIR/MENU/BUTTON/API）
+     */
     Set<Long> poolResourceIds(long tenantId);
 
     /**

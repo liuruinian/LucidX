@@ -1,6 +1,6 @@
-import { defineStore } from 'pinia';
-import { ref } from 'vue';
-import type { NavNode } from '@/types/navigation';
+import {defineStore} from 'pinia';
+import {ref} from 'vue';
+import type {NavNode} from '@/types/navigation';
 
 const STORAGE_KEY = 'lucidx-menu-cache';
 
@@ -12,14 +12,14 @@ interface MenuCache {
 function readCache(): MenuCache {
   try {
     const raw = window.sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return { navTree: [], loaded: false };
+    if (!raw) return {navTree: [], loaded: false};
     const parsed = JSON.parse(raw) as Partial<MenuCache>;
     return {
       navTree: Array.isArray(parsed.navTree) ? parsed.navTree : [],
       loaded: parsed.loaded === true,
     };
   } catch {
-    return { navTree: [], loaded: false };
+    return {navTree: [], loaded: false};
   }
 }
 
@@ -35,7 +35,7 @@ export const useMenuStore = defineStore('menu', () => {
     registeredRouteNames.value = [];
 
     try {
-      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ navTree: tree, loaded: true }));
+      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({navTree: tree, loaded: true}));
     } catch {
       // 缓存不可用时，当前会话仍可使用内存中的导航树。
     }
@@ -57,5 +57,5 @@ export const useMenuStore = defineStore('menu', () => {
     }
   }
 
-  return { navTree, loaded, registeredRouteNames, set, markRegistered, clear };
+  return {navTree, loaded, registeredRouteNames, set, markRegistered, clear};
 });

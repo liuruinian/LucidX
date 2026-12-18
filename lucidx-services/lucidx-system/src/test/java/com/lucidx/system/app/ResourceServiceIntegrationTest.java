@@ -35,11 +35,13 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
     private static final LxTenant TENANT_A = LxTenant.of(9001L, "tenant-a", IsolationMode.ROW, 0L);
     private static final LxTenant PLATFORM = LxTenant.platformWide(1L, "platform", 0L);
 
-    /** 用户菜单闭包：1 MENU + 5 BUTTON + 10 API */
+    /**
+     * 用户菜单闭包：1 MENU + 5 BUTTON + 10 API
+     */
     private static final Set<Long> USER_MENU_CLOSURE =
-            Set.of(1200L, 1201L, 1202L, 1203L, 1204L, 1205L,
-                    1810L, 1811L, 1812L, 1813L, 1814L, 1815L, 1816L, 1917L, 1918L, 1919L,
-                                        1206L, 1207L, 1208L, 1209L, 1210L, 1211L, 1212L, 1920L, 1921L);
+        Set.of(1200L, 1201L, 1202L, 1203L, 1204L, 1205L,
+            1810L, 1811L, 1812L, 1813L, 1814L, 1815L, 1816L, 1917L, 1918L, 1919L,
+            1206L, 1207L, 1208L, 1209L, 1210L, 1211L, 1212L, 1920L, 1921L);
 
     @Autowired
     private ResourceCommandService resourceCommandService;
@@ -49,6 +51,28 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
 
     @Autowired
     private TenantResourceService tenantResourceService;
+
+    private static List<Long> flattenIds(List<ResourceVO> nodes) {
+        return nodes.stream()
+            .flatMap(vo -> java.util.stream.Stream.concat(
+                java.util.stream.Stream.of(vo.getId()),
+                vo.getChildren() == null ? java.util.stream.Stream.empty() : flattenIds(vo.getChildren()).stream()))
+            .toList();
+    }
+
+    private static ResourceCreateCmd cmd(long parentId, String type, String scope, String code) {
+        ResourceCreateCmd cmd = new ResourceCreateCmd();
+        cmd.setParentId(parentId);
+        cmd.setResourceType(type);
+        cmd.setScope(scope);
+        cmd.setResourceCode(code);
+        cmd.setResourceName("集成测试" + code);
+        if ("API".equals(type)) {
+            cmd.setHttpMethod("GET");
+            cmd.setApiPattern("/it/" + code);
+        }
+        return cmd;
+    }
 
     @BeforeEach
     void setUp() {
@@ -72,8 +96,8 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
         assertThat(roots).extracting(ResourceVO::getId).contains(1000L);
         ResourceVO systemDir = roots.stream().filter(vo -> vo.getId() == 1000L).findFirst().orElseThrow();
         assertThat(systemDir.getChildren())
-                .extracting(ResourceVO::getId)
-                .contains(1100L, 1200L, 1300L, 1400L, 1500L, 1600L, 1700L);
+            .extracting(ResourceVO::getId)
+            .contains(1100L, 1200L, 1300L, 1400L, 1500L, 1600L, 1700L);
     }
 
     @Test
@@ -81,37 +105,37 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
     void createShouldValidateParentAndCode() {
         ResourceCreateCmd underButton = cmd(1101L, "BUTTON", "T", "it:btn:bad");
         assertThatThrownBy(() -> resourceCommandService.create(underButton))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
 
         ResourceCreateCmd ok = cmd(1200L, "BUTTON", "T", "it:btn:ok");
         long id = resourceCommandService.create(ok);
         assertThat(id).isPositive();
 
         assertThatThrownBy(() -> resourceCommandService.create(cmd(1200L, "BUTTON", "T", "it:btn:ok")))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.CONFLICT.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.CONFLICT.getCode());
     }
 
     @Test
     @DisplayName("删除防线：有子节点或被角色引用都拒绝；叶子可删且清理关系")
     void deleteShouldRespectChildrenAndReferences() {
         assertThatThrownBy(() -> resourceCommandService.delete(1000L))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("子节点");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("子节点");
 
         jdbcTemplate.update("insert into lx_sys_role_resource (role_id, resource_id) values (1, 1101)");
         assertThatThrownBy(() -> resourceCommandService.delete(1101L))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("角色授权引用");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("角色授权引用");
 
         long leafId = resourceCommandService.create(cmd(1200L, "BUTTON", "T", "it:btn:leaf"));
         resourceCommandService.delete(leafId);
 
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from lx_sys_resource where id = ?", Long.class, leafId)).isZero();
+            "select count(*) from lx_sys_resource where id = ?", Long.class, leafId)).isZero();
         assertThat(flattenIds(resourceQueryService.tree())).doesNotContain(leafId);
     }
 
@@ -124,12 +148,12 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
 
         assertThat(size).isEqualTo(USER_MENU_CLOSURE.size());
         assertThat(tenantResourceService.poolResourceIds(9001L))
-                .containsExactlyInAnyOrderElementsOf(USER_MENU_CLOSURE);
+            .containsExactlyInAnyOrderElementsOf(USER_MENU_CLOSURE);
         assertThat(tenantVersion(9001L)).isEqualTo(versionBefore + 1);
 
         assertThatThrownBy(() -> tenantResourceService.grant(9001L, List.of(1100L)))
-                .isInstanceOf(ServiceException.class)
-                .hasMessageContaining("平台专属");
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("平台专属");
     }
 
     @Test
@@ -141,13 +165,13 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
         assertThat(nav).hasSize(1);
         assertThat(nav.get(0).getId()).isEqualTo(1000L);
         assertThat(nav.get(0).getChildren())
-                .extracting(ResourceVO::getId)
-                .containsExactly(1200L);
+            .extracting(ResourceVO::getId)
+            .containsExactly(1200L);
 
         // 有权限但不在池子里的菜单不可见（角色管理）
         assertThat(navAs(TENANT_A, "system:user:list", "system:role:list").get(0).getChildren())
-                .extracting(ResourceVO::getId)
-                .containsExactly(1200L);
+            .extracting(ResourceVO::getId)
+            .containsExactly(1200L);
 
         // 没有任何权限：空导航，连 DIR 也不返回
         assertThat(navAs(TENANT_A)).isEmpty();
@@ -181,14 +205,14 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
 
         assertThat(nav).hasSize(1);
         assertThat(nav.get(0).getChildren())
-                .extracting(ResourceVO::getId)
-                .containsExactly(1100L);
+            .extracting(ResourceVO::getId)
+            .containsExactly(1100L);
     }
 
     private List<ResourceVO> navAs(LxTenant tenant, String... authorities) {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                "10001", "n/a",
-                Arrays.stream(authorities).map(SimpleGrantedAuthority::new).toList()));
+            "10001", "n/a",
+            Arrays.stream(authorities).map(SimpleGrantedAuthority::new).toList()));
         try {
             return TenantContextHolder.callWith(tenant, resourceQueryService::nav);
         } finally {
@@ -196,36 +220,14 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
         }
     }
 
-    private static List<Long> flattenIds(List<ResourceVO> nodes) {
-        return nodes.stream()
-                .flatMap(vo -> java.util.stream.Stream.concat(
-                        java.util.stream.Stream.of(vo.getId()),
-                        vo.getChildren() == null ? java.util.stream.Stream.empty() : flattenIds(vo.getChildren()).stream()))
-                .toList();
-    }
-
     private long tenantVersion(long tenantId) {
         return jdbcTemplate.queryForObject(
-                "select session_version from lx_sys_tenant where id = ?", Long.class, tenantId);
+            "select session_version from lx_sys_tenant where id = ?", Long.class, tenantId);
     }
 
     private void ensureTenant(long id, String code, String type) {
         jdbcTemplate.update("insert into lx_sys_tenant (id, tenant_code, tenant_name, tenant_type) "
                 + "values (?, ?, ?, ?) on conflict (id) do update set tenant_type = excluded.tenant_type",
-                id, code, code, type);
-    }
-
-    private static ResourceCreateCmd cmd(long parentId, String type, String scope, String code) {
-        ResourceCreateCmd cmd = new ResourceCreateCmd();
-        cmd.setParentId(parentId);
-        cmd.setResourceType(type);
-        cmd.setScope(scope);
-        cmd.setResourceCode(code);
-        cmd.setResourceName("集成测试" + code);
-        if ("API".equals(type)) {
-            cmd.setHttpMethod("GET");
-            cmd.setApiPattern("/it/" + code);
-        }
-        return cmd;
+            id, code, code, type);
     }
 }

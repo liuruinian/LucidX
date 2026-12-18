@@ -1,9 +1,9 @@
-import { createPinia } from 'pinia';
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApiKey, getApiKeyPage, getOpenApiRoutePage, syncOpenApiRoutes } from '@/api/apikey';
-import { vPerm } from '@/directives/permission';
-import { useAuthStore } from '@/stores/auth';
+import {createPinia} from 'pinia';
+import {enableAutoUnmount, flushPromises, mount} from '@vue/test-utils';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
+import {createApiKey, getApiKeyPage, getOpenApiRoutePage, syncOpenApiRoutes} from '@/api/apikey';
+import {vPerm} from '@/directives/permission';
+import {useAuthStore} from '@/stores/auth';
 import ApiKeyView from './index.vue';
 
 vi.mock('@/api/apikey', () => ({
@@ -33,7 +33,7 @@ enableAutoUnmount(afterEach);
 beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',
-    vi.fn(() => ({ observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() })),
+    vi.fn(() => ({observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn()})),
   );
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -95,7 +95,7 @@ describe('ApiKeyView', () => {
           httpMethod: 'GET',
           uri: '/system/user/page',
           hosts: [],
-          upstreamNodes: [{ host: 'demo-app', port: 5678, weight: 1 }],
+          upstreamNodes: [{host: 'demo-app', port: 5678, weight: 1}],
           aclEnabled: true,
           status: 'ACTIVE',
           syncStatus: 'PENDING',
@@ -121,7 +121,7 @@ describe('ApiKeyView', () => {
   it('renders key list and creates a key showing secret once', async () => {
     const wrapper = mount(ApiKeyView, {
       attachTo: document.body,
-      global: { plugins: [setupPinia()], directives: { perm: vPerm } },
+      global: {plugins: [setupPinia()], directives: {perm: vPerm}},
     });
     await flushPromises();
 
@@ -151,7 +151,7 @@ describe('ApiKeyView', () => {
     await flushPromises();
 
     expect(createApiKey).toHaveBeenCalledWith(
-      expect.objectContaining({ customerCode: 'C002', customerName: '客户 B' }),
+      expect.objectContaining({customerCode: 'C002', customerName: '客户 B'}),
     );
     expect(document.body.textContent).toContain('ak_new_key');
     expect(document.body.textContent).toContain('sk_test_secret');
@@ -161,7 +161,7 @@ describe('ApiKeyView', () => {
   it('switches to API routes and requires ACL confirmation before sync', async () => {
     const wrapper = mount(ApiKeyView, {
       attachTo: document.body,
-      global: { plugins: [setupPinia()], directives: { perm: vPerm } },
+      global: {plugins: [setupPinia()], directives: {perm: vPerm}},
     });
     await flushPromises();
 

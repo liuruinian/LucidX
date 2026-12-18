@@ -15,7 +15,9 @@ public interface RoleCommandService {
 
     void update(RoleUpdateCmd cmd);
 
-    /** 删除角色；受保护角色抛 {@code OPERATION_REJECTED}，成功后递增租户会话版本 */
+    /**
+     * 删除角色；受保护角色抛 {@code OPERATION_REJECTED}，成功后递增租户会话版本
+     */
     void delete(long roleId);
 
     /**
@@ -27,6 +29,8 @@ public interface RoleCommandService {
      */
     int assignResources(long roleId, List<Long> selectedIds);
 
-    /** 差集预览：不落库，只返回 added / removed / total */
+    /**
+     * 差集预览：不落库，只返回 added / removed / total
+     */
     RoleDiffVO previewResources(long roleId, List<Long> selectedIds);
 }

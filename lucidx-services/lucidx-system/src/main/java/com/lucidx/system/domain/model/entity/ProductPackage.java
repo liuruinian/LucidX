@@ -38,12 +38,40 @@ public class ProductPackage {
         return new ProductPackage(id, packageCode, packageName, normalizeRemark(remark));
     }
 
-    /** 从持久化层重建：不做业务校验 */
+    /**
+     * 从持久化层重建：不做业务校验
+     */
     public static ProductPackage restore(Long id, String packageCode, String packageName, String remark) {
         return new ProductPackage(id, packageCode, packageName, remark == null ? "" : remark);
     }
 
-    /** 修改资料：编码不可变 */
+    private static void validateCode(String packageCode) {
+        if (packageCode == null || !packageCode.matches(CODE_PATTERN)) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID,
+                "产品包编码必须是小写字母开头、仅含小写字母/数字/下划线/中划线，长度 2~64");
+        }
+    }
+
+    private static void validateName(String packageName) {
+        if (packageName == null || packageName.isBlank() || packageName.length() > MAX_NAME_LENGTH) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "产品包名称不能为空且不超过 128 字符");
+        }
+    }
+
+    private static String normalizeRemark(String remark) {
+        if (remark == null) {
+            return "";
+        }
+        String trimmed = remark.trim();
+        if (trimmed.length() > MAX_REMARK_LENGTH) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "产品包备注不超过 500 字符");
+        }
+        return trimmed;
+    }
+
+    /**
+     * 修改资料：编码不可变
+     */
     public ProductPackage updateProfile(String newName, String newRemark) {
         validateName(newName);
         return new ProductPackage(id, packageCode, newName, normalizeRemark(newRemark));
@@ -63,30 +91,6 @@ public class ProductPackage {
 
     public String getRemark() {
         return remark;
-    }
-
-    private static void validateCode(String packageCode) {
-        if (packageCode == null || !packageCode.matches(CODE_PATTERN)) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID,
-                    "产品包编码必须是小写字母开头、仅含小写字母/数字/下划线/中划线，长度 2~64");
-        }
-    }
-
-    private static void validateName(String packageName) {
-        if (packageName == null || packageName.isBlank() || packageName.length() > MAX_NAME_LENGTH) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "产品包名称不能为空且不超过 128 字符");
-        }
-    }
-
-    private static String normalizeRemark(String remark) {
-        if (remark == null) {
-            return "";
-        }
-        String trimmed = remark.trim();
-        if (trimmed.length() > MAX_REMARK_LENGTH) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "产品包备注不超过 500 字符");
-        }
-        return trimmed;
     }
 
     @Override

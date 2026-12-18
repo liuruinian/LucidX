@@ -1,6 +1,6 @@
-import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
-import type { OpenApiRoute } from '@/types/apikey';
+import {mount} from '@vue/test-utils';
+import {describe, expect, it} from 'vitest';
+import type {OpenApiRoute} from '@/types/apikey';
 import ApiKeyAuthorizeDialog from './ApiKeyAuthorizeDialog.vue';
 
 const routes: OpenApiRoute[] = [
@@ -12,7 +12,7 @@ const routes: OpenApiRoute[] = [
     httpMethod: 'GET',
     uri: '/system/user/page',
     hosts: [],
-    upstreamNodes: [{ host: 'demo-app', port: 5678, weight: 1 }],
+    upstreamNodes: [{host: 'demo-app', port: 5678, weight: 1}],
     aclEnabled: true,
     status: 'ACTIVE',
     syncStatus: 'SYNCED',
@@ -26,7 +26,7 @@ const routes: OpenApiRoute[] = [
     httpMethod: 'GET',
     uri: '/order/page',
     hosts: [],
-    upstreamNodes: [{ host: 'demo-app', port: 5678, weight: 1 }],
+    upstreamNodes: [{host: 'demo-app', port: 5678, weight: 1}],
     aclEnabled: true,
     status: 'ACTIVE',
     syncStatus: 'SYNCED',

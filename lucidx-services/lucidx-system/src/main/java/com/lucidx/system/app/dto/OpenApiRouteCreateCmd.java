@@ -17,7 +17,7 @@ public class OpenApiRouteCreateCmd {
 
     @NotBlank(message = "路由标识不能为空")
     @Pattern(regexp = "^[a-z][a-z0-9_]{1,63}$",
-            message = "路由标识必须是小写字母开头、仅含小写字母/数字/下划线，长度 2~64")
+        message = "路由标识必须是小写字母开头、仅含小写字母/数字/下划线，长度 2~64")
     private String routeKey;
 
     @NotBlank(message = "路由名称不能为空")

@@ -1,23 +1,29 @@
 package com.lucidx.common.permission;
 
 import org.junit.jupiter.api.Test;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
 import static org.assertj.core.api.Assertions.*;
 
 class FieldPolicyTest {
     private final FieldDefinition email = new FieldDefinition("email", "user:field:email", SensitiveField.Mask.EMAIL, Set.of("user:read"));
-    @Test void defaultHiddenAndRoleUnion() {
+
+    @Test
+    void defaultHiddenAndRoleUnion() {
         var none = FieldPolicyResolver.resolve(1L, 2L, 3L, "user:read", List.of(email), List.of());
         assertThat(none.access(email.permissionPrefix())).isEqualTo(FieldAccess.hidden());
         var union = FieldPolicyResolver.resolve(1L, 2L, 3L, "user:read", List.of(email), List.of(
-                Set.of(email.maskedPermission()), Set.of(email.rawPermission(), email.writePermission())));
+            Set.of(email.maskedPermission()), Set.of(email.rawPermission(), email.writePermission())));
         assertThat(union.access(email.permissionPrefix())).isEqualTo(new FieldAccess(FieldAccess.Read.RAW, true));
         assertThat(FieldPolicySnapshot.deny("user:read").access("unknown").privileged()).isFalse();
         assertThat(FieldPolicyResolver.resolve(1L, 2L, 3L, "user:write", List.of(email), List.of(Set.of(email.rawPermission()))).fields()).isEmpty();
     }
-    @Test void invalidIdentityDefinitionsAndPoliciesNeverGrantRaw() {
+
+    @Test
+    void invalidIdentityDefinitionsAndPoliciesNeverGrantRaw() {
         assertThatThrownBy(() -> new FieldPolicySnapshot(null, null, null, "user:read", Map.of("email", new FieldAccess(FieldAccess.Read.RAW, true)))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new FieldPolicySnapshot(0L, 0L, -1L, "user:read", Map.of("email", new FieldAccess(FieldAccess.Read.MASKED, false)))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new FieldPolicySnapshot(1L, 2L, 3L, "SQL OR 1=1", Map.of())).isInstanceOf(IllegalArgumentException.class);
@@ -27,7 +33,9 @@ class FieldPolicyTest {
         assertThatThrownBy(() -> new FieldDefinition("email", "user:email", SensitiveField.Mask.EMAIL, Set.of())).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> FieldPolicyResolver.resolve(1L, 2L, 3L, "user:read", List.of(email, email), List.of())).isInstanceOf(IllegalArgumentException.class);
     }
-    @Test void maskingIsSafeIdempotentAndDoesNotExposeMalformedValues() {
+
+    @Test
+    void maskingIsSafeIdempotentAndDoesNotExposeMalformedValues() {
         var masked = new FieldAccess(FieldAccess.Read.MASKED, false);
         assertThat(FieldMasker.protect("private@example.org", masked, SensitiveField.Mask.EMAIL)).isEqualTo("p***@***");
         assertThat(FieldMasker.mask("p***@***", SensitiveField.Mask.EMAIL)).isEqualTo("p***@***");
@@ -44,7 +52,9 @@ class FieldPolicyTest {
         assertThat(FieldMasker.mask(null, SensitiveField.Mask.REDACT)).isNull();
         assertThat(FieldMasker.mask("secret", SensitiveField.Mask.REDACT)).isEqualTo("***");
     }
-    @Test void diagnosticMessagesAndStacksDoNotLeakProtectedValues() {
+
+    @Test
+    void diagnosticMessagesAndStacksDoNotLeakProtectedValues() {
         assertThat(SensitiveLogSanitizer.sensitiveKey("password_hash")).isTrue();
         assertThat(SensitiveLogSanitizer.sensitiveKey("mobile")).isTrue();
         assertThat(SensitiveLogSanitizer.sensitiveKey("status")).isFalse();

@@ -36,20 +36,20 @@ final class TenantConverter {
 
     static Tenant toDomain(TenantDO dataObject) {
         return Tenant.restore(
-                dataObject.getId(),
-                dataObject.getTenantCode(),
-                dataObject.getTenantName(),
-                dataObject.getTenantType(),
-                dataObject.getIsolationMode(),
-                dataObject.getSchemaName(),
-                dataObject.getDsKey(),
-                dataObject.getStatus(),
-                dataObject.getExpireAt(),
-                dataObject.getMaxUsers(),
-                dataObject.getSessionVersion() == null ? 0L : dataObject.getSessionVersion(),
-                dataObject.getContactPerson() == null ? "" : dataObject.getContactPerson(),
-                dataObject.getContactPhone() == null ? "" : dataObject.getContactPhone(),
-                dataObject.getBoundDomain() == null ? "" : dataObject.getBoundDomain(),
-                dataObject.getPackageId());
+            dataObject.getId(),
+            dataObject.getTenantCode(),
+            dataObject.getTenantName(),
+            dataObject.getTenantType(),
+            dataObject.getIsolationMode(),
+            dataObject.getSchemaName(),
+            dataObject.getDsKey(),
+            dataObject.getStatus(),
+            dataObject.getExpireAt(),
+            dataObject.getMaxUsers(),
+            dataObject.getSessionVersion() == null ? 0L : dataObject.getSessionVersion(),
+            dataObject.getContactPerson() == null ? "" : dataObject.getContactPerson(),
+            dataObject.getContactPhone() == null ? "" : dataObject.getContactPhone(),
+            dataObject.getBoundDomain() == null ? "" : dataObject.getBoundDomain(),
+            dataObject.getPackageId());
     }
 }

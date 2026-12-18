@@ -47,17 +47,33 @@ class DictServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     @Autowired
     private DictImportService dictImportService;
 
+    private static DictTypeCreateCmd typeCmd(String code, String name) {
+        DictTypeCreateCmd cmd = new DictTypeCreateCmd();
+        cmd.setTypeCode(code);
+        cmd.setTypeName(name);
+        return cmd;
+    }
+
+    private static DictItemCreateCmd itemCmd(String typeCode, String label, String value, int sortNo) {
+        DictItemCreateCmd cmd = new DictItemCreateCmd();
+        cmd.setTypeCode(typeCode);
+        cmd.setLabel(label);
+        cmd.setValue(value);
+        cmd.setSortNo(sortNo);
+        return cmd;
+    }
+
     @BeforeEach
     void cleanDictTables() {
         jdbcTemplate.execute("truncate table lx_sys_dict_item, lx_sys_dict_type");
         jdbcTemplate.update("insert into lx_sys_dict_type(id,type_code,type_name,system_flag,status) "
-                + "values (30001,'tenant_status','租户状态',true,'ACTIVE'),"
-                + "(30002,'data_scope','数据范围',true,'ACTIVE')");
+            + "values (30001,'tenant_status','租户状态',true,'ACTIVE'),"
+            + "(30002,'data_scope','数据范围',true,'ACTIVE')");
         jdbcTemplate.update("insert into lx_sys_dict_item(id,type_code,label,value,sort_no,status) values "
-                + "(31001,'tenant_status','启用','ACTIVE',1,'ACTIVE'),"
-                + "(31002,'tenant_status','停用','DISABLED',2,'ACTIVE'),"
-                + "(31003,'data_scope','本人','SELF',1,'ACTIVE'),"
-                + "(31004,'data_scope','全部','ALL',2,'ACTIVE')");
+            + "(31001,'tenant_status','启用','ACTIVE',1,'ACTIVE'),"
+            + "(31002,'tenant_status','停用','DISABLED',2,'ACTIVE'),"
+            + "(31003,'data_scope','本人','SELF',1,'ACTIVE'),"
+            + "(31004,'data_scope','全部','ALL',2,'ACTIVE')");
     }
 
     @Test
@@ -82,8 +98,8 @@ class DictServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 
         dictItemCommandService.changeStatus(List.of(paidId), "DISABLED");
         assertThat(dictItemQueryService.items("order_status"))
-                .extracting(DictItemVO::getValue)
-                .containsExactly("PENDING");
+            .extracting(DictItemVO::getValue)
+            .containsExactly("PENDING");
     }
 
     @Test
@@ -91,24 +107,24 @@ class DictServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     void duplicatesShouldConflict() {
         dictTypeCommandService.create(typeCmd("order_status", "订单状态"));
         assertThatThrownBy(() -> dictTypeCommandService.create(typeCmd("order_status", "订单状态2")))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.CONFLICT.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.CONFLICT.getCode());
 
         dictItemCommandService.create(itemCmd("order_status", "待支付", "PENDING", 1));
         assertThatThrownBy(() -> dictItemCommandService.create(itemCmd("order_status", "待付款", "PENDING", 2)))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.CONFLICT.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.CONFLICT.getCode());
     }
 
     @Test
     @DisplayName("系统内置类型与字典项受保护")
     void systemBuiltinsShouldBeProtected() {
         assertThatThrownBy(() -> dictTypeCommandService.delete(30001L))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
 
         DictItemUpdateCmd update = new DictItemUpdateCmd();
         update.setId(31001L);
@@ -117,14 +133,14 @@ class DictServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         update.setSortNo(1);
         update.setStatus("ACTIVE");
         assertThatThrownBy(() -> dictItemCommandService.update(update))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
 
         assertThatThrownBy(() -> dictItemCommandService.delete(31001L))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
     }
 
     @Test
@@ -134,9 +150,9 @@ class DictServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         long itemId = dictItemCommandService.create(itemCmd("order_status", "待支付", "PENDING", 1));
 
         assertThatThrownBy(() -> dictTypeCommandService.delete(typeId))
-                .isInstanceOf(ServiceException.class)
-                .extracting(error -> ((ServiceException) error).getCode())
-                .isEqualTo(ErrorCode.CONFLICT.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(error -> ((ServiceException) error).getCode())
+            .isEqualTo(ErrorCode.CONFLICT.getCode());
 
         dictItemCommandService.delete(itemId);
         dictTypeCommandService.delete(typeId);
@@ -148,8 +164,8 @@ class DictServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     void csvImportShouldValidateAtomicallyAndSupportUpsert() {
         dictTypeCommandService.create(typeCmd("import_status", "导入状态"));
         byte[] csv = DictCsvCodec.render(List.<String[]>of(
-                new String[]{"import_status", "待处理", "PENDING", "1", "ACTIVE", "待处理"},
-                new String[]{"import_status", "已完成", "DONE", "2", "ACTIVE", "已完成"}));
+            new String[]{"import_status", "待处理", "PENDING", "1", "ACTIVE", "待处理"},
+            new String[]{"import_status", "已完成", "DONE", "2", "ACTIVE", "已完成"}));
 
         DictImportResultVO first = dictImportService.importCsv(csv, false);
         assertThat(first.getFailureCount()).isZero();
@@ -157,19 +173,19 @@ class DictServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         assertThat(dictItemQueryService.items("import_status")).hasSize(2);
 
         byte[] upsert = DictCsvCodec.render(List.<String[]>of(
-                new String[]{"import_status", "处理中", "PENDING", "3", "ACTIVE", "已更新"}));
+            new String[]{"import_status", "处理中", "PENDING", "3", "ACTIVE", "已更新"}));
         DictImportResultVO second = dictImportService.importCsv(upsert, true);
         assertThat(second.getUpdateCount()).isEqualTo(1);
         assertThat(dictItemQueryService.items("import_status"))
-                .anySatisfy(item -> {
-                    assertThat(item.getValue()).isEqualTo("PENDING");
-                    assertThat(item.getLabel()).isEqualTo("处理中");
-                    assertThat(item.getSortNo()).isEqualTo(3);
-                });
+            .anySatisfy(item -> {
+                assertThat(item.getValue()).isEqualTo("PENDING");
+                assertThat(item.getLabel()).isEqualTo("处理中");
+                assertThat(item.getSortNo()).isEqualTo(3);
+            });
 
         byte[] invalid = DictCsvCodec.render(List.<String[]>of(
-                new String[]{"missing_type", "不存在", "NONE", "1", "ACTIVE", ""},
-                new String[]{"import_status", "重复", "PENDING", "4", "ACTIVE", ""}));
+            new String[]{"missing_type", "不存在", "NONE", "1", "ACTIVE", ""},
+            new String[]{"import_status", "重复", "PENDING", "4", "ACTIVE", ""}));
         DictImportResultVO failed = dictImportService.importCsv(invalid, false);
         assertThat(failed.getFailureCount()).isEqualTo(2);
         assertThat(failed.getErrors()).hasSize(2);
@@ -190,21 +206,5 @@ class DictServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
         DictPageQuery query = new DictPageQuery();
         query.setTypeCode("batch_status");
         assertThat(dictItemQueryService.page(query).total()).isZero();
-    }
-
-    private static DictTypeCreateCmd typeCmd(String code, String name) {
-        DictTypeCreateCmd cmd = new DictTypeCreateCmd();
-        cmd.setTypeCode(code);
-        cmd.setTypeName(name);
-        return cmd;
-    }
-
-    private static DictItemCreateCmd itemCmd(String typeCode, String label, String value, int sortNo) {
-        DictItemCreateCmd cmd = new DictItemCreateCmd();
-        cmd.setTypeCode(typeCode);
-        cmd.setLabel(label);
-        cmd.setValue(value);
-        cmd.setSortNo(sortNo);
-        return cmd;
     }
 }

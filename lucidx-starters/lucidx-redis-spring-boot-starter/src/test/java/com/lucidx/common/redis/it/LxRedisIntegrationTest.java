@@ -94,8 +94,8 @@ class LxRedisIntegrationTest {
 
         TenantContextHolder.clear();
         assertThat(template.opsForValue().get("cache:flag"))
-                .as("无租户上下文时落到 platform 段，不应读到租户数据")
-                .isNull();
+            .as("无租户上下文时落到 platform 段，不应读到租户数据")
+            .isNull();
     }
 
     @Test
@@ -110,11 +110,11 @@ class LxRedisIntegrationTest {
             try {
                 // 锁 key 依赖租户上下文：子线程必须显式传递，否则会落到 platform 段
                 TenantContextHolder.runWith(TENANT_A, () -> lock.execute(
-                        "order:1", Duration.ofSeconds(3), Duration.ofSeconds(10), () -> {
-                            acquired.countDown();
-                            awaitQuietly(release);
-                            return null;
-                        }));
+                    "order:1", Duration.ofSeconds(3), Duration.ofSeconds(10), () -> {
+                        acquired.countDown();
+                        awaitQuietly(release);
+                        return null;
+                    }));
             } catch (Throwable t) {
                 holderFailure.set(t);
             }
@@ -154,8 +154,8 @@ class LxRedisIntegrationTest {
         assertThat(tenantAHolds.await(10, TimeUnit.SECONDS)).isTrue();
 
         boolean tenantBAcquired = TenantContextHolder.callWith(TENANT_B,
-                () -> lock.tryExecute("order:9", Duration.ofMillis(500), Duration.ofSeconds(5), () -> {
-                }));
+            () -> lock.tryExecute("order:9", Duration.ofMillis(500), Duration.ofSeconds(5), () -> {
+            }));
         releaseTenantA.countDown();
         tenantAThread.join(TimeUnit.SECONDS.toMillis(10));
 

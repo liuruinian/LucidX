@@ -42,7 +42,7 @@ public class ApiKeyQueryServiceImpl implements ApiKeyQueryService {
     @Override
     public PageResult<ApiKeyVO> page(ApiKeyPageQuery query) {
         PageResult<ApiKeyBind> page = bindGateway.page(query.getKeyword(), query.getStatus(),
-                query.getBindStatus(), query.getPageNum(), query.getPageSize());
+            query.getBindStatus(), query.getPageNum(), query.getPageSize());
         List<ApiKeyVO> records = page.records().stream().map(this::toVO).toList();
         return PageResult.of(records, page.total(), page.pageNum(), page.pageSize());
     }
@@ -94,7 +94,7 @@ public class ApiKeyQueryServiceImpl implements ApiKeyQueryService {
 
     private ApiKeyBind requireBind(long id) {
         return bindGateway.findById(id)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "API-Key 不存在或不属于当前租户: " + id));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "API-Key 不存在或不属于当前租户: " + id));
     }
 
     private ApiKeyVO toVO(ApiKeyBind bind) {

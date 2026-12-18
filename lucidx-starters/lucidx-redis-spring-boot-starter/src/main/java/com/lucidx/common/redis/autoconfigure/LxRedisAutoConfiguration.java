@@ -39,7 +39,9 @@ import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSeriali
 @EnableConfigurationProperties({LxRedisProperties.class, RedisProperties.class})
 public class LxRedisAutoConfiguration {
 
-    /** 框架统一模板的 Bean 名；业务注入时用 {@code @Qualifier} 指定它，避免与 Boot 默认模板混淆 */
+    /**
+     * 框架统一模板的 Bean 名；业务注入时用 {@code @Qualifier} 指定它，避免与 Boot 默认模板混淆
+     */
     public static final String TEMPLATE_BEAN_NAME = "lxRedisTemplate";
 
     @Bean(name = TEMPLATE_BEAN_NAME)
@@ -86,9 +88,9 @@ public class LxRedisAutoConfiguration {
         // 缓存取回后与写入值 "不相等"（同一时刻、不同偏移），排查时极易误判为缓存写坏
         mapper.disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE);
         mapper.activateDefaultTypingAsProperty(
-                BasicPolymorphicTypeValidator.builder().allowIfBaseType(Object.class).build(),
-                ObjectMapper.DefaultTyping.EVERYTHING,
-                "@class");
+            BasicPolymorphicTypeValidator.builder().allowIfBaseType(Object.class).build(),
+            ObjectMapper.DefaultTyping.EVERYTHING,
+            "@class");
         return mapper;
     }
 
@@ -108,8 +110,8 @@ public class LxRedisAutoConfiguration {
             applyCommon(sentinelConfig, properties);
         } else {
             SingleServerConfig singleServer = config.useSingleServer()
-                    .setAddress(withScheme(properties.getHost() + ":" + properties.getPort()))
-                    .setDatabase(properties.getDatabase());
+                .setAddress(withScheme(properties.getHost() + ":" + properties.getPort()))
+                .setDatabase(properties.getDatabase());
             applyCommon(singleServer, properties);
         }
         return config;

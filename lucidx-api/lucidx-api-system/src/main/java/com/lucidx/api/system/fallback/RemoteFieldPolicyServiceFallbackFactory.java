@@ -6,7 +6,9 @@ import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
 import org.springframework.cloud.openfeign.FallbackFactory;
 
-/** 无法取得字段策略是错误，不能伪造成功的原文权限或降级可写。 */
+/**
+ * 无法取得字段策略是错误，不能伪造成功的原文权限或降级可写。
+ */
 public class RemoteFieldPolicyServiceFallbackFactory implements FallbackFactory<RemoteFieldPolicyService> {
     @Override
     public RemoteFieldPolicyService create(Throwable cause) {

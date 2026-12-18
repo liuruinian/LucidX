@@ -15,12 +15,12 @@ import java.util.Objects;
  * @param sessionVersion 租户会话版本，与 JWT 的 tsv 比对，不一致即要求重新登录
  */
 public record LxTenant(
-        Long tenantId,
-        String tenantCode,
-        IsolationMode isolation,
-        boolean platformWide,
-        String actingBy,
-        long sessionVersion
+    Long tenantId,
+    String tenantCode,
+    IsolationMode isolation,
+    boolean platformWide,
+    String actingBy,
+    long sessionVersion
 ) {
 
     public LxTenant {
@@ -56,12 +56,12 @@ public record LxTenant(
      */
     public static LxTenant actingAs(LxTenant targetTenant, String realActor) {
         return new LxTenant(
-                targetTenant.tenantId(),
-                targetTenant.tenantCode(),
-                targetTenant.isolation(),
-                false,
-                realActor,
-                targetTenant.sessionVersion()
+            targetTenant.tenantId(),
+            targetTenant.tenantCode(),
+            targetTenant.isolation(),
+            false,
+            realActor,
+            targetTenant.sessionVersion()
         );
     }
 

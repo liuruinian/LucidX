@@ -1,10 +1,10 @@
-import { createPinia } from 'pinia';
-import { mount } from '@vue/test-utils';
-import { createMemoryHistory, createRouter } from 'vue-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import {createPinia} from 'pinia';
+import {mount} from '@vue/test-utils';
+import {createMemoryHistory, createRouter} from 'vue-router';
+import {beforeEach, describe, expect, it} from 'vitest';
 import App from '@/App.vue';
-import { useMenuStore } from '@/stores/menu';
-import type { NavNode } from '@/types/navigation';
+import {useMenuStore} from '@/stores/menu';
+import type {NavNode} from '@/types/navigation';
 import BasicLayout from './BasicLayout.vue';
 
 const navTree: NavNode[] = [
@@ -46,8 +46,8 @@ describe('BasicLayout', () => {
             {
               path: 'system/tenant',
               name: 'system:tenant',
-              component: { template: '<h2>租户页面</h2>' },
-              meta: { title: '租户管理', resourceCode: 'system:tenant' },
+              component: {template: '<h2>租户页面</h2>'},
+              meta: {title: '租户管理', resourceCode: 'system:tenant'},
             },
           ],
         },
@@ -57,7 +57,7 @@ describe('BasicLayout', () => {
     await router.push('/system/tenant');
     await router.isReady();
 
-    const wrapper = mount(App, { global: { plugins: [pinia, router] } });
+    const wrapper = mount(App, {global: {plugins: [pinia, router]}});
     const activeLink = wrapper.get('.sidebar-menu__link.is-active');
 
     expect(wrapper.text()).toContain('系统管理');
@@ -81,7 +81,7 @@ describe('BasicLayout', () => {
             {
               path: 'workspace',
               name: 'workspace',
-              component: { template: '<div>workspace</div>' },
+              component: {template: '<div>workspace</div>'},
             },
           ],
         },
@@ -90,7 +90,7 @@ describe('BasicLayout', () => {
     await router.push('/');
     await router.isReady();
 
-    const wrapper = mount(App, { global: { plugins: [pinia, router] } });
+    const wrapper = mount(App, {global: {plugins: [pinia, router]}});
     await wrapper.get('[data-testid="theme-toggle"]').trigger('click');
 
     expect(document.documentElement.dataset.theme).toBe('dark');

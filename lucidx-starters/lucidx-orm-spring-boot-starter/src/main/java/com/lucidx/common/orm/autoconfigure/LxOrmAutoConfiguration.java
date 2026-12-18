@@ -89,8 +89,8 @@ public class LxOrmAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public MybatisPlusInterceptor lxMybatisPlusInterceptor(TenantLineHandler tenantLineHandler,
-                                                          LxOrmProperties properties,
-                                                          ObjectProvider<InnerInterceptor> extensions) {
+                                                           LxOrmProperties properties,
+                                                           ObjectProvider<InnerInterceptor> extensions) {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
         List<InnerInterceptor> innerInterceptors = new ArrayList<>(3);
         // 三段顺序都不能变：

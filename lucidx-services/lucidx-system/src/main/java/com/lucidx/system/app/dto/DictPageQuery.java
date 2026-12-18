@@ -15,9 +15,13 @@ public class DictPageQuery extends PageQuery {
 
     private String typeCode;
 
-    /** 模糊匹配标签或值 */
+    /**
+     * 模糊匹配标签或值
+     */
     private String keyword;
 
-    /** ACTIVE / DISABLED */
+    /**
+     * ACTIVE / DISABLED
+     */
     private String status;
 }

@@ -62,7 +62,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:apikey:create",targetType="APIKEY",fromResult=true)
+    @com.lucidx.common.audit.Audited(operation = "system:apikey:create", targetType = "APIKEY", fromResult = true)
     public ApiKeySecretVO create(ApiKeyCreateCmd cmd) {
         jsonSupport.validateExtJson(cmd.getExtJson());
         if (bindGateway.existsByCustomerCode(cmd.getCustomerCode().trim())) {
@@ -73,8 +73,8 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
         String plaintextSecret = ApiKeyGenerator.generateSecret();
         String cipher = secretCipher.encrypt(plaintextSecret);
         ApiKeyBind bind = ApiKeyBind.create(IdGenerator.nextId(), appKey, cipher,
-                cmd.getCustomerCode(), cmd.getCustomerName(), cmd.getCustomerType(), cmd.getContactPerson(),
-                cmd.getContactPhone(), cmd.getContactEmail(), cmd.getRegion(), cmd.getRemark(), cmd.getExtJson());
+            cmd.getCustomerCode(), cmd.getCustomerName(), cmd.getCustomerType(), cmd.getContactPerson(),
+            cmd.getContactPhone(), cmd.getContactEmail(), cmd.getRegion(), cmd.getRemark(), cmd.getExtJson());
         bindGateway.insert(bind);
         syncService.createConsumer(bind, plaintextSecret);
 
@@ -88,18 +88,18 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:apikey:update",targetType="APIKEY")
+    @com.lucidx.common.audit.Audited(operation = "system:apikey:update", targetType = "APIKEY")
     public void update(ApiKeyUpdateCmd cmd) {
         jsonSupport.validateExtJson(cmd.getExtJson());
         ApiKeyBind bind = requireBind(cmd.getId());
         ApiKeyBind updated = bind.updateInfo(cmd.getCustomerName(), cmd.getCustomerType(), cmd.getContactPerson(),
-                cmd.getContactPhone(), cmd.getContactEmail(), cmd.getRegion(), cmd.getRemark(), cmd.getExtJson());
+            cmd.getContactPhone(), cmd.getContactEmail(), cmd.getRegion(), cmd.getRemark(), cmd.getExtJson());
         bindGateway.update(updated);
     }
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:apikey:delete",targetType="APIKEY")
+    @com.lucidx.common.audit.Audited(operation = "system:apikey:delete", targetType = "APIKEY")
     public void delete(long id) {
         ApiKeyBind bind = requireBind(id);
         syncService.deleteConsumer(bind);
@@ -109,7 +109,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:apikey:rotate",targetType="APIKEY")
+    @com.lucidx.common.audit.Audited(operation = "system:apikey:rotate", targetType = "APIKEY")
     public ApiKeySecretVO rotateSecret(long id) {
         ApiKeyBind bind = requireBind(id);
         String plaintextSecret = ApiKeyGenerator.generateSecret();
@@ -128,13 +128,13 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:apikey:bind",targetType="APIKEY")
+    @com.lucidx.common.audit.Audited(operation = "system:apikey:bind", targetType = "APIKEY")
     public void bind(long id, ApiKeyBindCmd cmd) {
         ApiKeyBind bind = requireBind(id);
         long tenantId = bind.getTenantId() != null ? bind.getTenantId() : TenantContextHolder.tenantId();
         User user = userGateway.findByIdAndTenant(cmd.getUserId(), tenantId)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND,
-                        "绑定用户不存在或不属于当前租户: " + cmd.getUserId()));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND,
+                "绑定用户不存在或不属于当前租户: " + cmd.getUserId()));
         if (!user.active()) {
             throw new ServiceException(ErrorCode.OPERATION_REJECTED, "只能绑定当前租户启用状态的用户");
         }
@@ -145,7 +145,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:apikey:unbind",targetType="APIKEY")
+    @com.lucidx.common.audit.Audited(operation = "system:apikey:unbind", targetType = "APIKEY")
     public void unbind(long id) {
         ApiKeyBind bind = requireBind(id);
         ApiKeyBind updated = bind.unbind(currentOperator(), OffsetDateTime.now());
@@ -155,7 +155,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:apikey:status",targetType="APIKEY")
+    @com.lucidx.common.audit.Audited(operation = "system:apikey:status", targetType = "APIKEY")
     public void changeStatus(long id, ApiKeyStatusCmd cmd) {
         ApiKeyBind bind = requireBind(id);
         ApiKeyBind updated = bind.changeStatus(cmd.getStatus());
@@ -165,11 +165,11 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     @Override
     @Transactional
-    @com.lucidx.common.audit.Audited(operation="system:apikey:authorize",targetType="APIKEY")
+    @com.lucidx.common.audit.Audited(operation = "system:apikey:authorize", targetType = "APIKEY")
     public ApiKeySyncResultVO saveRoutes(long id, ApiKeyAuthorizeCmd cmd) {
         ApiKeyBind bind = requireBind(id);
         List<Long> requested = cmd.getRouteIds() == null ? List.of()
-                : cmd.getRouteIds().stream().filter(java.util.Objects::nonNull).distinct().toList();
+            : cmd.getRouteIds().stream().filter(java.util.Objects::nonNull).distinct().toList();
         Set<Long> activeIds = routeGateway.listActive().stream().map(OpenApiRoute::getId).collect(Collectors.toSet());
         List<Long> invalid = requested.stream().filter(routeId -> !activeIds.contains(routeId)).toList();
         if (!invalid.isEmpty()) {
@@ -181,7 +181,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
     }
 
     @Override
-    @com.lucidx.common.audit.Audited(operation="system:apikey:sync",targetType="APIKEY")
+    @com.lucidx.common.audit.Audited(operation = "system:apikey:sync", targetType = "APIKEY")
     public ApiKeySyncResultVO sync(long id) {
         ApiKeyBind bind = requireBind(id);
         try {
@@ -195,7 +195,7 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 
     private ApiKeyBind requireBind(long id) {
         return bindGateway.findById(id)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "API-Key 不存在或不属于当前租户: " + id));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "API-Key 不存在或不属于当前租户: " + id));
     }
 
     private String nextUniqueAppKey() {

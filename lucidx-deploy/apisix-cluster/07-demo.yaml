@@ -100,7 +100,7 @@ spec:
       plugins:
         - name: prometheus
           enable: true
-          config: {}
+          config: { }
       backends:
         - serviceName: demo-app
           servicePort: 5678

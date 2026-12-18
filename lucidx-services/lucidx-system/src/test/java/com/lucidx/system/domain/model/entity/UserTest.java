@@ -30,12 +30,12 @@ class UserTest {
     @DisplayName("用户名规则：禁止汉字、空格、过短，允许 . _ @ -")
     void usernameShouldFollowPattern() {
         assertThatThrownBy(() -> User.create(1L, "爱丽丝", HASH, null, null, null))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
         assertThatThrownBy(() -> User.create(1L, "a b", HASH, null, null, null))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
         assertThatThrownBy(() -> User.create(1L, "ab", HASH, null, null, null))
-                .as("至少 3 位")
-                .isInstanceOf(ServiceException.class);
+            .as("至少 3 位")
+            .isInstanceOf(ServiceException.class);
 
         assertThat(User.create(1L, "alice.w", HASH, null, null, null).getUsername()).isEqualTo("alice.w");
         assertThat(User.create(1L, "alice@corp", HASH, null, null, null).getUsername()).isEqualTo("alice@corp");
@@ -47,7 +47,7 @@ class UserTest {
         User user = User.create(1L, "alice", HASH, null, null, null);
 
         assertThatThrownBy(() -> user.changePassword(" "))
-                .isInstanceOf(ServiceException.class);
+            .isInstanceOf(ServiceException.class);
         assertThat(user.changePassword("$2a$10$newhash").getPasswordHash()).isEqualTo("$2a$10$newhash");
     }
 

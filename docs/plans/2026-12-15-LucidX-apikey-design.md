@@ -19,17 +19,17 @@
 
 ## 2. 已确认决策
 
-| 议题 | 决策 |
-|---|---|
-| 表结构 | 保留 `apisix_ak_custom_binds` 表名，字段适配 LucidX 多租户与审计规范 |
-| 拦截架构 | APISIX 原生 `hmac-auth + acl` + 消费者标签同步 |
-| 更新副本 | 同 AppKey 轮换 Secret，旧 Secret 立即失效 |
-| 路由配置源 | 全局 OpenAPI 路由表 + API-Key 页内“API 路由”页签 |
-| 上游 | 每路由独立 `upstream_nodes`，可选 `host_header` |
-| 路由同步 | 增量校准 + 停用 status=0 + 可选清理表外 managed 路由 |
-| 调试能力 | 全部包含：凭证、轮换、授权、绑定、启停、删除、签名工具、请求调试 |
-| 同步兜底 | 变更即同步 + 用户/租户事件同步 + 定时对账 |
-| 密钥存储 | AES-GCM 密文 `AK:v1:`，查询接口永不返回 Secret |
+| 议题    | 决策                                                  |
+|-------|-----------------------------------------------------|
+| 表结构   | 保留 `apisix_ak_custom_binds` 表名，字段适配 LucidX 多租户与审计规范 |
+| 拦截架构  | APISIX 原生 `hmac-auth + acl` + 消费者标签同步               |
+| 更新副本  | 同 AppKey 轮换 Secret，旧 Secret 立即失效                    |
+| 路由配置源 | 全局 OpenAPI 路由表 + API-Key 页内“API 路由”页签               |
+| 上游    | 每路由独立 `upstream_nodes`，可选 `host_header`             |
+| 路由同步  | 增量校准 + 停用 status=0 + 可选清理表外 managed 路由              |
+| 调试能力  | 全部包含：凭证、轮换、授权、绑定、启停、删除、签名工具、请求调试                    |
+| 同步兜底  | 变更即同步 + 用户/租户事件同步 + 定时对账                            |
+| 密钥存储  | AES-GCM 密文 `AK:v1:`，查询接口永不返回 Secret                 |
 
 ## 3. 数据模型
 
@@ -37,33 +37,33 @@
 
 保留表名，适配 LucidX：
 
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `id` | BIGINT | 应用侧雪花主键 |
-| `tenant_id` | BIGINT | 归属租户；创建后不可修改，纳入租户拦截器 |
-| `customer_code` | VARCHAR(64) | 客户编码；同租户未删除唯一 |
-| `customer_name` | VARCHAR(128) | 客户名称 |
-| `customer_type` | VARCHAR(32) | 客户类型 |
-| `contact_person` | VARCHAR(64) | 联系人 |
-| `contact_phone` | VARCHAR(32) | 联系电话 |
-| `contact_email` | VARCHAR(128) | 联系邮箱 |
-| `region` | VARCHAR(64) | 所属区域 |
-| `app_key` | VARCHAR(128) | APISIX HMAC 凭证 keyId 与 Consumer username；全局唯一且删除不复用 |
-| `secret_key` | TEXT | `AK:v1:` 开头的 AES-GCM 密文 |
-| `user_id` | BIGINT | 绑定的同租户用户 ID |
-| `bind_status` | SMALLINT | 0 未绑定，1 已绑定 |
-| `bind_time` | TIMESTAMPTZ | 最近绑定时间 |
-| `unbind_time` | TIMESTAMPTZ | 最近解绑时间 |
-| `bind_by` | VARCHAR(64) | 绑定/解绑操作人 |
-| `status` | SMALLINT | 1 启用，0 禁用 |
-| `version` | BIGINT | 乐观锁版本 |
-| `sync_status` | VARCHAR(16) | `SYNCED / PENDING / FAILED` |
-| `sync_message` | VARCHAR(500) | 最近同步错误摘要 |
-| `last_sync_at` | TIMESTAMPTZ | 最近同步时间 |
-| `remark` | VARCHAR(500) | 备注 |
-| `ext_json` | JSONB | 最多 8192 字节 JSON 对象，不参与授权 |
-| `created_by/at` | 审计字段 | 创建人/时间 |
-| `updated_by/at` | 审计字段 | 更新人/时间 |
+| 字段               | 类型           | 说明                                                  |
+|------------------|--------------|-----------------------------------------------------|
+| `id`             | BIGINT       | 应用侧雪花主键                                             |
+| `tenant_id`      | BIGINT       | 归属租户；创建后不可修改，纳入租户拦截器                                |
+| `customer_code`  | VARCHAR(64)  | 客户编码；同租户未删除唯一                                       |
+| `customer_name`  | VARCHAR(128) | 客户名称                                                |
+| `customer_type`  | VARCHAR(32)  | 客户类型                                                |
+| `contact_person` | VARCHAR(64)  | 联系人                                                 |
+| `contact_phone`  | VARCHAR(32)  | 联系电话                                                |
+| `contact_email`  | VARCHAR(128) | 联系邮箱                                                |
+| `region`         | VARCHAR(64)  | 所属区域                                                |
+| `app_key`        | VARCHAR(128) | APISIX HMAC 凭证 keyId 与 Consumer username；全局唯一且删除不复用 |
+| `secret_key`     | TEXT         | `AK:v1:` 开头的 AES-GCM 密文                             |
+| `user_id`        | BIGINT       | 绑定的同租户用户 ID                                         |
+| `bind_status`    | SMALLINT     | 0 未绑定，1 已绑定                                         |
+| `bind_time`      | TIMESTAMPTZ  | 最近绑定时间                                              |
+| `unbind_time`    | TIMESTAMPTZ  | 最近解绑时间                                              |
+| `bind_by`        | VARCHAR(64)  | 绑定/解绑操作人                                            |
+| `status`         | SMALLINT     | 1 启用，0 禁用                                           |
+| `version`        | BIGINT       | 乐观锁版本                                               |
+| `sync_status`    | VARCHAR(16)  | `SYNCED / PENDING / FAILED`                         |
+| `sync_message`   | VARCHAR(500) | 最近同步错误摘要                                            |
+| `last_sync_at`   | TIMESTAMPTZ  | 最近同步时间                                              |
+| `remark`         | VARCHAR(500) | 备注                                                  |
+| `ext_json`       | JSONB        | 最多 8192 字节 JSON 对象，不参与授权                            |
+| `created_by/at`  | 审计字段         | 创建人/时间                                              |
+| `updated_by/at`  | 审计字段         | 更新人/时间                                              |
 
 约束与索引：
 
@@ -84,22 +84,22 @@
 
 全局表，加入租户忽略清单：
 
-| 字段 | 说明 |
-|---|---|
-| `id` | 雪花主键 |
-| `route_key` | 全局唯一路由标识 |
-| `route_name` | 路由名称 |
-| `module` | 所属模块/分组 |
-| `http_method` | GET/POST/PUT/DELETE/PATCH |
-| `uri` | APISIX 路由 URI |
-| `hosts` | 可选 hosts JSON 数组 |
-| `upstream_nodes` | JSON 数组 `{host, port, weight}` |
-| `host_header` | 可选上游 Host |
-| `acl_enabled` | 是否启用 ACL |
-| `status` | ACTIVE / DISABLED |
-| `remark` | 备注 |
-| `last_sync_status`、`last_sync_message`、`last_sync_at` | 同步状态 |
-| 审计列 | 同 LucidX 规范（物理删除，无逻辑删除列） |
+| 字段                                                    | 说明                             |
+|-------------------------------------------------------|--------------------------------|
+| `id`                                                  | 雪花主键                           |
+| `route_key`                                           | 全局唯一路由标识                       |
+| `route_name`                                          | 路由名称                           |
+| `module`                                              | 所属模块/分组                        |
+| `http_method`                                         | GET/POST/PUT/DELETE/PATCH      |
+| `uri`                                                 | APISIX 路由 URI                  |
+| `hosts`                                               | 可选 hosts JSON 数组               |
+| `upstream_nodes`                                      | JSON 数组 `{host, port, weight}` |
+| `host_header`                                         | 可选上游 Host                      |
+| `acl_enabled`                                         | 是否启用 ACL                       |
+| `status`                                              | ACTIVE / DISABLED              |
+| `remark`                                              | 备注                             |
+| `last_sync_status`、`last_sync_message`、`last_sync_at` | 同步状态                           |
+| 审计列                                                   | 同 LucidX 规范（物理删除，无逻辑删除列）       |
 
 ## 4. APISIX 同步与 ACL
 
@@ -109,10 +109,10 @@
 - Credential ID：`lucidx-hmac-{AppKey}`
 - Credential `key_id = AppKey`，`secret_key = 明文 Secret`
 - Admin API：
-  - `PUT /apisix/admin/consumers`
-  - `PUT /apisix/admin/consumers/{appKey}/credentials/lucidx-hmac-{appKey}`
-  - `DELETE /apisix/admin/consumers/{appKey}/credentials/lucidx-hmac-{appKey}`
-  - `DELETE /apisix/admin/consumers/{appKey}`
+    - `PUT /apisix/admin/consumers`
+    - `PUT /apisix/admin/consumers/{appKey}/credentials/lucidx-hmac-{appKey}`
+    - `DELETE /apisix/admin/consumers/{appKey}/credentials/lucidx-hmac-{appKey}`
+    - `DELETE /apisix/admin/consumers/{appKey}`
 
 Consumer 标签：
 
@@ -126,11 +126,11 @@ Consumer 标签：
 
 - Route ID：`lucidx_{route_key}`
 - 插件：
-  - `hmac-auth: {}`
-  - `acl.allow_labels.ak_routes = [route_key]`
-  - `acl.rejected_code = 403`
-  - `acl.rejected_msg = "API Key is not authorized for this route"`
-  - `prometheus: {}`
+    - `hmac-auth: {}`
+    - `acl.allow_labels.ak_routes = [route_key]`
+    - `acl.rejected_code = 403`
+    - `acl.rejected_msg = "API Key is not authorized for this route"`
+    - `prometheus: {}`
 - 标签：`lucidx-managed="true"`、`lucidx-route-key={route_key}`
 - 上游：使用 `upstream_nodes` 生成 roundrobin nodes；可选 `pass_host=rewrite` + `upstream_host=host_header`
 
@@ -148,17 +148,17 @@ Consumer 标签：
 
 ### 4.4 生命周期同步
 
-| 操作 | 本地动作 | APISIX 动作 |
-|---|---|---|
-| 新建 | 生成 AppKey/Secret、加密入库 | 创建 Consumer + Credential + 有效标签 |
-| 编辑 | 更新客户资料 | 必要时刷新标签 |
-| 更新副本 | 同 AppKey 生成新 Secret 并覆盖密文 | 覆盖 Credential，旧 Secret 立即失效 |
-| 删除 | 物理删除绑定记录并清理授权关系 | 删除 Credential + Consumer |
-| 绑定/解绑 | 更新 user_id/bind_status/时间/操作人 | 刷新标签 |
-| 启停 | 更新 status | 刷新标签 |
-| API 授权 | 替换关系表集合 | 刷新标签 |
-| 用户/租户状态变化 | 领域事件 | 提交后刷新受影响消费者 |
-| 定时对账 | 读取有效状态与授权 | 校准标签并修复漂移 |
+| 操作        | 本地动作                          | APISIX 动作                       |
+|-----------|-------------------------------|---------------------------------|
+| 新建        | 生成 AppKey/Secret、加密入库         | 创建 Consumer + Credential + 有效标签 |
+| 编辑        | 更新客户资料                        | 必要时刷新标签                         |
+| 更新副本      | 同 AppKey 生成新 Secret 并覆盖密文     | 覆盖 Credential，旧 Secret 立即失效     |
+| 删除        | 物理删除绑定记录并清理授权关系               | 删除 Credential + Consumer        |
+| 绑定/解绑     | 更新 user_id/bind_status/时间/操作人 | 刷新标签                            |
+| 启停        | 更新 status                     | 刷新标签                            |
+| API 授权    | 替换关系表集合                       | 刷新标签                            |
+| 用户/租户状态变化 | 领域事件                          | 提交后刷新受影响消费者                     |
+| 定时对账      | 读取有效状态与授权                     | 校准标签并修复漂移                       |
 
 ### 4.5 失败处理
 
@@ -173,9 +173,9 @@ Consumer 标签：
 - AppKey：`ak_` + 24 位随机 URL-safe 字符，全局唯一且删除不复用。
 - Secret：32 字节随机值的 URL-safe 字符串。
 - AES-GCM：
-  - 主密钥来自 `LUCIDX_APIKEY_MASTER_KEY`（Base64 32 字节）
-  - 每次随机 12 字节 IV
-  - 存储格式 `AK:v1:{Base64(iv + ciphertext + tag)}`
+    - 主密钥来自 `LUCIDX_APIKEY_MASTER_KEY`（Base64 32 字节）
+    - 每次随机 12 字节 IV
+    - 存储格式 `AK:v1:{Base64(iv + ciphertext + tag)}`
 - Secret 只在创建和更新副本响应中返回一次；列表、详情、凭证查询永不返回。
 - 审计日志不记录 Secret 或 Authorization 签名头原文。
 

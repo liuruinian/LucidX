@@ -31,12 +31,12 @@
 
 `lx_sys_tenant` 新增：
 
-| 字段 | 类型 | 约束 | 说明 |
-|---|---|---|---|
-| `package_id` | `BIGINT` | 可空 | 单租户绑定的产品包；平台租户固定为空 |
-| `contact_person` | `VARCHAR(64)` | `NOT NULL DEFAULT ''` | 联系人 |
-| `contact_phone` | `VARCHAR(32)` | `NOT NULL DEFAULT ''` | 联系电话 |
-| `bound_domain` | `VARCHAR(128)` | `NOT NULL DEFAULT ''` | 绑定域名 |
+| 字段               | 类型             | 约束                    | 说明                 |
+|------------------|----------------|-----------------------|--------------------|
+| `package_id`     | `BIGINT`       | 可空                    | 单租户绑定的产品包；平台租户固定为空 |
+| `contact_person` | `VARCHAR(64)`  | `NOT NULL DEFAULT ''` | 联系人                |
+| `contact_phone`  | `VARCHAR(32)`  | `NOT NULL DEFAULT ''` | 联系电话               |
+| `bound_domain`   | `VARCHAR(128)` | `NOT NULL DEFAULT ''` | 绑定域名               |
 
 - 新增索引 `idx_lx_tenant_package (package_id)`。
 - 账号额度沿用 `max_users`（NULL 表示不限制）；过期时间沿用 `expire_at`（NULL 表示不限制）。
@@ -46,19 +46,19 @@
 
 `lx_sys_product_package`（全局表，无 `tenant_id`）：
 
-| 字段 | 类型 | 约束 | 说明 |
-|---|---|---|---|
-| `id` | `BIGINT` | PK | 应用侧雪花 ID |
-| `package_code` | `VARCHAR(64)` | 唯一，非空 | 创建后不可修改；规则 `^[a-z][a-z0-9_-]{1,63}$` |
-| `package_name` | `VARCHAR(128)` | 唯一，非空 | 产品包名称 |
-| `remark` | `VARCHAR(500)` | `NOT NULL DEFAULT ''` | 备注 |
-| `created_by` / `created_at` / `updated_by` / `updated_at` | 沿用审计口径 |  | 审计字段 |
+| 字段                                                        | 类型             | 约束                    | 说明                                   |
+|-----------------------------------------------------------|----------------|-----------------------|--------------------------------------|
+| `id`                                                      | `BIGINT`       | PK                    | 应用侧雪花 ID                             |
+| `package_code`                                            | `VARCHAR(64)`  | 唯一，非空                 | 创建后不可修改；规则 `^[a-z][a-z0-9_-]{1,63}$` |
+| `package_name`                                            | `VARCHAR(128)` | 唯一，非空                 | 产品包名称                                |
+| `remark`                                                  | `VARCHAR(500)` | `NOT NULL DEFAULT ''` | 备注                                   |
+| `created_by` / `created_at` / `updated_by` / `updated_at` | 沿用审计口径         |                       | 审计字段                                 |
 
 `lx_sys_product_package_resource`（全局关系表）：
 
-| 字段 | 类型 | 约束 | 说明 |
-|---|---|---|---|
-| `package_id` | `BIGINT` | PK 组成 | 产品包 ID |
+| 字段            | 类型       | 约束    | 说明                                 |
+|---------------|----------|-------|------------------------------------|
+| `package_id`  | `BIGINT` | PK 组成 | 产品包 ID                             |
 | `resource_id` | `BIGINT` | PK 组成 | 管理员勾选后的显式资源快照（DIR/MENU/BUTTON/API） |
 
 - 索引 `idx_lx_package_resource_res (resource_id)`。
@@ -77,8 +77,8 @@
 ### 3.2 权限池来源：PACKAGE / MANUAL
 
 - `lx_sys_tenant_resource` 原有 `grant_source` 正式启用：
-  - `PACKAGE`：租户绑定产品包展开后的闭包，由套餐绑定/同步写入。
-  - `MANUAL`：手工补充授权，由现有权限池手工 API 写入。
+    - `PACKAGE`：租户绑定产品包展开后的闭包，由套餐绑定/同步写入。
+    - `MANUAL`：手工补充授权，由现有权限池手工 API 写入。
 - 有效权限池 = `PACKAGE ∪ MANUAL`。
 - 手工权限池 API `PUT /system/tenant/{id}/resources` 调整为：只替换该租户 `MANUAL` 行，保留 `PACKAGE` 行；清理超权角色授权并递增会话版本。
 - 套餐绑定/换包/产品包修改只替换 `PACKAGE` 行，保留 `MANUAL` 行；两者重叠时保留先存在行（`ON CONFLICT DO NOTHING`），手工授权不因产品包回收而丢失。
@@ -88,24 +88,24 @@
 - 单租户绑定一个产品包：`package_id` 可空；`packageId = null` 表示清空套餐。
 - 平台租户不允许绑定产品包。
 - `PUT /system/tenant/{id}/package`：
-  1. 校验租户存在、非平台租户、目标产品包存在（非空时）；
-  2. 删除该租户全部 `PACKAGE` 行，写入目标产品包闭包为 `PACKAGE` 行；
-  3. 计算有效权限池（`MANUAL ∪ PACKAGE`）；
-  4. 清理该租户所有已不在有效权限池内的 `lx_sys_role_resource` 行；
-  5. 更新 `lx_sys_tenant.package_id`；
-  6. 仅当权限池或角色授权实际发生变化时递增 `session_version`，幂等重复提交不踢下线。
+    1. 校验租户存在、非平台租户、目标产品包存在（非空时）；
+    2. 删除该租户全部 `PACKAGE` 行，写入目标产品包闭包为 `PACKAGE` 行；
+    3. 计算有效权限池（`MANUAL ∪ PACKAGE`）；
+    4. 清理该租户所有已不在有效权限池内的 `lx_sys_role_resource` 行；
+    5. 更新 `lx_sys_tenant.package_id`；
+    6. 仅当权限池或角色授权实际发生变化时递增 `session_version`，幂等重复提交不踢下线。
 
 ### 3.4 产品包修改自动同步
 
 - 先计算旧闭包与新闭包，提供只读影响预览：
-  - 新增/回收资源数；
-  - 受影响租户数；
-  - 待清理角色授权行数与角色数。
+    - 新增/回收资源数；
+    - 受影响租户数；
+    - 待清理角色授权行数与角色数。
 - 保存时事务内完成：
-  1. 更新 `lx_sys_product_package` 与 `lx_sys_product_package_resource`；
-  2. 查询所有 `package_id = 当前套餐` 的租户，逐个同步 `PACKAGE` 池行（保留 `MANUAL`）；
-  3. 清理每个受影响租户超出新有效权限池的角色授权行；
-  4. 仅对实际发生变化的租户递增 `session_version`。
+    1. 更新 `lx_sys_product_package` 与 `lx_sys_product_package_resource`；
+    2. 查询所有 `package_id = 当前套餐` 的租户，逐个同步 `PACKAGE` 池行（保留 `MANUAL`）；
+    3. 清理每个受影响租户超出新有效权限池的角色授权行；
+    4. 仅对实际发生变化的租户递增 `session_version`。
 - 跨租户查询/清理使用显式 `tenant_id` 条件并标注 `@TenantIgnore`，不依赖上下文切换；测试必须覆盖跨租户隔离。
 
 ### 3.5 删除保护
@@ -134,28 +134,28 @@
 ### 4.2 应用层与接口
 
 - 产品包接口（权限 `system:package:*`）：
-  - `GET /system/package/page`（`system:package:list`）
-  - `GET /system/package/{id}`（`system:package:list`）
-  - `POST /system/package`（`system:package:create`）
-  - `PUT /system/package`（`system:package:update`）
-  - `DELETE /system/package/{id}`（`system:package:delete`）
-  - `POST /system/package/impact-preview`（`system:package:update`，只读）
-  - `GET /system/package/options`（`system:tenant:assign-package`）
+    - `GET /system/package/page`（`system:package:list`）
+    - `GET /system/package/{id}`（`system:package:list`）
+    - `POST /system/package`（`system:package:create`）
+    - `PUT /system/package`（`system:package:update`）
+    - `DELETE /system/package/{id}`（`system:package:delete`）
+    - `POST /system/package/impact-preview`（`system:package:update`，只读）
+    - `GET /system/package/options`（`system:tenant:assign-package`）
 - 租户套餐接口：
-  - `GET /system/tenant/{id}/package`（`system:tenant:list`）
-  - `POST /system/tenant/{id}/package/preview`（`system:tenant:assign-package`，只读）
-  - `PUT /system/tenant/{id}/package`（`system:tenant:assign-package`）
+    - `GET /system/tenant/{id}/package`（`system:tenant:list`）
+    - `POST /system/tenant/{id}/package/preview`（`system:tenant:assign-package`，只读）
+    - `PUT /system/tenant/{id}/package`（`system:tenant:assign-package`）
 - 租户接口扩展：创建/更新 DTO、VO 增加联系人/联系电话/绑定域名/`packageId`/`packageName`；关键字过滤同时匹配租户编码、名称、联系人。
 - 幂等：套餐更新内容未变化、租户绑定同一套餐且池/角色无变化时不递增 `session_version`。
 
 ### 4.3 种子与配置
 
 - `R__resource_seed.sql` 追加平台专属资源：
-  - 菜单 `1700`：产品包管理（`system:package:list`、`/system/package`、`system/package/index`）
-  - 按钮 `1701~1703`：新建/编辑/删除产品包
-  - 按钮 `1104`：配置产品包（`system:tenant:assign-package`）
-  - API：产品包分页/详情/创建/编辑/删除/影响预览/下拉选项，租户套餐查询/预览/绑定
-  - 平台管理员授权块改为幂等授予全部资源，确保新增资源自动补齐
+    - 菜单 `1700`：产品包管理（`system:package:list`、`/system/package`、`system/package/index`）
+    - 按钮 `1701~1703`：新建/编辑/删除产品包
+    - 按钮 `1104`：配置产品包（`system:tenant:assign-package`）
+    - API：产品包分页/详情/创建/编辑/删除/影响预览/下拉选项，租户套餐查询/预览/绑定
+    - 平台管理员授权块改为幂等授予全部资源，确保新增资源自动补齐
 - 资源树总数更新为 1 DIR + 7 MENU + 27 BUTTON + 70 API（企业可用 scope=T 共 78 项，平台专属 27 项）。
 
 ## 5. 前端设计
@@ -179,11 +179,11 @@
 - 列表：产品包名称、编码、备注、资源统计（菜单/按钮/接口）、绑定租户数、更新时间、操作（编辑/删除）。
 - 筛选：关键字（名称/编码）。
 - 新建/编辑弹窗：
-  - 产品包编码（创建可填，编辑只读）、产品包名称、备注；
-  - 资源树展示 `scope=T` 的 DIR/MENU/BUTTON/API，同级按目录/菜单/按钮/接口分组，按钮与接口带类型标签并可单独勾选；支持节点联动开关、全选/反选、已选摘要；
-  - 展开体验：默认只展开目录、折叠菜单（避免一打开就是几十行按钮/接口）；节点显示“总数/已选数”统计；提供“展开全部 / 收起全部”与逐级展开/收起；编辑已有套餐时自动展开包含已选资源的祖先路径；底部按目录/菜单/按钮/接口分类汇总已选数量；
-  - 编辑保存前若绑定租户 > 0 或影响预览有变化，展示确认（新增/回收资源、受影响租户、清理超权授权数）；
-  - 已选快照即套餐资源，按钮/接口可粒度化控制。
+    - 产品包编码（创建可填，编辑只读）、产品包名称、备注；
+    - 资源树展示 `scope=T` 的 DIR/MENU/BUTTON/API，同级按目录/菜单/按钮/接口分组，按钮与接口带类型标签并可单独勾选；支持节点联动开关、全选/反选、已选摘要；
+    - 展开体验：默认只展开目录、折叠菜单（避免一打开就是几十行按钮/接口）；节点显示“总数/已选数”统计；提供“展开全部 / 收起全部”与逐级展开/收起；编辑已有套餐时自动展开包含已选资源的祖先路径；底部按目录/菜单/按钮/接口分类汇总已选数量；
+    - 编辑保存前若绑定租户 > 0 或影响预览有变化，展示确认（新增/回收资源、受影响租户、清理超权授权数）；
+    - 已选快照即套餐资源，按钮/接口可粒度化控制。
 - 删除：绑定租户 > 0 时禁用并提示原因，否则确认后删除。
 - 新增 `api/package.ts`、类型定义、`packageTree.ts` 等 helper；更新 `demoNavigation.ts` 与动态路由。
 
@@ -193,13 +193,13 @@
 
 - 领域/单测：套餐编码与名称校验、资源选择校验与平台专属拒绝、影响计算。
 - 集成测试：
-  - 创建/更新/删除套餐与闭包落库；
-  - 绑定套餐写入 `PACKAGE` 池、保留 `MANUAL`、超权角色清理、会话版本递增与幂等；
-  - 产品包修改自动同步已绑定租户，不影响未绑定租户；
-  - 清空套餐仅回收 `PACKAGE`，保留 `MANUAL`；
-  - 手工池 API 只替换 `MANUAL`；
-  - 平台租户绑定拒绝、绑定租户存在时删除拒绝、资源被套餐引用时删除拒绝；
-  - 租户字段读写与关键字过滤。
+    - 创建/更新/删除套餐与闭包落库；
+    - 绑定套餐写入 `PACKAGE` 池、保留 `MANUAL`、超权角色清理、会话版本递增与幂等；
+    - 产品包修改自动同步已绑定租户，不影响未绑定租户；
+    - 清空套餐仅回收 `PACKAGE`，保留 `MANUAL`；
+    - 手工池 API 只替换 `MANUAL`；
+    - 平台租户绑定拒绝、绑定租户存在时删除拒绝、资源被套餐引用时删除拒绝；
+    - 租户字段读写与关键字过滤。
 - 迁移/种子：`V2` 迁移测试；更新 `BaselineMigrationTest` 表集合、`ResourceSeedTest` 资源数量/语义/平台管理员全量授权、`SystemBootstrapConfigTest` 忽略表。
 - 全量 `lucidx-system` 测试 + ArchUnit 通过。
 
@@ -208,16 +208,16 @@
 - 单测：`packageTree`、产品包页/弹窗、租户页/产品包弹窗关键交互与校验。
 - `npm run lint`、`type-check`、`format:check`、`test:unit`、`build` 通过。
 - Playwright 新增 `e2e/package.spec.ts`：
-  - 平台管理员新建产品包（选用户管理等 T 资源）→ 绑定到新建测试租户 → 预览菜单与影响 → 修改产品包验证同步/超权提示 → 解绑/清理删除保护。
+    - 平台管理员新建产品包（选用户管理等 T 资源）→ 绑定到新建测试租户 → 预览菜单与影响 → 修改产品包验证同步/超权提示 → 解绑/清理删除保护。
 - 重启 `lucidx-system` 自动应用 V2 并重跑资源种子；平台管理员导航可见产品包管理，租户页可配置产品包。
 
 ## 7. 实施与验收结果
 
-| 项 | 结果 |
-|---|---|
-| 后端全量测试（Testcontainers） | 全部通过（含 `ProductPackageTest` 2、`ProductPackageServiceIntegrationTest` 6、`BaselineMigrationTest` 7、`ResourceSeedTest` 7、`TenantServiceIntegrationTest` 9 等） |
-| 前端 `test:unit` | 31 个测试文件 / 93 个用例通过 |
-| 前端 `lint` / `type-check` / `format:check` / `build` | 全部通过（829 modules） |
-| Playwright 全量 E2E | 6 passed（API-Key、登录导航、字典、菜单、产品包闭环、租户角色用户） |
-| 开发库 Flyway | 已应用 `V2 - product package`，重跑 `resource seed`；平台管理员幂等补齐新产品包资源授权 |
-| 开发库服务 | 8082 健康检查 200，`Successfully validated 6 migrations`，`Schema "public" is up to date` |
+| 项                                                   | 结果                                                                                                                                                        |
+|-----------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 后端全量测试（Testcontainers）                              | 全部通过（含 `ProductPackageTest` 2、`ProductPackageServiceIntegrationTest` 6、`BaselineMigrationTest` 7、`ResourceSeedTest` 7、`TenantServiceIntegrationTest` 9 等） |
+| 前端 `test:unit`                                      | 31 个测试文件 / 93 个用例通过                                                                                                                                       |
+| 前端 `lint` / `type-check` / `format:check` / `build` | 全部通过（829 modules）                                                                                                                                         |
+| Playwright 全量 E2E                                   | 6 passed（API-Key、登录导航、字典、菜单、产品包闭环、租户角色用户）                                                                                                                 |
+| 开发库 Flyway                                          | 已应用 `V2 - product package`，重跑 `resource seed`；平台管理员幂等补齐新产品包资源授权                                                                                           |
+| 开发库服务                                               | 8082 健康检查 200，`Successfully validated 6 migrations`，`Schema "public" is up to date`                                                                       |

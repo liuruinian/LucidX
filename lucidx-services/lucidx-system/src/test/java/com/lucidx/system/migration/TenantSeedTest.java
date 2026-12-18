@@ -29,17 +29,17 @@ class TenantSeedTest {
     @BeforeEach
     void setUp() {
         dataSource = new SimpleDriverDataSource(
-                new org.postgresql.Driver(),
-                LxPostgresContainer.jdbcUrl(),
-                LxPostgresContainer.username(),
-                LxPostgresContainer.password());
+            new org.postgresql.Driver(),
+            LxPostgresContainer.jdbcUrl(),
+            LxPostgresContainer.username(),
+            LxPostgresContainer.password());
         jdbcTemplate = new JdbcTemplate(dataSource);
 
         Flyway flyway = Flyway.configure()
-                .dataSource(dataSource)
-                .locations("classpath:db/migration")
-                .cleanDisabled(false)
-                .load();
+            .dataSource(dataSource)
+            .locations("classpath:db/migration")
+            .cleanDisabled(false)
+            .load();
         flyway.clean();
         flyway.migrate();
     }
@@ -48,8 +48,8 @@ class TenantSeedTest {
     @DisplayName("平台租户：id=1、platform、PLATFORM、ROW、ACTIVE、session_version=0")
     void shouldSeedPlatformTenant() {
         Map<String, Object> tenant = jdbcTemplate.queryForMap(
-                "select id, tenant_code, tenant_name, tenant_type, isolation_mode, status, session_version "
-                        + "from lx_sys_tenant where id = 1");
+            "select id, tenant_code, tenant_name, tenant_type, isolation_mode, status, session_version "
+                + "from lx_sys_tenant where id = 1");
 
         assertThat(((Number) tenant.get("id")).longValue()).isEqualTo(1L);
         assertThat(tenant.get("tenant_code")).isEqualTo("platform");
@@ -59,7 +59,7 @@ class TenantSeedTest {
         assertThat(tenant.get("status")).isEqualTo("ACTIVE");
         assertThat(((Number) tenant.get("session_version")).longValue()).isZero();
         assertThat(jdbcTemplate.queryForObject("select count(*) from lx_sys_tenant", Long.class))
-                .isEqualTo(1L);
+            .isEqualTo(1L);
     }
 
     @Test
@@ -72,9 +72,9 @@ class TenantSeedTest {
         }
 
         assertThat(jdbcTemplate.queryForObject("select count(*) from lx_sys_tenant", Long.class))
-                .isEqualTo(before);
+            .isEqualTo(before);
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from lx_sys_tenant where id = 1 and tenant_code = 'platform'", Long.class))
-                .isEqualTo(1L);
+            "select count(*) from lx_sys_tenant where id = 1 and tenant_code = 'platform'", Long.class))
+            .isEqualTo(1L);
     }
 }

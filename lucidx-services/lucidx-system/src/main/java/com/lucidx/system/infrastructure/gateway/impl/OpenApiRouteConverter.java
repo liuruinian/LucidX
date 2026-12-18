@@ -29,13 +29,13 @@ public class OpenApiRouteConverter {
             return null;
         }
         return OpenApiRoute.restore(
-                data.getId(), data.getRouteKey(), data.getRouteName(), data.getModule(),
-                data.getHttpMethod(), data.getUri(), readHosts(data.getHosts()),
-                readNodes(data.getUpstreamNodes()), data.getHostHeader(),
-                Boolean.TRUE.equals(data.getAclEnabled()), data.getStatus(), data.getRemark(),
-                data.getSyncStatus(), data.getSyncMessage(), data.getLastSyncAt(),
-                data.getVersion() == null ? 0L : data.getVersion(),
-                data.getCreatedAt(), data.getUpdatedAt()
+            data.getId(), data.getRouteKey(), data.getRouteName(), data.getModule(),
+            data.getHttpMethod(), data.getUri(), readHosts(data.getHosts()),
+            readNodes(data.getUpstreamNodes()), data.getHostHeader(),
+            Boolean.TRUE.equals(data.getAclEnabled()), data.getStatus(), data.getRemark(),
+            data.getSyncStatus(), data.getSyncMessage(), data.getLastSyncAt(),
+            data.getVersion() == null ? 0L : data.getVersion(),
+            data.getCreatedAt(), data.getUpdatedAt()
         );
     }
 

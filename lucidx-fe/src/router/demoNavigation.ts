@@ -1,4 +1,4 @@
-import type { NavNode } from '@/types/navigation';
+import type {NavNode} from '@/types/navigation';
 
 export function loadDemoNavigation(): Promise<NavNode[]> {
   return Promise.resolve([
@@ -94,12 +94,12 @@ export function loadDemoNavigation(): Promise<NavNode[]> {
           parentId: '1',
           resourceType: 'MENU' as const,
           resourceCode: `system:${kind}:list`,
-          resourceName: { organization: '组织管理', department: '部门管理', post: '岗位管理' }[
+          resourceName: {organization: '组织管理', department: '部门管理', post: '岗位管理'}[
             kind
-          ],
+            ],
           routePath: `/system/${kind}`,
           component: `system/${kind}/index`,
-          icon: { organization: 'building', department: 'tree', post: 'users' }[kind],
+          icon: {organization: 'building', department: 'tree', post: 'users'}[kind],
           sortNo: index + 7,
           visible: true,
           perms: `system:${kind}:list`,

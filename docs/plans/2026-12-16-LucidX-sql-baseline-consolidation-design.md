@@ -61,10 +61,10 @@ lucidx-deploy/sql/migration/
 
 ## 3. 验收结果
 
-| 项 | 结果 |
-|---|---|
-| 迁移与种子测试 | `BaselineMigrationTest` 7、`TenantSeedTest` 2、`DictMigrationTest` 3、`ApiKeyMigrationTest` 3、`ResourceSeedTest` 6 全部通过 |
-| 后端 `lucidx-system` 测试 | 全量通过（含集成、ArchUnit、迁移测试） |
-| 开发库 Flyway 历史 | V1 校验和对齐，V2~V6 历史行已清理，历史只保留 V1 + 可重复种子；已执行 `tenant seed` 补齐平台租户，`validate` 通过 |
-| 服务启动 | 重启 `lucidx-system` 健康检查 200，Flyway 校验通过，无多余迁移 |
-| 浏览器/E2E | 菜单管理、登录导航与核心接口正常，Playwright 冒烟通过 |
+| 项                     | 结果                                                                                                                   |
+|-----------------------|----------------------------------------------------------------------------------------------------------------------|
+| 迁移与种子测试               | `BaselineMigrationTest` 7、`TenantSeedTest` 2、`DictMigrationTest` 3、`ApiKeyMigrationTest` 3、`ResourceSeedTest` 6 全部通过 |
+| 后端 `lucidx-system` 测试 | 全量通过（含集成、ArchUnit、迁移测试）                                                                                              |
+| 开发库 Flyway 历史         | V1 校验和对齐，V2~V6 历史行已清理，历史只保留 V1 + 可重复种子；已执行 `tenant seed` 补齐平台租户，`validate` 通过                                        |
+| 服务启动                  | 重启 `lucidx-system` 健康检查 200，Flyway 校验通过，无多余迁移                                                                        |
+| 浏览器/E2E               | 菜单管理、登录导航与核心接口正常，Playwright 冒烟通过                                                                                     |

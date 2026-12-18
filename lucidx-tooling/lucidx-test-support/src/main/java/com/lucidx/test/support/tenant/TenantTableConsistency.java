@@ -2,12 +2,7 @@ package com.lucidx.test.support.tenant;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
 
 /**
  * 租户表与 {@code ignore-tables} 的一致性自检。
@@ -23,7 +18,9 @@ import java.util.Set;
  */
 public final class TenantTableConsistency {
 
-    /** 框架自身/迁移工具的表，天然不参与业务租户判定 */
+    /**
+     * 框架自身/迁移工具的表，天然不参与业务租户判定
+     */
     private static final Set<String> TECHNICAL_TABLES = Set.of("flyway_schema_history", "databasechangelog", "databasechangeloglock");
 
     private TenantTableConsistency() {
@@ -32,7 +29,7 @@ public final class TenantTableConsistency {
     /**
      * 返回问题清单，空表示一致。
      *
-     * @param ignoreTables 配置里的 {@code lucidx.tenant.ignore-tables}
+     * @param ignoreTables    配置里的 {@code lucidx.tenant.ignore-tables}
      * @param extraTenantless 额外允许的无租户表（如对接方的只读表）
      */
     public static List<String> problems(JdbcTemplate jdbcTemplate,
@@ -45,16 +42,16 @@ public final class TenantTableConsistency {
 
         List<String> problems = new ArrayList<>();
         tenantTables.stream()
-                .filter(ignored::contains)
-                .sorted()
-                .forEach(table -> problems.add("含 tenant_id 却被列入 ignore-tables（隔离将失效）: " + table));
+            .filter(ignored::contains)
+            .sorted()
+            .forEach(table -> problems.add("含 tenant_id 却被列入 ignore-tables（隔离将失效）: " + table));
 
         businessTables.stream()
-                .filter(table -> !tenantTables.contains(table))
-                .filter(table -> !ignored.contains(table))
-                .filter(table -> !allowedTenantless.contains(table))
-                .sorted()
-                .forEach(table -> problems.add("不含 tenant_id 且未列入 ignore-tables（SQL 会报列不存在）: " + table));
+            .filter(table -> !tenantTables.contains(table))
+            .filter(table -> !ignored.contains(table))
+            .filter(table -> !allowedTenantless.contains(table))
+            .sorted()
+            .forEach(table -> problems.add("不含 tenant_id 且未列入 ignore-tables（SQL 会报列不存在）: " + table));
         return problems;
     }
 
@@ -67,26 +64,26 @@ public final class TenantTableConsistency {
         List<String> problems = problems(jdbcTemplate, ignoreTables, extraTenantless);
         if (!problems.isEmpty()) {
             throw new AssertionError("租户表与 ignore-tables 不一致：" + System.lineSeparator()
-                    + String.join(System.lineSeparator(), problems));
+                + String.join(System.lineSeparator(), problems));
         }
     }
 
     static Set<String> queryTables(JdbcTemplate jdbcTemplate) {
         List<String> tables = jdbcTemplate.queryForList(
-                "select table_name from information_schema.tables "
-                        + "where table_schema = current_schema() and table_type = 'BASE TABLE'",
-                String.class);
+            "select table_name from information_schema.tables "
+                + "where table_schema = current_schema() and table_type = 'BASE TABLE'",
+            String.class);
         Set<String> result = new LinkedHashSet<>();
         tables.stream().map(TenantTableConsistency::normalize).filter(name -> !TECHNICAL_TABLES.contains(name))
-                .forEach(result::add);
+            .forEach(result::add);
         return result;
     }
 
     static Set<String> queryTenantTables(JdbcTemplate jdbcTemplate) {
         List<String> tables = jdbcTemplate.queryForList(
-                "select table_name from information_schema.columns "
-                        + "where table_schema = current_schema() and column_name = 'tenant_id'",
-                String.class);
+            "select table_name from information_schema.columns "
+                + "where table_schema = current_schema() and column_name = 'tenant_id'",
+            String.class);
         Set<String> result = new LinkedHashSet<>();
         tables.stream().map(TenantTableConsistency::normalize).forEach(result::add);
         return result;
@@ -98,9 +95,9 @@ public final class TenantTableConsistency {
             return result;
         }
         tableNames.stream()
-                .filter(name -> name != null && !name.isBlank())
-                .map(TenantTableConsistency::normalize)
-                .forEach(result::add);
+            .filter(name -> name != null && !name.isBlank())
+            .map(TenantTableConsistency::normalize)
+            .forEach(result::add);
         return result;
     }
 

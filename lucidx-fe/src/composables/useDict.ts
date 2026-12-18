@@ -1,4 +1,4 @@
-import type { DictItem } from '@/types/system';
+import type {DictItem} from '@/types/system';
 
 export interface DictOption {
   label: string;
@@ -14,12 +14,12 @@ export type DictLoader = (typeCode: string, force?: boolean) => Promise<DictItem
 export function useDict(loadItems: DictLoader) {
   async function options(typeCode: string, force = false): Promise<DictOption[]> {
     const items = await loadItems(typeCode, force);
-    return items.map((item) => ({ label: item.label, value: item.value }));
+    return items.map((item) => ({label: item.label, value: item.value}));
   }
 
   async function refresh(typeCode: string) {
     return options(typeCode, true);
   }
 
-  return { options, refresh };
+  return {options, refresh};
 }

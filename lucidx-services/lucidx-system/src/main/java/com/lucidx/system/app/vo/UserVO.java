@@ -37,17 +37,20 @@ public class UserVO implements Serializable, FieldPolicyCarrier {
     private String mobile;
 
     private java.util.Map<String, FieldAccess> fieldAccess = java.util.Map.of();
-
-    @Override
-    public java.util.Map<String, FieldAccess> fieldAccess() { return fieldAccess; }
-
-    /** ACTIVE / DISABLED */
+    /**
+     * ACTIVE / DISABLED
+     */
     private String status;
-
-    /** 角色主键列表；详情接口才返回 */
+    /**
+     * 角色主键列表；详情接口才返回
+     */
     private List<Long> roleIds;
-
     private Long primaryDepartmentId;
     private String primaryDepartmentName;
     private List<String> postNames = List.of();
+
+    @Override
+    public java.util.Map<String, FieldAccess> fieldAccess() {
+        return fieldAccess;
+    }
 }

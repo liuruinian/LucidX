@@ -16,12 +16,18 @@ public class RoleDiffVO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    /** 本次会新增的资源（展开后 - 已授权） */
+    /**
+     * 本次会新增的资源（展开后 - 已授权）
+     */
     private List<Long> added;
 
-    /** 本次会移除的资源（已授权 - 展开后） */
+    /**
+     * 本次会移除的资源（已授权 - 展开后）
+     */
     private List<Long> removed;
 
-    /** 展开后的授权总数，管理员可以据此判断是否触发了写时展开 */
+    /**
+     * 展开后的授权总数，管理员可以据此判断是否触发了写时展开
+     */
     private int total;
 }

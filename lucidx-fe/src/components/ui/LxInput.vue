@@ -1,5 +1,5 @@
-<script setup lang="ts">
-import { computed, ref } from 'vue';
+<script lang="ts" setup>
+import {computed, ref} from 'vue';
 
 const props = withDefaults(
   defineProps<{
@@ -20,11 +20,11 @@ const props = withDefaults(
   },
 );
 
-const model = defineModel<string>({ default: '' });
+const model = defineModel<string>({default: ''});
 const revealed = ref(false);
 const input = ref<HTMLInputElement>();
 
-defineOptions({ name: 'LxInput', inheritAttrs: false });
+defineOptions({name: 'LxInput', inheritAttrs: false});
 
 const inputType = computed(() => {
   if (props.type !== 'password' && !props.showPassword) return props.type;
@@ -38,38 +38,38 @@ function clear() {
   input.value?.focus();
 }
 
-defineExpose({ focus: () => input.value?.focus() });
+defineExpose({focus: () => input.value?.focus()});
 </script>
 
 <template>
-  <div class="lx-input" :class="{ 'is-invalid': invalid, 'is-disabled': disabled }">
+  <div :class="{ 'is-invalid': invalid, 'is-disabled': disabled }" class="lx-input">
     <input
       ref="input"
-      v-bind="$attrs"
-      class="lx-input__control"
+      :aria-invalid="invalid || undefined"
+      :disabled="disabled"
+      :placeholder="placeholder"
       :type="inputType"
       :value="model"
-      :placeholder="placeholder"
-      :disabled="disabled"
-      :aria-invalid="invalid || undefined"
+      class="lx-input__control"
+      v-bind="$attrs"
       @input="model = ($event.target as HTMLInputElement).value"
     />
     <button
       v-if="canClear"
-      type="button"
-      class="lx-input__action"
       aria-label="清空输入"
+      class="lx-input__action"
+      type="button"
       @click="clear"
     >
       ×
     </button>
     <button
       v-else-if="type === 'password' || showPassword"
-      type="button"
-      class="lx-input__action"
       :aria-label="revealed ? '隐藏密码' : '显示密码'"
       :aria-pressed="revealed"
       :disabled="disabled"
+      class="lx-input__action"
+      type="button"
       @click="revealed = !revealed"
     >
       {{ revealed ? '隐藏' : '显示' }}
@@ -77,7 +77,7 @@ defineExpose({ focus: () => input.value?.focus() });
   </div>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .lx-input {
   position: relative;
   display: block;
@@ -95,9 +95,8 @@ defineExpose({ focus: () => input.value?.focus() });
   background: var(--c-paper);
   color: var(--c-ink-900);
   font-size: var(--c-text-lg);
-  transition:
-    border-color var(--c-dur-fast) var(--c-ease),
-    box-shadow var(--c-dur-fast) var(--c-ease);
+  transition: border-color var(--c-dur-fast) var(--c-ease),
+  box-shadow var(--c-dur-fast) var(--c-ease);
 
   &::placeholder {
     color: var(--c-ink-400);

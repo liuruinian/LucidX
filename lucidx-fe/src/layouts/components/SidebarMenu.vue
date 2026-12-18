@@ -1,15 +1,15 @@
-<script setup lang="ts">
-import { ref } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+<script lang="ts" setup>
+import {ref} from 'vue';
+import {RouterLink, useRoute} from 'vue-router';
 import LxIcon from '@/components/ui/LxIcon.vue';
-import type { NavNode } from '@/types/navigation';
+import type {NavNode} from '@/types/navigation';
 
 const props = withDefaults(
   defineProps<{
     items: NavNode[];
     depth?: number;
   }>(),
-  { depth: 0 },
+  {depth: 0},
 );
 
 const route = useRoute();
@@ -28,43 +28,43 @@ function isActive(item: NavNode) {
 </script>
 
 <template>
-  <nav class="sidebar-menu" :data-depth="depth" aria-label="主导航">
+  <nav :data-depth="depth" aria-label="主导航" class="sidebar-menu">
     <template v-for="item in items" :key="item.resourceCode">
       <div v-if="item.children?.length" class="sidebar-menu__group">
         <button
-          type="button"
-          class="sidebar-menu__trigger"
           :aria-expanded="openKeys.has(item.resourceCode)"
+          class="sidebar-menu__trigger"
+          type="button"
           @click="toggle(item)"
         >
-          <LxIcon :name="item.icon || 'grid'" :size="17" />
+          <LxIcon :name="item.icon || 'grid'" :size="17"/>
           <span class="sidebar-menu__label">{{ item.resourceName }}</span>
           <LxIcon
-            class="sidebar-menu__chevron"
             :class="{ 'is-open': openKeys.has(item.resourceCode) }"
-            name="chevronDown"
             :size="14"
+            class="sidebar-menu__chevron"
+            name="chevronDown"
           />
         </button>
         <div v-show="openKeys.has(item.resourceCode)" class="sidebar-menu__children">
-          <SidebarMenu :items="item.children" :depth="depth + 1" />
+          <SidebarMenu :depth="depth + 1" :items="item.children"/>
         </div>
       </div>
       <RouterLink
         v-else
+        :aria-current="isActive(item) ? 'page' : undefined"
+        :class="{ 'is-active': isActive(item) }"
         :to="item.routePath || '/404'"
         class="sidebar-menu__link"
-        :class="{ 'is-active': isActive(item) }"
-        :aria-current="isActive(item) ? 'page' : undefined"
       >
-        <LxIcon :name="item.icon || 'grid'" :size="17" />
+        <LxIcon :name="item.icon || 'grid'" :size="17"/>
         <span class="sidebar-menu__label">{{ item.resourceName }}</span>
       </RouterLink>
     </template>
   </nav>
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .sidebar-menu {
   display: grid;
   gap: 2px;
@@ -85,9 +85,8 @@ function isActive(item: NavNode) {
     text-align: left;
     text-decoration: none;
     cursor: pointer;
-    transition:
-      background-color var(--c-dur-fast) var(--c-ease),
-      color var(--c-dur-fast) var(--c-ease);
+    transition: background-color var(--c-dur-fast) var(--c-ease),
+    color var(--c-dur-fast) var(--c-ease);
   }
 
   &__trigger:hover,

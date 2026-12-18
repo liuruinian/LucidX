@@ -24,6 +24,33 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("网关登出")
 class LxLogoutControllerTest {
 
+    private static LxTokenBlacklist recordInto(List<String> jtis, List<Duration> ttls) {
+        return new LxTokenBlacklist() {
+            @Override
+            public Mono<Boolean> isBlacklisted(String jti) {
+                return Mono.just(jtis.contains(jti));
+            }
+
+            @Override
+            public Mono<Void> blacklist(String jti, Duration ttl) {
+                jtis.add(jti);
+                ttls.add(ttl);
+                return Mono.empty();
+            }
+        };
+    }
+
+    private static Jwt jwt() {
+        Instant now = Instant.now();
+        return Jwt.withTokenValue("any-token")
+            .header("alg", "RS256")
+            .claim("jti", "jti-1")
+            .subject("10001")
+            .issuedAt(now)
+            .expiresAt(now.plusSeconds(3600))
+            .build();
+    }
+
     @Test
     @DisplayName("有效令牌：返回 200 并写入黑名单，TTL 接近剩余有效期")
     void logoutShouldBlacklistJti() {
@@ -45,7 +72,7 @@ class LxLogoutControllerTest {
     @DisplayName("缺少 Authorization 头：401")
     void missingHeaderShouldBeRejected() {
         LxLogoutController controller = new LxLogoutController(token -> Mono.just(jwt()),
-                recordInto(new ArrayList<>(), new ArrayList<>()));
+            recordInto(new ArrayList<>(), new ArrayList<>()));
 
         ResponseEntity<R<Void>> response = controller.logout(null).block();
 
@@ -64,32 +91,5 @@ class LxLogoutControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(blacklisted).isEmpty();
-    }
-
-    private static LxTokenBlacklist recordInto(List<String> jtis, List<Duration> ttls) {
-        return new LxTokenBlacklist() {
-            @Override
-            public Mono<Boolean> isBlacklisted(String jti) {
-                return Mono.just(jtis.contains(jti));
-            }
-
-            @Override
-            public Mono<Void> blacklist(String jti, Duration ttl) {
-                jtis.add(jti);
-                ttls.add(ttl);
-                return Mono.empty();
-            }
-        };
-    }
-
-    private static Jwt jwt() {
-        Instant now = Instant.now();
-        return Jwt.withTokenValue("any-token")
-                .header("alg", "RS256")
-                .claim("jti", "jti-1")
-                .subject("10001")
-                .issuedAt(now)
-                .expiresAt(now.plusSeconds(3600))
-                .build();
     }
 }

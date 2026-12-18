@@ -26,11 +26,11 @@ import java.util.Optional;
 public class DictItemGatewayImpl implements DictItemGateway {
 
     private static final Map<String, String> SORT_COLUMNS = Map.of(
-            "sort_no", "sort_no",
-            "label", "label",
-            "value", "value",
-            "status", "status",
-            "created_at", "created_at");
+        "sort_no", "sort_no",
+        "label", "label",
+        "value", "value",
+        "status", "status",
+        "created_at", "created_at");
 
     private final DictItemMapper dictItemMapper;
 
@@ -46,14 +46,14 @@ public class DictItemGatewayImpl implements DictItemGateway {
     @Override
     public Optional<DictItem> findByTypeAndValue(String typeCode, String value) {
         return Optional.ofNullable(dictItemMapper.selectOne(Wrappers.<DictItemDO>lambdaQuery()
-                .eq(DictItemDO::getTypeCode, typeCode)
-                .eq(DictItemDO::getValue, value)
-                .last("limit 1"))).map(DictItemConverter::toDomain);
+            .eq(DictItemDO::getTypeCode, typeCode)
+            .eq(DictItemDO::getValue, value)
+            .last("limit 1"))).map(DictItemConverter::toDomain);
     }
 
     @Override
     public PageResult<DictItem> page(String typeCode, String keyword, String status,
-                                    int pageNum, int pageSize, String orderBy, String orderDirection) {
+                                     int pageNum, int pageSize, String orderBy, String orderDirection) {
         LambdaQueryWrapper<DictItemDO> wrapper = baseQuery(typeCode, keyword, status);
         applyOrder(wrapper, orderBy, orderDirection);
         Page<DictItemDO> page = dictItemMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
@@ -71,18 +71,18 @@ public class DictItemGatewayImpl implements DictItemGateway {
     @Override
     public List<DictItem> listActiveByType(String typeCode) {
         return dictItemMapper.selectList(Wrappers.<DictItemDO>lambdaQuery()
-                        .eq(DictItemDO::getTypeCode, typeCode)
-                        .eq(DictItemDO::getStatus, "ACTIVE")
-                        .orderByAsc(DictItemDO::getSortNo)
-                        .orderByAsc(DictItemDO::getId)).stream()
-                .map(DictItemConverter::toDomain)
-                .toList();
+                .eq(DictItemDO::getTypeCode, typeCode)
+                .eq(DictItemDO::getStatus, "ACTIVE")
+                .orderByAsc(DictItemDO::getSortNo)
+                .orderByAsc(DictItemDO::getId)).stream()
+            .map(DictItemConverter::toDomain)
+            .toList();
     }
 
     @Override
     public long countByType(String typeCode) {
         return dictItemMapper.selectCount(Wrappers.<DictItemDO>lambdaQuery()
-                .eq(DictItemDO::getTypeCode, typeCode));
+            .eq(DictItemDO::getTypeCode, typeCode));
     }
 
     @Override
@@ -107,7 +107,7 @@ public class DictItemGatewayImpl implements DictItemGateway {
             dictItemMapper.insert(DictItemConverter.toDataObject(dictItem));
         } catch (DuplicateKeyException e) {
             throw new ServiceException(ErrorCode.CONFLICT,
-                    "字典项值已存在: " + dictItem.getTypeCode() + "=" + dictItem.getValue());
+                "字典项值已存在: " + dictItem.getTypeCode() + "=" + dictItem.getValue());
         }
     }
 
@@ -115,12 +115,12 @@ public class DictItemGatewayImpl implements DictItemGateway {
     public void update(DictItem dictItem) {
         DictItemDO patch = new DictItemDO();
         int rows = dictItemMapper.update(patch, Wrappers.<DictItemDO>lambdaUpdate()
-                .eq(DictItemDO::getId, dictItem.getId())
-                .set(DictItemDO::getLabel, dictItem.getLabel())
-                .set(DictItemDO::getValue, dictItem.getValue())
-                .set(DictItemDO::getSortNo, dictItem.getSortNo())
-                .set(DictItemDO::getStatus, dictItem.getStatus())
-                .set(DictItemDO::getRemark, dictItem.getRemark()));
+            .eq(DictItemDO::getId, dictItem.getId())
+            .set(DictItemDO::getLabel, dictItem.getLabel())
+            .set(DictItemDO::getValue, dictItem.getValue())
+            .set(DictItemDO::getSortNo, dictItem.getSortNo())
+            .set(DictItemDO::getStatus, dictItem.getStatus())
+            .set(DictItemDO::getRemark, dictItem.getRemark()));
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "字典项不存在或已删除: " + dictItem.getId());
         }
@@ -136,12 +136,12 @@ public class DictItemGatewayImpl implements DictItemGateway {
 
     private LambdaQueryWrapper<DictItemDO> baseQuery(String typeCode, String keyword, String status) {
         return Wrappers.<DictItemDO>lambdaQuery()
-                .eq(typeCode != null && !typeCode.isBlank(), DictItemDO::getTypeCode, typeCode)
-                .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
-                        .apply("lower(label) like lower({0})", "%" + keyword + "%")
-                        .or()
-                        .apply("lower(value) like lower({0})", "%" + keyword + "%"))
-                .eq(status != null && !status.isBlank(), DictItemDO::getStatus, status);
+            .eq(typeCode != null && !typeCode.isBlank(), DictItemDO::getTypeCode, typeCode)
+            .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
+                .apply("lower(label) like lower({0})", "%" + keyword + "%")
+                .or()
+                .apply("lower(value) like lower({0})", "%" + keyword + "%"))
+            .eq(status != null && !status.isBlank(), DictItemDO::getStatus, status);
     }
 
     private void applyOrder(LambdaQueryWrapper<DictItemDO> wrapper, String orderBy, String orderDirection) {

@@ -12,45 +12,61 @@ import org.slf4j.LoggerFactory;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.zalando.logbook.servlet.LogbookFilter;
+
 import static org.assertj.core.api.Assertions.*;
 
 class SensitiveLogbookFilterTest {
-    @Test void nestedJsonAndSecretsAreHiddenRegardlessOfReadPermission() {
+    @Test
+    void nestedJsonAndSecretsAreHiddenRegardlessOfReadPermission() {
         var filter = new SensitiveLogbookFilter();
         String body = "{\"data\":[{\"email\":\"private@example.org\",\"mobile\":\"13800001234\",\"secret\":\"one-time-secret\",\"status\":\"ACTIVE\"}]}";
         assertThat(filter.filter("application/json", body)).contains("ACTIVE", "已隐藏")
-                .doesNotContain("private@example.org", "13800001234", "one-time-secret");
+            .doesNotContain("private@example.org", "13800001234", "one-time-secret");
         assertThat(filter.filter("text/csv", body)).isEqualTo(SensitiveLogSanitizer.HIDDEN);
         assertThat(filter.filter("application/json", "bad json")).isEqualTo(SensitiveLogSanitizer.HIDDEN);
         assertThat(filter.filter(null, body)).isEqualTo(SensitiveLogSanitizer.HIDDEN);
         assertThat(filter.filter("application/json", "x".repeat(1_048_577))).isEqualTo(SensitiveLogSanitizer.HIDDEN);
     }
-    @Test void queryAndFormParametersAreRedactedWithoutChangingRequest() {
+
+    @Test
+    void queryAndFormParametersAreRedactedWithoutChangingRequest() {
         var filter = new SensitiveLogbookFilter();
         String query = "email=private%40example.org&mobile=13800001234&keyword=private%40example.org&page=2";
         assertThat(filter.filter(query)).contains("page=2").doesNotContain("private", "13800001234");
         assertThat(filter.filter("application/x-www-form-urlencoded", query)).doesNotContain("private", "13800001234");
         assertThat(filter.filter("email=%not-hex")).isEqualTo(SensitiveLogSanitizer.HIDDEN);
-        assertThat(filter.filter("")).isEmpty(); assertThat(filter.filter((String) null)).isNull();
+        assertThat(filter.filter("")).isEmpty();
+        assertThat(filter.filter((String) null)).isNull();
     }
-    @Test void actualConfiguredLogbookWithBodiesDoesNotLogRawHttpFields() throws Exception {
-        var properties = new LxLoggingProperties(); properties.getLogbook().setIncludeBody(true);
+
+    @Test
+    void actualConfiguredLogbookWithBodiesDoesNotLogRawHttpFields() throws Exception {
+        var properties = new LxLoggingProperties();
+        properties.getLogbook().setIncludeBody(true);
         var logbook = new LxLoggingAutoConfiguration().logbook(properties);
         var filter = new LogbookFilter(logbook);
         Logger logger = (Logger) LoggerFactory.getLogger("org.zalando.logbook.Logbook");
-        Level old = logger.getLevel(); var appender = new ListAppender<ILoggingEvent>(); appender.start();
-        logger.setLevel(Level.TRACE); logger.addAppender(appender);
+        Level old = logger.getLevel();
+        var appender = new ListAppender<ILoggingEvent>();
+        appender.start();
+        logger.setLevel(Level.TRACE);
+        logger.addAppender(appender);
         try {
             var request = new MockHttpServletRequest("POST", "/system/user");
             request.setContentType("application/json");
             request.setContent("{\"email\":\"private@example.org\",\"password\":\"only-test-password\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
             var response = new MockHttpServletResponse();
             filter.doFilter(request, response, (req, res) -> {
-                res.setContentType("application/json"); res.getWriter().write("{\"email\":\"private@example.org\",\"mobile\":\"13800001234\"}");
+                res.setContentType("application/json");
+                res.getWriter().write("{\"email\":\"private@example.org\",\"mobile\":\"13800001234\"}");
             });
             String logs = appender.list.stream().map(ILoggingEvent::getFormattedMessage).collect(java.util.stream.Collectors.joining("\n"));
             assertThat(logs).contains("已隐藏").doesNotContain("private@example.org", "13800001234", "only-test-password");
             assertThat(response.getContentAsString()).contains("private@example.org");
-        } finally { logger.detachAppender(appender); logger.setLevel(old); appender.stop(); }
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(old);
+            appender.stop();
+        }
     }
 }

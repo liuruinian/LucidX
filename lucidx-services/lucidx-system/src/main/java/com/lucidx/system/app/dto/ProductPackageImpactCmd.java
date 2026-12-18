@@ -11,7 +11,9 @@ import java.util.List;
 @Data
 public class ProductPackageImpactCmd {
 
-    /** 编辑已有产品包时传入；新建预览可为空 */
+    /**
+     * 编辑已有产品包时传入；新建预览可为空
+     */
     private Long packageId;
 
     @NotEmpty(message = "请至少选择一个目录或菜单")

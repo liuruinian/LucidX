@@ -34,9 +34,9 @@ public class LxGatewayAuthConfiguration {
                                                    LxTokenBlacklist blacklist,
                                                    LxGatewayAuthProperties properties) {
         Cache<String, Jwt> cache = Caffeine.newBuilder()
-                .maximumSize(10_000)
-                .expireAfterWrite(Duration.ofSeconds(properties.getJwtCacheSeconds()))
-                .build();
+            .maximumSize(10_000)
+            .expireAfterWrite(Duration.ofSeconds(properties.getJwtCacheSeconds()))
+            .build();
         return new LxGatewayAuthFilter(properties.getPublicPaths(), jwtDecoder, blacklist, cache);
     }
 }

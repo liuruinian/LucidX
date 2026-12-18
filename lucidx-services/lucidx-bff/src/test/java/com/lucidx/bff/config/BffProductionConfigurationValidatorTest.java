@@ -15,7 +15,7 @@ class BffProductionConfigurationValidatorTest {
         environment.setActiveProfiles("dev");
 
         assertThatCode(() -> new BffProductionConfigurationValidator(properties, environment).run(null))
-                .doesNotThrowAnyException();
+            .doesNotThrowAnyException();
     }
 
     @Test
@@ -25,8 +25,8 @@ class BffProductionConfigurationValidatorTest {
         environment.setActiveProfiles("prod");
 
         assertThatThrownBy(() -> new BffProductionConfigurationValidator(properties, environment).run(null))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("客户端密钥");
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("客户端密钥");
     }
 
     @Test
@@ -37,8 +37,8 @@ class BffProductionConfigurationValidatorTest {
         environment.setActiveProfiles("prod");
 
         assertThatThrownBy(() -> new BffProductionConfigurationValidator(properties, environment).run(null))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Secure");
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("Secure");
     }
 
     @Test
@@ -48,7 +48,7 @@ class BffProductionConfigurationValidatorTest {
         environment.setActiveProfiles("prod");
 
         assertThatCode(() -> new BffProductionConfigurationValidator(properties, environment).run(null))
-                .doesNotThrowAnyException();
+            .doesNotThrowAnyException();
     }
 
     private LxBffProperties validProductionProperties() {

@@ -17,21 +17,27 @@ import java.time.OffsetDateTime;
 @Data
 public class TenantCreateCmd {
 
-    /** 租户编码会进 JWT、日志与 Redis key，规则与领域层保持一致 */
+    /**
+     * 租户编码会进 JWT、日志与 Redis key，规则与领域层保持一致
+     */
     @NotBlank(message = "租户编码不能为空")
     @Pattern(regexp = "^[a-z][a-z0-9_-]{1,63}$",
-            message = "租户编码必须是小写字母开头、仅含小写字母/数字/下划线/中划线，长度 2~64")
+        message = "租户编码必须是小写字母开头、仅含小写字母/数字/下划线/中划线，长度 2~64")
     private String tenantCode;
 
     @NotBlank(message = "租户名称不能为空")
     @Size(max = 128, message = "租户名称不超过 128 字符")
     private String tenantName;
 
-    /** PLATFORM / ENTERPRISE，缺省 ENTERPRISE */
+    /**
+     * PLATFORM / ENTERPRISE，缺省 ENTERPRISE
+     */
     @Pattern(regexp = "(?i)PLATFORM|ENTERPRISE", message = "租户类型只能是 PLATFORM 或 ENTERPRISE")
     private String tenantType;
 
-    /** ROW / SCHEMA / DATASOURCE，缺省 ROW */
+    /**
+     * ROW / SCHEMA / DATASOURCE，缺省 ROW
+     */
     @Pattern(regexp = "(?i)ROW|SCHEMA|DATASOURCE", message = "隔离模式只能是 ROW / SCHEMA / DATASOURCE")
     private String isolationMode;
 
@@ -39,10 +45,14 @@ public class TenantCreateCmd {
 
     private String dsKey;
 
-    /** 到期时间；为空表示长期有效 */
+    /**
+     * 到期时间；为空表示长期有效
+     */
     private OffsetDateTime expireAt;
 
-    /** 人数上限；为空表示不限制 */
+    /**
+     * 人数上限；为空表示不限制
+     */
     @Min(value = 1, message = "人数上限必须大于 0")
     private Integer maxUsers;
 

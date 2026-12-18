@@ -49,28 +49,28 @@ export default tseslint.config(
   {
     files: ['**/*.{ts,tsx,vue}'],
     languageOptions: {
-      globals: { ...globals.browser },
+      globals: {...globals.browser},
     },
-    plugins: { boundaries },
+    plugins: {boundaries},
     settings: {
       'import/resolver': {
-        typescript: { project: './tsconfig.json', alwaysTryTypes: true },
+        typescript: {project: './tsconfig.json', alwaysTryTypes: true},
       },
       'boundaries/include': ['**/*.{ts,tsx,vue}'],
       'boundaries/elements': [
-        { type: 'shared', pattern: 'src/shared/**', partialMatch: false },
-        { type: 'styles', pattern: 'src/styles/**', partialMatch: false },
-        { type: 'types', pattern: 'src/types/**', partialMatch: false },
-        { type: 'ui', pattern: 'src/components/ui/**', partialMatch: false },
-        { type: 'data', pattern: 'src/components/data/**', partialMatch: false },
-        { type: 'patterns', pattern: 'src/components/patterns/**', partialMatch: false },
-        { type: 'composables', pattern: 'src/composables/**', partialMatch: false },
-        { type: 'directives', pattern: 'src/directives/**', partialMatch: false },
-        { type: 'layouts', pattern: 'src/layouts/**', partialMatch: false },
-        { type: 'router', pattern: 'src/router/**', partialMatch: false },
-        { type: 'stores', pattern: 'src/stores/**', partialMatch: false },
-        { type: 'api', pattern: 'src/api/**', partialMatch: false },
-        { type: 'views', pattern: 'src/views/**', partialMatch: false },
+        {type: 'shared', pattern: 'src/shared/**', partialMatch: false},
+        {type: 'styles', pattern: 'src/styles/**', partialMatch: false},
+        {type: 'types', pattern: 'src/types/**', partialMatch: false},
+        {type: 'ui', pattern: 'src/components/ui/**', partialMatch: false},
+        {type: 'data', pattern: 'src/components/data/**', partialMatch: false},
+        {type: 'patterns', pattern: 'src/components/patterns/**', partialMatch: false},
+        {type: 'composables', pattern: 'src/composables/**', partialMatch: false},
+        {type: 'directives', pattern: 'src/directives/**', partialMatch: false},
+        {type: 'layouts', pattern: 'src/layouts/**', partialMatch: false},
+        {type: 'router', pattern: 'src/router/**', partialMatch: false},
+        {type: 'stores', pattern: 'src/stores/**', partialMatch: false},
+        {type: 'api', pattern: 'src/api/**', partialMatch: false},
+        {type: 'views', pattern: 'src/views/**', partialMatch: false},
       ],
     },
     rules: {
@@ -82,33 +82,33 @@ export default tseslint.config(
           message: '跨层引用违反设计 4.3：ui 不碰 api/stores，data/patterns 不碰 api/stores',
           policies: [
             {
-              from: { element: { type: 'ui' } },
-              allow: { to: { element: { types: ['ui', 'styles', 'shared', 'types'] } } },
+              from: {element: {type: 'ui'}},
+              allow: {to: {element: {types: ['ui', 'styles', 'shared', 'types']}}},
             },
             {
-              from: { element: { type: 'data' } },
+              from: {element: {type: 'data'}},
               allow: {
                 to: {
-                  element: { types: ['data', 'ui', 'composables', 'styles', 'shared', 'types'] },
+                  element: {types: ['data', 'ui', 'composables', 'styles', 'shared', 'types']},
                 },
               },
             },
             {
-              from: { element: { type: 'patterns' } },
+              from: {element: {type: 'patterns'}},
               allow: {
-                to: { element: { types: ['patterns', 'data', 'ui', 'styles', 'shared', 'types'] } },
+                to: {element: {types: ['patterns', 'data', 'ui', 'styles', 'shared', 'types']}},
               },
             },
             {
-              from: { element: { type: 'composables' } },
-              allow: { to: { element: { types: ['composables', 'styles', 'shared', 'types'] } } },
+              from: {element: {type: 'composables'}},
+              allow: {to: {element: {types: ['composables', 'styles', 'shared', 'types']}}},
             },
             {
-              from: { element: { type: 'directives' } },
-              allow: { to: { element: { types: ['directives', 'stores', 'shared', 'types'] } } },
+              from: {element: {type: 'directives'}},
+              allow: {to: {element: {types: ['directives', 'stores', 'shared', 'types']}}},
             },
             {
-              from: { element: { type: 'layouts' } },
+              from: {element: {type: 'layouts'}},
               allow: {
                 to: {
                   element: {
@@ -129,23 +129,23 @@ export default tseslint.config(
               },
             },
             {
-              from: { element: { type: 'router' } },
+              from: {element: {type: 'router'}},
               allow: {
                 to: {
-                  element: { types: ['router', 'layouts', 'views', 'stores', 'shared', 'types'] },
+                  element: {types: ['router', 'layouts', 'views', 'stores', 'shared', 'types']},
                 },
               },
             },
             {
-              from: { element: { type: 'stores' } },
-              allow: { to: { element: { types: ['stores', 'api', 'shared', 'types'] } } },
+              from: {element: {type: 'stores'}},
+              allow: {to: {element: {types: ['stores', 'api', 'shared', 'types']}}},
             },
             {
-              from: { element: { type: 'api' } },
-              allow: { to: { element: { types: ['api', 'shared', 'types'] } } },
+              from: {element: {type: 'api'}},
+              allow: {to: {element: {types: ['api', 'shared', 'types']}}},
             },
             {
-              from: { element: { type: 'views' } },
+              from: {element: {type: 'views'}},
               allow: {
                 to: {
                   element: {
@@ -169,12 +169,12 @@ export default tseslint.config(
               },
             },
             {
-              from: { element: { type: 'shared' } },
-              allow: { to: { element: { types: ['shared', 'types'] } } },
+              from: {element: {type: 'shared'}},
+              allow: {to: {element: {types: ['shared', 'types']}}},
             },
             {
-              from: { element: { type: 'styles' } },
-              allow: { to: { element: { types: ['styles'] } } },
+              from: {element: {type: 'styles'}},
+              allow: {to: {element: {types: ['styles']}}},
             },
           ],
         },
@@ -183,6 +183,6 @@ export default tseslint.config(
   },
   {
     files: ['*.config.{ts,js}', 'scripts/**/*.mjs'],
-    languageOptions: { globals: { ...globals.node } },
+    languageOptions: {globals: {...globals.node}},
   },
 );

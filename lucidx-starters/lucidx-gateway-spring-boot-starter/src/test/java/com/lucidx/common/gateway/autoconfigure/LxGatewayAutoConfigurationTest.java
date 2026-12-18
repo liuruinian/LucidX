@@ -20,7 +20,7 @@ import static org.mockito.Mockito.mock;
 class LxGatewayAutoConfigurationTest {
 
     private final ReactiveWebApplicationContextRunner reactiveRunner = new ReactiveWebApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(LxGatewayAutoConfiguration.class));
+        .withConfiguration(AutoConfigurations.of(LxGatewayAutoConfiguration.class));
 
     @Test
     @DisplayName("reactive 环境装配租户限流 key、净化过滤器与灰度过滤器")
@@ -37,54 +37,54 @@ class LxGatewayAutoConfigurationTest {
     @DisplayName("非 reactive 环境不装配（servlet 服务引入本 starter 也不会被污染）")
     void shouldNotAssembleWithoutReactiveContext() {
         new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(LxGatewayAutoConfiguration.class))
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context).doesNotHaveBean(LxHeaderSanitizeFilter.class);
-                    assertThat(context).doesNotHaveBean(KeyResolver.class);
-                });
+            .withConfiguration(AutoConfigurations.of(LxGatewayAutoConfiguration.class))
+            .run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).doesNotHaveBean(LxHeaderSanitizeFilter.class);
+                assertThat(context).doesNotHaveBean(KeyResolver.class);
+            });
     }
 
     @Test
     @DisplayName("enabled=false 时整体不装配")
     void shouldNotAssembleWhenDisabled() {
         reactiveRunner.withPropertyValues("lucidx.gateway.enabled=false")
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context).doesNotHaveBean(LxGrayFilter.class);
-                    assertThat(context).doesNotHaveBean(KeyResolver.class);
-                });
+            .run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).doesNotHaveBean(LxGrayFilter.class);
+                assertThat(context).doesNotHaveBean(KeyResolver.class);
+            });
     }
 
     @Test
     @DisplayName("灰度与净化可独立关闭")
     void shouldSupportPartialSwitches() {
         reactiveRunner.withPropertyValues(
-                        "lucidx.gateway.gray.enabled=false",
-                        "lucidx.gateway.sanitize.enabled=false")
-                .run(context -> {
-                    assertThat(context).doesNotHaveBean(LxGrayFilter.class);
-                    assertThat(context).doesNotHaveBean(LxHeaderSanitizeFilter.class);
-                    assertThat(context.getBean(KeyResolver.class)).isInstanceOf(LxTenantKeyResolver.class);
-                });
+                "lucidx.gateway.gray.enabled=false",
+                "lucidx.gateway.sanitize.enabled=false")
+            .run(context -> {
+                assertThat(context).doesNotHaveBean(LxGrayFilter.class);
+                assertThat(context).doesNotHaveBean(LxHeaderSanitizeFilter.class);
+                assertThat(context.getBean(KeyResolver.class)).isInstanceOf(LxTenantKeyResolver.class);
+            });
     }
 
     @Test
     @DisplayName("与 SCG 同容器时：租户 KeyResolver 优先于 SCG 默认实现，且容器内只有它一个 KeyResolver")
     void shouldWinOverScgDefaultKeyResolver() {
         new ReactiveWebApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(
-                        SslAutoConfiguration.class,
-                        WebFluxAutoConfiguration.class,
-                        // 故意把 SCG 配置写在前面：验证的是 @AutoConfiguration(before=...) 而非注册顺序
-                        GatewayAutoConfiguration.class,
-                        LxGatewayAutoConfiguration.class))
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context).hasBean("lxTenantKeyResolver");
-                    assertThat(context).hasSingleBean(KeyResolver.class);
-                    assertThat(context.getBean(KeyResolver.class)).isInstanceOf(LxTenantKeyResolver.class);
-                });
+            .withConfiguration(AutoConfigurations.of(
+                SslAutoConfiguration.class,
+                WebFluxAutoConfiguration.class,
+                // 故意把 SCG 配置写在前面：验证的是 @AutoConfiguration(before=...) 而非注册顺序
+                GatewayAutoConfiguration.class,
+                LxGatewayAutoConfiguration.class))
+            .run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).hasBean("lxTenantKeyResolver");
+                assertThat(context).hasSingleBean(KeyResolver.class);
+                assertThat(context.getBean(KeyResolver.class)).isInstanceOf(LxTenantKeyResolver.class);
+            });
     }
 
     @Test
@@ -93,6 +93,6 @@ class LxGatewayAutoConfigurationTest {
         KeyResolver custom = mock(KeyResolver.class);
 
         reactiveRunner.withBean(KeyResolver.class, () -> custom)
-                .run(context -> assertThat(context.getBean(KeyResolver.class)).isSameAs(custom));
+            .run(context -> assertThat(context.getBean(KeyResolver.class)).isSameAs(custom));
     }
 }

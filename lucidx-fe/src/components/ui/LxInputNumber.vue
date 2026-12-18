@@ -1,5 +1,5 @@
-<script setup lang="ts">
-import { ref } from 'vue';
+<script lang="ts" setup>
+import {ref} from 'vue';
 
 const props = withDefaults(
   defineProps<{
@@ -21,7 +21,7 @@ const props = withDefaults(
 const model = defineModel<number | null | undefined>();
 const input = ref<HTMLInputElement>();
 
-defineOptions({ name: 'LxInputNumber', inheritAttrs: false });
+defineOptions({name: 'LxInputNumber', inheritAttrs: false});
 
 function update(event: Event) {
   const value = (event.target as HTMLInputElement).valueAsNumber;
@@ -46,28 +46,28 @@ function guardWheel(event: WheelEvent) {
   if (document.activeElement === event.target) event.preventDefault();
 }
 
-defineExpose({ focus: () => input.value?.focus() });
+defineExpose({focus: () => input.value?.focus()});
 </script>
 
 <template>
   <input
     ref="input"
-    v-bind="$attrs"
+    :disabled="disabled"
+    :max="max"
+    :min="min"
+    :placeholder="placeholder"
+    :step="step"
+    :value="model"
     class="lx-input__control lx-input-number"
     type="number"
-    :value="model"
-    :min="min"
-    :max="max"
-    :step="step"
-    :disabled="disabled"
-    :placeholder="placeholder"
-    @input="update"
+    v-bind="$attrs"
     @change="normalize"
+    @input="update"
     @wheel="guardWheel"
   />
 </template>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .lx-input-number {
   font-variant-numeric: tabular-nums;
 }

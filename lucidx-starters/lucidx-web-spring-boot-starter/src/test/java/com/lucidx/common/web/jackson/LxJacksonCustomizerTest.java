@@ -57,7 +57,7 @@ class LxJacksonCustomizerTest {
         BigDecimal amount = new BigDecimal("9007199254740993.0100");
 
         assertThat(mapper.writeValueAsString(Map.of("amount", amount)))
-                .isEqualTo("{\"amount\":\"9007199254740993.0100\"}");
+            .isEqualTo("{\"amount\":\"9007199254740993.0100\"}");
         BigDecimal restored = mapper.readValue(mapper.writeValueAsString(amount), BigDecimal.class);
         assertThat(restored).isEqualTo(amount);
     }
@@ -79,7 +79,7 @@ class LxJacksonCustomizerTest {
         ObjectMapper mapper = buildMapper(new LxWebProperties.Jackson());
 
         assertThat(mapper.writeValueAsString(List.of(new BigDecimal("-0.0100"), new BigDecimal("1E+100"))))
-                .isEqualTo("[\"-0.0100\",\"1E+100\"]");
+            .isEqualTo("[\"-0.0100\",\"1E+100\"]");
     }
 
     @Test
@@ -88,7 +88,7 @@ class LxJacksonCustomizerTest {
         ObjectMapper mapper = buildMapper(new LxWebProperties.Jackson());
 
         assertThat(mapper.readValue("9007199254740993.0100", BigDecimal.class))
-                .isEqualTo(new BigDecimal("9007199254740993.0100"));
+            .isEqualTo(new BigDecimal("9007199254740993.0100"));
     }
 
     @Test

@@ -1,11 +1,11 @@
-import { createPinia } from 'pinia';
-import { flushPromises, mount } from '@vue/test-utils';
-import { createMemoryHistory, createRouter } from 'vue-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getCsrf, getSession, login } from '@/api/auth';
-import { BffApiError } from '@/api/authClient';
-import { getNavigation } from '@/api/menu';
-import type { SessionResponse } from '@/types/auth';
+import {createPinia} from 'pinia';
+import {flushPromises, mount} from '@vue/test-utils';
+import {createMemoryHistory, createRouter} from 'vue-router';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {getCsrf, getSession, login} from '@/api/auth';
+import {BffApiError} from '@/api/authClient';
+import {getNavigation} from '@/api/menu';
+import type {SessionResponse} from '@/types/auth';
 import LoginView from './LoginView.vue';
 
 vi.mock('@/api/auth', () => ({
@@ -40,16 +40,16 @@ function createTestRouter() {
   return createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/login', name: 'login', component: LoginView },
+      {path: '/login', name: 'login', component: LoginView},
       {
         path: '/',
         name: 'BasicLayout',
-        component: { template: '<RouterView />' },
+        component: {template: '<RouterView />'},
         children: [
           {
             path: 'workspace',
             name: 'workspace',
-            component: { template: '<h1>工作台</h1>' },
+            component: {template: '<h1>工作台</h1>'},
           },
         ],
       },
@@ -66,12 +66,17 @@ describe('LoginView', () => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
+        observe() {
+        }
+
+        unobserve() {
+        }
+
+        disconnect() {
+        }
       },
     );
-    vi.mocked(getCsrf).mockResolvedValue({ csrfToken: 'pre-auth-csrf' });
+    vi.mocked(getCsrf).mockResolvedValue({csrfToken: 'pre-auth-csrf'});
     vi.mocked(getSession).mockRejectedValue(new Error('unauthorized'));
     vi.mocked(login).mockResolvedValue(sessionResponse());
     vi.mocked(getNavigation).mockResolvedValue([]);
@@ -83,7 +88,7 @@ describe('LoginView', () => {
     await router.isReady();
 
     const wrapper = mount(LoginView, {
-      global: { plugins: [createPinia(), router] },
+      global: {plugins: [createPinia(), router]},
     });
     const inputs = wrapper.findAll('input');
     await inputs[0]?.setValue('platform');
@@ -94,7 +99,7 @@ describe('LoginView', () => {
 
     expect(getCsrf).toHaveBeenCalledTimes(1);
     expect(login).toHaveBeenCalledWith(
-      { tenantCode: 'platform', username: 'admin', password: 'secret', rememberIdentity: false },
+      {tenantCode: 'platform', username: 'admin', password: 'secret', rememberIdentity: false},
       'pre-auth-csrf',
     );
     expect(getNavigation).toHaveBeenCalledTimes(1);
@@ -108,7 +113,7 @@ describe('LoginView', () => {
     await router.push('/login');
     await router.isReady();
     const wrapper = mount(LoginView, {
-      global: { plugins: [createPinia(), router] },
+      global: {plugins: [createPinia(), router]},
       attachTo: document.body,
     });
     const inputs = wrapper.findAll('input');
@@ -130,7 +135,7 @@ describe('LoginView', () => {
   it('does not show an empty password error until the first submit', async () => {
     const router = createTestRouter();
     await router.push('/login');
-    const wrapper = mount(LoginView, { global: { plugins: [createPinia(), router] } });
+    const wrapper = mount(LoginView, {global: {plugins: [createPinia(), router]}});
 
     await wrapper.get('#password').trigger('blur');
 
@@ -147,7 +152,7 @@ describe('LoginView', () => {
   it('remembers only tenant and username identifiers', async () => {
     const router = createTestRouter();
     await router.push('/login');
-    const wrapper = mount(LoginView, { global: { plugins: [createPinia(), router] } });
+    const wrapper = mount(LoginView, {global: {plugins: [createPinia(), router]}});
     await wrapper.get('input[type="checkbox"]').setValue(true);
     await wrapper.get('#password').setValue('secret');
     await wrapper.get('form').trigger('submit');
@@ -165,7 +170,7 @@ describe('LoginView', () => {
   it('shows and hides the password', async () => {
     const router = createTestRouter();
     await router.push('/login');
-    const wrapper = mount(LoginView, { global: { plugins: [createPinia(), router] } });
+    const wrapper = mount(LoginView, {global: {plugins: [createPinia(), router]}});
 
     expect(wrapper.get('#password').attributes('type')).toBe('password');
     await wrapper.get('button[aria-label="显示密码"]').trigger('click');
@@ -179,8 +184,8 @@ describe('LoginView', () => {
   it('shows a hint when Caps Lock is enabled', async () => {
     const router = createTestRouter();
     await router.push('/login');
-    const wrapper = mount(LoginView, { global: { plugins: [createPinia(), router] } });
-    const event = new KeyboardEvent('keydown', { key: 'a', bubbles: true });
+    const wrapper = mount(LoginView, {global: {plugins: [createPinia(), router]}});
+    const event = new KeyboardEvent('keydown', {key: 'a', bubbles: true});
     Object.defineProperty(event, 'getModifierState', {
       value: (key: string) => key === 'CapsLock',
     });
@@ -197,7 +202,7 @@ describe('LoginView', () => {
     vi.mocked(login).mockRejectedValue(new BffApiError(429, '尝试过于频繁，请稍后重试', 429, 3));
     const router = createTestRouter();
     await router.push('/login');
-    const wrapper = mount(LoginView, { global: { plugins: [createPinia(), router] } });
+    const wrapper = mount(LoginView, {global: {plugins: [createPinia(), router]}});
     await wrapper.get('#password').setValue('secret');
     await wrapper.get('form').trigger('submit');
     await flushPromises();
@@ -212,7 +217,7 @@ describe('LoginView', () => {
   it('rejects an off-site redirect target', async () => {
     const router = createTestRouter();
     await router.push('/login?redirect=//evil.example');
-    const wrapper = mount(LoginView, { global: { plugins: [createPinia(), router] } });
+    const wrapper = mount(LoginView, {global: {plugins: [createPinia(), router]}});
     await wrapper.get('#password').setValue('secret');
     await wrapper.get('form').trigger('submit');
     await flushPromises();

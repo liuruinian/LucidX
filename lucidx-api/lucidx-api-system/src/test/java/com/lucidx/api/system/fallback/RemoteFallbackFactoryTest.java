@@ -21,6 +21,12 @@ class RemoteFallbackFactoryTest {
 
     private static final RuntimeException CAUSE = new RuntimeException("connect timed out");
 
+    private static void assertFailed(R<?> result) {
+        assertThat(result.isSuccess()).isFalse();
+        assertThat(result.code()).isEqualTo(ErrorCode.REMOTE_CALL_FAILED.getCode());
+        assertThat(result.msg()).isNotBlank();
+    }
+
     @Test
     @DisplayName("租户兜底：两条查询都返回 REMOTE_CALL_FAILED")
     void tenantFallbackShouldFailClosed() {
@@ -54,18 +60,12 @@ class RemoteFallbackFactoryTest {
     @DisplayName("提示信息只说服务名与异常类型，不泄露堆栈")
     void messageShouldNotLeakStackTrace() {
         R<Object> result = (R<Object>) (R<?>) new RemoteTenantServiceFallbackFactory()
-                .create(CAUSE).findByCode("T001");
+            .create(CAUSE).findByCode("T001");
 
         assertThat(result.msg())
-                .contains("lucidx-system")
-                .contains("RuntimeException")
-                .doesNotContain("at com.")
-                .doesNotContain("\n");
-    }
-
-    private static void assertFailed(R<?> result) {
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.code()).isEqualTo(ErrorCode.REMOTE_CALL_FAILED.getCode());
-        assertThat(result.msg()).isNotBlank();
+            .contains("lucidx-system")
+            .contains("RuntimeException")
+            .doesNotContain("at com.")
+            .doesNotContain("\n");
     }
 }

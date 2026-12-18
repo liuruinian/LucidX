@@ -84,32 +84,32 @@ public class ApiKeyBind {
                                     String contactPhone, String contactEmail, String region, String remark,
                                     String extJson) {
         return new ApiKeyBind(
-                Objects.requireNonNull(id, "id 不能为空"),
-                null,
-                null,
-                normalizeCustomerCode(customerCode),
-                normalizeName(customerName),
-                normalizeOptional(customerType, "客户类型", 32),
-                normalizeOptional(contactPerson, "联系人", 64),
-                normalizeOptional(contactPhone, "联系电话", 32),
-                normalizeOptional(contactEmail, "联系邮箱", 128),
-                normalizeOptional(region, "所属区域", 64),
-                normalizeAppKey(appKey),
-                normalizeCipher(secretKeyCipher),
-                null,
-                0,
-                null,
-                null,
-                "",
-                1,
-                "PENDING",
-                null,
-                null,
-                normalizeOptional(remark, "备注", 500),
-                normalizeExtJson(extJson),
-                0L,
-                null,
-                null
+            Objects.requireNonNull(id, "id 不能为空"),
+            null,
+            null,
+            normalizeCustomerCode(customerCode),
+            normalizeName(customerName),
+            normalizeOptional(customerType, "客户类型", 32),
+            normalizeOptional(contactPerson, "联系人", 64),
+            normalizeOptional(contactPhone, "联系电话", 32),
+            normalizeOptional(contactEmail, "联系邮箱", 128),
+            normalizeOptional(region, "所属区域", 64),
+            normalizeAppKey(appKey),
+            normalizeCipher(secretKeyCipher),
+            null,
+            0,
+            null,
+            null,
+            "",
+            1,
+            "PENDING",
+            null,
+            null,
+            normalizeOptional(remark, "备注", 500),
+            normalizeExtJson(extJson),
+            0L,
+            null,
+            null
         );
     }
 
@@ -121,24 +121,98 @@ public class ApiKeyBind {
                                      String syncMessage, OffsetDateTime lastSyncAt, String remark, String extJson,
                                      long version, OffsetDateTime createdAt, OffsetDateTime updatedAt) {
         return new ApiKeyBind(id, tenantId, tenantCode, customerCode, customerName, customerType, contactPerson,
-                contactPhone, contactEmail, region, appKey, secretKey, userId, bindStatus, bindTime, unbindTime,
-                bindBy, status, syncStatus, syncMessage, lastSyncAt, remark, extJson, version, createdAt, updatedAt);
+            contactPhone, contactEmail, region, appKey, secretKey, userId, bindStatus, bindTime, unbindTime,
+            bindBy, status, syncStatus, syncMessage, lastSyncAt, remark, extJson, version, createdAt, updatedAt);
+    }
+
+    private static String normalizeCustomerCode(String value) {
+        String normalized = value == null ? "" : value.trim();
+        if (!CUSTOMER_CODE_PATTERN.matcher(normalized).matches()) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID,
+                "客户编码必须是 1~64 位字母、数字或 . _ -");
+        }
+        return normalized;
+    }
+
+    private static String normalizeName(String value) {
+        String normalized = value == null ? "" : value.trim();
+        if (normalized.isEmpty() || normalized.length() > 128) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "客户名称不能为空且不超过 128 字符");
+        }
+        return normalized;
+    }
+
+    private static String normalizeOptional(String value, String label, int maxLength) {
+        String normalized = value == null ? "" : value.trim();
+        if (normalized.length() > maxLength) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, label + "不能超过 " + maxLength + " 字符");
+        }
+        return normalized;
+    }
+
+    private static String normalizeOperator(String value) {
+        String normalized = value == null ? "" : value.trim();
+        return normalized.length() > 64 ? normalized.substring(0, 64) : normalized;
+    }
+
+    private static String normalizeAppKey(String value) {
+        String normalized = value == null ? "" : value.trim();
+        if (!APP_KEY_PATTERN.matcher(normalized).matches()) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "AppKey 格式非法");
+        }
+        return normalized;
+    }
+
+    private static String normalizeCipher(String value) {
+        String normalized = value == null ? "" : value.trim();
+        if (!normalized.startsWith("AK:")) {
+            throw new ServiceException(ErrorCode.OPERATION_REJECTED, "Secret 密文格式非法");
+        }
+        return normalized;
+    }
+
+    private static String normalizeExtJson(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String normalized = value.trim();
+        if (normalized.length() > 8192) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "扩展 JSON 不能超过 8192 字节");
+        }
+        if (!normalized.startsWith("{")) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "扩展 JSON 必须是对象");
+        }
+        return normalized;
+    }
+
+    private static void validateStatus(int value) {
+        if (value != 0 && value != 1) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "状态只能是 0 或 1");
+        }
+    }
+
+    private static String normalizeSyncMessage(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String normalized = value.trim();
+        return normalized.length() > 500 ? normalized.substring(0, 500) : normalized;
     }
 
     public ApiKeyBind updateInfo(String newCustomerName, String newCustomerType, String newContactPerson,
                                  String newContactPhone, String newContactEmail, String newRegion,
                                  String newRemark, String newExtJson) {
         return new ApiKeyBind(id, tenantId, tenantCode, customerCode,
-                normalizeName(newCustomerName),
-                normalizeOptional(newCustomerType, "客户类型", 32),
-                normalizeOptional(newContactPerson, "联系人", 64),
-                normalizeOptional(newContactPhone, "联系电话", 32),
-                normalizeOptional(newContactEmail, "联系邮箱", 128),
-                normalizeOptional(newRegion, "所属区域", 64),
-                appKey, secretKey, userId, bindStatus, bindTime, unbindTime, bindBy, status,
-                syncStatus, syncMessage, lastSyncAt,
-                normalizeOptional(newRemark, "备注", 500),
-                normalizeExtJson(newExtJson), version, createdAt, updatedAt);
+            normalizeName(newCustomerName),
+            normalizeOptional(newCustomerType, "客户类型", 32),
+            normalizeOptional(newContactPerson, "联系人", 64),
+            normalizeOptional(newContactPhone, "联系电话", 32),
+            normalizeOptional(newContactEmail, "联系邮箱", 128),
+            normalizeOptional(newRegion, "所属区域", 64),
+            appKey, secretKey, userId, bindStatus, bindTime, unbindTime, bindBy, status,
+            syncStatus, syncMessage, lastSyncAt,
+            normalizeOptional(newRemark, "备注", 500),
+            normalizeExtJson(newExtJson), version, createdAt, updatedAt);
     }
 
     public ApiKeyBind bind(long targetUserId, String operator, OffsetDateTime now) {
@@ -147,37 +221,37 @@ public class ApiKeyBind {
         }
         String actor = normalizeOperator(operator);
         return new ApiKeyBind(id, tenantId, tenantCode, customerCode, customerName, customerType, contactPerson,
-                contactPhone, contactEmail, region, appKey, secretKey, targetUserId, 1, now, unbindTime, actor,
-                status, syncStatus, syncMessage, lastSyncAt, remark, extJson, version, createdAt, updatedAt);
+            contactPhone, contactEmail, region, appKey, secretKey, targetUserId, 1, now, unbindTime, actor,
+            status, syncStatus, syncMessage, lastSyncAt, remark, extJson, version, createdAt, updatedAt);
     }
 
     public ApiKeyBind unbind(String operator, OffsetDateTime now) {
         return new ApiKeyBind(id, tenantId, tenantCode, customerCode, customerName, customerType, contactPerson,
-                contactPhone, contactEmail, region, appKey, secretKey, null, 0, bindTime, now,
-                normalizeOperator(operator), status, syncStatus, syncMessage, lastSyncAt, remark, extJson,
-                version, createdAt, updatedAt);
+            contactPhone, contactEmail, region, appKey, secretKey, null, 0, bindTime, now,
+            normalizeOperator(operator), status, syncStatus, syncMessage, lastSyncAt, remark, extJson,
+            version, createdAt, updatedAt);
     }
 
     public ApiKeyBind changeStatus(int targetStatus) {
         validateStatus(targetStatus);
         return new ApiKeyBind(id, tenantId, tenantCode, customerCode, customerName, customerType, contactPerson,
-                contactPhone, contactEmail, region, appKey, secretKey, userId, bindStatus, bindTime, unbindTime,
-                bindBy, targetStatus, syncStatus, syncMessage, lastSyncAt, remark, extJson, version, createdAt,
-                updatedAt);
+            contactPhone, contactEmail, region, appKey, secretKey, userId, bindStatus, bindTime, unbindTime,
+            bindBy, targetStatus, syncStatus, syncMessage, lastSyncAt, remark, extJson, version, createdAt,
+            updatedAt);
     }
 
     public ApiKeyBind rotateSecret(String newSecretKeyCipher) {
         return new ApiKeyBind(id, tenantId, tenantCode, customerCode, customerName, customerType, contactPerson,
-                contactPhone, contactEmail, region, appKey, normalizeCipher(newSecretKeyCipher), userId,
-                bindStatus, bindTime, unbindTime, bindBy, status, syncStatus, syncMessage, lastSyncAt, remark,
-                extJson, version, createdAt, updatedAt);
+            contactPhone, contactEmail, region, appKey, normalizeCipher(newSecretKeyCipher), userId,
+            bindStatus, bindTime, unbindTime, bindBy, status, syncStatus, syncMessage, lastSyncAt, remark,
+            extJson, version, createdAt, updatedAt);
     }
 
     public ApiKeyBind withSyncState(String newSyncStatus, String newSyncMessage, OffsetDateTime at) {
         return new ApiKeyBind(id, tenantId, tenantCode, customerCode, customerName, customerType, contactPerson,
-                contactPhone, contactEmail, region, appKey, secretKey, userId, bindStatus, bindTime, unbindTime,
-                bindBy, status, newSyncStatus, normalizeSyncMessage(newSyncMessage), at, remark, extJson,
-                version, createdAt, updatedAt);
+            contactPhone, contactEmail, region, appKey, secretKey, userId, bindStatus, bindTime, unbindTime,
+            bindBy, status, newSyncStatus, normalizeSyncMessage(newSyncMessage), at, remark, extJson,
+            version, createdAt, updatedAt);
     }
 
     public boolean activeForAccess() {
@@ -290,79 +364,5 @@ public class ApiKeyBind {
 
     public OffsetDateTime getUpdatedAt() {
         return updatedAt;
-    }
-
-    private static String normalizeCustomerCode(String value) {
-        String normalized = value == null ? "" : value.trim();
-        if (!CUSTOMER_CODE_PATTERN.matcher(normalized).matches()) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID,
-                    "客户编码必须是 1~64 位字母、数字或 . _ -");
-        }
-        return normalized;
-    }
-
-    private static String normalizeName(String value) {
-        String normalized = value == null ? "" : value.trim();
-        if (normalized.isEmpty() || normalized.length() > 128) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "客户名称不能为空且不超过 128 字符");
-        }
-        return normalized;
-    }
-
-    private static String normalizeOptional(String value, String label, int maxLength) {
-        String normalized = value == null ? "" : value.trim();
-        if (normalized.length() > maxLength) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, label + "不能超过 " + maxLength + " 字符");
-        }
-        return normalized;
-    }
-
-    private static String normalizeOperator(String value) {
-        String normalized = value == null ? "" : value.trim();
-        return normalized.length() > 64 ? normalized.substring(0, 64) : normalized;
-    }
-
-    private static String normalizeAppKey(String value) {
-        String normalized = value == null ? "" : value.trim();
-        if (!APP_KEY_PATTERN.matcher(normalized).matches()) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "AppKey 格式非法");
-        }
-        return normalized;
-    }
-
-    private static String normalizeCipher(String value) {
-        String normalized = value == null ? "" : value.trim();
-        if (!normalized.startsWith("AK:")) {
-            throw new ServiceException(ErrorCode.OPERATION_REJECTED, "Secret 密文格式非法");
-        }
-        return normalized;
-    }
-
-    private static String normalizeExtJson(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        String normalized = value.trim();
-        if (normalized.length() > 8192) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "扩展 JSON 不能超过 8192 字节");
-        }
-        if (!normalized.startsWith("{")) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "扩展 JSON 必须是对象");
-        }
-        return normalized;
-    }
-
-    private static void validateStatus(int value) {
-        if (value != 0 && value != 1) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "状态只能是 0 或 1");
-        }
-    }
-
-    private static String normalizeSyncMessage(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        String normalized = value.trim();
-        return normalized.length() > 500 ? normalized.substring(0, 500) : normalized;
     }
 }

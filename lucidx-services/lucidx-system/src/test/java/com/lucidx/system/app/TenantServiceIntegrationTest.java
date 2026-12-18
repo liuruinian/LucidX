@@ -39,34 +39,34 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 用内存库测出来的"通过"没有意义（设计 6.4 红线）。</p>
  */
 @SpringBootTest(classes = TenantServiceIntegrationTest.TestApplication.class,
-        webEnvironment = SpringBootTest.WebEnvironment.NONE,
-        properties = {
-                "spring.flyway.enabled=true",
-                "spring.flyway.locations=classpath:db/migration",
-                // 独立 schema：与其他容器用例（会 clean 整个 public schema）互不干扰
-                "spring.flyway.schemas=lx_tenant_test",
-                "spring.flyway.create-schemas=true",
-                "spring.datasource.hikari.maximum-pool-size=4",
-                // 不连真实 Nacos：容器用例只验证持久化链路，配置应该来自本注解
-                "spring.cloud.nacos.config.enabled=false",
-                "spring.cloud.nacos.discovery.enabled=false",
-                "spring.cloud.nacos.server-addr=127.0.0.1:1",
-                "spring.cloud.nacos.config.import-check.enabled=false",
-                "lucidx.tenant.ignore-tables=lx_sys_tenant,lx_sys_resource,lx_sys_role_resource,"
-                        + "lx_sys_user_role,lx_sys_tenant_resource,lx_sys_product_package,"
-                        + "lx_sys_product_package_resource,lx_sys_dict_type,lx_sys_dict_item,"
-                        + "apisix_ak_custom_routes,apisix_openapi_routes"
-        })
+    webEnvironment = SpringBootTest.WebEnvironment.NONE,
+    properties = {
+        "spring.flyway.enabled=true",
+        "spring.flyway.locations=classpath:db/migration",
+        // 独立 schema：与其他容器用例（会 clean 整个 public schema）互不干扰
+        "spring.flyway.schemas=lx_tenant_test",
+        "spring.flyway.create-schemas=true",
+        "spring.datasource.hikari.maximum-pool-size=4",
+        // 不连真实 Nacos：容器用例只验证持久化链路，配置应该来自本注解
+        "spring.cloud.nacos.config.enabled=false",
+        "spring.cloud.nacos.discovery.enabled=false",
+        "spring.cloud.nacos.server-addr=127.0.0.1:1",
+        "spring.cloud.nacos.config.import-check.enabled=false",
+        "lucidx.tenant.ignore-tables=lx_sys_tenant,lx_sys_resource,lx_sys_role_resource,"
+            + "lx_sys_user_role,lx_sys_tenant_resource,lx_sys_product_package,"
+            + "lx_sys_product_package_resource,lx_sys_dict_type,lx_sys_dict_item,"
+            + "apisix_ak_custom_routes,apisix_openapi_routes"
+    })
 @Testcontainers(disabledWithoutDocker = true)
 @DisplayName("租户域端到端")
 class TenantServiceIntegrationTest {
 
-    @SpringBootApplication(scanBasePackages = {
-            "com.lucidx.system.app",
-            "com.lucidx.system.infrastructure"
-    })
-    static class TestApplication {
-    }
+    @Autowired
+    private TenantCommandService tenantCommandService;
+    @Autowired
+    private TenantQueryService tenantQueryService;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
@@ -77,20 +77,25 @@ class TenantServiceIntegrationTest {
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
     }
 
-    @Autowired
-    private TenantCommandService tenantCommandService;
+    private static TenantCreateCmd cmd(String code, String name) {
+        TenantCreateCmd cmd = new TenantCreateCmd();
+        cmd.setTenantCode(code);
+        cmd.setTenantName(name);
+        return cmd;
+    }
 
-    @Autowired
-    private TenantQueryService tenantQueryService;
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
+    private static TenantStatusCmd status(long id, String status) {
+        TenantStatusCmd cmd = new TenantStatusCmd();
+        cmd.setId(id);
+        cmd.setStatus(status);
+        return cmd;
+    }
 
     @BeforeEach
     void cleanTable() {
         // 物理清空：租户表是全局限定表，测试之间不共享任何状态
         jdbcTemplate.execute("truncate table lx_sys_role_scope_organization, lx_sys_role_scope_department, lx_sys_user_department, lx_sys_user_post, lx_sys_department, "
-                        + "lx_sys_post, lx_sys_organization, lx_sys_tenant");
+            + "lx_sys_post, lx_sys_organization, lx_sys_tenant");
     }
 
     @Test
@@ -105,7 +110,7 @@ class TenantServiceIntegrationTest {
         assertThat(detail.getTenantType()).isEqualTo("ENTERPRISE");
 
         assertThat(jdbcTemplate.queryForObject(
-                "select session_version from lx_sys_tenant where id = ?", Long.class, id)).isZero();
+            "select session_version from lx_sys_tenant where id = ?", Long.class, id)).isZero();
     }
 
     @Test
@@ -114,9 +119,9 @@ class TenantServiceIntegrationTest {
         tenantCommandService.create(cmd("acme", "ACME"));
 
         assertThatThrownBy(() -> tenantCommandService.create(cmd("acme", "ACME 二号")))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.CONFLICT.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.CONFLICT.getCode());
     }
 
     @Test
@@ -143,9 +148,9 @@ class TenantServiceIntegrationTest {
         long id = tenantCommandService.create(createCmd);
 
         assertThatThrownBy(() -> tenantCommandService.changeStatus(status(id, "DISABLED")))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.OPERATION_REJECTED.getCode());
         assertThat(versionOf(id)).isZero();
     }
 
@@ -180,11 +185,11 @@ class TenantServiceIntegrationTest {
         tenantCommandService.delete(id);
 
         assertThatThrownBy(() -> tenantQueryService.detail(id))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.NOT_FOUND.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.NOT_FOUND.getCode());
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from lx_sys_tenant where id = ?", Long.class, id)).isZero();
+            "select count(*) from lx_sys_tenant where id = ?", Long.class, id)).isZero();
 
         long newId = tenantCommandService.create(cmd("acme", "ACME 重生"));
         assertThat(tenantQueryService.detail(newId).getTenantCode()).isEqualTo("acme");
@@ -261,26 +266,19 @@ class TenantServiceIntegrationTest {
         assertThat(tenantQueryService.snapshotByCode("acme").sessionVersionOrZero()).isZero();
 
         assertThatThrownBy(() -> tenantQueryService.snapshotByCode("missing"))
-                .isInstanceOf(ServiceException.class)
-                .extracting(e -> ((ServiceException) e).getCode())
-                .isEqualTo(ErrorCode.NOT_FOUND.getCode());
+            .isInstanceOf(ServiceException.class)
+            .extracting(e -> ((ServiceException) e).getCode())
+            .isEqualTo(ErrorCode.NOT_FOUND.getCode());
     }
 
     private long versionOf(long id) {
         return tenantQueryService.detail(id).getSessionVersion();
     }
 
-    private static TenantCreateCmd cmd(String code, String name) {
-        TenantCreateCmd cmd = new TenantCreateCmd();
-        cmd.setTenantCode(code);
-        cmd.setTenantName(name);
-        return cmd;
-    }
-
-    private static TenantStatusCmd status(long id, String status) {
-        TenantStatusCmd cmd = new TenantStatusCmd();
-        cmd.setId(id);
-        cmd.setStatus(status);
-        return cmd;
+    @SpringBootApplication(scanBasePackages = {
+        "com.lucidx.system.app",
+        "com.lucidx.system.infrastructure"
+    })
+    static class TestApplication {
     }
 }

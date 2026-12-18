@@ -43,7 +43,7 @@ public class LxJwtAuthenticationConverter implements Converter<Jwt, JwtAuthentic
                 continue;
             }
             authorities.add(new SimpleGrantedAuthority(
-                    role.startsWith(ROLE_PREFIX) ? role : ROLE_PREFIX + role));
+                role.startsWith(ROLE_PREFIX) ? role : ROLE_PREFIX + role));
         }
         return new JwtAuthenticationToken(jwt, authorities, jwt.getSubject());
     }

@@ -1,9 +1,9 @@
-import { createPinia, setActivePinia } from 'pinia';
-import { createMemoryHistory, createRouter, type Router } from 'vue-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useMenuStore } from '@/stores/menu';
-import type { NavNode } from '@/types/navigation';
-import { ensureDynamicRoutes, registerDynamicRoutes, resetDynamicRoutes } from './dynamicRoutes';
+import {createPinia, setActivePinia} from 'pinia';
+import {createMemoryHistory, createRouter, type Router} from 'vue-router';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {useMenuStore} from '@/stores/menu';
+import type {NavNode} from '@/types/navigation';
+import {ensureDynamicRoutes, registerDynamicRoutes, resetDynamicRoutes} from './dynamicRoutes';
 
 const navTree: NavNode[] = [
   {
@@ -41,19 +41,19 @@ function createTestRouter(): Router {
       {
         path: '/',
         name: 'BasicLayout',
-        component: { template: '<RouterView />' },
+        component: {template: '<RouterView />'},
         children: [
           {
             path: 'workspace',
             name: 'workspace',
-            component: { template: '<div>workspace</div>' },
+            component: {template: '<div>workspace</div>'},
           },
         ],
       },
       {
         path: '/:pathMatch(.*)*',
         name: 'RouteNotFound',
-        component: { template: '<div>404</div>' },
+        component: {template: '<div>404</div>'},
       },
     ],
   });
@@ -101,7 +101,7 @@ describe('dynamic routes', () => {
   });
 
   it('rebuilds routes from cache on a fresh router without reloading', async () => {
-    window.sessionStorage.setItem('lucidx-menu-cache', JSON.stringify({ navTree, loaded: true }));
+    window.sessionStorage.setItem('lucidx-menu-cache', JSON.stringify({navTree, loaded: true}));
     setActivePinia(createPinia());
     const router = createTestRouter();
     const menu = useMenuStore();

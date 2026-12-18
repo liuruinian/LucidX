@@ -45,119 +45,6 @@ public class OpenApiRouteServiceImpl implements OpenApiRouteService {
         this.syncService = syncService;
     }
 
-    @Override
-    public PageResult<OpenApiRouteVO> page(OpenApiRoutePageQuery query) {
-        PageResult<OpenApiRoute> page = routeGateway.page(query.getKeyword(), query.getStatus(),
-                query.getPageNum(), query.getPageSize());
-        return PageResult.of(page.records().stream().map(OpenApiRouteServiceImpl::toVO).toList(),
-                page.total(), page.pageNum(), page.pageSize());
-    }
-
-    @Override
-    @Transactional
-    public Long create(OpenApiRouteCreateCmd cmd) {
-        String routeKey = cmd.getRouteKey().trim();
-        if (routeGateway.existsByRouteKey(routeKey, null)) {
-            throw new ServiceException(ErrorCode.CONFLICT, "路由标识已存在: " + routeKey);
-        }
-        OpenApiRoute route = OpenApiRoute.create(IdGenerator.nextId(), routeKey, cmd.getRouteName(),
-                cmd.getModule(), cmd.getHttpMethod(), cmd.getUri(), cmd.getHosts(), cmd.getUpstreamNodes(),
-                cmd.getHostHeader(), cmd.getAclEnabled() == null || cmd.getAclEnabled(), cmd.getRemark());
-        routeGateway.insert(route);
-        return route.getId();
-    }
-
-    @Override
-    @Transactional
-    public void update(OpenApiRouteUpdateCmd cmd) {
-        OpenApiRoute route = require(cmd.getId());
-        if (!route.getRouteKey().equals(cmd.getRouteKey() == null ? "" : cmd.getRouteKey().trim())) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "路由标识不可修改");
-        }
-        OpenApiRoute updated = route.update(cmd.getRouteName(), cmd.getModule(), cmd.getHttpMethod(),
-                cmd.getUri(), cmd.getHosts(), cmd.getUpstreamNodes(), cmd.getHostHeader(),
-                cmd.getAclEnabled() == null || cmd.getAclEnabled(), cmd.getRemark());
-        routeGateway.update(updated);
-    }
-
-    @Override
-    @Transactional
-    public void delete(long id) {
-        OpenApiRoute route = require(id);
-        // 立即停用 APISIX 路由，避免本地删除后到下一次同步前仍被调用
-        apisixAdmin.disableRoute(route.apisixRouteId());
-        routeGateway.deleteById(id);
-    }
-
-    @Override
-    public OpenApiRouteSyncResultVO sync(OpenApiRouteSyncCmd cmd) {
-        if (cmd == null || !cmd.isConfirmAcl()) {
-            throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                    "必须确认已知晓：启用 ACL 后未授权 AppKey 将无法调用对应接口");
-        }
-        apisixAdmin.preflight();
-
-        List<OpenApiRoute> routes = routeGateway.listAll();
-        Map<String, ApisixManagedRoute> managedBefore = new LinkedHashMap<>();
-        for (ApisixManagedRoute managed : apisixAdmin.listManagedRoutes()) {
-            managedBefore.put(managed.id(), managed);
-        }
-        Set<String> tableRouteIds = routes.stream().map(OpenApiRoute::apisixRouteId).collect(Collectors.toSet());
-
-        OpenApiRouteSyncResultVO result = new OpenApiRouteSyncResultVO();
-        result.setTotal(routes.size());
-        result.setCleanup(cmd.isCleanup());
-        result.setSyncedAt(OffsetDateTime.now());
-
-        for (OpenApiRoute route : routes) {
-            OffsetDateTime now = OffsetDateTime.now();
-            try {
-                if (route.activeForSync()) {
-                    ApisixRouteSpec spec = new ApisixRouteSpec(route.apisixRouteId(), route.getRouteKey(),
-                            route.getRouteName(), route.getHttpMethod(), route.getUri(), route.getHosts(),
-                            route.getUpstreamNodes(), route.getHostHeader(), route.isAclEnabled());
-                    apisixAdmin.upsertRoute(spec);
-                    routeGateway.updateSyncStatus(route.getId(), "SYNCED", null, now);
-                    if (managedBefore.containsKey(route.apisixRouteId())) {
-                        result.setUpdatedCount(result.getUpdatedCount() + 1);
-                    } else {
-                        result.setCreatedCount(result.getCreatedCount() + 1);
-                    }
-                } else {
-                    apisixAdmin.disableRoute(route.apisixRouteId());
-                    routeGateway.updateSyncStatus(route.getId(), "SYNCED",
-                            "路由已停用：状态为 DISABLED 或未启用 ACL", now);
-                    result.setDisabledCount(result.getDisabledCount() + 1);
-                }
-            } catch (RuntimeException e) {
-                String message = truncate(e.getMessage());
-                routeGateway.updateSyncStatus(route.getId(), "FAILED", message, now);
-                result.setFailedCount(result.getFailedCount() + 1);
-                result.getErrors().add(error(route.getRouteKey(), message));
-            }
-        }
-
-        if (cmd.isCleanup()) {
-            for (ApisixManagedRoute managed : managedBefore.values()) {
-                if (tableRouteIds.contains(managed.id())) {
-                    continue;
-                }
-                try {
-                    apisixAdmin.deleteRoute(managed.id());
-                    result.setDeletedCount(result.getDeletedCount() + 1);
-                } catch (RuntimeException e) {
-                    result.setFailedCount(result.getFailedCount() + 1);
-                    result.getErrors().add(error(managed.routeKey().isBlank() ? managed.id() : managed.routeKey(),
-                            truncate(e.getMessage())));
-                }
-            }
-        }
-
-        // 路由停用/删除后立刻重算消费者标签，确保有效路由集合同步收紧
-        syncService.resyncAll();
-        return result;
-    }
-
     public static OpenApiRouteVO toVO(OpenApiRoute route) {
         OpenApiRouteVO vo = new OpenApiRouteVO();
         vo.setId(route.getId());
@@ -181,9 +68,122 @@ public class OpenApiRouteServiceImpl implements OpenApiRouteService {
         return vo;
     }
 
+    @Override
+    public PageResult<OpenApiRouteVO> page(OpenApiRoutePageQuery query) {
+        PageResult<OpenApiRoute> page = routeGateway.page(query.getKeyword(), query.getStatus(),
+            query.getPageNum(), query.getPageSize());
+        return PageResult.of(page.records().stream().map(OpenApiRouteServiceImpl::toVO).toList(),
+            page.total(), page.pageNum(), page.pageSize());
+    }
+
+    @Override
+    @Transactional
+    public Long create(OpenApiRouteCreateCmd cmd) {
+        String routeKey = cmd.getRouteKey().trim();
+        if (routeGateway.existsByRouteKey(routeKey, null)) {
+            throw new ServiceException(ErrorCode.CONFLICT, "路由标识已存在: " + routeKey);
+        }
+        OpenApiRoute route = OpenApiRoute.create(IdGenerator.nextId(), routeKey, cmd.getRouteName(),
+            cmd.getModule(), cmd.getHttpMethod(), cmd.getUri(), cmd.getHosts(), cmd.getUpstreamNodes(),
+            cmd.getHostHeader(), cmd.getAclEnabled() == null || cmd.getAclEnabled(), cmd.getRemark());
+        routeGateway.insert(route);
+        return route.getId();
+    }
+
+    @Override
+    @Transactional
+    public void update(OpenApiRouteUpdateCmd cmd) {
+        OpenApiRoute route = require(cmd.getId());
+        if (!route.getRouteKey().equals(cmd.getRouteKey() == null ? "" : cmd.getRouteKey().trim())) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "路由标识不可修改");
+        }
+        OpenApiRoute updated = route.update(cmd.getRouteName(), cmd.getModule(), cmd.getHttpMethod(),
+            cmd.getUri(), cmd.getHosts(), cmd.getUpstreamNodes(), cmd.getHostHeader(),
+            cmd.getAclEnabled() == null || cmd.getAclEnabled(), cmd.getRemark());
+        routeGateway.update(updated);
+    }
+
+    @Override
+    @Transactional
+    public void delete(long id) {
+        OpenApiRoute route = require(id);
+        // 立即停用 APISIX 路由，避免本地删除后到下一次同步前仍被调用
+        apisixAdmin.disableRoute(route.apisixRouteId());
+        routeGateway.deleteById(id);
+    }
+
+    @Override
+    public OpenApiRouteSyncResultVO sync(OpenApiRouteSyncCmd cmd) {
+        if (cmd == null || !cmd.isConfirmAcl()) {
+            throw new ServiceException(ErrorCode.OPERATION_REJECTED,
+                "必须确认已知晓：启用 ACL 后未授权 AppKey 将无法调用对应接口");
+        }
+        apisixAdmin.preflight();
+
+        List<OpenApiRoute> routes = routeGateway.listAll();
+        Map<String, ApisixManagedRoute> managedBefore = new LinkedHashMap<>();
+        for (ApisixManagedRoute managed : apisixAdmin.listManagedRoutes()) {
+            managedBefore.put(managed.id(), managed);
+        }
+        Set<String> tableRouteIds = routes.stream().map(OpenApiRoute::apisixRouteId).collect(Collectors.toSet());
+
+        OpenApiRouteSyncResultVO result = new OpenApiRouteSyncResultVO();
+        result.setTotal(routes.size());
+        result.setCleanup(cmd.isCleanup());
+        result.setSyncedAt(OffsetDateTime.now());
+
+        for (OpenApiRoute route : routes) {
+            OffsetDateTime now = OffsetDateTime.now();
+            try {
+                if (route.activeForSync()) {
+                    ApisixRouteSpec spec = new ApisixRouteSpec(route.apisixRouteId(), route.getRouteKey(),
+                        route.getRouteName(), route.getHttpMethod(), route.getUri(), route.getHosts(),
+                        route.getUpstreamNodes(), route.getHostHeader(), route.isAclEnabled());
+                    apisixAdmin.upsertRoute(spec);
+                    routeGateway.updateSyncStatus(route.getId(), "SYNCED", null, now);
+                    if (managedBefore.containsKey(route.apisixRouteId())) {
+                        result.setUpdatedCount(result.getUpdatedCount() + 1);
+                    } else {
+                        result.setCreatedCount(result.getCreatedCount() + 1);
+                    }
+                } else {
+                    apisixAdmin.disableRoute(route.apisixRouteId());
+                    routeGateway.updateSyncStatus(route.getId(), "SYNCED",
+                        "路由已停用：状态为 DISABLED 或未启用 ACL", now);
+                    result.setDisabledCount(result.getDisabledCount() + 1);
+                }
+            } catch (RuntimeException e) {
+                String message = truncate(e.getMessage());
+                routeGateway.updateSyncStatus(route.getId(), "FAILED", message, now);
+                result.setFailedCount(result.getFailedCount() + 1);
+                result.getErrors().add(error(route.getRouteKey(), message));
+            }
+        }
+
+        if (cmd.isCleanup()) {
+            for (ApisixManagedRoute managed : managedBefore.values()) {
+                if (tableRouteIds.contains(managed.id())) {
+                    continue;
+                }
+                try {
+                    apisixAdmin.deleteRoute(managed.id());
+                    result.setDeletedCount(result.getDeletedCount() + 1);
+                } catch (RuntimeException e) {
+                    result.setFailedCount(result.getFailedCount() + 1);
+                    result.getErrors().add(error(managed.routeKey().isBlank() ? managed.id() : managed.routeKey(),
+                        truncate(e.getMessage())));
+                }
+            }
+        }
+
+        // 路由停用/删除后立刻重算消费者标签，确保有效路由集合同步收紧
+        syncService.resyncAll();
+        return result;
+    }
+
     private OpenApiRoute require(long id) {
         return routeGateway.findById(id)
-                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "API 路由不存在或已删除: " + id));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "API 路由不存在或已删除: " + id));
     }
 
     private RouteSyncErrorVO error(String routeKey, String message) {

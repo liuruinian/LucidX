@@ -50,8 +50,8 @@ public class RoleGatewayImpl implements RoleGateway {
             return Optional.empty();
         }
         return Optional.ofNullable(roleMapper.selectOne(Wrappers.<RoleDO>lambdaQuery()
-                .eq(RoleDO::getRoleCode, roleCode)
-                .last("limit 1"))).map(RoleConverter::toDomain);
+            .eq(RoleDO::getRoleCode, roleCode)
+            .last("limit 1"))).map(RoleConverter::toDomain);
     }
 
     @Override
@@ -62,15 +62,15 @@ public class RoleGatewayImpl implements RoleGateway {
     @Override
     public PageResult<Role> page(String keyword, String status, int pageNum, int pageSize) {
         Page<RoleDO> page = roleMapper.selectPage(new Page<>(pageNum, pageSize),
-                Wrappers.<RoleDO>lambdaQuery()
-                        // 大小写不敏感：管理员搜 "sales" 应该能命中 ROLE_SALES。
-                        // {0} 是参数占位符，不是字符串拼接，不存在注入风险
-                        .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
-                                .apply("lower(role_code) like lower({0})", "%" + keyword + "%")
-                                .or()
-                                .apply("lower(role_name) like lower({0})", "%" + keyword + "%"))
-                        .eq(status != null && !status.isBlank(), RoleDO::getStatus, status)
-                        .orderByDesc(RoleDO::getCreatedAt));
+            Wrappers.<RoleDO>lambdaQuery()
+                // 大小写不敏感：管理员搜 "sales" 应该能命中 ROLE_SALES。
+                // {0} 是参数占位符，不是字符串拼接，不存在注入风险
+                .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
+                    .apply("lower(role_code) like lower({0})", "%" + keyword + "%")
+                    .or()
+                    .apply("lower(role_name) like lower({0})", "%" + keyword + "%"))
+                .eq(status != null && !status.isBlank(), RoleDO::getStatus, status)
+                .orderByDesc(RoleDO::getCreatedAt));
         List<Role> records = page.getRecords().stream().map(RoleConverter::toDomain).toList();
         return PageResult.of(records, page.getTotal(), pageNum, pageSize);
     }
@@ -88,10 +88,10 @@ public class RoleGatewayImpl implements RoleGateway {
     public void update(Role role) {
         RoleDO patch = new RoleDO();
         int rows = roleMapper.update(patch, Wrappers.<RoleDO>lambdaUpdate()
-                .eq(RoleDO::getId, role.getId())
-                .set(RoleDO::getRoleName, role.getRoleName())
-                .set(RoleDO::getDataScope, role.getDataScope())
-                .set(RoleDO::getStatus, role.getStatus()));
+            .eq(RoleDO::getId, role.getId())
+            .set(RoleDO::getRoleName, role.getRoleName())
+            .set(RoleDO::getDataScope, role.getDataScope())
+            .set(RoleDO::getStatus, role.getStatus()));
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "角色不存在或不属于当前租户: " + role.getId());
         }
@@ -121,10 +121,10 @@ public class RoleGatewayImpl implements RoleGateway {
             return List.of();
         }
         return roleMapper.selectList(Wrappers.<RoleDO>lambdaQuery()
-                        .in(RoleDO::getId, roleIds))
-                .stream()
-                .map(RoleConverter::toDomain)
-                .toList();
+                .in(RoleDO::getId, roleIds))
+            .stream()
+            .map(RoleConverter::toDomain)
+            .toList();
     }
 
     @Override

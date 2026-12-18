@@ -9,8 +9,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * 把安全过滤器链拉进来只会让上下文变慢、失败信息变远。</p>
  */
 @SpringBootApplication(scanBasePackages = {
-        "com.lucidx.system.app",
-        "com.lucidx.system.infrastructure"
+    "com.lucidx.system.app",
+    "com.lucidx.system.infrastructure"
 })
 public class SystemPersistenceTestApplication {
 }

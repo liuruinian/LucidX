@@ -28,10 +28,10 @@ public class LxJacksonCustomizer implements Jackson2ObjectMapperBuilderCustomize
     @Override
     public void customize(Jackson2ObjectMapperBuilder builder) {
         builder.featuresToDisable(
-                DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
-                DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE,
-                SerializationFeature.WRITE_DATES_AS_TIMESTAMPS,
-                SerializationFeature.WRITE_DATES_WITH_CONTEXT_TIME_ZONE);
+            DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
+            DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE,
+            SerializationFeature.WRITE_DATES_AS_TIMESTAMPS,
+            SerializationFeature.WRITE_DATES_WITH_CONTEXT_TIME_ZONE);
         if (properties.isLongAsString()) {
             builder.serializerByType(Long.class, ToStringSerializer.instance);
             builder.serializerByType(Long.TYPE, ToStringSerializer.instance);

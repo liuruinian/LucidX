@@ -29,12 +29,12 @@ public final class UserAssembler {
      */
     public static UserAuthSnapshotDTO toAuthSnapshot(UserAuth userAuth) {
         return new UserAuthSnapshotDTO(
-                userAuth.userId(),
-                userAuth.tenantId(),
-                userAuth.tenantCode(),
-                userAuth.username(),
-                userAuth.nickname(),
-                userAuth.passwordHash(),
-                userAuth.status());
+            userAuth.userId(),
+            userAuth.tenantId(),
+            userAuth.tenantCode(),
+            userAuth.username(),
+            userAuth.nickname(),
+            userAuth.passwordHash(),
+            userAuth.status());
     }
 }

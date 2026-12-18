@@ -16,7 +16,7 @@ public class ProductPackageCreateCmd {
 
     @NotBlank(message = "产品包编码不能为空")
     @Pattern(regexp = "^[a-z][a-z0-9_-]{1,63}$",
-            message = "产品包编码必须是小写字母开头、仅含小写字母/数字/下划线/中划线，长度 2~64")
+        message = "产品包编码必须是小写字母开头、仅含小写字母/数字/下划线/中划线，长度 2~64")
     private String packageCode;
 
     @NotBlank(message = "产品包名称不能为空")

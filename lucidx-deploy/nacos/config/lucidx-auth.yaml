@@ -1,0 +1,9 @@
+# Nacos Data ID: lucidx-auth.yaml
+# namespace: fceb1802-2d87-4b72-aaf8-3720c6b1df9a / group: LUCIDX
+#
+# Auth 的结构性安全策略仍保留在服务 application.yaml，
+# 这里提供环境配置入口和启动标记，便于验证 Nacos 配置链路完整。
+
+lucidx:
+  smoke:
+    marker: lucidx-auth.yaml@LUCIDX

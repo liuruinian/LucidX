@@ -1,0 +1,11 @@
+# Runtime image for one pre-built Spring Boot service.
+FROM eclipse-temurin:21-jre
+ARG JAR_FILE
+ENV JAVA_TOOL_OPTIONS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75 -Dfile.encoding=UTF-8"
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /opt/lucidx
+COPY ${JAR_FILE} app.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "/opt/lucidx/app.jar"]

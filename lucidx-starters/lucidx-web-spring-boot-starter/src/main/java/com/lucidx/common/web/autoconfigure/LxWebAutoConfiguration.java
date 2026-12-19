@@ -10,9 +10,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
-import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.DispatcherServlet;
 
@@ -51,13 +51,23 @@ public class LxWebAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    public ObjectMapper lxObjectMapper(LxJacksonCustomizer customizer,
+                                       com.lucidx.common.web.jackson.FieldProtectionModule fieldProtectionModule) {
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        customizer.customize(mapper);
+        mapper.registerModule(fieldProtectionModule);
+        return mapper;
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
     public com.lucidx.common.web.jackson.FieldProtectionModule lxFieldProtectionModule() {
         return new com.lucidx.common.web.jackson.FieldProtectionModule();
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public Jackson2ObjectMapperBuilderCustomizer lxJacksonCustomizer(LxWebProperties properties) {
+    public com.lucidx.common.web.jackson.LxJacksonCustomizer lxJacksonCustomizer(LxWebProperties properties) {
         return new LxJacksonCustomizer(properties.getJackson());
     }
 }

@@ -45,7 +45,7 @@ lucidx:
       base-url: ${BFF_AUTH_BASE_URL:http://127.0.0.1:8081}
       jwks-uri: ${BFF_AUTH_JWKS_URI:http://127.0.0.1:8081/oauth2/jwks}
       client-id: ${BFF_AUTH_CLIENT_ID:lucidx-bff}
-      client-secret: ${BFF_AUTH_CLIENT_SECRET:lucidx-bff-dev-secret}
+      client-secret: ${BFF_AUTH_CLIENT_SECRET:}
       redirect-uri: ${BFF_AUTH_REDIRECT_URI:http://localhost:3001/bff/callback}
       scope: ${BFF_AUTH_SCOPE:openid profile api}
       internal-token: ${INTERNAL_API_TOKEN:}

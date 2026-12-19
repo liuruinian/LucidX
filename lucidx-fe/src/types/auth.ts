@@ -17,7 +17,7 @@ export interface AuthProfile {
   isolation: string;
   permissions: string[];
   roles: string[];
-  sessionVersion: number;
+  sessionVersion: string | number;
 }
 
 export interface SessionResponse {

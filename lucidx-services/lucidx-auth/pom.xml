@@ -71,6 +71,10 @@
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-oauth2-authorization-server</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-config</artifactId>
+        </dependency>
 
         <!-- 调用 system 内部契约：Feign + 负载均衡 + 熔断（fallbackFactory 生效的前提） -->
         <dependency>

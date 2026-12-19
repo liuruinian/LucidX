@@ -5,6 +5,7 @@ import {useMenuStore} from '@/stores/menu';
 import type {NavNode} from '@/types/navigation';
 import {ensureDynamicRoutes} from './dynamicRoutes';
 import {loadDemoNavigation} from './demoNavigation';
+import {getNavigation} from '@/api/menu';
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -53,7 +54,10 @@ const router = createRouter({
   },
 });
 
-let navigationLoader: () => Promise<NavNode[]> = loadDemoNavigation;
+let navigationLoader: () => Promise<NavNode[]> =
+  import.meta.env.DEV && import.meta.env.VITE_USE_DEMO_NAVIGATION === 'true'
+    ? loadDemoNavigation
+    : getNavigation;
 
 export function setNavigationLoader(loader: () => Promise<NavNode[]>) {
   navigationLoader = loader;

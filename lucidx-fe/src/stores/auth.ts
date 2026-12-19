@@ -35,7 +35,7 @@ function normalizeProfile(profile: AuthProfile): AuthProfile {
     tenantId: String(profile.tenantId),
     permissions: Array.isArray(profile.permissions) ? profile.permissions : [],
     roles: Array.isArray(profile.roles) ? profile.roles : [],
-    sessionVersion: Number(profile.sessionVersion) || 0,
+    sessionVersion: String(profile.sessionVersion ?? '0'),
   };
 }
 

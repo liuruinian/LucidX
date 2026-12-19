@@ -82,8 +82,7 @@ public class BffProxyController {
                         outputMessage.writeWith(exchange.getRequest().getBody()));
                 }
 
-                return request.exchange()
-                    .flatMap(response -> response.bodyToMono(byte[].class)
+                return request.exchangeToMono(response -> response.bodyToMono(byte[].class)
                         .defaultIfEmpty(new byte[0])
                         .flatMap(body -> toResponse(response, body, handle, sessionId, exchange)));
             });

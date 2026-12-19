@@ -1,5 +1,6 @@
 package com.lucidx.common.security.it;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
 import org.springframework.boot.SpringBootConfiguration;
@@ -27,6 +28,11 @@ import java.util.Map;
 @EnableAutoConfiguration
 @EnableMethodSecurity
 class LxSecurityTestApplication {
+
+    @Bean
+    ObjectMapper objectMapper() {
+        return new ObjectMapper();
+    }
 
     private static Jwt jwt(String token, Map<String, Object> claims) {
         return Jwt.withTokenValue(token)

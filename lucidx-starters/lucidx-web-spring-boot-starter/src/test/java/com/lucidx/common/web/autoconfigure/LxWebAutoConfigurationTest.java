@@ -6,7 +6,7 @@ import com.lucidx.common.web.filter.XssFilter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -28,7 +28,8 @@ class LxWebAutoConfigurationTest {
             assertThat(context).hasSingleBean(TraceIdFilter.class);
             assertThat(context).hasSingleBean(XssFilter.class);
             assertThat(context).hasSingleBean(GlobalExceptionHandler.class);
-            assertThat(context).hasSingleBean(Jackson2ObjectMapperBuilderCustomizer.class);
+            assertThat(context).hasSingleBean(ObjectMapper.class);
+            assertThat(context).hasSingleBean(com.lucidx.common.web.jackson.LxJacksonCustomizer.class);
         });
     }
 

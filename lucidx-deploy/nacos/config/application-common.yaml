@@ -5,11 +5,6 @@
 # 默认值一律写在代码里，这里只放「所有服务都该一致」的项，避免配置刷新把代码兜底覆盖掉。
 
 spring:
-  jackson:
-    time-zone: Asia/Shanghai
-    default-property-inclusion: non_null
-    serialization:
-      write-dates-as-timestamps: false
   mvc:
     problemdetails:
       enabled: false

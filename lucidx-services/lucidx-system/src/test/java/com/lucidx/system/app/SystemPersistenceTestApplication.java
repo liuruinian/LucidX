@@ -1,6 +1,8 @@
 package com.lucidx.system.app;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
 
 /**
  * 测试专用启动类：只装配 app 与 infrastructure 两层。
@@ -13,4 +15,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
     "com.lucidx.system.infrastructure"
 })
 public class SystemPersistenceTestApplication {
+
+    @Bean
+    ObjectMapper objectMapper() {
+        return new ObjectMapper();
+    }
 }

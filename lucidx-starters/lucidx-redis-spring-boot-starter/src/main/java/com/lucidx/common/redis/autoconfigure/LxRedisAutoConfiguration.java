@@ -15,12 +15,12 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.Jackson2JsonRedisSerializer;
 
 /**
  * Redis starter 自动装配。
@@ -32,7 +32,7 @@ import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSeriali
 @AutoConfiguration
 @ConditionalOnClass({RedisTemplate.class, RedisConnectionFactory.class, RedissonClient.class})
 @ConditionalOnProperty(prefix = "lucidx.redis", name = "enabled", matchIfMissing = true)
-@EnableConfigurationProperties({LxRedisProperties.class, RedisProperties.class})
+@EnableConfigurationProperties({LxRedisProperties.class, DataRedisProperties.class})
 public class LxRedisAutoConfiguration {
 
     /**
@@ -49,7 +49,8 @@ public class LxRedisAutoConfiguration {
         // key 侧带上租户段；value 侧用 JSON（带类型信息，才能原样取回对象）
         template.setKeySerializer(new TenantAwareKeySerializer(properties));
         template.setHashKeySerializer(new TenantAwareKeySerializer(properties));
-        GenericJackson2JsonRedisSerializer valueSerializer = new GenericJackson2JsonRedisSerializer(valueObjectMapper());
+        Jackson2JsonRedisSerializer<Object> valueSerializer =
+            new Jackson2JsonRedisSerializer<>(valueObjectMapper(), Object.class);
         template.setValueSerializer(valueSerializer);
         template.setHashValueSerializer(valueSerializer);
         template.afterPropertiesSet();
@@ -58,7 +59,7 @@ public class LxRedisAutoConfiguration {
 
     @Bean(destroyMethod = "shutdown")
     @ConditionalOnMissingBean
-    public RedissonClient lxRedissonClient(RedisProperties redisProperties) {
+    public RedissonClient lxRedissonClient(DataRedisProperties redisProperties) {
         return Redisson.create(redissonConfig(redisProperties));
     }
 
@@ -76,6 +77,7 @@ public class LxRedisAutoConfiguration {
      * 用 NON_FINAL 时它们不会被写入类型信息，取回来就退化成 Map。
      * 这也是为什么缓存库必须是内部可信的——开启 default typing 后不要往同一个库写外部数据。</p>
      */
+    @SuppressWarnings("deprecation")
     private ObjectMapper valueObjectMapper() {
         ObjectMapper mapper = new ObjectMapper();
         mapper.registerModule(new JavaTimeModule());
@@ -90,10 +92,10 @@ public class LxRedisAutoConfiguration {
         return mapper;
     }
 
-    private Config redissonConfig(RedisProperties properties) {
+    private Config redissonConfig(DataRedisProperties properties) {
         Config config = new Config();
-        RedisProperties.Cluster cluster = properties.getCluster();
-        RedisProperties.Sentinel sentinel = properties.getSentinel();
+        DataRedisProperties.Cluster cluster = properties.getCluster();
+        DataRedisProperties.Sentinel sentinel = properties.getSentinel();
 
         if (cluster != null && cluster.getNodes() != null && !cluster.getNodes().isEmpty()) {
             ClusterServersConfig clusterConfig = config.useClusterServers();
@@ -113,7 +115,7 @@ public class LxRedisAutoConfiguration {
         return config;
     }
 
-    private void applyCommon(BaseConfig<?> baseConfig, RedisProperties properties) {
+    private void applyCommon(BaseConfig<?> baseConfig, DataRedisProperties properties) {
         if (properties.getUsername() != null && !properties.getUsername().isBlank()) {
             baseConfig.setUsername(properties.getUsername());
         }

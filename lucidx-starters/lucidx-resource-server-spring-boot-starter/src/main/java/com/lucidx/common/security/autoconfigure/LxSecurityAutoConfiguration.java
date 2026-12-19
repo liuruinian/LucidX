@@ -13,7 +13,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -23,7 +22,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.util.List;
@@ -43,7 +42,7 @@ import java.util.List;
  * 默认链反而会抢先注册，结果是我们的链被 {@code @ConditionalOnMissingBean} 挡掉，
  * 表现为「未认证返回空 body、permissions 映射不生效」——难排查且静默。</p>
  */
-@AutoConfiguration(before = SecurityAutoConfiguration.class)
+@AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnClass({SecurityFilterChain.class, Jwt.class})
 @ConditionalOnProperty(prefix = "lucidx.security", name = "enabled", matchIfMissing = true)
@@ -92,7 +91,7 @@ public class LxSecurityAutoConfiguration {
         List<RequestMatcher> permitAllMatchers = permitAll.stream()
             // 用 AntPathRequestMatcher 而不是 requestMatchers(String)：后者在 classpath 有 Spring MVC
             // 时会改用 MvcRequestMatcher，并要求 mvcHandlerMappingIntrospector 存在，容器里没有就直接启动失败
-            .map(pattern -> (RequestMatcher) new AntPathRequestMatcher(pattern))
+            .map(pattern -> (RequestMatcher) PathPatternRequestMatcher.pathPattern(pattern))
             .toList();
         http
             .csrf(AbstractHttpConfigurer::disable)

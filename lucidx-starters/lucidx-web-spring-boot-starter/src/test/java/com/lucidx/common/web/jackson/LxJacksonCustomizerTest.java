@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.web.property.LxWebProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -124,9 +123,9 @@ class LxJacksonCustomizerTest {
     }
 
     private ObjectMapper buildMapper(LxWebProperties.Jackson properties) {
-        Jackson2ObjectMapperBuilder builder = Jackson2ObjectMapperBuilder.json();
-        new LxJacksonCustomizer(properties).customize(builder);
-        return builder.build();
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        new LxJacksonCustomizer(properties).customize(mapper);
+        return mapper;
     }
 
     static class Payload {

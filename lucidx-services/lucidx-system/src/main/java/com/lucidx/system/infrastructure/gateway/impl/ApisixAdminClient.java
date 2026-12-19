@@ -9,6 +9,7 @@ import com.lucidx.system.domain.model.value.ApisixRouteSpec;
 import com.lucidx.system.domain.model.value.UpstreamNode;
 import com.lucidx.system.infrastructure.config.ApiKeyProperties;
 import org.springframework.http.MediaType;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -33,9 +34,17 @@ public class ApisixAdminClient implements ApisixAdminPort {
 
     private final ApiKeyProperties properties;
     private final RestClient client;
+    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
 
     public ApisixAdminClient(ApiKeyProperties properties) {
+        this(properties, new com.fasterxml.jackson.databind.ObjectMapper());
+    }
+
+    @Autowired
+    public ApisixAdminClient(ApiKeyProperties properties,
+                             com.fasterxml.jackson.databind.ObjectMapper objectMapper) {
         this.properties = properties;
+        this.objectMapper = objectMapper;
         String baseUrl = properties.getApisixAdminUrl() == null ? "" : properties.getApisixAdminUrl().trim();
         while (baseUrl.endsWith("/")) {
             baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
@@ -54,7 +63,7 @@ public class ApisixAdminClient implements ApisixAdminPort {
         }
         try {
             client.get().uri("/apisix/admin/routes?page=1&page_size=10")
-                .retrieve().body(JsonNode.class);
+                .retrieve().body(String.class);
         } catch (RestClientException e) {
             throw translate("APISIX Admin API 预检失败", e);
         }
@@ -175,9 +184,10 @@ public class ApisixAdminClient implements ApisixAdminPort {
             int page = 1;
             int fetched = 0;
             while (true) {
-                JsonNode root = client.get()
+                String payload = client.get()
                     .uri("/apisix/admin/routes?page={page}&page_size=500", page)
-                    .retrieve().body(JsonNode.class);
+                    .retrieve().body(String.class);
+                JsonNode root = payload == null ? null : objectMapper.readTree(payload);
                 if (root == null) {
                     break;
                 }
@@ -207,6 +217,8 @@ public class ApisixAdminClient implements ApisixAdminPort {
             return result;
         } catch (RestClientException e) {
             throw translate("读取 APISIX 路由列表失败", e);
+        } catch (Exception e) {
+            throw new ServiceException(ErrorCode.REMOTE_CALL_FAILED, "读取 APISIX 路由列表失败: " + e.getMessage());
         }
     }
 

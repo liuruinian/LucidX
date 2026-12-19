@@ -48,7 +48,7 @@
         <!-- ORM 是这个 starter 的本体能力，不设 optional -->
         <dependency>
             <groupId>com.baomidou</groupId>
-            <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+            <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
         </dependency>
         <!-- MP 3.5.9+ 把 JSQLParser 拆成独立坐标，租户/分页拦截器都依赖它 -->
         <dependency>

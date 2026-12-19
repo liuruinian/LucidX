@@ -43,8 +43,8 @@ class LxGatewayFilterTest {
                 .header("X-Normal", "keep"));
 
         HttpHeaders headers = seen.getRequest().getHeaders();
-        assertThat(headers.containsKey("X-Lx-Gray")).isFalse();
-        assertThat(headers.containsKey("X-Lx-Trace-Id")).isFalse();
+        assertThat(headers.containsHeader("X-Lx-Gray")).isFalse();
+        assertThat(headers.containsHeader("X-Lx-Trace-Id")).isFalse();
         assertThat(headers.getFirst("X-Tenant-ID")).isEqualTo("tenant-a");
         assertThat(headers.getFirst("X-Normal")).isEqualTo("keep");
     }
@@ -70,7 +70,7 @@ class LxGatewayFilterTest {
 
         ServerWebExchange none = runChain(null, new LxGrayFilter(properties),
             MockServerHttpRequest.get("/demo").header("X-Tenant-ID", "tenant-a"));
-        assertThat(none.getRequest().getHeaders().containsKey("X-Lx-Gray")).isFalse();
+        assertThat(none.getRequest().getHeaders().containsHeader("X-Lx-Gray")).isFalse();
 
         properties.getGray().setPercentage(100);
         ServerWebExchange all = runChain(null, new LxGrayFilter(properties),
@@ -117,3 +117,4 @@ class LxGatewayFilterTest {
         return captured.get();
     }
 }
+

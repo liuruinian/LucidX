@@ -3,6 +3,7 @@ package com.lucidx.common.web.jackson;
 import com.lucidx.common.core.R;
 import com.lucidx.common.permission.SensitiveField;
 import org.junit.jupiter.api.Test;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,34 +22,35 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(classes = BootMvcJsonTest.TestWeb.class)
 class BootMvcJsonTest {
 
-    @Configuration(proxyBeanMethods = false)
-    @EnableAutoConfiguration
-    @Import(SampleController.class)
-    static class TestWeb {
-    }
+	@Configuration(proxyBeanMethods = false)
+	@EnableAutoConfiguration
+	@Import(SampleController.class)
+	static class TestWeb {
+	}
 
-    record Sample(long id, Long total, @SensitiveField(value = "email", mask = SensitiveField.Mask.EMAIL) String email) {
-    }
+	record Sample(long id, Long total, @SensitiveField(value = "email",
+			mask = SensitiveField.Mask.EMAIL) String email) {
+	}
 
-    @RestController
-    static class SampleController {
-        @GetMapping("/sample")
-        R<Sample> getSample() {
-            return R.ok(new Sample(9007199254740993L, 52L, "private@example.org"));
-        }
-    }
+	@RestController
+	static class SampleController {
+		@GetMapping("/sample")
+		R<Sample> getSample() {
+			return R.ok(new Sample(9007199254740993L, 52L, "private@example.org"));
+		}
+	}
 
-    @Test
-    void bootMvcKeepsIdsAndTotalsExact(@Autowired WebApplicationContext context) throws Exception {
-        MockMvcBuilders.webAppContextSetup(context).build().perform(get("/sample"))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.code").isNumber())
-            .andExpect(jsonPath("$.data.id").isString()).andExpect(jsonPath("$.data.id").value("9007199254740993"))
-            .andExpect(jsonPath("$.data.total").isString()).andExpect(jsonPath("$.data.total").value("52"));
-    }
+	@Test
+	void bootMvcKeepsIdsAndTotalsExact(@Autowired WebApplicationContext context) throws Exception {
+		MockMvcBuilders.webAppContextSetup(context).build().perform(get("/sample"))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.code").isNumber())
+			.andExpect(jsonPath("$.data.id").isString()).andExpect(jsonPath("$.data.id").value("9007199254740993"))
+			.andExpect(jsonPath("$.data.total").isString()).andExpect(jsonPath("$.data.total").value("52"));
+	}
 
-    @Test
-    void bootMvcHidesSensitiveFieldsWithoutPolicy(@Autowired WebApplicationContext context) throws Exception {
-        MockMvcBuilders.webAppContextSetup(context).build().perform(get("/sample"))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.data.email").doesNotHaveJsonPath());
-    }
+	@Test
+	void bootMvcHidesSensitiveFieldsWithoutPolicy(@Autowired WebApplicationContext context) throws Exception {
+		MockMvcBuilders.webAppContextSetup(context).build().perform(get("/sample"))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.data.email").doesNotHaveJsonPath());
+	}
 }

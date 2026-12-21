@@ -44,12 +44,12 @@ class MetricsEndpointTest {
 
 	@Test
 	void missingSecretAndUnsafeSettingsFailClosed() {
-		var enabled = this.web.withPropertyValues("lucidx.metrics.enabled=true");
+		WebApplicationContextRunner enabled = this.web.withPropertyValues("lucidx.metrics.enabled=true");
 		enabled.run(context -> assertThat(context).hasFailed());
 		enabled.withPropertyValues(TOKEN_PROPERTY + TOKEN.substring(0, 6))
 			.run(context -> assertThat(context).hasFailed());
 
-		var secured = enabled.withPropertyValues(TOKEN_PROPERTY + TOKEN);
+		WebApplicationContextRunner secured = enabled.withPropertyValues(TOKEN_PROPERTY + TOKEN);
 		for (String property : new String[]{"port=65536", "address=0.0.0.0;invalid"}) {
 			secured.withPropertyValues("lucidx.metrics." + property)
 				.run(context -> assertThat(context).hasFailed());
@@ -58,7 +58,7 @@ class MetricsEndpointTest {
 
 	@Test
 	void honorsCustomEndpoint() {
-		var endpoint = mock(MetricsEndpoint.class);
+		MetricsEndpoint endpoint = mock(MetricsEndpoint.class);
 		this.web.withPropertyValues("lucidx.metrics.enabled=true")
 			.withBean(MetricsEndpoint.class, () -> endpoint)
 			.run(context -> assertThat(context.getBean(MetricsEndpoint.class)).isSameAs(endpoint));
@@ -66,13 +66,13 @@ class MetricsEndpointTest {
 
 	@Test
 	void requiresTheDedicatedCredentialAndStopsListeningAtShutdown() throws Exception {
-		var bound = new AtomicInteger();
-		try (var http = HttpClient.newHttpClient()) {
+		AtomicInteger bound = new AtomicInteger();
+		try (HttpClient http = HttpClient.newHttpClient()) {
 			this.web.withPropertyValues("lucidx.metrics.enabled=true", TOKEN_PROPERTY + TOKEN)
 				.run(context -> {
 					int port = context.getBean(MetricsEndpoint.class).port();
 					bound.set(port);
-					var registry = context.getBean(PrometheusMeterRegistry.class);
+					PrometheusMeterRegistry registry = context.getBean(PrometheusMeterRegistry.class);
 					registry.counter("lucidx.delivery", "source", "AUTH").increment();
 
 					assertThat(request(http, port, "/metrics", null, "GET").statusCode()).isEqualTo(401);
@@ -82,7 +82,7 @@ class MetricsEndpointTest {
 					assertThat(request(http, port, "/metrics?probe=forbidden", TOKEN, "GET").statusCode())
 						.isEqualTo(404);
 
-					var response = request(http, port, "/metrics", TOKEN, "GET");
+					HttpResponse<String> response = request(http, port, "/metrics", TOKEN, "GET");
 					assertThat(response.statusCode()).isEqualTo(200);
 					assertThat(response.headers().firstValue("cache-control")).contains("no-store");
 					assertThat(response.body()).contains("lucidx_delivery_total", "AUTH").doesNotContain(TOKEN);
@@ -95,7 +95,7 @@ class MetricsEndpointTest {
 
 	private HttpResponse<String> request(HttpClient client, int port, String path, String token, String method)
 		throws IOException, InterruptedException {
-		var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+		HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
 			.timeout(Duration.ofSeconds(3))
 			.method(method, HttpRequest.BodyPublishers.noBody());
 		if (token != null) {

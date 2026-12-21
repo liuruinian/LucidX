@@ -3,6 +3,7 @@ package com.lucidx.common.datascope;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.SequencedMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,7 +36,7 @@ final class DataScopeQueryPlans {
 
 	private final DataScopeSqlRewriter rewriter = new DataScopeSqlRewriter();
 
-	private final LinkedHashMap<Structure, DataScopeSqlRewriter.SelectTemplate> plans =
+	private final SequencedMap<Structure, DataScopeSqlRewriter.SelectTemplate> plans =
 		new LinkedHashMap<>(16, 0.75f, true);
 
 	private final int capacity;

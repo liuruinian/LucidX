@@ -13,10 +13,10 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 class SystemProductionConfigurationValidatorTest {
 	@Test
 	void guardRequiresServiceMarkerInternalAuthorizationAndBothApiKeySecrets() {
-		var env = new MockEnvironment();
-		var internal = new InternalApiProperties();
-		var keys = new ApiKeyProperties();
-		var guard = new SystemProductionConfigurationValidator(internal, keys, env);
+		MockEnvironment env = new MockEnvironment();
+		InternalApiProperties internal = new InternalApiProperties();
+		ApiKeyProperties keys = new ApiKeyProperties();
+		SystemProductionConfigurationValidator guard = new SystemProductionConfigurationValidator(internal, keys, env);
 		guard.afterPropertiesSet();
 		env.setActiveProfiles("production");
 		assertThatIllegalStateException().isThrownBy(guard::afterPropertiesSet);

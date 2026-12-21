@@ -18,6 +18,7 @@ import org.springframework.data.redis.connection.RedisClusterConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -37,7 +38,7 @@ class BffSessionIntegrationTest {
 
 	@BeforeAll
 	static void connect() {
-		var cluster = new RedisClusterConfiguration(List.of(LxRedisCluster.address()));
+		RedisClusterConfiguration cluster = new RedisClusterConfiguration(List.of(LxRedisCluster.address()));
 		connection = new LettuceConnectionFactory(cluster);
 		connection.afterPropertiesSet();
 		redis = new StringRedisTemplate(connection);
@@ -59,16 +60,16 @@ class BffSessionIntegrationTest {
 
 	@Test
 	void repeatedChecksDoNotRewriteTheSessionOrLoseProfileFields() {
-		var session = session();
+		BffSession session = session();
 		sessions.save(session).block(WAIT);
 
-		var results = Flux.range(1, 100)
+		List<BffSession> results = Flux.range(1, 100)
 			.flatMap(index -> sessions.touch(this.id), 12)
 			.collectList()
 			.block(WAIT);
 
 		assertThat(results).hasSize(100);
-		for (var result : results) {
+		for (BffSession result : results) {
 			assertThat(result.getLastSeenAt()).isEqualTo(session.getLastSeenAt());
 			assertThat(result.profile()).isEqualTo(session.profile());
 			assertThat(result.getCsrfToken()).isEqualTo(session.getCsrfToken());
@@ -79,16 +80,16 @@ class BffSessionIntegrationTest {
 
 	@Test
 	void browserProjectionNeverReceivesOAuthCredentialsAndRejectsIncompleteSessions() {
-		var stored = session();
+		BffSession stored = session();
 		sessions.save(stored).block(WAIT);
 
-		var script = org.springframework.data.redis.core.script.RedisScript.of(
+		RedisScript<List> script = org.springframework.data.redis.core.script.RedisScript.of(
 			new org.springframework.core.io.ClassPathResource("redis/session-read.lua"), List.class);
 		List<?> values = redis.execute(script, List.of(this.key), this.id, "1800000", "30000", "PROFILE");
 		boolean exposed = values.contains(stored.getAccessToken()) || values.contains(stored.getRefreshToken());
 		assertThat(exposed).isFalse();
 		assertThat(values).hasSize(13);
-		var profile = sessions.profile(this.id).block(WAIT);
+		BffSession profile = sessions.profile(this.id).block(WAIT);
 		assertThat(profile.profile()).isEqualTo(stored.profile());
 		assertThat(profile.getCsrfToken()).isEqualTo(stored.getCsrfToken());
 		assertThat(profile.getAccessToken() == null && profile.getRefreshToken() == null).isTrue();
@@ -100,16 +101,16 @@ class BffSessionIntegrationTest {
 
 	@Test
 	void ordinaryReadsKeepRefreshCredentialsOffTheHotPath() {
-		var stored = session();
+		BffSession stored = session();
 		sessions.save(stored).block(WAIT);
 
-		var proxy = sessions.touch(this.id).block(WAIT);
+		BffSession proxy = sessions.touch(this.id).block(WAIT);
 		assertThat(proxy.profile()).isEqualTo(stored.profile());
 		assertThat(proxy.getAccessToken()).isEqualTo(stored.getAccessToken());
 		boolean hasRefreshToken = proxy.getRefreshToken() != null;
 		assertThat(hasRefreshToken).isFalse();
 
-		var full = sessions.load(this.id).block(WAIT);
+		BffSession full = sessions.load(this.id).block(WAIT);
 		assertThat(full.getRefreshToken()).isEqualTo(stored.getRefreshToken());
 		assertThat(full.getAccessToken()).isEqualTo(stored.getAccessToken());
 		assertThat(full.getRefreshExpiresAt()).isEqualTo(stored.getRefreshExpiresAt());
@@ -118,13 +119,13 @@ class BffSessionIntegrationTest {
 
 	@Test
 	void readOnlyLoadDoesNotExtendExpiryAndConcurrentTouchesRenewOnlyOnce() {
-		var session = session();
+		BffSession session = session();
 		session.setLastSeenAt(Instant.now().minusSeconds(65).truncatedTo(ChronoUnit.MILLIS));
 		session.setAbsoluteExpiresAt(Instant.now().plusSeconds(300));
 		sessions.save(session).block(WAIT);
 
 		assertThat(sessions.load(this.id).block(WAIT).getLastSeenAt()).isEqualTo(session.getLastSeenAt());
-		var lastSeen = Flux.range(1, 40)
+		List<Instant> lastSeen = Flux.range(1, 40)
 			.flatMap(index -> sessions.touch(this.id))
 			.map(BffSession::getLastSeenAt)
 			.distinct()
@@ -137,7 +138,7 @@ class BffSessionIntegrationTest {
 
 	@Test
 	void missingAndExpiredSessionsStayMissing() {
-		var session = session();
+		BffSession session = session();
 		session.setAbsoluteExpiresAt(Instant.EPOCH);
 
 		assertThatThrownBy(() -> sessions.save(session).block(WAIT))
@@ -154,7 +155,7 @@ class BffSessionIntegrationTest {
 
 	@Test
 	void refusesAnExpiredRefreshLeaseAndMakesRotationAtomicForBothCookies() {
-		var session = session();
+		BffSession session = session();
 		sessions.save(session).block(WAIT);
 		assertThat(sessions.tryLock(this.id, "first").block(WAIT)).isTrue();
 		assertThat(sessions.tryLock(this.id, "second").block(WAIT)).isFalse();
@@ -181,7 +182,7 @@ class BffSessionIntegrationTest {
 
 	@Test
 	void staleRefreshAndConcurrentTouchesCannotResurrectALoggedOutSession() {
-		var session = session();
+		BffSession session = session();
 		sessions.save(session).block(WAIT);
 		assertThat(sessions.tryLock(this.id, "refresh").block(WAIT)).isTrue();
 
@@ -198,7 +199,7 @@ class BffSessionIntegrationTest {
 
 	@Test
 	void refusesDuplicateCreationAndFailsClosedOnCorruptData() {
-		var session = session();
+		BffSession session = session();
 		sessions.save(session).block(WAIT);
 		assertThatThrownBy(() -> sessions.save(session).block(WAIT)).isInstanceOf(BffException.class);
 
@@ -210,8 +211,8 @@ class BffSessionIntegrationTest {
 	}
 
 	private BffSession session() {
-		var now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
-		var session = new BffSession();
+		Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+		BffSession session = new BffSession();
 		session.setSessionId(this.id);
 		session.setUserId("10");
 		session.setTenantId("2");

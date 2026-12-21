@@ -12,45 +12,45 @@ import com.lucidx.system.domain.model.entity.Tenant;
  */
 public final class TenantAssembler {
 
-    private TenantAssembler() {
-    }
+	private TenantAssembler() {
+	}
 
-    public static TenantVO toVO(Tenant tenant) {
-        return toVO(tenant, null);
-    }
+	public static TenantVO toVO(Tenant tenant) {
+		return toVO(tenant, null);
+	}
 
-    public static TenantVO toVO(Tenant tenant, String packageName) {
-        TenantVO vo = new TenantVO();
-        vo.setId(tenant.getId());
-        vo.setTenantCode(tenant.getTenantCode());
-        vo.setTenantName(tenant.getTenantName());
-        vo.setTenantType(tenant.getTenantType());
-        vo.setIsolationMode(tenant.getIsolationMode());
-        vo.setSchemaName(tenant.getSchemaName());
-        vo.setDsKey(tenant.getDsKey());
-        vo.setStatus(tenant.getStatus());
-        vo.setExpireAt(tenant.getExpireAt());
-        vo.setMaxUsers(tenant.getMaxUsers());
-        vo.setSessionVersion(tenant.getSessionVersion());
-        vo.setContactPerson(tenant.getContactPerson());
-        vo.setContactPhone(tenant.getContactPhone());
-        vo.setBoundDomain(tenant.getBoundDomain());
-        vo.setPackageId(tenant.getPackageId());
-        vo.setPackageName(packageName);
-        return vo;
-    }
+	public static TenantVO toVO(Tenant tenant, String packageName) {
+		TenantVO vo = new TenantVO();
+		vo.setId(tenant.getId());
+		vo.setTenantCode(tenant.getTenantCode());
+		vo.setTenantName(tenant.getTenantName());
+		vo.setTenantType(tenant.getTenantType());
+		vo.setIsolationMode(tenant.getIsolationMode());
+		vo.setSchemaName(tenant.getSchemaName());
+		vo.setDsKey(tenant.getDsKey());
+		vo.setStatus(tenant.getStatus());
+		vo.setExpireAt(tenant.getExpireAt());
+		vo.setMaxUsers(tenant.getMaxUsers());
+		vo.setSessionVersion(tenant.getSessionVersion());
+		vo.setContactPerson(tenant.getContactPerson());
+		vo.setContactPhone(tenant.getContactPhone());
+		vo.setBoundDomain(tenant.getBoundDomain());
+		vo.setPackageId(tenant.getPackageId());
+		vo.setPackageName(packageName);
+		return vo;
+	}
 
-    public static TenantInfoDTO toInfoDTO(Tenant tenant) {
-        return new TenantInfoDTO(
-            tenant.getId(),
-            tenant.getTenantCode(),
-            tenant.getTenantName(),
-            tenant.getTenantType(),
-            tenant.getIsolationMode(),
-            tenant.getSchemaName(),
-            tenant.getDsKey(),
-            tenant.getStatus(),
-            tenant.getExpireAt(),
-            tenant.getSessionVersion());
-    }
+	public static TenantInfoDTO toInfoDTO(Tenant tenant) {
+		return new TenantInfoDTO(
+			tenant.getId(),
+			tenant.getTenantCode(),
+			tenant.getTenantName(),
+			tenant.getTenantType(),
+			tenant.getIsolationMode(),
+			tenant.getSchemaName(),
+			tenant.getDsKey(),
+			tenant.getStatus(),
+			tenant.getExpireAt(),
+			tenant.getSessionVersion());
+	}
 }

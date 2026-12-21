@@ -18,6 +18,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -47,7 +48,7 @@ class AuditWindowWebTest {
 	@Test
 	void legacyPageAndCursorRequestsShareTheRegisteredReadRoute() throws Exception {
 		grant("system:audit:list");
-		var mvc = MockMvcBuilders.standaloneSetup(this.controller).build();
+		MockMvc mvc = MockMvcBuilders.standaloneSetup(this.controller).build();
 		when(this.service.window(any())).thenReturn(new AuditWindowVO(List.of(), "next"));
 		when(this.service.page(any())).thenReturn(PageResult.of(List.of(), 0, 1, 10));
 
@@ -70,7 +71,7 @@ class AuditWindowWebTest {
 	}
 
 	private void grant(String permission) {
-		var authorities = List.of(new SimpleGrantedAuthority(permission));
+		List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority(permission));
 		SecurityContextHolder.getContext().setAuthentication(
 			new UsernamePasswordAuthenticationToken("test", null, authorities));
 	}

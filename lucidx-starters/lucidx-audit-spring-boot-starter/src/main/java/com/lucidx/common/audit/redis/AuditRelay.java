@@ -38,44 +38,45 @@ public class AuditRelay {
 
 	public Mono<Integer> drain() {
 		return Mono.defer(() -> {
-			if (!running.compareAndSet(false, true)) {
+			if (!this.running.compareAndSet(false, true)) {
 				return Mono.just(0);
 			}
-			return queue.depth()
-				.doOnNext(current -> depth = current)
+			return this.queue.depth()
+				.doOnNext(current -> this.depth = current)
 				.filter(current -> current.pending() > 0)
-				.flatMap(current -> Mono.usingWhen(queue.acquire(), this::deliver, queue::release))
+				.flatMap(current -> Mono.usingWhen(this.queue.acquire(), this::deliver, this.queue::release))
 				.defaultIfEmpty(0)
-				.doOnNext(confirmed::add)
+				.doOnNext(this.confirmed::add)
 				.doOnError(failure -> {
-					depth = null;
-					errors.increment();
-					log.error("AUDIT_RELAY_FAILED source={} errorType={}", queue.source(), failure.getClass().getSimpleName());
+					this.depth = null;
+					this.errors.increment();
+					log.error("AUDIT_RELAY_FAILED source={} errorType={}", this.queue.source(),
+							failure.getClass().getSimpleName());
 				})
-				.doFinally(signal -> running.set(false));
+				.doFinally(signal -> this.running.set(false));
 		});
 	}
 
 	public double pending() {
-		ReactiveAuditQueue.Depth current = depth;
+		ReactiveAuditQueue.Depth current = this.depth;
 		return current == null ? Double.NaN : current.pending();
 	}
 
 	public double dead() {
-		ReactiveAuditQueue.Depth current = depth;
+		ReactiveAuditQueue.Depth current = this.depth;
 		return current == null ? Double.NaN : current.dead();
 	}
 
 	public long confirmedCount() {
-		return confirmed.sum();
+		return this.confirmed.sum();
 	}
 
 	public long errorCount() {
-		return errors.sum();
+		return this.errors.sum();
 	}
 
 	private Mono<Integer> deliver(String lease) {
-		return queue.read(lease)
+		return this.queue.read(lease)
 			.collectList()
 			.flatMap(rows -> {
 				if (rows.isEmpty()) {
@@ -101,7 +102,7 @@ public class AuditRelay {
 				decisions.put(row.id(), Result.INVALID);
 				continue;
 			}
-			if (event == null || event.source() != queue.source()) {
+			if (event == null || event.source() != this.queue.source()) {
 				decisions.put(row.id(), Result.INVALID);
 				continue;
 			}
@@ -119,12 +120,12 @@ public class AuditRelay {
 			return Mono.just(List.of());
 		}
 
-		return Mono.defer(() -> delivery.confirmBatch(events))
+		return Mono.defer(() -> this.delivery.confirmBatch(events))
 			.timeout(Duration.ofSeconds(10))
 			.switchIfEmpty(Mono.error(new IllegalStateException("审计中心未返回确认")))
 			.onErrorResume(error -> {
 				log.error("AUDIT_DELIVERY_FAILED source={} count={} errorType={}",
-					queue.source(), events.size(), error.getClass().getSimpleName());
+					this.queue.source(), events.size(), error.getClass().getSimpleName());
 				return Mono.just(List.of());
 			});
 	}
@@ -138,14 +139,14 @@ public class AuditRelay {
 			}
 		}
 		if (confirmed.size() < decisions.size()) {
-			errors.increment();
-			log.warn("AUDIT_UNCONFIRMED source={} count={}", queue.source(), decisions.size() - confirmed.size());
+			this.errors.increment();
+			log.warn("AUDIT_UNCONFIRMED source={} count={}", this.queue.source(), decisions.size() - confirmed.size());
 		}
 
-		return queue.settle(lease, decisions)
+		return this.queue.settle(lease, decisions)
 			.map(dead -> {
 				if (dead > 0) {
-					log.error("AUDIT_DEAD_LETTER source={} count={}", queue.source(), dead);
+					log.error("AUDIT_DEAD_LETTER source={} count={}", this.queue.source(), dead);
 				}
 				return confirmed.size();
 			});

@@ -5,6 +5,7 @@ import com.lucidx.api.system.SystemApiConstants;
 import com.lucidx.api.system.dto.TenantInfoDTO;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
+
 import org.springframework.cloud.openfeign.FallbackFactory;
 
 /**
@@ -18,19 +19,19 @@ import org.springframework.cloud.openfeign.FallbackFactory;
  */
 public class RemoteTenantServiceFallbackFactory implements FallbackFactory<RemoteTenantService> {
 
-    @Override
-    public RemoteTenantService create(Throwable cause) {
-        String reason = RemoteCallFailures.describe(SystemApiConstants.SERVICE_NAME, cause);
-        return new RemoteTenantService() {
-            @Override
-            public R<TenantInfoDTO> findByCode(String tenantCode) {
-                return R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
-            }
+	@Override
+	public RemoteTenantService create(Throwable cause) {
+		String reason = RemoteCallFailures.describe(SystemApiConstants.SERVICE_NAME, cause);
+		return new RemoteTenantService() {
+			@Override
+			public R<TenantInfoDTO> findByCode(String tenantCode) {
+				return R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
+			}
 
-            @Override
-            public R<TenantInfoDTO> findById(Long tenantId) {
-                return R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
-            }
-        };
-    }
+			@Override
+			public R<TenantInfoDTO> findById(Long tenantId) {
+				return R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
+			}
+		};
+	}
 }

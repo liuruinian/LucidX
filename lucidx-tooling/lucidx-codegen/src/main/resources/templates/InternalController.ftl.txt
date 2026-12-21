@@ -5,6 +5,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
 
+<#list [entity + "Summary", "Remote" + entity + "Service"]?sort as contract>
+import com.lucidx.api.[=domain].[=contract];
+</#list>
+import com.lucidx.common.core.ErrorCode;
+import com.lucidx.common.core.R;
+import com.lucidx.common.core.ServiceException;
+import com.lucidx.common.core.constant.LxConstants;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,32 +20,26 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.lucidx.api.[=domain].[=entity]Summary;
-import com.lucidx.api.[=domain].Remote[=entity]Service;
-import com.lucidx.common.core.ErrorCode;
-import com.lucidx.common.core.R;
-import com.lucidx.common.core.ServiceException;
-import com.lucidx.common.core.constant.LxConstants;
-
 @RestController
 @RequestMapping("/internal/[=domain]")
 @ConditionalOnProperty(name = "lucidx.business.[=domain].enabled", havingValue = "true")
 public class Internal[=entity]Controller implements Remote[=entity]Service {
-    private final String expected;
+	private final String expected;
 
-    public Internal[=entity]Controller(@Value("${INTERNAL_API_TOKEN}") String expected) {
-        this.expected = expected;
-    }
+	public Internal[=entity]Controller(@Value("${INTERNAL_API_TOKEN}") String expected) {
+		this.expected = expected;
+	}
 
-    @Override
-    @GetMapping("/capabilities")
-    public R<[=entity]Summary> capabilities(
-        @RequestHeader(name = LxConstants.HEADER_INTERNAL_TOKEN, required = false) String token
-    ) {
-        if (expected == null || expected.isBlank() || token == null
-            || !MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8))) {
-            throw new ServiceException(ErrorCode.UNAUTHORIZED);
-        }
-        return R.ok(new [=entity]Summary("[=domain]", 1, List.of("list", "create", "update", "delete")));
-    }
+	@Override
+	@GetMapping("/capabilities")
+	public R<[=entity]Summary> capabilities(
+		@RequestHeader(name = LxConstants.HEADER_INTERNAL_TOKEN, required = false) String token
+	) {
+		if (this.expected == null || this.expected.isBlank() || token == null
+			|| !MessageDigest.isEqual(this.expected.getBytes(StandardCharsets.UTF_8),
+					token.getBytes(StandardCharsets.UTF_8))) {
+			throw new ServiceException(ErrorCode.UNAUTHORIZED);
+		}
+		return R.ok(new [=entity]Summary("[=domain]", 1, List.of("list", "create", "update", "delete")));
+	}
 }

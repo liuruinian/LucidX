@@ -32,7 +32,7 @@ public class RoleDataScopeGatewayImpl implements RoleDataScopeGateway {
 
 	@Override
 	public void lockRole(long roleId) {
-		if (mapper.lockRole(roleId) == null) {
+		if (this.mapper.lockRole(roleId) == null) {
 			missing();
 		}
 	}
@@ -40,7 +40,7 @@ public class RoleDataScopeGatewayImpl implements RoleDataScopeGateway {
 	@Override
 	public RoleDataScope find(long roleId) {
 		require(roleId);
-		return new RoleDataScope(mapper.organizations(roleId), mapper.departments(roleId));
+		return new RoleDataScope(this.mapper.organizations(roleId), this.mapper.departments(roleId));
 	}
 
 	@Override
@@ -49,12 +49,12 @@ public class RoleDataScopeGatewayImpl implements RoleDataScopeGateway {
 			return Map.of();
 		}
 		Set<Long> unique = new HashSet<>(roleIds);
-		if (TenantContextHolder.require().platformWide() || roles.findByIds(unique).size() != unique.size()) {
+		if (TenantContextHolder.require().platformWide() || this.roles.findByIds(unique).size() != unique.size()) {
 			missing();
 		}
 
-		Map<Long, List<Long>> organizations = groupByRole(mapper.organizationsByRole(unique));
-		Map<Long, List<Long>> departments = groupByRole(mapper.departmentsByRole(unique));
+		Map<Long, List<Long>> organizations = groupByRole(this.mapper.organizationsByRole(unique));
+		Map<Long, List<Long>> departments = groupByRole(this.mapper.departmentsByRole(unique));
 		Map<Long, RoleDataScope> result = new HashMap<>();
 		for (Long id : unique) {
 			result.put(id, new RoleDataScope(organizations.get(id), departments.get(id)));
@@ -71,14 +71,14 @@ public class RoleDataScopeGatewayImpl implements RoleDataScopeGateway {
 	@Transactional
 	public void replace(long roleId, RoleDataScope scope) {
 		require(roleId);
-		mapper.deleteOrganizations(roleId);
-		mapper.deleteDepartments(roleId);
-		scope.organizationIds().forEach(id -> mapper.insertOrganization(roleId, id));
-		scope.departmentIds().forEach(id -> mapper.insertDepartment(roleId, id));
+		this.mapper.deleteOrganizations(roleId);
+		this.mapper.deleteDepartments(roleId);
+		scope.organizationIds().forEach(id -> this.mapper.insertOrganization(roleId, id));
+		scope.departmentIds().forEach(id -> this.mapper.insertDepartment(roleId, id));
 	}
 
 	private void require(long roleId) {
-		if (roles.findById(roleId).isEmpty()) {
+		if (this.roles.findById(roleId).isEmpty()) {
 			missing();
 		}
 	}

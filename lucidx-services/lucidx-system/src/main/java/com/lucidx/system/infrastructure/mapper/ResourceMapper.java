@@ -1,11 +1,11 @@
 package com.lucidx.system.infrastructure.mapper;
 
+import java.util.List;
+
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.lucidx.system.infrastructure.dataobject.ResourceDO;
 import com.lucidx.system.infrastructure.dataobject.ResourceRow;
 import org.apache.ibatis.annotations.Select;
-
-import java.util.List;
 
 /**
  * 资源树 Mapper。
@@ -15,9 +15,9 @@ import java.util.List;
  */
 public interface ResourceMapper extends BaseMapper<ResourceDO> {
 
-    /**
-     * 展开用最小投影（只取父子与类型）
-     */
-    @Select("select id, parent_id, resource_type, status from lx_sys_resource")
-    List<ResourceRow> selectResourceRows();
+	/**
+	 * 展开用最小投影（只取父子与类型）
+	 */
+	@Select("select id, parent_id, resource_type, status from lx_sys_resource")
+	List<ResourceRow> selectResourceRows();
 }

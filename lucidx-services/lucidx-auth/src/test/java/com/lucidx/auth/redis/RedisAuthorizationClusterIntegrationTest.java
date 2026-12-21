@@ -12,7 +12,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import com.lucidx.auth.audit.AuditAuthorizationService;
@@ -73,7 +75,7 @@ class RedisAuthorizationClusterIntegrationTest {
 
 	@BeforeAll
 	static void connect() {
-		var cluster = new RedisClusterConfiguration(List.of(LxRedisCluster.address()));
+		RedisClusterConfiguration cluster = new RedisClusterConfiguration(List.of(LxRedisCluster.address()));
 		connection = new LettuceConnectionFactory(cluster);
 		connection.afterPropertiesSet();
 		redis = new StringRedisTemplate(connection);
@@ -87,7 +89,7 @@ class RedisAuthorizationClusterIntegrationTest {
 
 	@AfterEach
 	void clean() {
-		var remaining = service.findById(this.id);
+		OAuth2Authorization remaining = service.findById(this.id);
 		if (remaining != null) {
 			service.remove(remaining);
 		}
@@ -96,13 +98,13 @@ class RedisAuthorizationClusterIntegrationTest {
 	@Test
 	void oidcRefreshRetainsClaimsAndInvalidationAcrossARealClusterRoundTrip() {
 		service.save(pending());
-		var issued = issue(service.findById(this.id));
+		OAuth2Authorization issued = issue(service.findById(this.id));
 
 		service.save(issued);
 
-		var stored = service.findByToken(issued.getRefreshToken().getToken().getTokenValue(),
+		OAuth2Authorization stored = service.findByToken(issued.getRefreshToken().getToken().getTokenValue(),
 			OAuth2TokenType.REFRESH_TOKEN);
-		var oidc = stored.getToken(OidcIdToken.class);
+		OAuth2Authorization.Token<OidcIdToken> oidc = stored.getToken(OidcIdToken.class);
 		assertThat(oidc).isNotNull();
 		assertThat(oidc.getToken().getClaims())
 			.containsEntry("auth_time", Date.from(this.now)).containsEntry("sub", "101");
@@ -111,7 +113,7 @@ class RedisAuthorizationClusterIntegrationTest {
 		assertThat(stored.getAccessToken().isActive()).isTrue();
 		assertThat(stored.getToken(OAuth2AuthorizationCode.class).isInvalidated()).isTrue();
 
-		var revoked = OAuth2Authorization.from(stored)
+		OAuth2Authorization revoked = OAuth2Authorization.from(stored)
 			.invalidate(stored.getRefreshToken().getToken())
 			.build();
 		service.save(revoked);
@@ -122,7 +124,7 @@ class RedisAuthorizationClusterIntegrationTest {
 
 	@Test
 	void indexesContainOnlyDigestsAndExpireWithTheirOwnTokens() {
-		var pending = pending();
+		OAuth2Authorization pending = pending();
 		service.save(pending);
 		String value = this.code.getTokenValue();
 		String record = PREFIX + "record:" + digest(this.id);
@@ -147,21 +149,21 @@ class RedisAuthorizationClusterIntegrationTest {
 	@Test
 	void onlyOneParticipantCanSpendACodeOrRefreshTheSameRevision() throws Exception {
 		service.save(pending());
-		var first = service.findById(this.id);
-		var second = service.findByToken(this.code.getTokenValue(), null);
-		var barrier = new CyclicBarrier(2);
+		OAuth2Authorization first = service.findById(this.id);
+		OAuth2Authorization second = service.findByToken(this.code.getTokenValue(), null);
+		CyclicBarrier barrier = new CyclicBarrier(2);
 
-		try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
-			var one = pool.submit(() -> attemptExchange(first, barrier));
-			var two = pool.submit(() -> attemptExchange(second, barrier));
+		try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+			Future<Boolean> one = pool.submit(() -> attemptExchange(first, barrier));
+			Future<Boolean> two = pool.submit(() -> attemptExchange(second, barrier));
 			assertThat(List.of(one.get(10, TimeUnit.SECONDS), two.get(10, TimeUnit.SECONDS)))
 				.containsExactlyInAnyOrder(true, false);
 		}
 
-		var current = service.findById(this.id);
+		OAuth2Authorization current = service.findById(this.id);
 		String old = current.getRefreshToken().getToken().getTokenValue();
 		String next = random();
-		var rotated = OAuth2Authorization.from(current)
+		OAuth2Authorization rotated = OAuth2Authorization.from(current)
 			.refreshToken(new OAuth2RefreshToken(next, this.now, this.now.plusSeconds(3600)))
 			.build();
 
@@ -178,19 +180,19 @@ class RedisAuthorizationClusterIntegrationTest {
 
 	@Test
 	void failedAuditRestoresIssuanceButCannotUndoRevocation() {
-		var audit = mock(AuthAuditService.class);
-		var decorated = new AuditAuthorizationService(service, audit);
+		AuthAuditService audit = mock(AuthAuditService.class);
+		AuditAuthorizationService decorated = new AuditAuthorizationService(service, audit);
 		doThrow(new IllegalStateException("audit unavailable"))
 			.when(audit).emit(any(), any(), any(), anyBoolean(), any());
 		service.save(pending());
-		var issued = issue(service.findById(this.id));
+		OAuth2Authorization issued = issue(service.findById(this.id));
 
 		assertThatThrownBy(() -> decorated.save(issued)).hasMessage("audit unavailable");
 		assertThat(service.findById(this.id).getAccessToken()).isNull();
 
 		service.save(issue(service.findById(this.id)));
-		var stored = service.findById(this.id);
-		var revoked = OAuth2Authorization.from(stored)
+		OAuth2Authorization stored = service.findById(this.id);
+		OAuth2Authorization revoked = OAuth2Authorization.from(stored)
 			.invalidate(stored.getRefreshToken().getToken())
 			.build();
 
@@ -202,7 +204,7 @@ class RedisAuthorizationClusterIntegrationTest {
 	void rejectsIndexCollisionsWithoutRemovingTheExistingAuthorization() {
 		service.save(pending());
 		String otherId = random();
-		var collision = OAuth2Authorization.from(pending()).id(otherId).build();
+		OAuth2Authorization collision = OAuth2Authorization.from(pending()).id(otherId).build();
 
 		assertThatThrownBy(() -> service.save(collision)).isInstanceOf(OAuth2AuthenticationException.class);
 
@@ -211,7 +213,7 @@ class RedisAuthorizationClusterIntegrationTest {
 	}
 
 	private boolean attemptExchange(OAuth2Authorization loaded, CyclicBarrier barrier) throws Exception {
-		var issued = issue(loaded);
+		OAuth2Authorization issued = issue(loaded);
 		barrier.await(5, TimeUnit.SECONDS);
 		try {
 			service.save(issued);
@@ -234,9 +236,10 @@ class RedisAuthorizationClusterIntegrationTest {
 	}
 
 	private OAuth2Authorization issue(OAuth2Authorization original) {
-		var claims = Map.<String, Object>of("sub", "101", "auth_time", Date.from(this.now), "sid", "sid-101");
-		var oidc = new OidcIdToken(random(), this.now, this.now.plusSeconds(300), claims);
-		var access = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER,
+		Map<String, Object> claims = Map.<String, Object>of("sub", "101", "auth_time",
+				Date.from(this.now), "sid", "sid-101");
+		OidcIdToken oidc = new OidcIdToken(random(), this.now, this.now.plusSeconds(300), claims);
+		OAuth2AccessToken access = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER,
 			random(), this.now, this.now.plusSeconds(3600));
 
 		return OAuth2Authorization.from(original)

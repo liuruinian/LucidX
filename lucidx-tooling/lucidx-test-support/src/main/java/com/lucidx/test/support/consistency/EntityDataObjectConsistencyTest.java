@@ -1,9 +1,9 @@
 package com.lucidx.test.support.consistency;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,17 +23,17 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 public abstract class EntityDataObjectConsistencyTest {
 
-    /**
-     * Entity ↔ DataObject 配对；一个 Entity 只配一个 DO。
-     */
-    protected abstract Map<Class<?>, Class<?>> entityToDataObjectPairs();
+	/**
+	 * Entity ↔ DataObject 配对；一个 Entity 只配一个 DO。
+	 */
+	protected abstract Map<Class<?>, Class<?>> entityToDataObjectPairs();
 
-    @Test
-    @DisplayName("Entity 与 DataObject 同名字段类型完全一致")
-    void entityAndDataObjectShouldShareFieldTypes() {
-        Map<Class<?>, Class<?>> pairs = entityToDataObjectPairs();
+	@Test
+	@DisplayName("Entity 与 DataObject 同名字段类型完全一致")
+	void entityAndDataObjectShouldShareFieldTypes() {
+		Map<Class<?>, Class<?>> pairs = entityToDataObjectPairs();
 
-        assertThat(pairs).as("必须至少登记一对 Entity/DataObject").isNotEmpty();
-        pairs.forEach(EntityDataObjectConsistency::assertConsistent);
-    }
+		assertThat(pairs).as("必须至少登记一对 Entity/DataObject").isNotEmpty();
+		pairs.forEach(EntityDataObjectConsistency::assertConsistent);
+	}
 }

@@ -17,25 +17,25 @@ import com.lucidx.common.core.constant.LxConstants;
  * @param status       ACTIVE / DISABLED
  */
 public record UserAuthSnapshotDTO(
-    Long userId,
-    Long tenantId,
-    String tenantCode,
-    String username,
-    String nickname,
-    String passwordHash,
-    String status
+	Long userId,
+	Long tenantId,
+	String tenantCode,
+	String username,
+	String nickname,
+	String passwordHash,
+	String status
 ) {
 
-    public boolean active() {
-        return LxConstants.STATUS_ACTIVE.equalsIgnoreCase(status);
-    }
+	public boolean active() {
+		return LxConstants.STATUS_ACTIVE.equalsIgnoreCase(this.status);
+	}
 
-    @Override
-    public String toString() {
-        return "UserAuthSnapshotDTO[userId=" + userId
-            + ", tenantCode=" + tenantCode
-            + ", username=" + username
-            + ", status=" + status
-            + ", passwordHash=****]";
-    }
+	@Override
+	public String toString() {
+		return "UserAuthSnapshotDTO[userId=" + this.userId
+			+ ", tenantCode=" + this.tenantCode
+			+ ", username=" + this.username
+			+ ", status=" + this.status
+			+ ", passwordHash=****]";
+	}
 }

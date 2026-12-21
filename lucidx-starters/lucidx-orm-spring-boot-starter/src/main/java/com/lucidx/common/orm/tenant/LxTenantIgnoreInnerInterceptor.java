@@ -22,14 +22,14 @@ import org.apache.ibatis.session.RowBounds;
  */
 public class LxTenantIgnoreInnerInterceptor implements InnerInterceptor {
 
-    @Override
-    public void beforeQuery(Executor executor, MappedStatement ms, Object parameter, RowBounds rowBounds,
-                            ResultHandler resultHandler, BoundSql boundSql) {
-        TenantIgnoreStatements.bind(ms);
-    }
+	@Override
+	public void beforeQuery(Executor executor, MappedStatement ms, Object parameter, RowBounds rowBounds,
+			ResultHandler resultHandler, BoundSql boundSql) {
+		TenantIgnoreStatements.bind(ms);
+	}
 
-    @Override
-    public void beforeUpdate(Executor executor, MappedStatement ms, Object parameter) {
-        TenantIgnoreStatements.bind(ms);
-    }
+	@Override
+	public void beforeUpdate(Executor executor, MappedStatement ms, Object parameter) {
+		TenantIgnoreStatements.bind(ms);
+	}
 }

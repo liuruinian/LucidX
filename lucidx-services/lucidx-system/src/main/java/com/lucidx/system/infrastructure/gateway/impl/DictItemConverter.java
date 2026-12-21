@@ -8,29 +8,29 @@ import com.lucidx.system.infrastructure.dataobject.DictItemDO;
  */
 final class DictItemConverter {
 
-    private DictItemConverter() {
-    }
+	private DictItemConverter() {
+	}
 
-    static DictItemDO toDataObject(DictItem dictItem) {
-        DictItemDO dataObject = new DictItemDO();
-        dataObject.setId(dictItem.getId());
-        dataObject.setTypeCode(dictItem.getTypeCode());
-        dataObject.setLabel(dictItem.getLabel());
-        dataObject.setValue(dictItem.getValue());
-        dataObject.setSortNo(dictItem.getSortNo());
-        dataObject.setStatus(dictItem.getStatus());
-        dataObject.setRemark(dictItem.getRemark());
-        return dataObject;
-    }
+	static DictItemDO toDataObject(DictItem dictItem) {
+		DictItemDO dataObject = new DictItemDO();
+		dataObject.setId(dictItem.getId());
+		dataObject.setTypeCode(dictItem.getTypeCode());
+		dataObject.setLabel(dictItem.getLabel());
+		dataObject.setValue(dictItem.getValue());
+		dataObject.setSortNo(dictItem.getSortNo());
+		dataObject.setStatus(dictItem.getStatus());
+		dataObject.setRemark(dictItem.getRemark());
+		return dataObject;
+	}
 
-    static DictItem toDomain(DictItemDO dataObject) {
-        return DictItem.restore(
-            dataObject.getId(),
-            dataObject.getTypeCode(),
-            dataObject.getLabel(),
-            dataObject.getValue(),
-            dataObject.getSortNo() == null ? 0 : dataObject.getSortNo(),
-            dataObject.getStatus(),
-            dataObject.getRemark());
-    }
+	static DictItem toDomain(DictItemDO dataObject) {
+		return DictItem.restore(
+			dataObject.getId(),
+			dataObject.getTypeCode(),
+			dataObject.getLabel(),
+			dataObject.getValue(),
+			dataObject.getSortNo() == null ? 0 : dataObject.getSortNo(),
+			dataObject.getStatus(),
+			dataObject.getRemark());
+	}
 }

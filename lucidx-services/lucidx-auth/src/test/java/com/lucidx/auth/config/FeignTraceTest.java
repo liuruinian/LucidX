@@ -10,8 +10,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class FeignTraceTest {
 	@Test
 	void replacesCallerTraceWithCurrentRequestAndDropsStaleTraceWhenAbsent() {
-		var interceptor = new LxInternalTokenInterceptor("fixture");
-		var request = new RequestTemplate();
+		LxInternalTokenInterceptor interceptor = new LxInternalTokenInterceptor("fixture");
+		RequestTemplate request = new RequestTemplate();
 		request.header(LxConstants.HEADER_TRACE_ID, "spoofed");
 
 		try {

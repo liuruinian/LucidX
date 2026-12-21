@@ -32,10 +32,11 @@ public class HttpAuditDelivery implements AuditDelivery {
 	@Override
 	public Mono<List<String>> confirmBatch(List<AuditEvent> events) {
 		return Mono.defer(() -> {
-			if (events.isEmpty() || events.size() > 50 || events.stream().anyMatch(event -> event.source() != properties.getSource())) {
+			if (events.isEmpty() || events.size() > 50 || events.stream().anyMatch(event -> event
+					.source() != this.properties.getSource())) {
 				return Mono.error(new IllegalArgumentException("审计批次或来源无效"));
 			}
-			if (properties.getInternalToken() == null || properties.getInternalToken().isBlank()) {
+			if (this.properties.getInternalToken() == null || this.properties.getInternalToken().isBlank()) {
 				return Mono.error(failed());
 			}
 			Set<String> expected = new HashSet<String>();
@@ -44,9 +45,9 @@ public class HttpAuditDelivery implements AuditDelivery {
 				return Mono.error(new IllegalArgumentException("同一批次不能重复投递同一个事件"));
 			}
 
-			return client.post()
-				.uri("/internal/system/audit/" + properties.getSource().name())
-				.header("X-Lx-Internal-Token", properties.getInternalToken())
+			return this.client.post()
+				.uri("/internal/system/audit/" + this.properties.getSource().name())
+				.header("X-Lx-Internal-Token", this.properties.getInternalToken())
 				.bodyValue(events)
 				.retrieve()
 				.bodyToMono(Receipt.class)

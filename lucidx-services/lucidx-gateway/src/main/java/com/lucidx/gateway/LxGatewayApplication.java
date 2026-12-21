@@ -17,7 +17,7 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 @ConfigurationPropertiesScan
 public class LxGatewayApplication {
 
-    public static void main(String[] args) {
-        SpringApplication.run(LxGatewayApplication.class, args);
-    }
+	public static void main(String[] args) {
+		SpringApplication.run(LxGatewayApplication.class, args);
+	}
 }

@@ -9,18 +9,18 @@ import com.lucidx.system.app.vo.TenantPackagePreviewVO;
  */
 public interface TenantPackageService {
 
-    /**
-     * 当前租户绑定的产品包与 PACKAGE / MANUAL 权限池
-     */
-    TenantPackageConfigVO config(long tenantId);
+	/**
+	 * 当前租户绑定的产品包与 PACKAGE / MANUAL 权限池
+	 */
+	TenantPackageConfigVO config(long tenantId);
 
-    /**
-     * 只读预览换包/清空的影响，不修改任何数据
-     */
-    TenantPackagePreviewVO preview(long tenantId, TenantPackageBindCmd cmd);
+	/**
+	 * 只读预览换包/清空的影响，不修改任何数据
+	 */
+	TenantPackagePreviewVO preview(long tenantId, TenantPackageBindCmd cmd);
 
-    /**
-     * 绑定/解除产品包，写权限池、清理超权角色授权并按需递增会话版本
-     */
-    TenantPackagePreviewVO bind(long tenantId, TenantPackageBindCmd cmd);
+	/**
+	 * 绑定/解除产品包，写权限池、清理超权角色授权并按需递增会话版本
+	 */
+	TenantPackagePreviewVO bind(long tenantId, TenantPackageBindCmd cmd);
 }

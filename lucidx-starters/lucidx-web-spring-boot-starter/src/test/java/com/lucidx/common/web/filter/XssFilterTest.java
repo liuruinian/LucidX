@@ -18,8 +18,8 @@ class XssFilterTest {
 
 	@Test
 	void servletNullAndMultiValueContractsArePreserved() {
-		var original = new MockHttpServletRequest("GET", "/demo");
-		var wrapped = new XssRequestWrapper(original);
+		MockHttpServletRequest original = new MockHttpServletRequest("GET", "/demo");
+		XssRequestWrapper wrapped = new XssRequestWrapper(original);
 		assertThat(wrapped.getParameterValues("missing")).isNull();
 		original.setParameter("many", new String[]{"<", "&"});
 

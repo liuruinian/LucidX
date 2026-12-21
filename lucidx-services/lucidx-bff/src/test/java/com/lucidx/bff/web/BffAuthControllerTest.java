@@ -13,6 +13,7 @@ import com.lucidx.bff.auth.BffRequestService;
 import com.lucidx.bff.auth.BffSession;
 import com.lucidx.bff.auth.BffSessionService;
 import com.lucidx.bff.config.LxBffProperties;
+import com.lucidx.common.core.R;
 import com.lucidx.common.core.ServiceException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -20,8 +21,11 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 
@@ -72,16 +76,19 @@ class BffAuthControllerTest {
 
 	@Test
 	void renewsTheBrowserCookieOnlyAtTheRedisRenewalBoundary() {
-		var session = session();
-		var current = MockServerWebExchange.from(MockServerHttpRequest.get("/bff/auth/session")
+		BffSession session = session();
+		MockServerWebExchange current = MockServerWebExchange.from(MockServerHttpRequest.get("/bff/auth/session")
 			.cookie(new org.springframework.http.HttpCookie("lx_session", "sid")));
-		var response = new BffDtos.SessionResponse(session.profile(), session.getCsrfToken(), 1800L);
+		BffDtos.SessionResponse response = new BffDtos.SessionResponse(session.profile(),
+				session.getCsrfToken(), 1800L);
 		when(this.authService.preview("sid")).thenReturn(
 			Mono.just(new BffAuthService.SessionPreview("sid", false, response)),
 			Mono.just(new BffAuthService.SessionPreview("sid", true, response)));
 
-		var unchanged = this.controller.session(current).block(Duration.ofSeconds(3));
-		var renewed = this.controller.session(current).block(Duration.ofSeconds(3));
+		ResponseEntity<R<BffDtos.SessionResponse>> unchanged = this.controller.session(current)
+				.block(Duration.ofSeconds(3));
+		ResponseEntity<R<BffDtos.SessionResponse>> renewed = this.controller.session(current)
+				.block(Duration.ofSeconds(3));
 
 		assertThat(unchanged.getHeaders().getFirst("Set-Cookie")).isNull();
 		assertThat(renewed.getHeaders().getFirst("Set-Cookie")).contains("lx_session=sid", "HttpOnly", "Max-Age");
@@ -89,12 +96,12 @@ class BffAuthControllerTest {
 
 	@Test
 	void browserResponsesRepresentLongsAsText() {
-		var mapper = new tools.jackson.databind.json.JsonMapper();
-		var session = session();
+		JsonMapper mapper = new tools.jackson.databind.json.JsonMapper();
+		BffSession session = session();
 		session.setSessionVersion(Long.MAX_VALUE);
 		for (Object response : List.of(new BffDtos.LoginResponse(session.profile(), "csrf", 3600L),
 				new BffDtos.SessionResponse(session.profile(), "csrf", 3600L))) {
-			var tree = mapper.readTree(mapper.writeValueAsString(response));
+			JsonNode tree = mapper.readTree(mapper.writeValueAsString(response));
 			assertThat(tree.at("/profile/sessionVersion").isString()).isTrue();
 			assertThat(tree.at("/profile/sessionVersion").asString()).isEqualTo(Long.toString(Long.MAX_VALUE));
 			assertThat(tree.get("expiresIn").isString()).isTrue();

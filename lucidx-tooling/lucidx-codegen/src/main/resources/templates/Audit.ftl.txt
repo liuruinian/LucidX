@@ -4,12 +4,6 @@ package [=pkg].infrastructure.config;
 import java.sql.Timestamp;
 import java.util.UUID;
 
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-
 import com.lucidx.common.audit.AuditActor;
 import com.lucidx.common.audit.AuditActorProvider;
 import com.lucidx.common.audit.AuditEvent;
@@ -18,56 +12,66 @@ import com.lucidx.common.audit.aspect.AuditAspect;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.core.context.TraceContext;
+import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 @Configuration(proxyBeanMethods = false)
 public class [=entity]Audit {
-    @Bean
-    AuditActorProvider businessActor() {
-        return () -> {
-            var context = TenantContextHolder.require();
-            var authentication = SecurityContextHolder.getContext().getAuthentication();
-            if (!(authentication instanceof JwtAuthenticationToken jwt) || !jwt.isAuthenticated()
-                || !AuditEvent.positiveId(jwt.getToken().getSubject())) {
-                throw new ServiceException(ErrorCode.FORBIDDEN);
-            }
-            return new AuditActor(
-                context.tenantId(),
-                AuditEvent.Kind.USER,
-                jwt.getToken().getSubject(),
-                null,
-                AuditEvent.trace(TraceContext.get())
-            );
-        };
-    }
+	@Bean
+	AuditActorProvider businessActor() {
+		return () -> {
+			LxTenant context = TenantContextHolder.require();
+			Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+			if (!(authentication instanceof JwtAuthenticationToken jwt) || !jwt.isAuthenticated()
+				|| !AuditEvent.positiveId(jwt.getToken().getSubject())) {
+				throw new ServiceException(ErrorCode.FORBIDDEN);
+			}
+			return new AuditActor(
+				context.tenantId(),
+				AuditEvent.Kind.USER,
+				jwt.getToken().getSubject(),
+				null,
+				AuditEvent.trace(TraceContext.get())
+			);
+		};
+	}
 
-    @Bean
-    AuditEventSink businessLedger(JdbcTemplate sql) {
-        return event -> {
-            if (!TenantContextHolder.require().tenantId().equals(event.tenantId()) || event.actorKind() != AuditEvent.Kind.USER) {
-                throw new ServiceException(ErrorCode.FORBIDDEN, "审计主体与租户不匹配");
-            }
-            sql.update("""
-                insert into [=table]_audit (
-                  id, tenant_id, owner_user_id, operation, outcome, target_id, occurred_at, trace_id, created_by, updated_by
-                ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                UUID.fromString(event.eventId()),
-                event.tenantId(),
-                Long.parseLong(event.actorId()),
-                event.operation(),
-                event.outcome().name(),
-                event.targetId(),
-                Timestamp.from(event.occurredAt()),
-                event.traceId(),
-                event.actorId(),
-                event.actorId()
-            );
-        };
-    }
+	@Bean
+	AuditEventSink businessLedger(JdbcTemplate sql) {
+		return event -> {
+			if (!TenantContextHolder.require().tenantId().equals(event.tenantId())
+					|| event.actorKind() != AuditEvent.Kind.USER) {
+				throw new ServiceException(ErrorCode.FORBIDDEN, "审计主体与租户不匹配");
+			}
+			sql.update("""
+				insert into [=table]_audit (
+				\s\sid, tenant_id, owner_user_id, operation, outcome, target_id, occurred_at, trace_id,\
+				\screated_by, updated_by
+				) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				""",
+				UUID.fromString(event.eventId()),
+				event.tenantId(),
+				Long.parseLong(event.actorId()),
+				event.operation(),
+				event.outcome().name(),
+				event.targetId(),
+				Timestamp.from(event.occurredAt()),
+				event.traceId(),
+				event.actorId(),
+				event.actorId()
+			);
+		};
+	}
 
-    @Bean
-    Object requireBusinessAudit(AuditAspect aspect) {
-        return new Object();
-    }
+	@Bean
+	Object requireBusinessAudit(AuditAspect aspect) {
+		return new Object();
+	}
 }

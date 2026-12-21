@@ -8,11 +8,11 @@ package com.lucidx.api.system.fallback;
  */
 final class RemoteCallFailures {
 
-    private RemoteCallFailures() {
-    }
+	private RemoteCallFailures() {
+	}
 
-    static String describe(String serviceName, Throwable cause) {
-        String type = cause == null ? "unknown" : cause.getClass().getSimpleName();
-        return "远程服务 " + serviceName + " 不可用（" + type + "），请检查服务是否已注册到 Nacos";
-    }
+	static String describe(String serviceName, Throwable cause) {
+		String type = cause == null ? "unknown" : cause.getClass().getSimpleName();
+		return "远程服务 " + serviceName + " 不可用（" + type + "），请检查服务是否已注册到 Nacos";
+	}
 }

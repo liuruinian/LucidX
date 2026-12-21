@@ -18,24 +18,24 @@ package com.lucidx.common.web.validation;
  */
 public final class ValidationGroups {
 
-    private ValidationGroups() {
-    }
+	private ValidationGroups() {
+	}
 
-    /**
-     * 新建：主键必须为空，防止前端指定 ID 越权写入
-     */
-    public interface Create {
-    }
+	/**
+	 * 新建：主键必须为空，防止前端指定 ID 越权写入
+	 */
+	public interface Create {
+	}
 
-    /**
-     * 修改：主键必填
-     */
-    public interface Update {
-    }
+	/**
+	 * 修改：主键必填
+	 */
+	public interface Update {
+	}
 
-    /**
-     * 列表查询：只校验分页与筛选条件
-     */
-    public interface Query {
-    }
+	/**
+	 * 列表查询：只校验分页与筛选条件
+	 */
+	public interface Query {
+	}
 }

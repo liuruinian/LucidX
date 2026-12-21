@@ -27,7 +27,7 @@ public class AuditAuthorizationService implements OAuth2AuthorizationService {
 
 	@Override
 	public void save(OAuth2Authorization authorization) {
-		OAuth2Authorization old = delegate.findById(authorization.getId());
+		OAuth2Authorization old = this.delegate.findById(authorization.getId());
 		Runnable compensation = persist(authorization, old);
 		boolean revoked = revoked(authorization);
 		try {
@@ -49,14 +49,14 @@ public class AuditAuthorizationService implements OAuth2AuthorizationService {
 	}
 
 	private Runnable persist(OAuth2Authorization next, OAuth2Authorization old) {
-		if (delegate instanceof ConditionalAuthorizationStore store) {
+		if (this.delegate instanceof ConditionalAuthorizationStore store) {
 			return store.saveWithCompensation(next, old);
 		}
-		delegate.save(next);
+		this.delegate.save(next);
 		return () -> {
-			delegate.remove(next);
+			this.delegate.remove(next);
 			if (old != null) {
-				delegate.save(old);
+				this.delegate.save(old);
 			}
 		};
 	}
@@ -64,7 +64,8 @@ public class AuditAuthorizationService implements OAuth2AuthorizationService {
 	private static boolean revoked(OAuth2Authorization authorization) {
 		OAuth2Authorization.Token<OAuth2AccessToken> access = authorization.getAccessToken();
 		OAuth2Authorization.Token<OAuth2RefreshToken> refresh = authorization.getRefreshToken();
-		OAuth2Authorization.Token<OAuth2AuthorizationCode> code = authorization.getToken(org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationCode.class);
+		OAuth2Authorization.Token<OAuth2AuthorizationCode> code = authorization
+				.getToken(org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationCode.class);
 		return access != null && access.isInvalidated()
 			|| refresh != null && refresh.isInvalidated()
 			|| access == null && code != null && code.isInvalidated();
@@ -87,18 +88,18 @@ public class AuditAuthorizationService implements OAuth2AuthorizationService {
 
 	@Override
 	public void remove(OAuth2Authorization authorization) {
-		delegate.remove(authorization);
+		this.delegate.remove(authorization);
 		record(authorization, "auth:token:revoke");
 	}
 
 	@Override
 	public OAuth2Authorization findById(String id) {
-		return delegate.findById(id);
+		return this.delegate.findById(id);
 	}
 
 	@Override
 	public OAuth2Authorization findByToken(String token, OAuth2TokenType type) {
-		return delegate.findByToken(token, type);
+		return this.delegate.findByToken(token, type);
 	}
 
 	private void record(OAuth2Authorization authorization, String operation) {
@@ -113,6 +114,6 @@ public class AuditAuthorizationService implements OAuth2AuthorizationService {
 			}
 		}
 		String user = tenant != null ? authorization.getPrincipalName() : null;
-		audit.emit(tenant, user, operation, true, Map.of());
+		this.audit.emit(tenant, user, operation, true, Map.of());
 	}
 }

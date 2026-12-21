@@ -229,7 +229,7 @@ public class BffAuthService {
 			session.getUserId(), null, null, outcome, null);
 		return this.auditLogger.persist(
 			"REFRESH", Long.valueOf(session.getTenantId()),
-						session.getTenantCode(), session.getUsername(),
+					session.getTenantCode(), session.getUsername(),
 			session.getUserId(), null, null, outcome, null
 		);
 	}

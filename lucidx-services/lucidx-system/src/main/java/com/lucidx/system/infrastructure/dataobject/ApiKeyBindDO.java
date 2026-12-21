@@ -1,11 +1,15 @@
 package com.lucidx.system.infrastructure.dataobject;
 
-import com.baomidou.mybatisplus.annotation.*;
+import java.time.OffsetDateTime;
+
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import com.lucidx.system.infrastructure.typehandler.JsonbTypeHandler;
 import lombok.Data;
 import org.apache.ibatis.type.JdbcType;
-
-import java.time.OffsetDateTime;
 
 /**
  * API-Key 绑定表数据对象（{@code apisix_ak_custom_binds}）。
@@ -16,61 +20,61 @@ import java.time.OffsetDateTime;
 @TableName(value = "apisix_ak_custom_binds", autoResultMap = true)
 public class ApiKeyBindDO {
 
-    @TableId(type = IdType.INPUT)
-    private Long id;
+	@TableId(type = IdType.INPUT)
+	private Long id;
 
-    private String customerCode;
+	private String customerCode;
 
-    private String customerName;
+	private String customerName;
 
-    private String customerType;
+	private String customerType;
 
-    private String contactPerson;
+	private String contactPerson;
 
-    private String contactPhone;
+	private String contactPhone;
 
-    private String contactEmail;
+	private String contactEmail;
 
-    private String region;
+	private String region;
 
-    private String appKey;
+	private String appKey;
 
-    private String secretKey;
+	private String secretKey;
 
-    private Long userId;
+	private Long userId;
 
-    private Integer bindStatus;
+	private Integer bindStatus;
 
-    private OffsetDateTime bindTime;
+	private OffsetDateTime bindTime;
 
-    private OffsetDateTime unbindTime;
+	private OffsetDateTime unbindTime;
 
-    private String bindBy;
+	private String bindBy;
 
-    private Integer status;
+	private Integer status;
 
-    private String syncStatus;
+	private String syncStatus;
 
-    private String syncMessage;
+	private String syncMessage;
 
-    private OffsetDateTime lastSyncAt;
+	private OffsetDateTime lastSyncAt;
 
-    private String remark;
+	private String remark;
 
-    @TableField(typeHandler = JsonbTypeHandler.class, jdbcType = JdbcType.OTHER)
-    private String extJson;
+	@TableField(typeHandler = JsonbTypeHandler.class, jdbcType = JdbcType.OTHER)
+	private String extJson;
 
-    @TableField(fill = FieldFill.INSERT)
-    private String createdBy;
+	@TableField(fill = FieldFill.INSERT)
+	private String createdBy;
 
-    @TableField(fill = FieldFill.INSERT)
-    private OffsetDateTime createdAt;
+	@TableField(fill = FieldFill.INSERT)
+	private OffsetDateTime createdAt;
 
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private String updatedBy;
+	@TableField(fill = FieldFill.INSERT_UPDATE)
+	private String updatedBy;
 
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private OffsetDateTime updatedAt;
+	@TableField(fill = FieldFill.INSERT_UPDATE)
+	private OffsetDateTime updatedAt;
 
-    private Long version;
+	private Long version;
 }

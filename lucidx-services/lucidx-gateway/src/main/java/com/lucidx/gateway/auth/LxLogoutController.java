@@ -1,6 +1,11 @@
 package com.lucidx.gateway.auth;
+
 import java.time.Duration;
 import java.time.Instant;
+
+import com.lucidx.common.core.ErrorCode;
+import com.lucidx.common.core.R;
+import reactor.core.publisher.Mono;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -10,10 +15,6 @@ import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
-import reactor.core.publisher.Mono;
-
-import com.lucidx.common.core.ErrorCode;
-import com.lucidx.common.core.R;
 
 /**
  * 登出：把当前令牌的 jti 加入黑名单（TTL 取剩余有效期）。
@@ -24,43 +25,43 @@ import com.lucidx.common.core.R;
 @RestController
 public class LxLogoutController {
 
-    private final ReactiveJwtDecoder jwtDecoder;
-    private final LxTokenBlacklist blacklist;
+	private final ReactiveJwtDecoder jwtDecoder;
+	private final LxTokenBlacklist blacklist;
 
-    public LxLogoutController(ReactiveJwtDecoder jwtDecoder, LxTokenBlacklist blacklist) {
-        this.jwtDecoder = jwtDecoder;
-        this.blacklist = blacklist;
-    }
+	public LxLogoutController(ReactiveJwtDecoder jwtDecoder, LxTokenBlacklist blacklist) {
+		this.jwtDecoder = jwtDecoder;
+		this.blacklist = blacklist;
+	}
 
-    private static Duration ttlOf(Jwt jwt) {
-        Instant expiresAt = jwt.getExpiresAt();
-        Duration remaining = Duration.between(Instant.now(), expiresAt);
-        return remaining.isNegative() || remaining.isZero() ? Duration.ofSeconds(1) : remaining;
-    }
+	private static Duration ttlOf(Jwt jwt) {
+		Instant expiresAt = jwt.getExpiresAt();
+		Duration remaining = Duration.between(Instant.now(), expiresAt);
+		return remaining.isNegative() || remaining.isZero() ? Duration.ofSeconds(1) : remaining;
+	}
 
-    @PostMapping("/api/auth/logout")
-    public Mono<ResponseEntity<R<Void>>> logout(
-        @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (authorization == null || !authorization.startsWith("Bearer ")) {
-            return Mono.just(ResponseEntity.status(401)
-                .body(R.<Void>fail(ErrorCode.UNAUTHORIZED, "未认证或凭证已失效")));
-        }
-        String token = authorization.substring("Bearer ".length()).trim();
-        var invalid = ResponseEntity.status(401)
-            .body(R.<Void>fail(ErrorCode.UNAUTHORIZED, "凭证无效或已过期"));
-        var unavailable = ResponseEntity.status(503)
-            .header(HttpHeaders.RETRY_AFTER, "1")
-            .body(R.<Void>fail(ErrorCode.REMOTE_CALL_FAILED, "撤销服务暂不可用"));
+	@PostMapping("/api/auth/logout")
+	public Mono<ResponseEntity<R<Void>>> logout(
+		@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+		if (authorization == null || !authorization.startsWith("Bearer ")) {
+			return Mono.just(ResponseEntity.status(401)
+				.body(R.<Void>fail(ErrorCode.UNAUTHORIZED, "未认证或凭证已失效")));
+		}
+		String token = authorization.substring("Bearer ".length()).trim();
+		ResponseEntity<R<Void>> invalid = ResponseEntity.status(401)
+			.body(R.<Void>fail(ErrorCode.UNAUTHORIZED, "凭证无效或已过期"));
+		ResponseEntity<R<Void>> unavailable = ResponseEntity.status(503)
+			.header(HttpHeaders.RETRY_AFTER, "1")
+			.body(R.<Void>fail(ErrorCode.REMOTE_CALL_FAILED, "撤销服务暂不可用"));
 
-        return Mono.defer(() -> jwtDecoder.decode(token))
-            .filter(jwt -> jwt.getId() != null && !jwt.getId().isBlank()
-                && jwt.getExpiresAt() != null && jwt.getExpiresAt().isAfter(Instant.now()))
-            .flatMap(jwt -> Mono.defer(() -> blacklist.blacklist(jwt.getId(), ttlOf(jwt)))
-                .timeout(Duration.ofSeconds(2))
-                .thenReturn(ResponseEntity.ok(R.<Void>ok()))
-                .onErrorReturn(unavailable))
-            .defaultIfEmpty(invalid)
-            .onErrorReturn(JwtException.class, invalid)
-            .onErrorReturn(unavailable);
-    }
+		return Mono.defer(() -> this.jwtDecoder.decode(token))
+			.filter(jwt -> jwt.getId() != null && !jwt.getId().isBlank()
+				&& jwt.getExpiresAt() != null && jwt.getExpiresAt().isAfter(Instant.now()))
+			.flatMap(jwt -> Mono.defer(() -> this.blacklist.blacklist(jwt.getId(), ttlOf(jwt)))
+				.timeout(Duration.ofSeconds(2))
+				.thenReturn(ResponseEntity.ok(R.<Void>ok()))
+				.onErrorReturn(unavailable))
+			.defaultIfEmpty(invalid)
+			.onErrorReturn(JwtException.class, invalid)
+			.onErrorReturn(unavailable);
+	}
 }

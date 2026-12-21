@@ -2,7 +2,9 @@ package com.lucidx.common.datascope;
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 
 import com.lucidx.common.permission.DataScopePolicy;
@@ -23,9 +25,9 @@ class DataScopeQueryPlansTest {
 	void onlyStructureIsReusedAcrossTenantsAndPermissionChanges() {
 		String template =
 			"select id from orders o where (title = ? or code = ?) and o.tenant_id = %d order by id limit ?";
-		var first = this.plans.rewrite(template.formatted(1023), ORDERS, SELF);
-		var denied = DataScopePolicy.deny(2056L, 3124L, 2L, "order:read");
-		var second = this.plans.rewrite(template.replace(" from", "\n   from").formatted(2056), ORDERS, denied);
+		String first = this.plans.rewrite(template.formatted(1023), ORDERS, SELF);
+		DataScopePolicy denied = DataScopePolicy.deny(2056L, 3124L, 2L, "order:read");
+		String second = this.plans.rewrite(template.replace(" from", "\n   from").formatted(2056), ORDERS, denied);
 
 		assertThat(first).contains("o.tenant_id = 1023", "o.owner_user_id = 11023");
 		assertThat(second)
@@ -38,10 +40,10 @@ class DataScopeQueryPlansTest {
 
 	@Test
 	void parameterOrderAndOriginalTenantPredicateSurviveWhenTheFilterConflicts() {
-		var original = "select id from orders where id = ? and tenant_id = 1023";
+		String original = "select id from orders where id = ? and tenant_id = 1023";
 		this.plans.rewrite(original, ORDERS, SELF);
 
-		var result = this.plans.rewrite(original.replace("1023", "9021"), ORDERS, SELF);
+		String result = this.plans.rewrite(original.replace("1023", "9021"), ORDERS, SELF);
 
 		assertThat(result).contains(
 			"(id = ? AND tenant_id = 9021) AND (orders.tenant_id = 1023 AND (orders.owner_user_id = 11023))");
@@ -69,9 +71,9 @@ class DataScopeQueryPlansTest {
 
 	@Test
 	void equalityOutsideWhereClauseCanNeverBecomeACachedTenantSlot() {
-		var sql = "select id from orders where active = ? order by active and tenant_id = 1023";
+		String sql = "select id from orders where active = ? order by active and tenant_id = 1023";
 
-		var rewritten = this.plans.rewrite(sql, ORDERS, SELF);
+		String rewritten = this.plans.rewrite(sql, ORDERS, SELF);
 
 		assertThat(rewritten)
 			.contains("tenant_id = 1023", "orders.owner_user_id = 11023")
@@ -108,11 +110,11 @@ class DataScopeQueryPlansTest {
 	void evictsLeastRecentlyUsedPlanAndKeepsAliasesAndMappingsSeparate() {
 		String first = "select * from orders";
 		String second = "select id from orders";
-		var different = new DataScopeTable("orders", "tenant_id", "creator", "department", "organization");
+		DataScopeTable different = new DataScopeTable("orders", "tenant_id", "creator", "department", "organization");
 		this.plans.rewrite(first, ORDERS, SELF);
 		this.plans.rewrite(second, ORDERS, SELF);
 		this.plans.rewrite(first, ORDERS, SELF);
-		var result = this.plans.rewrite(first, different, SELF);
+		String result = this.plans.rewrite(first, different, SELF);
 
 		assertThat(result).contains("orders.creator = 11023").doesNotContain("owner_user_id");
 		assertThat(this.plans.structures().size()).isEqualTo(2);
@@ -122,17 +124,17 @@ class DataScopeQueryPlansTest {
 
 	@Test
 	void concurrentRendersNeverSharePredicates() throws Exception {
-		try (var executor = Executors.newFixedThreadPool(8)) {
-			var calls = IntStream.range(2000, 2100)
+		try (ExecutorService executor = Executors.newFixedThreadPool(8)) {
+			List<? extends Future<?>> calls = IntStream.range(2000, 2100)
 				.mapToObj(id -> executor.submit(() -> {
 					String sql = "select id from orders where tenant_id = " + id;
-					var rewritten = this.plans.rewrite(sql, ORDERS, policy(id));
+					String rewritten = this.plans.rewrite(sql, ORDERS, policy(id));
 					assertThat(rewritten)
 						.contains("WHERE (tenant_id = " + id + ") AND (orders.tenant_id = " + id)
 						.contains("orders.owner_user_id = " + (10000 + id));
 				}))
 				.toList();
-			for (var call : calls) {
+			for (Future<?> call : calls) {
 				call.get();
 			}
 		}

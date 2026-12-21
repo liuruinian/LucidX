@@ -16,41 +16,41 @@ import java.util.List;
  */
 public record PageResult<T>(List<T> records, long total, int pageNum, int pageSize) implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    public PageResult {
-        records = records == null ? List.of() : List.copyOf(records);
-        if (pageNum <= 0) {
-            pageNum = 1;
-        }
-        if (pageSize <= 0) {
-            pageSize = 10;
-        }
-    }
+	public PageResult {
+		records = records == null ? List.of() : List.copyOf(records);
+		if (pageNum <= 0) {
+			pageNum = 1;
+		}
+		if (pageSize <= 0) {
+			pageSize = 10;
+		}
+	}
 
-    public static <T> PageResult<T> empty(PageQuery query) {
-        return new PageResult<>(List.of(), 0L, query.getPageNum(), query.getPageSize());
-    }
+	public static <T> PageResult<T> empty(PageQuery query) {
+		return new PageResult<>(List.of(), 0L, query.getPageNum(), query.getPageSize());
+	}
 
-    public static <T> PageResult<T> of(List<T> records, long total, PageQuery query) {
-        return new PageResult<>(records, total, query.getPageNum(), query.getPageSize());
-    }
+	public static <T> PageResult<T> of(List<T> records, long total, PageQuery query) {
+		return new PageResult<>(records, total, query.getPageNum(), query.getPageSize());
+	}
 
-    public static <T> PageResult<T> of(List<T> records, long total, int pageNum, int pageSize) {
-        return new PageResult<>(records, total, pageNum, pageSize);
-    }
+	public static <T> PageResult<T> of(List<T> records, long total, int pageNum, int pageSize) {
+		return new PageResult<>(records, total, pageNum, pageSize);
+	}
 
-    /**
-     * 总页数；total=0 时返回 0 而不是 1，前端据此显示空状态。
-     */
-    public long pages() {
-        if (total <= 0) {
-            return 0L;
-        }
-        return (total + pageSize - 1) / pageSize;
-    }
+	/**
+	 * 总页数；total=0 时返回 0 而不是 1，前端据此显示空状态。
+	 */
+	public long pages() {
+		if (this.total <= 0) {
+			return 0L;
+		}
+		return (this.total + this.pageSize - 1) / this.pageSize;
+	}
 
-    public boolean isEmpty() {
-        return records.isEmpty();
-    }
+	public boolean isEmpty() {
+		return this.records.isEmpty();
+	}
 }

@@ -11,17 +11,17 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class DictPageQuery extends PageQuery {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private String typeCode;
+	private String typeCode;
 
-    /**
-     * 模糊匹配标签或值
-     */
-    private String keyword;
+	/**
+	 * 模糊匹配标签或值
+	 */
+	private String keyword;
 
-    /**
-     * ACTIVE / DISABLED
-     */
-    private String status;
+	/**
+	 * ACTIVE / DISABLED
+	 */
+	private String status;
 }

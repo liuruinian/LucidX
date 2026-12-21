@@ -9,8 +9,8 @@ package com.lucidx.common.orm.handler;
 @FunctionalInterface
 public interface LxAuditorProvider {
 
-    /**
-     * @return 审计主体；返回 {@code null} 表示当前没有主体（如定时任务），此时不写审计字段
-     */
-    String currentAuditor();
+	/**
+	 * @return 审计主体；返回 {@code null} 表示当前没有主体（如定时任务），此时不写审计字段
+	 */
+	String currentAuditor();
 }

@@ -47,7 +47,7 @@ class TenantAwareKeySerializerTest {
 
 	@Test
 	void nullKeysFollowTheRedisSerializerContractAndStayDistinctFromEmptyKeys() {
-		var serializer = new TenantAwareKeySerializer(new LxRedisProperties());
+		TenantAwareKeySerializer serializer = new TenantAwareKeySerializer(new LxRedisProperties());
 
 		assertThat(serializer.serialize(null)).isNull();
 		assertThat(serializer.deserialize(null)).isNull();

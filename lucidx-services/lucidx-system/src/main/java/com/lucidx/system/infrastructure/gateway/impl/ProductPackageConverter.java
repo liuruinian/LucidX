@@ -8,23 +8,23 @@ import com.lucidx.system.infrastructure.dataobject.ProductPackageDO;
  */
 final class ProductPackageConverter {
 
-    private ProductPackageConverter() {
-    }
+	private ProductPackageConverter() {
+	}
 
-    static ProductPackageDO toDataObject(ProductPackage productPackage) {
-        ProductPackageDO dataObject = new ProductPackageDO();
-        dataObject.setId(productPackage.getId());
-        dataObject.setPackageCode(productPackage.getPackageCode());
-        dataObject.setPackageName(productPackage.getPackageName());
-        dataObject.setRemark(productPackage.getRemark());
-        return dataObject;
-    }
+	static ProductPackageDO toDataObject(ProductPackage productPackage) {
+		ProductPackageDO dataObject = new ProductPackageDO();
+		dataObject.setId(productPackage.getId());
+		dataObject.setPackageCode(productPackage.getPackageCode());
+		dataObject.setPackageName(productPackage.getPackageName());
+		dataObject.setRemark(productPackage.getRemark());
+		return dataObject;
+	}
 
-    static ProductPackage toDomain(ProductPackageDO dataObject) {
-        return ProductPackage.restore(
-            dataObject.getId(),
-            dataObject.getPackageCode(),
-            dataObject.getPackageName(),
-            dataObject.getRemark());
-    }
+	static ProductPackage toDomain(ProductPackageDO dataObject) {
+		return ProductPackage.restore(
+			dataObject.getId(),
+			dataObject.getPackageCode(),
+			dataObject.getPackageName(),
+			dataObject.getRemark());
+	}
 }

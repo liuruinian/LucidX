@@ -127,65 +127,66 @@ public final class DataScopeSqlRewriter {
 		return parse(conditionSql(alias(table, mapping), mapping, policy));
 	}
 
-	String conditionSql(String alias, DataScopeTable m, DataScopePolicy p) {
+	String conditionSql(String alias, DataScopeTable metadata, DataScopePolicy scopePolicy) {
 		String prefix = alias + ".";
 		List<String> scopes = new ArrayList<>();
-		if (p.all()) {
+		if (scopePolicy.all()) {
 			scopes.add("1 = 1");
 		}
-		if (p.self()) {
-			scopes.add(prefix + m.userColumn() + " = " + p.userId());
+		if (scopePolicy.self()) {
+			scopes.add(prefix + metadata.userColumn() + " = " + scopePolicy.userId());
 		}
-		if (!p.departmentIds().isEmpty()) {
-			scopes.add(prefix + m.departmentColumn() + " IN (" + ids(p.departmentIds()) + ")");
+		if (!scopePolicy.departmentIds().isEmpty()) {
+			scopes.add(prefix + metadata.departmentColumn() + " IN (" + ids(scopePolicy.departmentIds()) + ")");
 		}
-		if (!p.organizationIds().isEmpty()) {
-			scopes.add(prefix + m.organizationColumn() + " IN (" + ids(p.organizationIds()) + ")");
+		if (!scopePolicy.organizationIds().isEmpty()) {
+			scopes.add(prefix + metadata.organizationColumn() + " IN (" + ids(scopePolicy.organizationIds()) + ")");
 		}
 		String scope = scopes.isEmpty() ? "1 = 0" : String.join(" OR ", scopes);
 		// 即使使用 TenantIgnore，数据权限的 ALL 也不能越过当前租户。
-		return prefix + m.tenantColumn() + " = " + p.tenantId() + " AND (" + scope + ")";
+		return prefix + metadata.tenantColumn() + " = " + scopePolicy.tenantId() + " AND (" + scope + ")";
 	}
 
-	private void insert(Insert insert, DataScopeTable m, DataScopePolicy p) {
-		if (!p.permitsCreation()) {
+	private void insert(Insert insert, DataScopeTable metadata, DataScopePolicy scopePolicy) {
+		if (!scopePolicy.permitsCreation()) {
 			throw denied("当前操作不允许创建此归属的数据");
 		}
 		if (insert.getColumns() == null || insert.getValues() == null || insert.getConflictAction() != null) {
 			throw denied("受控创建仅支持显式列 VALUES，不支持 UPSERT 或 INSERT SELECT");
 		}
-		var columns = insert.getColumns();
-		Set<String> ownership = Set.of(m.userColumn(), m.departmentColumn(), m.organizationColumn());
+		ExpressionList<Column> columns = insert.getColumns();
+		Set<String> ownership = Set.of(metadata.userColumn(), metadata.departmentColumn(),
+				metadata.organizationColumn());
 		if (columns.stream().anyMatch(column -> ownership.contains(normalize(column.getColumnName())))) {
 			throw denied("创建归属必须由服务端赋予，不能提交所有者字段");
 		}
-		var expressions = insert.getValues().getExpressions();
+		ExpressionList<?> expressions = insert.getValues().getExpressions();
 		// 单行和多行 VALUES 均逐行补可信归属，保留已有 JDBC 占位符及顺序。
 		List<ExpressionList<Expression>> rows = rows(expressions);
 		int tenantIndex = -1;
-		for (int i = 0; i < columns.size(); i++) {
-			if (normalize(columns.get(i).getColumnName()).equals(m.tenantColumn())) {
-				tenantIndex = i;
+		for (int index = 0; index < columns.size(); index++) {
+			if (normalize(columns.get(index).getColumnName()).equals(metadata.tenantColumn())) {
+				tenantIndex = index;
 			}
 		}
-		for (var row : rows) {
+		for (ExpressionList<Expression> row : rows) {
 			if (tenantIndex >= 0 && (!(row.get(tenantIndex) instanceof LongValue value)
-				|| value.getValue() != p.tenantId())) {
+				|| value.getValue() != scopePolicy.tenantId())) {
 				throw denied("创建租户与认证主体不一致");
 			}
 			if (tenantIndex < 0) {
-				row.add(new LongValue(p.tenantId()));
+				row.add(new LongValue(scopePolicy.tenantId()));
 			}
-			row.add(new LongValue(p.userId()));
-			row.add(value(p.primaryDepartmentId()));
-			row.add(value(p.primaryOrganizationId()));
+			row.add(new LongValue(scopePolicy.userId()));
+			row.add(value(scopePolicy.primaryDepartmentId()));
+			row.add(value(scopePolicy.primaryOrganizationId()));
 		}
 		if (tenantIndex < 0) {
-			columns.add(new Column(m.tenantColumn()));
+			columns.add(new Column(metadata.tenantColumn()));
 		}
-		columns.add(new Column(m.userColumn()));
-		columns.add(new Column(m.departmentColumn()));
-		columns.add(new Column(m.organizationColumn()));
+		columns.add(new Column(metadata.userColumn()));
+		columns.add(new Column(metadata.departmentColumn()));
+		columns.add(new Column(metadata.organizationColumn()));
 	}
 
 	@SuppressWarnings("unchecked")
@@ -210,8 +211,8 @@ public final class DataScopeSqlRewriter {
 		return id == null ? new NullValue() : new LongValue(id);
 	}
 
-	private void checkTable(Table table, DataScopeTable m) {
-		if (table == null || table.getSchemaName() != null || !normalize(table.getName()).equals(m.table())) {
+	private void checkTable(Table table, DataScopeTable metadata) {
+		if (table == null || table.getSchemaName() != null || !normalize(table.getName()).equals(metadata.table())) {
 			throw denied("受控 SQL 表映射不一致或跨 schema");
 		}
 	}

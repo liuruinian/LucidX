@@ -1,9 +1,9 @@
 package com.lucidx.common.orm.property;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-
 import java.util.ArrayList;
 import java.util.List;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * 租户行级隔离配置，前缀 {@code lucidx.tenant}。
@@ -14,29 +14,29 @@ import java.util.List;
 @ConfigurationProperties(prefix = "lucidx.tenant")
 public class LxTenantProperties {
 
-    /**
-     * 租户过滤列名
-     */
-    private String tenantIdColumn = "tenant_id";
+	/**
+	 * 租户过滤列名
+	 */
+	private String tenantIdColumn = "tenant_id";
 
-    /**
-     * 不含 tenant_id 的全局表，比较时忽略大小写、库名前缀与引号
-     */
-    private List<String> ignoreTables = new ArrayList<>();
+	/**
+	 * 不含 tenant_id 的全局表，比较时忽略大小写、库名前缀与引号
+	 */
+	private List<String> ignoreTables = new ArrayList<>();
 
-    public String getTenantIdColumn() {
-        return tenantIdColumn;
-    }
+	public String getTenantIdColumn() {
+		return this.tenantIdColumn;
+	}
 
-    public void setTenantIdColumn(String tenantIdColumn) {
-        this.tenantIdColumn = tenantIdColumn;
-    }
+	public void setTenantIdColumn(String tenantIdColumn) {
+		this.tenantIdColumn = tenantIdColumn;
+	}
 
-    public List<String> getIgnoreTables() {
-        return ignoreTables;
-    }
+	public List<String> getIgnoreTables() {
+		return this.ignoreTables;
+	}
 
-    public void setIgnoreTables(List<String> ignoreTables) {
-        this.ignoreTables = ignoreTables == null ? new ArrayList<>() : ignoreTables;
-    }
+	public void setIgnoreTables(List<String> ignoreTables) {
+		this.ignoreTables = ignoreTables == null ? new ArrayList<>() : ignoreTables;
+	}
 }

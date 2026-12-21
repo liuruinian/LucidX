@@ -24,30 +24,31 @@ class AuditPartitionIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 	@Test
 	void explicitMaintenanceKeepsHistoryAndReceiptsThenRoutesFutureMonths() {
-		jdbcTemplate.execute("truncate lx_sys_audit_event, lx_sys_audit_receipt");
-		var event = new AuditEvent(UUID.randomUUID().toString(), AuditEvent.Source.AUTH, 9101L,
+		this.jdbcTemplate.execute("truncate lx_sys_audit_event, lx_sys_audit_receipt");
+		AuditEvent event = new AuditEvent(UUID.randomUUID().toString(), AuditEvent.Source.AUTH, 9101L,
 			AuditEvent.Kind.UNKNOWN, null, null, "auth:login", "USER", null, AuditEvent.Outcome.SUCCESS,
 			Instant.now(), null, Map.of());
 		this.service.ingest(AuditEvent.Source.AUTH, List.of(event));
-		jdbcTemplate.execute("call lx_prepare_audit_partitions(2, 2)");
+		this.jdbcTemplate.execute("call lx_prepare_audit_partitions(2, 2)");
 		assertThat(kind()).isEqualTo("r");
 
-		jdbcTemplate.execute("call lx_prepare_audit_partitions(1, 2)");
-		jdbcTemplate.execute("call lx_prepare_audit_partitions(1, 2)");
+		this.jdbcTemplate.execute("call lx_prepare_audit_partitions(1, 2)");
+		this.jdbcTemplate.execute("call lx_prepare_audit_partitions(1, 2)");
 
 		assertThat(kind()).isEqualTo("p");
-		assertThat(jdbcTemplate.queryForObject("""
+		assertThat(this.jdbcTemplate.queryForObject("""
 			select count(*) from pg_inherits where inhparent = 'lx_sys_audit_event'::regclass
 			""", Integer.class)).isEqualTo(3);
 		this.service.ingest(AuditEvent.Source.AUTH, List.of(event));
-		assertThat(jdbcTemplate.queryForObject("select count(*) from lx_sys_audit_event", Integer.class)).isOne();
-		assertThat(jdbcTemplate.queryForObject("select count(*) from lx_sys_audit_receipt", Integer.class)).isOne();
-		jdbcTemplate.update("""
+		assertThat(this.jdbcTemplate.queryForObject("select count(*) from lx_sys_audit_event", Integer.class)).isOne();
+		assertThat(this.jdbcTemplate.queryForObject("select count(*) from lx_sys_audit_receipt", Integer.class))
+				.isOne();
+		this.jdbcTemplate.update("""
 			insert into lx_sys_audit_event(event_id,tenant_id,source,operation,outcome,event_json,occurred_at)
 			select gen_random_uuid(),tenant_id,source,operation,outcome,event_json,
 				date_trunc('month', now(), 'UTC') + interval '40 days' from lx_sys_audit_event
 			""");
-		assertThat(jdbcTemplate.queryForList("""
+		assertThat(this.jdbcTemplate.queryForList("""
 			select relname from pg_class where oid in (select tableoid from lx_sys_audit_event)
 			""", String.class)).hasSize(2)
 			.contains("lx_sys_audit_event_legacy")
@@ -56,26 +57,26 @@ class AuditPartitionIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 	@Test
 	void excessiveOrNullMaintenanceRangeIsRejected() {
-		assertThatThrownBy(() -> jdbcTemplate.execute("call lx_prepare_audit_partitions(null, 13)"))
+		assertThatThrownBy(() -> this.jdbcTemplate.execute("call lx_prepare_audit_partitions(null, 13)"))
 			.isInstanceOf(DataAccessException.class)
 			.hasMessageContaining("audit partition options");
 	}
 
 	@Test
 	void conversionRefusesToOrphanDependentViews() {
-		jdbcTemplate.execute("create view lx_it_audit_view as select event_id from lx_sys_audit_event");
-		jdbcTemplate.execute("""
+		this.jdbcTemplate.execute("create view lx_it_audit_view as select event_id from lx_sys_audit_event");
+		this.jdbcTemplate.execute("""
 			insert into lx_sys_audit_event(event_id,tenant_id,source,operation,outcome,event_json,occurred_at)
 			values (gen_random_uuid(),9101,'AUTH','auth:login','SUCCESS','{}',now())
 			""");
 
-		assertThatThrownBy(() -> jdbcTemplate.execute("call lx_prepare_audit_partitions(1, 1)"))
+		assertThatThrownBy(() -> this.jdbcTemplate.execute("call lx_prepare_audit_partitions(1, 1)"))
 			.isInstanceOf(DataAccessException.class)
 			.hasMessageContaining("audit table dependencies");
 	}
 
 	private String kind() {
-		return jdbcTemplate.queryForObject("""
+		return this.jdbcTemplate.queryForObject("""
 			select relkind::text from pg_class where oid = 'lx_sys_audit_event'::regclass
 			""", String.class);
 	}

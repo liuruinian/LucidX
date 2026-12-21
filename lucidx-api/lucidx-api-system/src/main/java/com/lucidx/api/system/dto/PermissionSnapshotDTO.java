@@ -17,24 +17,24 @@ import java.util.List;
  * @param sessionVersion 租户会话版本，随权限变更递增
  */
 public record PermissionSnapshotDTO(
-    Long userId,
-    Long tenantId,
-    String tenantCode,
-    List<String> roles,
-    List<String> permissions,
-    Long sessionVersion
+	Long userId,
+	Long tenantId,
+	String tenantCode,
+	List<String> roles,
+	List<String> permissions,
+	Long sessionVersion
 ) {
 
-    public PermissionSnapshotDTO {
-        roles = roles == null ? List.of() : List.copyOf(roles);
-        permissions = permissions == null ? List.of() : List.copyOf(permissions);
-    }
+	public PermissionSnapshotDTO {
+		roles = roles == null ? List.of() : List.copyOf(roles);
+		permissions = permissions == null ? List.of() : List.copyOf(permissions);
+	}
 
-    public boolean hasPermission(String permission) {
-        return permissions.contains(permission);
-    }
+	public boolean hasPermission(String permission) {
+		return this.permissions.contains(permission);
+	}
 
-    public long sessionVersionOrZero() {
-        return sessionVersion == null ? 0L : sessionVersion;
-    }
+	public long sessionVersionOrZero() {
+		return this.sessionVersion == null ? 0L : this.sessionVersion;
+	}
 }

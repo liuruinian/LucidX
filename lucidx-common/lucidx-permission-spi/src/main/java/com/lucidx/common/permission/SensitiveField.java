@@ -11,9 +11,9 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.FIELD, ElementType.METHOD, ElementType.RECORD_COMPONENT})
 public @interface SensitiveField {
-    String value();
+	String value();
 
-    Mask mask() default Mask.REDACT;
+	Mask mask() default Mask.REDACT;
 
-    enum Mask {EMAIL, MOBILE, REDACT}
+	enum Mask {EMAIL, MOBILE, REDACT}
 }

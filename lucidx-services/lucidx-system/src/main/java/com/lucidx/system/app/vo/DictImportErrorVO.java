@@ -1,10 +1,10 @@
 package com.lucidx.system.app.vo;
 
+import java.io.Serializable;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
-import java.io.Serializable;
 
 /**
  * CSV 导入行级错误。
@@ -14,9 +14,9 @@ import java.io.Serializable;
 @AllArgsConstructor
 public class DictImportErrorVO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private int rowNumber;
+	private int rowNumber;
 
-    private String message;
+	private String message;
 }

@@ -5,5 +5,5 @@ package com.lucidx.common.permission;
  */
 @FunctionalInterface
 public interface FieldPolicyProvider {
-    FieldPolicySnapshot currentPolicy(String operation);
+	FieldPolicySnapshot currentPolicy(String operation);
 }

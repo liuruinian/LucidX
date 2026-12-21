@@ -2,6 +2,7 @@ package com.lucidx.system.app.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+
 import lombok.Data;
 
 /**
@@ -10,11 +11,11 @@ import lombok.Data;
 @Data
 public class OidcBindingCmd {
 
-    @NotBlank(message = "issuer 不能为空")
-    @Size(max = 512, message = "issuer 不能超过 512 个字符")
-    private String issuer;
+	@NotBlank(message = "issuer 不能为空")
+	@Size(max = 512, message = "issuer 不能超过 512 个字符")
+	private String issuer;
 
-    @NotBlank(message = "subject 不能为空")
-    @Size(max = 255, message = "subject 不能超过 255 个字符")
-    private String subject;
+	@NotBlank(message = "subject 不能为空")
+	@Size(max = 255, message = "subject 不能超过 255 个字符")
+	private String subject;
 }

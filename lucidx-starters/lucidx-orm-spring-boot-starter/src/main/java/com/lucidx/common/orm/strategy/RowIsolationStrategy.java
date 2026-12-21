@@ -13,28 +13,28 @@ import com.lucidx.common.tenant.TenantDescriptor;
  */
 public class RowIsolationStrategy implements IsolationStrategy {
 
-    @Override
-    public IsolationMode mode() {
-        return IsolationMode.ROW;
-    }
+	@Override
+	public IsolationMode mode() {
+		return IsolationMode.ROW;
+	}
 
-    @Override
-    public void bind(TenantDescriptor tenant) {
-        // 行级隔离不需要切换 schema 或数据源
-    }
+	@Override
+	public void bind(TenantDescriptor tenant) {
+		// 行级隔离不需要切换 schema 或数据源
+	}
 
-    @Override
-    public void clear() {
-        // 同上
-    }
+	@Override
+	public void clear() {
+		// 同上
+	}
 
-    @Override
-    public String resolveSchema(TenantDescriptor tenant) {
-        return null;
-    }
+	@Override
+	public String resolveSchema(TenantDescriptor tenant) {
+		return null;
+	}
 
-    @Override
-    public String resolveDataSourceKey(TenantDescriptor tenant) {
-        return null;
-    }
+	@Override
+	public String resolveDataSourceKey(TenantDescriptor tenant) {
+		return null;
+	}
 }

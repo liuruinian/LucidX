@@ -11,10 +11,10 @@ import lombok.Setter;
 @Setter
 @TableName("[=table]")
 public class [=entity]DO {
-    @TableId(type = IdType.INPUT)
-    private Long id;
+	@TableId(type = IdType.INPUT)
+	private Long id;
 <#list fields as field>
 
-    private [=field.java] [=field.name];
+	private [=field.java] [=field.name];
 </#list>
 }

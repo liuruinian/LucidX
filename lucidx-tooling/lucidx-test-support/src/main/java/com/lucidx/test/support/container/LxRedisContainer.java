@@ -15,65 +15,65 @@ import org.testcontainers.utility.DockerImageName;
  */
 public final class LxRedisContainer {
 
-    public static final String DEFAULT_IMAGE = "redis:7.4-alpine";
+	public static final String DEFAULT_IMAGE = "redis:7.4-alpine";
 
-    /**
-     * Redis 默认端口
-     */
-    public static final int REDIS_PORT = 6379;
+	/**
+	 * Redis 默认端口
+	 */
+	public static final int REDIS_PORT = 6379;
 
-    private static final String IMAGE_PROPERTY = "lucidx.redis.image";
-    private static final String IMAGE_ENV = "LUCIDX_REDIS_IMAGE";
+	private static final String IMAGE_PROPERTY = "lucidx.redis.image";
+	private static final String IMAGE_ENV = "LUCIDX_REDIS_IMAGE";
 
-    private static volatile GenericContainer<?> instance;
+	private static volatile GenericContainer<?> instance;
 
-    private LxRedisContainer() {
-    }
+	private LxRedisContainer() {
+	}
 
-    public static GenericContainer<?> get() {
-        GenericContainer<?> local = instance;
-        if (local == null) {
-            synchronized (LxRedisContainer.class) {
-                local = instance;
-                if (local == null) {
-                    local = new GenericContainer<>(DockerImageName.parse(resolveImage()))
-                        .withExposedPorts(REDIS_PORT)
-                        .waitingFor(Wait.forLogMessage(".*Ready to accept connections.*", 1));
-                    local.start();
-                    instance = local;
-                    Runtime.getRuntime().addShutdownHook(new Thread(local::stop, "lx-redis-stop"));
-                }
-            }
-        }
-        return local;
-    }
+	public static GenericContainer<?> get() {
+		GenericContainer<?> local = instance;
+		if (local == null) {
+			synchronized (LxRedisContainer.class) {
+				local = instance;
+				if (local == null) {
+					local = new GenericContainer<>(DockerImageName.parse(resolveImage()))
+						.withExposedPorts(REDIS_PORT)
+						.waitingFor(Wait.forLogMessage(".*Ready to accept connections.*", 1));
+					local.start();
+					instance = local;
+					Runtime.getRuntime().addShutdownHook(new Thread(local::stop, "lx-redis-stop"));
+				}
+			}
+		}
+		return local;
+	}
 
-    public static boolean isRunning() {
-        GenericContainer<?> local = instance;
-        return local != null && local.isRunning();
-    }
+	public static boolean isRunning() {
+		GenericContainer<?> local = instance;
+		return local != null && local.isRunning();
+	}
 
-    public static String host() {
-        return get().getHost();
-    }
+	public static String host() {
+		return get().getHost();
+	}
 
-    public static int port() {
-        return get().getMappedPort(REDIS_PORT);
-    }
+	public static int port() {
+		return get().getMappedPort(REDIS_PORT);
+	}
 
-    public static String address() {
-        return "redis://" + host() + ":" + port();
-    }
+	public static String address() {
+		return "redis://" + host() + ":" + port();
+	}
 
-    public static String resolveImage() {
-        String fromProperty = System.getProperty(IMAGE_PROPERTY);
-        if (fromProperty != null && !fromProperty.isBlank()) {
-            return fromProperty.trim();
-        }
-        String fromEnv = System.getenv(IMAGE_ENV);
-        if (fromEnv != null && !fromEnv.isBlank()) {
-            return fromEnv.trim();
-        }
-        return DEFAULT_IMAGE;
-    }
+	public static String resolveImage() {
+		String fromProperty = System.getProperty(IMAGE_PROPERTY);
+		if (fromProperty != null && !fromProperty.isBlank()) {
+			return fromProperty.trim();
+		}
+		String fromEnv = System.getenv(IMAGE_ENV);
+		if (fromEnv != null && !fromEnv.isBlank()) {
+			return fromEnv.trim();
+		}
+		return DEFAULT_IMAGE;
+	}
 }

@@ -47,7 +47,7 @@ public class TraceIdFilter extends OncePerRequestFilter implements Ordered {
 		TraceContext.set(traceId);
 		MDC.put(LxConstants.MDC_TRACE_ID, traceId);
 		try {
-			response.setHeader(properties.getHeader(), traceId);
+			response.setHeader(this.properties.getHeader(), traceId);
 			filterChain.doFilter(request, response);
 			// 内层租户过滤器已清空线程变量，只从验签后写入的请求属性回填。
 			Object tenant = request.getAttribute(TraceContext.VERIFIED_TENANT_ATTRIBUTE);
@@ -69,7 +69,7 @@ public class TraceIdFilter extends OncePerRequestFilter implements Ordered {
 	}
 
 	private String resolveTraceId(HttpServletRequest request) {
-		Enumeration<String> values = request.getHeaders(properties.getHeader());
+		Enumeration<String> values = request.getHeaders(this.properties.getHeader());
 		if (values != null && values.hasMoreElements()) {
 			String candidate = values.nextElement();
 			if (!values.hasMoreElements() && TraceContext.isSafe(candidate)) {

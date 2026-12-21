@@ -1,5 +1,7 @@
 package com.lucidx.system.app.service;
 
+import java.util.List;
+
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.app.dto.OrganizationPageQuery;
 import com.lucidx.system.app.dto.PostPageQuery;
@@ -8,22 +10,20 @@ import com.lucidx.system.app.vo.OrganizationDirectoryVO;
 import com.lucidx.system.app.vo.OrganizationVO;
 import com.lucidx.system.app.vo.PostVO;
 
-import java.util.List;
-
 public interface OrganizationQueryService {
-    PageResult<OrganizationVO> organizations(OrganizationPageQuery query);
+	PageResult<OrganizationVO> organizations(OrganizationPageQuery query);
 
-    OrganizationVO organization(long id);
+	OrganizationVO organization(long id);
 
-    List<OrganizationVO> organizationOptions();
+	List<OrganizationVO> organizationOptions();
 
-    List<DepartmentVO> departmentTree(long organizationId);
+	List<DepartmentVO> departmentTree(long organizationId);
 
-    DepartmentVO department(long id);
+	DepartmentVO department(long id);
 
-    PageResult<PostVO> posts(PostPageQuery query);
+	PageResult<PostVO> posts(PostPageQuery query);
 
-    PostVO post(long id);
+	PostVO post(long id);
 
-    OrganizationDirectoryVO directory();
+	OrganizationDirectoryVO directory();
 }

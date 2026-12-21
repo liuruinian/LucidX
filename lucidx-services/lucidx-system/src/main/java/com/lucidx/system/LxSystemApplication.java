@@ -14,7 +14,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 @EnableMethodSecurity
 @SpringBootApplication
 public class LxSystemApplication {
-    public static void main(String[] args) {
-        SpringApplication.run(LxSystemApplication.class, args);
-    }
+	public static void main(String[] args) {
+		SpringApplication.run(LxSystemApplication.class, args);
+	}
 }

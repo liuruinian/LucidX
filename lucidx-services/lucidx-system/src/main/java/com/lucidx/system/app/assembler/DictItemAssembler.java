@@ -8,19 +8,19 @@ import com.lucidx.system.domain.model.entity.DictItem;
  */
 public final class DictItemAssembler {
 
-    private DictItemAssembler() {
-    }
+	private DictItemAssembler() {
+	}
 
-    public static DictItemVO toVO(DictItem dictItem, boolean systemFlag) {
-        DictItemVO vo = new DictItemVO();
-        vo.setId(dictItem.getId());
-        vo.setTypeCode(dictItem.getTypeCode());
-        vo.setLabel(dictItem.getLabel());
-        vo.setValue(dictItem.getValue());
-        vo.setSortNo(dictItem.getSortNo());
-        vo.setStatus(dictItem.getStatus());
-        vo.setRemark(dictItem.getRemark());
-        vo.setSystemFlag(systemFlag);
-        return vo;
-    }
+	public static DictItemVO toVO(DictItem dictItem, boolean systemFlag) {
+		DictItemVO vo = new DictItemVO();
+		vo.setId(dictItem.getId());
+		vo.setTypeCode(dictItem.getTypeCode());
+		vo.setLabel(dictItem.getLabel());
+		vo.setValue(dictItem.getValue());
+		vo.setSortNo(dictItem.getSortNo());
+		vo.setStatus(dictItem.getStatus());
+		vo.setRemark(dictItem.getRemark());
+		vo.setSystemFlag(systemFlag);
+		return vo;
+	}
 }

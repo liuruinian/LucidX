@@ -1,17 +1,19 @@
 package com.lucidx.common.web.filter;
 
-import com.lucidx.common.web.property.LxWebProperties;
+import java.io.IOException;
+import java.util.List;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
+import com.lucidx.common.web.property.LxWebProperties;
+
 import org.springframework.core.Ordered;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.util.PathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
-
-import java.io.IOException;
-import java.util.List;
 
 /**
  * XSS 过滤：对查询参数与表单参数做 HTML 转义。
@@ -23,30 +25,30 @@ import java.util.List;
  */
 public class XssFilter extends OncePerRequestFilter implements Ordered {
 
-    public static final int ORDER = -200;
+	public static final int ORDER = -200;
 
-    private final PathMatcher pathMatcher = new AntPathMatcher();
+	private final PathMatcher pathMatcher = new AntPathMatcher();
 
-    private final List<String> ignoreUrls;
+	private final List<String> ignoreUrls;
 
-    public XssFilter(LxWebProperties.Xss properties) {
-        this.ignoreUrls = List.copyOf(properties.getIgnoreUrls());
-    }
+	public XssFilter(LxWebProperties.Xss properties) {
+		this.ignoreUrls = List.copyOf(properties.getIgnoreUrls());
+	}
 
-    @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
-        throws ServletException, IOException {
-        filterChain.doFilter(new XssRequestWrapper(request), response);
-    }
+	@Override
+	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+		throws ServletException, IOException {
+		filterChain.doFilter(new XssRequestWrapper(request), response);
+	}
 
-    @Override
-    protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        return ignoreUrls.stream().anyMatch(pattern -> pathMatcher.match(pattern, path));
-    }
+	@Override
+	protected boolean shouldNotFilter(HttpServletRequest request) {
+		String path = request.getRequestURI();
+		return this.ignoreUrls.stream().anyMatch(pattern -> this.pathMatcher.match(pattern, path));
+	}
 
-    @Override
-    public int getOrder() {
-        return ORDER;
-    }
+	@Override
+	public int getOrder() {
+		return ORDER;
+	}
 }

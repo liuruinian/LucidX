@@ -7,7 +7,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
  */
 public final class BadFrameworkCommon {
 
-    public Class<?> forbiddenFrameworkType() {
-        return ApplicationContextRunner.class;
-    }
+	public Class<?> forbiddenFrameworkType() {
+		return ApplicationContextRunner.class;
+	}
 }

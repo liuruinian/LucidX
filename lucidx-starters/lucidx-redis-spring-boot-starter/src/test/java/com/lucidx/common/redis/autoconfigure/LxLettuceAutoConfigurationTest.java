@@ -3,11 +3,15 @@ package com.lucidx.common.redis.autoconfigure;
 import java.time.Duration;
 
 import io.lettuce.core.ClientOptions;
+import io.lettuce.core.api.StatefulConnection;
 import io.lettuce.core.cluster.ClusterClientOptions;
 import io.lettuce.core.resource.ClientResources;
+import org.apache.commons.pool2.impl.GenericObjectPoolConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.redisson.config.ClusterServersConfig;
+import org.redisson.config.SentinelServersConfig;
 
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
@@ -15,6 +19,7 @@ import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.connection.RedisSentinelConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.connection.lettuce.LettucePoolingClientConfiguration;
 
@@ -40,10 +45,11 @@ class LxLettuceAutoConfigurationTest {
 			"lucidx.redis.client.computation-threads=3"
 		).run(context -> {
 			assertThat(context).hasNotFailed();
-			var factory = context.getBean(LettuceConnectionFactory.class);
-			var config = (LettucePoolingClientConfiguration) factory.getClientConfiguration();
-			var pool = config.getPoolConfig();
-			var options = config.getClientOptions().orElseThrow();
+			LettuceConnectionFactory factory = context.getBean(LettuceConnectionFactory.class);
+			LettucePoolingClientConfiguration config = (LettucePoolingClientConfiguration) factory
+					.getClientConfiguration();
+			GenericObjectPoolConfig<StatefulConnection<?, ?>> pool = config.getPoolConfig();
+			ClientOptions options = config.getClientOptions().orElseThrow();
 
 			assertThat(factory.getHostName()).isEqualTo("single");
 			assertThat(factory.getPort()).isEqualTo(8031);
@@ -72,7 +78,8 @@ class LxLettuceAutoConfigurationTest {
 			"spring.data.redis.username=application",
 			"spring.data.redis.ssl.enabled=true"
 		).run(context -> {
-			var sentinel = context.getBean(LettuceConnectionFactory.class).getSentinelConfiguration();
+			RedisSentinelConfiguration sentinel = context.getBean(LettuceConnectionFactory.class)
+					.getSentinelConfiguration();
 
 			assertThat(sentinel.getMaster().getName()).isEqualTo("leader");
 			assertThat(sentinel.getSentinels()).hasSize(2);
@@ -80,7 +87,7 @@ class LxLettuceAutoConfigurationTest {
 			assertThat(sentinel.getSentinelUsername()).isEqualTo("discovery");
 			assertThat(sentinel.getUsername()).isEqualTo("application");
 
-			var redisson = LxRedisAutoConfiguration.redissonConfig(
+			SentinelServersConfig redisson = LxRedisAutoConfiguration.redissonConfig(
 				context.getBean(DataRedisProperties.class),
 				context.getBean(LxRedisClientProperties.class)
 			).useSentinelServers();
@@ -98,13 +105,13 @@ class LxLettuceAutoConfigurationTest {
 			"spring.data.redis.cluster.nodes=one:6379,two:6379",
 			"spring.data.redis.cluster.max-redirects=7"
 		).run(context -> {
-			var factory = context.getBean(LettuceConnectionFactory.class);
-			var options = factory.getClientConfiguration().getClientOptions().orElseThrow();
+			LettuceConnectionFactory factory = context.getBean(LettuceConnectionFactory.class);
+			ClientOptions options = factory.getClientConfiguration().getClientOptions().orElseThrow();
 
 			assertThat(factory.getClusterConfiguration().getClusterNodes()).hasSize(2);
 			assertThat(((ClusterClientOptions) options).getMaxRedirects()).isEqualTo(7);
 
-			var redisson = LxRedisAutoConfiguration.redissonConfig(
+			ClusterServersConfig redisson = LxRedisAutoConfiguration.redissonConfig(
 				context.getBean(DataRedisProperties.class),
 				context.getBean(LxRedisClientProperties.class)
 			).useClusterServers();

@@ -16,10 +16,8 @@ import com.lucidx.auth.audit.ConditionalAuthorizationStore;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
-import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
-import org.springframework.security.oauth2.core.OAuth2RefreshToken;
 import org.springframework.security.oauth2.core.OAuth2Token;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
@@ -92,14 +90,14 @@ public class RedisOAuth2AuthorizationService implements ConditionalAuthorization
 		if (!StringUtils.hasText(id)) {
 			return null;
 		}
-		String stored = redis.opsForValue().get(recordKey(id));
+		String stored = this.redis.opsForValue().get(recordKey(id));
 		if (stored == null) {
 			return null;
 		}
 		if (stored.length() <= UUID_LENGTH || stored.charAt(UUID_LENGTH) != ':') {
 			throw new IllegalStateException("授权记录缺少版本");
 		}
-		OAuth2Authorization authorization = codec.decode(stored.substring(UUID_LENGTH + 1));
+		OAuth2Authorization authorization = this.codec.decode(stored.substring(UUID_LENGTH + 1));
 		if (authorization == null) {
 			return null;
 		}
@@ -117,7 +115,7 @@ public class RedisOAuth2AuthorizationService implements ConditionalAuthorization
 		if (!StringUtils.hasText(token)) {
 			return null;
 		}
-		String id = redis.opsForValue().get(indexKey(token));
+		String id = this.redis.opsForValue().get(indexKey(token));
 		OAuth2Authorization authorization = findById(id);
 		if (authorization == null) {
 			return null;
@@ -137,7 +135,7 @@ public class RedisOAuth2AuthorizationService implements ConditionalAuthorization
 		List<String> keys = keys(id, expected);
 		keys.addAll(next.indexes());
 		List<String> args = arguments(id, expected);
-		args.add(next.revision() + ":" + codec.encode(authorization, tokens));
+		args.add(next.revision() + ":" + this.codec.encode(authorization, tokens));
 
 		List<Long> expirations = tokens.stream()
 			.map(token -> expiresAt(token.getToken()))
@@ -157,7 +155,7 @@ public class RedisOAuth2AuthorizationService implements ConditionalAuthorization
 	}
 
 	private void execute(List<String> keys, List<String> arguments) {
-		Long applied = redis.execute(WRITE, keys, arguments.toArray());
+		Long applied = this.redis.execute(WRITE, keys, arguments.toArray());
 		if (!Long.valueOf(1).equals(applied)) {
 			throw invalidGrant();
 		}

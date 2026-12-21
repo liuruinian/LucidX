@@ -1,11 +1,11 @@
 package com.lucidx.system.infrastructure.mapper;
 
+import java.util.List;
+
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
-
-import java.util.List;
 
 /**
  * 用户-角色关系表（{@code lx_sys_user_role}）。
@@ -18,16 +18,16 @@ import java.util.List;
  */
 public interface UserRoleMapper {
 
-    @Select("select role_id from lx_sys_user_role where user_id = #{userId} order by role_id")
-    List<Long> selectRoleIds(@Param("userId") long userId);
+	@Select("select role_id from lx_sys_user_role where user_id = #{userId} order by role_id")
+	List<Long> selectRoleIds(@Param("userId") long userId);
 
-    @Insert("insert into lx_sys_user_role (user_id, role_id) values (#{userId}, #{roleId}) "
-        + "on conflict do nothing")
-    int insertIgnore(@Param("userId") long userId, @Param("roleId") long roleId);
+	@Insert("insert into lx_sys_user_role (user_id, role_id) values (#{userId}, #{roleId}) "
+		+ "on conflict do nothing")
+	int insertIgnore(@Param("userId") long userId, @Param("roleId") long roleId);
 
-    @Delete("delete from lx_sys_user_role where user_id = #{userId}")
-    int deleteByUserId(@Param("userId") long userId);
+	@Delete("delete from lx_sys_user_role where user_id = #{userId}")
+	int deleteByUserId(@Param("userId") long userId);
 
-    @Delete("delete from lx_sys_user_role where role_id = #{roleId}")
-    int deleteByRoleId(@Param("roleId") long roleId);
+	@Delete("delete from lx_sys_user_role where role_id = #{roleId}")
+	int deleteByRoleId(@Param("roleId") long roleId);
 }

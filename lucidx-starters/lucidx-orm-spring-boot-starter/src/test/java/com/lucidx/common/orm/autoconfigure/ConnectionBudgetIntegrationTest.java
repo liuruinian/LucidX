@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ConnectionBudgetIntegrationTest {
 	@Test
 	void usesRealServerReservationsAndRejectsDeploymentsThatWouldExhaustPostgres() {
-		var context = new ApplicationContextRunner()
+		ApplicationContextRunner context = new ApplicationContextRunner()
 			.withConfiguration(AutoConfigurations.of(DataSourceAutoConfiguration.class,
 				ConnectionBudgetAutoConfiguration.class))
 			.withPropertyValues(
@@ -29,13 +29,13 @@ class ConnectionBudgetIntegrationTest {
 
 		context.run(result -> {
 			assertThat(result).hasNotFailed();
-			var database = new JdbcTemplate(result.getBean(HikariDataSource.class));
+			JdbcTemplate database = new JdbcTemplate(result.getBean(HikariDataSource.class));
 			int capacity = database.queryForObject("""
 				select current_setting('max_connections')::int
 						- current_setting('reserved_connections')::int
 						- current_setting('superuser_reserved_connections')::int
 				""", Integer.class);
-			var budget = result.getBean(ConnectionBudget.class);
+			ConnectionBudget budget = result.getBean(ConnectionBudget.class);
 
 			assertThat(budget.required()).isEqualTo(18);
 			assertThat(budget.available()).isEqualTo(capacity - 11);

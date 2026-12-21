@@ -1,8 +1,8 @@
 package com.lucidx.system.app.vo;
 
-import lombok.Data;
-
 import java.io.Serializable;
+
+import lombok.Data;
 
 /**
  * 产品包下拉选项。
@@ -10,11 +10,11 @@ import java.io.Serializable;
 @Data
 public class ProductPackageOptionVO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private Long id;
+	private Long id;
 
-    private String packageCode;
+	private String packageCode;
 
-    private String packageName;
+	private String packageName;
 }

@@ -8,11 +8,11 @@ package com.lucidx.system.domain.model.entity;
  */
 public record RoleResourceCleanup(long deletedRows, long affectedRoles) {
 
-    public static RoleResourceCleanup none() {
-        return new RoleResourceCleanup(0L, 0L);
-    }
+	public static RoleResourceCleanup none() {
+		return new RoleResourceCleanup(0L, 0L);
+	}
 
-    public boolean changed() {
-        return deletedRows > 0;
-    }
+	public boolean changed() {
+		return this.deletedRows > 0;
+	}
 }

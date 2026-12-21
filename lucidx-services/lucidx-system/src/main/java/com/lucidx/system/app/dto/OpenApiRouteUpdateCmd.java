@@ -1,6 +1,7 @@
 package com.lucidx.system.app.dto;
 
 import jakarta.validation.constraints.NotNull;
+
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -11,6 +12,6 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class OpenApiRouteUpdateCmd extends OpenApiRouteCreateCmd {
 
-    @NotNull(message = "主键不能为空")
-    private Long id;
+	@NotNull(message = "主键不能为空")
+	private Long id;
 }

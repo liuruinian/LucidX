@@ -57,30 +57,32 @@ public abstract class ServiceHealthContract {
 
 	@Test
 	protected void actuatorHealthShouldBeUp() throws Exception {
-		assertHealth("http://127.0.0.1:" + port);
+		assertHealth("http://127.0.0.1:" + this.port);
 		if (Boolean.getBoolean("lucidx.integration.enabled")) {
-			String name = service.substring("lucidx-".length());
+			String name = this.service.substring("lucidx-".length());
 			int deployedPort = switch (name) {
 				case "gateway" -> 8080;
 				case "auth" -> 8081;
 				case "system" -> 8082;
 				case "bff" -> 8083;
-				default -> throw new IllegalArgumentException(service);
+				default -> throw new IllegalArgumentException(this.service);
 			};
 			assertHealth(System.getProperty("lucidx.integration." + name + "-url", "http://127.0.0.1:" + deployedPort));
 		}
 	}
 
 	protected void assertPrivateMetrics(int metricsPort, String... required) throws Exception {
-		assertNotEquals(port, metricsPort);
+		assertNotEquals(this.port, metricsPort);
 		try (HttpClient http = HttpClient.newHttpClient()) {
-			HttpRequest external = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/actuator/prometheus"))
+			HttpRequest external = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + this.port
+					+ "/actuator/prometheus"))
 				.timeout(Duration.ofSeconds(5))
 				.GET()
 				.build();
 			assertNotEquals(200, http.send(external, HttpResponse.BodyHandlers.discarding()).statusCode());
 
-			HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + metricsPort + "/metrics"))
+			HttpRequest.Builder request = HttpRequest
+					.newBuilder(URI.create("http://127.0.0.1:" + metricsPort + "/metrics"))
 				.timeout(Duration.ofSeconds(5))
 				.GET();
 			assertEquals(401, http.send(request.build(), HttpResponse.BodyHandlers.discarding()).statusCode());
@@ -97,9 +99,9 @@ public abstract class ServiceHealthContract {
 
 	static void assertHealth(String baseUrl) throws Exception {
 		try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
-			var request = HttpRequest.newBuilder(URI.create(baseUrl + "/actuator/health"))
+			HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/actuator/health"))
 				.timeout(Duration.ofSeconds(15)).header("Accept", "application/json").GET().build();
-			var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+			HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 			assertEquals(200, response.statusCode());
 			assertEquals("UP", JsonPath.parse(response.body()).read("$.status", String.class));
 		}

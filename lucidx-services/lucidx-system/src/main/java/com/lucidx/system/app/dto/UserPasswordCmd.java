@@ -2,6 +2,7 @@ package com.lucidx.system.app.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+
 import lombok.Data;
 
 /**
@@ -13,8 +14,8 @@ import lombok.Data;
 @Data
 public class UserPasswordCmd {
 
-    @NotBlank(message = "新密码不能为空")
-    @Size(min = 8, max = 64, message = "密码长度 8~64")
-    @lombok.ToString.Exclude
-    private String password;
+	@NotBlank(message = "新密码不能为空")
+	@Size(min = 8, max = 64, message = "密码长度 8~64")
+	@lombok.ToString.Exclude
+	private String password;
 }

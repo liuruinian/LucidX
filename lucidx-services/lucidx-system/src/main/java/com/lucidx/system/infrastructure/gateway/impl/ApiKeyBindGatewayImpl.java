@@ -76,8 +76,8 @@ public class ApiKeyBindGatewayImpl implements ApiKeyBindGateway {
 		try {
 			this.bindMapper.insert(ApiKeyBindConverter.toDataObject(bind));
 		}
-		catch (DuplicateKeyException e) {
-			throw new ServiceException(ErrorCode.CONFLICT, "AppKey 或同租户客户编码已存在", e);
+		catch (DuplicateKeyException failure) {
+			throw new ServiceException(ErrorCode.CONFLICT, "AppKey 或同租户客户编码已存在", failure);
 		}
 	}
 

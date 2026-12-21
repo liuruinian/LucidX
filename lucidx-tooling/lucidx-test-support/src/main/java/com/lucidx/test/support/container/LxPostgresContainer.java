@@ -17,85 +17,85 @@ import org.testcontainers.utility.DockerImageName;
  */
 public final class LxPostgresContainer {
 
-    /**
-     * 默认镜像，与本地 compose 保持一致
-     */
-    public static final String DEFAULT_IMAGE = "postgres:16-alpine";
+	/**
+	 * 默认镜像，与本地 compose 保持一致
+	 */
+	public static final String DEFAULT_IMAGE = "postgres:16-alpine";
 
-    private static final String IMAGE_PROPERTY = "lucidx.testcontainers.image";
-    private static final String IMAGE_ENV = "LUCIDX_PG_IMAGE";
+	private static final String IMAGE_PROPERTY = "lucidx.testcontainers.image";
+	private static final String IMAGE_ENV = "LUCIDX_PG_IMAGE";
 
-    private static final String DATABASE = "lucidx_test";
-    private static final String USERNAME = "lucidx";
-    private static final String PASSWORD = java.util.UUID.randomUUID().toString();
+	private static final String DATABASE = "lucidx_test";
+	private static final String USERNAME = "lucidx";
+	private static final String PASSWORD = java.util.UUID.randomUUID().toString();
 
-    private static volatile PostgreSQLContainer<?> instance;
+	private static volatile PostgreSQLContainer<?> instance;
 
-    private LxPostgresContainer() {
-    }
+	private LxPostgresContainer() {
+	}
 
-    public static PostgreSQLContainer<?> get() {
-        PostgreSQLContainer<?> local = instance;
-        if (local == null) {
-            synchronized (LxPostgresContainer.class) {
-                local = instance;
-                if (local == null) {
-                    local = createContainer();
-                    local.start();
-                    instance = local;
-                    Runtime.getRuntime().addShutdownHook(new Thread(local::stop, "lx-postgres-stop"));
-                }
-            }
-        }
-        return local;
-    }
+	public static PostgreSQLContainer<?> get() {
+		PostgreSQLContainer<?> local = instance;
+		if (local == null) {
+			synchronized (LxPostgresContainer.class) {
+				local = instance;
+				if (local == null) {
+					local = createContainer();
+					local.start();
+					instance = local;
+					Runtime.getRuntime().addShutdownHook(new Thread(local::stop, "lx-postgres-stop"));
+				}
+			}
+		}
+		return local;
+	}
 
-    public static boolean isRunning() {
-        PostgreSQLContainer<?> local = instance;
-        return local != null && local.isRunning();
-    }
+	public static boolean isRunning() {
+		PostgreSQLContainer<?> local = instance;
+		return local != null && local.isRunning();
+	}
 
-    public static String jdbcUrl() {
-        return get().getJdbcUrl();
-    }
+	public static String jdbcUrl() {
+		return get().getJdbcUrl();
+	}
 
-    public static String username() {
-        return get().getUsername();
-    }
+	public static String username() {
+		return get().getUsername();
+	}
 
-    public static String password() {
-        return get().getPassword();
-    }
+	public static String password() {
+		return get().getPassword();
+	}
 
-    /**
-     * 解析实际使用的镜像，供日志与失败排查使用。
-     */
-    public static String resolveImage() {
-        String fromProperty = System.getProperty(IMAGE_PROPERTY);
-        if (fromProperty != null && !fromProperty.isBlank()) {
-            return fromProperty.trim();
-        }
-        String fromEnv = System.getenv(IMAGE_ENV);
-        if (fromEnv != null && !fromEnv.isBlank()) {
-            return fromEnv.trim();
-        }
-        return DEFAULT_IMAGE;
-    }
+	/**
+	 * 解析实际使用的镜像，供日志与失败排查使用。
+	 */
+	public static String resolveImage() {
+		String fromProperty = System.getProperty(IMAGE_PROPERTY);
+		if (fromProperty != null && !fromProperty.isBlank()) {
+			return fromProperty.trim();
+		}
+		String fromEnv = System.getenv(IMAGE_ENV);
+		if (fromEnv != null && !fromEnv.isBlank()) {
+			return fromEnv.trim();
+		}
+		return DEFAULT_IMAGE;
+	}
 
-    static DockerImageName resolveDockerImageName() {
-        return DockerImageName.parse(resolveImage()).asCompatibleSubstituteFor("postgres");
-    }
+	static DockerImageName resolveDockerImageName() {
+		return DockerImageName.parse(resolveImage()).asCompatibleSubstituteFor("postgres");
+	}
 
-    private static PostgreSQLContainer<?> createContainer() {
-        // 测试库只做功能验证，关掉 fsync 等刷盘参数可显著缩短建库时间
-        return new PostgreSQLContainer<>(resolveDockerImageName())
-            .withDatabaseName(DATABASE)
-            .withUsername(USERNAME)
-            .withPassword(PASSWORD)
-            .withCommand(
-                "postgres",
-                "-c", "fsync=off",
-                "-c", "synchronous_commit=off",
-                "-c", "full_page_writes=off");
-    }
+	private static PostgreSQLContainer<?> createContainer() {
+		// 测试库只做功能验证，关掉 fsync 等刷盘参数可显著缩短建库时间
+		return new PostgreSQLContainer<>(resolveDockerImageName())
+			.withDatabaseName(DATABASE)
+			.withUsername(USERNAME)
+			.withPassword(PASSWORD)
+			.withCommand(
+				"postgres",
+				"-c", "fsync=off",
+				"-c", "synchronous_commit=off",
+				"-c", "full_page_writes=off");
+	}
 }

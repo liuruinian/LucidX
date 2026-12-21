@@ -4,6 +4,7 @@ import com.lucidx.common.gateway.filter.LxGrayFilter;
 import com.lucidx.common.gateway.filter.LxHeaderSanitizeFilter;
 import com.lucidx.common.gateway.property.LxGatewayProperties;
 import com.lucidx.common.gateway.ratelimit.LxTenantKeyResolver;
+
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -35,23 +36,23 @@ import org.springframework.context.annotation.Bean;
 @EnableConfigurationProperties(LxGatewayProperties.class)
 public class LxGatewayAutoConfiguration {
 
-    @Bean
-    @ConditionalOnMissingBean(KeyResolver.class)
-    public KeyResolver lxTenantKeyResolver(LxGatewayProperties properties) {
-        return new LxTenantKeyResolver(properties);
-    }
+	@Bean
+	@ConditionalOnMissingBean(KeyResolver.class)
+	public KeyResolver lxTenantKeyResolver(LxGatewayProperties properties) {
+		return new LxTenantKeyResolver(properties);
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    @ConditionalOnProperty(prefix = "lucidx.gateway.sanitize", name = "enabled", matchIfMissing = true)
-    public LxHeaderSanitizeFilter lxHeaderSanitizeFilter(LxGatewayProperties properties) {
-        return new LxHeaderSanitizeFilter(properties);
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	@ConditionalOnProperty(prefix = "lucidx.gateway.sanitize", name = "enabled", matchIfMissing = true)
+	public LxHeaderSanitizeFilter lxHeaderSanitizeFilter(LxGatewayProperties properties) {
+		return new LxHeaderSanitizeFilter(properties);
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    @ConditionalOnProperty(prefix = "lucidx.gateway.gray", name = "enabled", matchIfMissing = true)
-    public LxGrayFilter lxGrayFilter(LxGatewayProperties properties) {
-        return new LxGrayFilter(properties);
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	@ConditionalOnProperty(prefix = "lucidx.gateway.gray", name = "enabled", matchIfMissing = true)
+	public LxGrayFilter lxGrayFilter(LxGatewayProperties properties) {
+		return new LxGrayFilter(properties);
+	}
 }

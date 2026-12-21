@@ -1,8 +1,8 @@
 package com.lucidx.system.app.vo;
 
-import lombok.Data;
-
 import java.io.Serializable;
+
+import lombok.Data;
 
 /**
  * 路由同步逐条错误。
@@ -10,9 +10,9 @@ import java.io.Serializable;
 @Data
 public class RouteSyncErrorVO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private String routeKey;
+	private String routeKey;
 
-    private String message;
+	private String message;
 }

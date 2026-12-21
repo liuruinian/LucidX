@@ -1,9 +1,9 @@
 package com.lucidx.system.app.vo;
 
-import lombok.Data;
-
 import java.io.Serializable;
 import java.time.OffsetDateTime;
+
+import lombok.Data;
 
 /**
  * 租户列表/详情响应。
@@ -14,61 +14,61 @@ import java.time.OffsetDateTime;
 @Data
 public class TenantVO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private Long id;
+	private Long id;
 
-    private String tenantCode;
+	private String tenantCode;
 
-    private String tenantName;
+	private String tenantName;
 
-    /**
-     * PLATFORM / ENTERPRISE
-     */
-    private String tenantType;
+	/**
+	 * PLATFORM / ENTERPRISE
+	 */
+	private String tenantType;
 
-    /**
-     * ROW / SCHEMA / DATASOURCE
-     */
-    private String isolationMode;
+	/**
+	 * ROW / SCHEMA / DATASOURCE
+	 */
+	private String isolationMode;
 
-    private String schemaName;
+	private String schemaName;
 
-    private String dsKey;
+	private String dsKey;
 
-    /**
-     * ACTIVE / DISABLED
-     */
-    private String status;
+	/**
+	 * ACTIVE / DISABLED
+	 */
+	private String status;
 
-    /**
-     * 到期时间，null 表示长期有效
-     */
-    private OffsetDateTime expireAt;
+	/**
+	 * 到期时间，null 表示长期有效
+	 */
+	private OffsetDateTime expireAt;
 
-    /**
-     * 人数上限，null 表示不限制
-     */
-    private Integer maxUsers;
+	/**
+	 * 人数上限，null 表示不限制
+	 */
+	private Integer maxUsers;
 
-    /**
-     * 会话版本：每次启停 +1，前端可据此提示"权限变更需重新登录"
-     */
-    private Long sessionVersion;
+	/**
+	 * 会话版本：每次启停 +1，前端可据此提示"权限变更需重新登录"
+	 */
+	private Long sessionVersion;
 
-    private String contactPerson;
+	private String contactPerson;
 
-    private String contactPhone;
+	private String contactPhone;
 
-    private String boundDomain;
+	private String boundDomain;
 
-    /**
-     * 绑定的产品包主键，null 表示未绑定
-     */
-    private Long packageId;
+	/**
+	 * 绑定的产品包主键，null 表示未绑定
+	 */
+	private Long packageId;
 
-    /**
-     * 绑定的产品包名称（查询时补充）
-     */
-    private String packageName;
+	/**
+	 * 绑定的产品包名称（查询时补充）
+	 */
+	private String packageName;
 }

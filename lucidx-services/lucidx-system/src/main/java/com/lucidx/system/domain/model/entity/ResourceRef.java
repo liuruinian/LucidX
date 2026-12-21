@@ -13,7 +13,7 @@ package com.lucidx.system.domain.model.entity;
  */
 public record ResourceRef(Long id, Long parentId, String resourceType, String status) {
 
-    public boolean active() {
-        return "ACTIVE".equalsIgnoreCase(status);
-    }
+	public boolean active() {
+		return "ACTIVE".equalsIgnoreCase(this.status);
+	}
 }

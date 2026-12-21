@@ -1,16 +1,24 @@
 package com.lucidx.system.adapter.web;
 
+import java.util.List;
+
 import com.lucidx.common.core.R;
 import com.lucidx.system.app.dto.ResourceCreateCmd;
 import com.lucidx.system.app.dto.ResourceUpdateCmd;
 import com.lucidx.system.app.service.ResourceCommandService;
 import com.lucidx.system.app.service.ResourceQueryService;
 import com.lucidx.system.app.vo.ResourceVO;
+
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 菜单管理（统一资源树）接口。
@@ -23,44 +31,44 @@ import java.util.List;
 @Validated
 public class ResourceController {
 
-    private final ResourceCommandService resourceCommandService;
-    private final ResourceQueryService resourceQueryService;
+	private final ResourceCommandService resourceCommandService;
+	private final ResourceQueryService resourceQueryService;
 
-    public ResourceController(ResourceCommandService resourceCommandService,
-                              ResourceQueryService resourceQueryService) {
-        this.resourceCommandService = resourceCommandService;
-        this.resourceQueryService = resourceQueryService;
-    }
+	public ResourceController(ResourceCommandService resourceCommandService,
+			ResourceQueryService resourceQueryService) {
+		this.resourceCommandService = resourceCommandService;
+		this.resourceQueryService = resourceQueryService;
+	}
 
-    @GetMapping("/tree")
-    @PreAuthorize("hasAuthority('system:menu:list')")
-    public R<List<ResourceVO>> tree() {
-        return R.ok(resourceQueryService.tree());
-    }
+	@GetMapping("/tree")
+	@PreAuthorize("hasAuthority('system:menu:list')")
+	public R<List<ResourceVO>> tree() {
+		return R.ok(this.resourceQueryService.tree());
+	}
 
-    @GetMapping("/nav")
-    @PreAuthorize("isAuthenticated()")
-    public R<List<ResourceVO>> nav() {
-        return R.ok(resourceQueryService.nav());
-    }
+	@GetMapping("/nav")
+	@PreAuthorize("isAuthenticated()")
+	public R<List<ResourceVO>> nav() {
+		return R.ok(this.resourceQueryService.nav());
+	}
 
-    @PostMapping
-    @PreAuthorize("hasAuthority('system:menu:create')")
-    public R<Long> create(@Validated @RequestBody ResourceCreateCmd cmd) {
-        return R.ok(resourceCommandService.create(cmd));
-    }
+	@PostMapping
+	@PreAuthorize("hasAuthority('system:menu:create')")
+	public R<Long> create(@Validated @RequestBody ResourceCreateCmd cmd) {
+		return R.ok(this.resourceCommandService.create(cmd));
+	}
 
-    @PutMapping
-    @PreAuthorize("hasAuthority('system:menu:update')")
-    public R<Void> update(@Validated @RequestBody ResourceUpdateCmd cmd) {
-        resourceCommandService.update(cmd);
-        return R.ok();
-    }
+	@PutMapping
+	@PreAuthorize("hasAuthority('system:menu:update')")
+	public R<Void> update(@Validated @RequestBody ResourceUpdateCmd cmd) {
+		this.resourceCommandService.update(cmd);
+		return R.ok();
+	}
 
-    @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('system:menu:delete')")
-    public R<Void> delete(@PathVariable("id") long id) {
-        resourceCommandService.delete(id);
-        return R.ok();
-    }
+	@DeleteMapping("/{id}")
+	@PreAuthorize("hasAuthority('system:menu:delete')")
+	public R<Void> delete(@PathVariable("id") long id) {
+		this.resourceCommandService.delete(id);
+		return R.ok();
+	}
 }

@@ -1,8 +1,8 @@
 package com.lucidx.system.app.vo;
 
-import lombok.Data;
-
 import java.io.Serializable;
+
+import lombok.Data;
 
 /**
  * 绑定候选用户 VO。
@@ -10,11 +10,11 @@ import java.io.Serializable;
 @Data
 public class BindUserVO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private Long id;
+	private Long id;
 
-    private String username;
+	private String username;
 
-    private String nickname;
+	private String nickname;
 }

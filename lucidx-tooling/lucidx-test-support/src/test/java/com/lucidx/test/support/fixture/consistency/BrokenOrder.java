@@ -7,21 +7,21 @@ import java.math.BigDecimal;
  */
 public class BrokenOrder {
 
-    private Long id;
+	private Long id;
 
-    private int quantity;
+	private int quantity;
 
-    private BigDecimal amount;
+	private BigDecimal amount;
 
-    public Long getId() {
-        return id;
-    }
+	public Long getId() {
+		return this.id;
+	}
 
-    public int getQuantity() {
-        return quantity;
-    }
+	public int getQuantity() {
+		return this.quantity;
+	}
 
-    public BigDecimal getAmount() {
-        return amount;
-    }
+	public BigDecimal getAmount() {
+		return this.amount;
+	}
 }

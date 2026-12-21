@@ -1,9 +1,9 @@
 package com.lucidx.system.app.vo;
 
-import lombok.Data;
-
 import java.io.Serializable;
 import java.time.OffsetDateTime;
+
+import lombok.Data;
 
 /**
  * API-Key 列表/详情 VO；永不包含 Secret。
@@ -11,61 +11,61 @@ import java.time.OffsetDateTime;
 @Data
 public class ApiKeyVO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private Long id;
+	private Long id;
 
-    private Long tenantId;
+	private Long tenantId;
 
-    private String tenantCode;
+	private String tenantCode;
 
-    private String customerCode;
+	private String customerCode;
 
-    private String customerName;
+	private String customerName;
 
-    private String customerType;
+	private String customerType;
 
-    private String contactPerson;
+	private String contactPerson;
 
-    private String contactPhone;
+	private String contactPhone;
 
-    private String contactEmail;
+	private String contactEmail;
 
-    private String region;
+	private String region;
 
-    private String appKey;
+	private String appKey;
 
-    private Long userId;
+	private Long userId;
 
-    private String bindUsername;
+	private String bindUsername;
 
-    private String bindNickname;
+	private String bindNickname;
 
-    private Integer bindStatus;
+	private Integer bindStatus;
 
-    private OffsetDateTime bindTime;
+	private OffsetDateTime bindTime;
 
-    private OffsetDateTime unbindTime;
+	private OffsetDateTime unbindTime;
 
-    private String bindBy;
+	private String bindBy;
 
-    private Integer status;
+	private Integer status;
 
-    private String syncStatus;
+	private String syncStatus;
 
-    private String syncMessage;
+	private String syncMessage;
 
-    private OffsetDateTime lastSyncAt;
+	private OffsetDateTime lastSyncAt;
 
-    private String remark;
+	private String remark;
 
-    private String extJson;
+	private String extJson;
 
-    private long authorizedRouteCount;
+	private long authorizedRouteCount;
 
-    private long version;
+	private long version;
 
-    private OffsetDateTime createdAt;
+	private OffsetDateTime createdAt;
 
-    private OffsetDateTime updatedAt;
+	private OffsetDateTime updatedAt;
 }

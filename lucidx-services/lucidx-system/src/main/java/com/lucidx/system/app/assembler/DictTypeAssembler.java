@@ -8,18 +8,18 @@ import com.lucidx.system.domain.model.entity.DictType;
  */
 public final class DictTypeAssembler {
 
-    private DictTypeAssembler() {
-    }
+	private DictTypeAssembler() {
+	}
 
-    public static DictTypeVO toVO(DictType dictType, long itemCount) {
-        DictTypeVO vo = new DictTypeVO();
-        vo.setId(dictType.getId());
-        vo.setTypeCode(dictType.getTypeCode());
-        vo.setTypeName(dictType.getTypeName());
-        vo.setDescription(dictType.getDescription());
-        vo.setSystemFlag(dictType.isSystemFlag());
-        vo.setStatus(dictType.getStatus());
-        vo.setItemCount(itemCount);
-        return vo;
-    }
+	public static DictTypeVO toVO(DictType dictType, long itemCount) {
+		DictTypeVO vo = new DictTypeVO();
+		vo.setId(dictType.getId());
+		vo.setTypeCode(dictType.getTypeCode());
+		vo.setTypeName(dictType.getTypeName());
+		vo.setDescription(dictType.getDescription());
+		vo.setSystemFlag(dictType.isSystemFlag());
+		vo.setStatus(dictType.getStatus());
+		vo.setItemCount(itemCount);
+		return vo;
+	}
 }

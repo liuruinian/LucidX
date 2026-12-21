@@ -1,14 +1,14 @@
 package com.lucidx.system.app.vo;
 
+import java.io.Serializable;
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.lucidx.common.permission.FieldAccess;
 import com.lucidx.common.permission.FieldPolicyCarrier;
 import com.lucidx.common.permission.SensitiveField;
 import lombok.Data;
 import lombok.ToString;
-
-import java.io.Serializable;
-import java.util.List;
 
 /**
  * 用户列表/详情响应。
@@ -18,39 +18,39 @@ import java.util.List;
 @Data
 public class UserVO implements Serializable, FieldPolicyCarrier {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private Long id;
+	private Long id;
 
-    private String username;
+	private String username;
 
-    private String nickname;
+	private String nickname;
 
-    @SensitiveField(value = "email", mask = SensitiveField.Mask.EMAIL)
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    @ToString.Exclude
-    private String email;
+	@SensitiveField(value = "email", mask = SensitiveField.Mask.EMAIL)
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	@ToString.Exclude
+	private String email;
 
-    @SensitiveField(value = "mobile", mask = SensitiveField.Mask.MOBILE)
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    @ToString.Exclude
-    private String mobile;
+	@SensitiveField(value = "mobile", mask = SensitiveField.Mask.MOBILE)
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	@ToString.Exclude
+	private String mobile;
 
-    private java.util.Map<String, FieldAccess> fieldAccess = java.util.Map.of();
-    /**
-     * ACTIVE / DISABLED
-     */
-    private String status;
-    /**
-     * 角色主键列表；详情接口才返回
-     */
-    private List<Long> roleIds;
-    private Long primaryDepartmentId;
-    private String primaryDepartmentName;
-    private List<String> postNames = List.of();
+	private java.util.Map<String, FieldAccess> fieldAccess = java.util.Map.of();
+	/**
+	 * ACTIVE / DISABLED
+	 */
+	private String status;
+	/**
+	 * 角色主键列表；详情接口才返回
+	 */
+	private List<Long> roleIds;
+	private Long primaryDepartmentId;
+	private String primaryDepartmentName;
+	private List<String> postNames = List.of();
 
-    @Override
-    public java.util.Map<String, FieldAccess> fieldAccess() {
-        return fieldAccess;
-    }
+	@Override
+	public java.util.Map<String, FieldAccess> fieldAccess() {
+		return this.fieldAccess;
+	}
 }

@@ -1,8 +1,8 @@
 package com.lucidx.system.app.service.support;
 
-import com.lucidx.system.domain.model.entity.RoleResourceCleanup;
-
 import java.util.Set;
+
+import com.lucidx.system.domain.model.entity.RoleResourceCleanup;
 
 /**
  * 租户权限池变更预览/执行结果。
@@ -14,8 +14,8 @@ import java.util.Set;
  * @param sessionInvalidated 是否需要/已递增租户会话版本
  */
 public record TenantPoolChange(Set<Long> added,
-                               Set<Long> removed,
-                               Set<Long> effectivePool,
-                               RoleResourceCleanup cleanup,
-                               boolean sessionInvalidated) {
+								Set<Long> removed,
+								Set<Long> effectivePool,
+								RoleResourceCleanup cleanup,
+								boolean sessionInvalidated) {
 }

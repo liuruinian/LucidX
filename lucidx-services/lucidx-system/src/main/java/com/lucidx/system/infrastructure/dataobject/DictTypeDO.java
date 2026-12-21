@@ -1,9 +1,13 @@
 package com.lucidx.system.infrastructure.dataobject;
 
-import com.baomidou.mybatisplus.annotation.*;
-import lombok.Data;
-
 import java.time.OffsetDateTime;
+
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.Data;
 
 /**
  * 字典类型数据对象（{@code lx_sys_dict_type}）。
@@ -14,29 +18,29 @@ import java.time.OffsetDateTime;
 @TableName("lx_sys_dict_type")
 public class DictTypeDO {
 
-    @TableId(type = IdType.INPUT)
-    private Long id;
+	@TableId(type = IdType.INPUT)
+	private Long id;
 
-    private String typeCode;
+	private String typeCode;
 
-    private String typeName;
+	private String typeName;
 
-    private String description;
+	private String description;
 
-    private Boolean systemFlag;
+	private Boolean systemFlag;
 
-    private String status;
+	private String status;
 
-    @TableField(fill = FieldFill.INSERT)
-    private String createdBy;
+	@TableField(fill = FieldFill.INSERT)
+	private String createdBy;
 
-    @TableField(fill = FieldFill.INSERT)
-    private OffsetDateTime createdAt;
+	@TableField(fill = FieldFill.INSERT)
+	private OffsetDateTime createdAt;
 
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private String updatedBy;
+	@TableField(fill = FieldFill.INSERT_UPDATE)
+	private String updatedBy;
 
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private OffsetDateTime updatedAt;
+	@TableField(fill = FieldFill.INSERT_UPDATE)
+	private OffsetDateTime updatedAt;
 
 }

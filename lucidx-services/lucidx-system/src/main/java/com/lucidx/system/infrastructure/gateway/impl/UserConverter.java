@@ -10,34 +10,34 @@ import com.lucidx.system.infrastructure.dataobject.UserDO;
  */
 final class UserConverter {
 
-    private UserConverter() {
-    }
+	private UserConverter() {
+	}
 
-    static UserDO toDataObject(User user) {
-        UserDO dataObject = new UserDO();
-        dataObject.setId(user.getId());
-        dataObject.setUsername(user.getUsername());
-        dataObject.setPasswordHash(user.getPasswordHash());
-        dataObject.setNickname(user.getNickname());
-        dataObject.setEmail(user.getEmail());
-        dataObject.setMobile(user.getMobile());
-        dataObject.setStatus(user.getStatus());
-        return dataObject;
-    }
+	static UserDO toDataObject(User user) {
+		UserDO dataObject = new UserDO();
+		dataObject.setId(user.getId());
+		dataObject.setUsername(user.getUsername());
+		dataObject.setPasswordHash(user.getPasswordHash());
+		dataObject.setNickname(user.getNickname());
+		dataObject.setEmail(user.getEmail());
+		dataObject.setMobile(user.getMobile());
+		dataObject.setStatus(user.getStatus());
+		return dataObject;
+	}
 
-    static User toDomain(UserDO dataObject) {
-        return User.restore(
-            dataObject.getId(),
-            dataObject.getUsername(),
-            dataObject.getPasswordHash(),
-            dataObject.getNickname(),
-            dataObject.getEmail(),
-            dataObject.getMobile(),
-            dataObject.getStatus());
-    }
+	static User toDomain(UserDO dataObject) {
+		return User.restore(
+			dataObject.getId(),
+			dataObject.getUsername(),
+			dataObject.getPasswordHash(),
+			dataObject.getNickname(),
+			dataObject.getEmail(),
+			dataObject.getMobile(),
+			dataObject.getStatus());
+	}
 
-    static UserAuth toAuth(UserAuthRow row) {
-        return new UserAuth(row.getUserId(), row.getTenantId(), row.getTenantCode(), row.getUsername(),
-            row.getNickname(), row.getPasswordHash(), row.getStatus());
-    }
+	static UserAuth toAuth(UserAuthRow row) {
+		return new UserAuth(row.getUserId(), row.getTenantId(), row.getTenantCode(), row.getUsername(),
+			row.getNickname(), row.getPasswordHash(), row.getStatus());
+	}
 }

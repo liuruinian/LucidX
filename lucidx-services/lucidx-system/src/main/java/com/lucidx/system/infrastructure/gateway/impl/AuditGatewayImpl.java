@@ -15,6 +15,7 @@ import com.lucidx.common.audit.AuditJson;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.dto.PageResult;
+import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
 import com.lucidx.system.domain.gateway.AuditGateway;
 import com.lucidx.system.domain.model.entity.AuditRecord;
@@ -51,8 +52,12 @@ public class AuditGatewayImpl implements AuditGateway {
 		if (event.source() != AuditEvent.Source.SYSTEM) {
 			throw new ServiceException(ErrorCode.FORBIDDEN, "本地 outbox 不接受外部来源");
 		}
-		jdbc.update("insert into lx_sys_audit_outbox(event_id,tenant_id,event_json,occurred_at) values(?,?,cast(? as jsonb),?)",
-			UUID.fromString(event.eventId()), event.tenantId(), AuditJson.encode(event), Timestamp.from(event.occurredAt()));
+		this.jdbc.update("""
+			insert into lx_sys_audit_outbox(event_id,tenant_id,event_json,occurred_at) values(?,?,cast(?\
+			\sas jsonb),?)\
+			""",
+			UUID.fromString(event.eventId()), event.tenantId(), AuditJson.encode(event),
+					Timestamp.from(event.occurredAt()));
 	}
 
 	@Override
@@ -61,10 +66,11 @@ public class AuditGatewayImpl implements AuditGateway {
 		if (limit < 1 || limit > 200) {
 			throw new IllegalArgumentException("审计批次无效");
 		}
-		List<Outbox> pending = jdbc.query("""
+		List<Outbox> pending = this.jdbc.query("""
 			select event_id, tenant_id, event_json::text from lx_sys_audit_outbox
 			where dead_at is null order by created_at, event_id limit ? for update skip locked
-			""", (rs, row) -> new Outbox(rs.getObject(1, UUID.class), rs.getObject(2, Long.class), rs.getString(3)), limit);
+			""", (rs, row) -> new Outbox(rs.getObject(1, UUID.class), rs.getObject(2, Long.class),
+					rs.getString(3)), limit);
 		if (pending.isEmpty()) {
 			return 0;
 		}
@@ -74,7 +80,8 @@ public class AuditGatewayImpl implements AuditGateway {
 		for (Outbox row : pending) {
 			try {
 				AuditEvent event = AuditJson.decode(row.json());
-				if (event == null || event.source() != AuditEvent.Source.SYSTEM || !row.id().toString().equals(event.eventId())
+				if (event == null || event.source() != AuditEvent.Source.SYSTEM || !row.id().toString()
+						.equals(event.eventId())
 					|| !Objects.equals(row.tenant(), event.tenantId())) {
 					dead.put(row.id(), "INVALID");
 					continue;
@@ -86,7 +93,7 @@ public class AuditGatewayImpl implements AuditGateway {
 			}
 		}
 
-		AuditBatchWriter.Written written = batches.write(valid.values());
+		AuditBatchWriter.Written written = this.batches.write(valid.values());
 		for (UUID id : written.conflicts()) {
 			valid.remove(id);
 			dead.put(id, "CONFLICT");
@@ -98,14 +105,14 @@ public class AuditGatewayImpl implements AuditGateway {
 			List<Object[]> rows = valid.keySet().stream()
 				.map(id -> new Object[]{id})
 				.toList();
-			jdbc.batchUpdate("delete from lx_sys_audit_outbox where event_id = ?", rows);
+			this.jdbc.batchUpdate("delete from lx_sys_audit_outbox where event_id = ?", rows);
 		}
 		return valid.size();
 	}
 
 	@Override
 	public Backlog backlog() {
-		return jdbc.queryForObject("""
+		return this.jdbc.queryForObject("""
 			select count(*) filter(where dead_at is null), count(*) filter(where dead_at is not null)
 			from lx_sys_audit_outbox
 			""", (rs, row) -> new Backlog(rs.getLong(1), rs.getLong(2)));
@@ -115,7 +122,7 @@ public class AuditGatewayImpl implements AuditGateway {
 		List<Object[]> rows = dead.entrySet().stream()
 			.map(entry -> new Object[]{entry.getValue(), entry.getKey()})
 			.toList();
-		jdbc.batchUpdate("""
+		this.jdbc.batchUpdate("""
 			update lx_sys_audit_outbox set dead_at = now(), failure_code = ? where event_id = ?
 			""", rows);
 		log.error("AUDIT_DEAD_LETTER source=SYSTEM count={}", dead.size());
@@ -133,7 +140,7 @@ public class AuditGatewayImpl implements AuditGateway {
 	@Override
 	@Transactional
 	public int aggregateBatch(List<AuditEvent> events) {
-		AuditBatchWriter.Written result = batches.write(events);
+		AuditBatchWriter.Written result = this.batches.write(events);
 		if (!result.conflicts().isEmpty()) {
 			throw AuditBatchWriter.conflict();
 		}
@@ -142,14 +149,15 @@ public class AuditGatewayImpl implements AuditGateway {
 
 	@Override
 	public List<AuditRecord> window(AuditSearch search, String cursor) {
-		var args = new ArrayList<Object>();
+		List<Object> args = new ArrayList<Object>();
 		StringBuilder where = criteria(search, args);
 		if (cursor != null) {
 			UUID id = cursorId(cursor);
 			// 仅接受本次筛选范围中的锚点，使用数据库实际精度，避免 JSON 纳秒时间戳引起跨页重复。
 			List<Object> anchorArgs = new ArrayList<>(args);
 			anchorArgs.add(id);
-			List<Timestamp> times = jdbc.queryForList("select occurred_at from lx_sys_audit_event" + where + " and event_id = ?",
+			List<Timestamp> times = this.jdbc.queryForList("select occurred_at from lx_sys_audit_event"
+					+ where + " and event_id = ?",
 				Timestamp.class, anchorArgs.toArray());
 			if (times.size() != 1) {
 				throw invalidCursor();
@@ -161,7 +169,7 @@ public class AuditGatewayImpl implements AuditGateway {
 		args.add(search.pageSize() + 1);
 		String sql = "select event_json::text, received_at from lx_sys_audit_event" + where
 			+ " order by occurred_at desc, event_id desc limit ?";
-		return jdbc.query(sql, (rs, row) -> new AuditRecord(
+		return this.jdbc.query(sql, (rs, row) -> new AuditRecord(
 			AuditJson.decode(rs.getString(1)), rs.getTimestamp(2).toInstant()), args.toArray());
 	}
 
@@ -186,7 +194,7 @@ public class AuditGatewayImpl implements AuditGateway {
 	}
 
 	private StringBuilder criteria(AuditSearch search, List<Object> args) {
-		var where = new StringBuilder(" where 1=1");
+		StringBuilder where = new StringBuilder(" where 1=1");
 		scope(where, args, search.tenantId());
 		filter(where, args, "operation", search.operation());
 		filter(where, args, "source", search.source());
@@ -206,7 +214,8 @@ public class AuditGatewayImpl implements AuditGateway {
 	public PageResult<AuditRecord> page(AuditSearch search) {
 		List<Object> args = new ArrayList<Object>();
 		StringBuilder where = criteria(search, args);
-		Long total = jdbc.queryForObject("select count(*) from lx_sys_audit_event" + where, Long.class, args.toArray());
+		Long total = this.jdbc.queryForObject("select count(*) from lx_sys_audit_event" + where,
+				Long.class, args.toArray());
 		args.add(search.pageSize());
 		args.add((long) (search.pageNum() - 1) * search.pageSize());
 		// 旧客户端仍支持直接跳到指定页，先定位索引再读取该页的正文。
@@ -214,7 +223,7 @@ public class AuditGatewayImpl implements AuditGateway {
 			+ "select event_id, occurred_at from lx_sys_audit_event" + where
 			+ " order by occurred_at desc, event_id limit ? offset ?) p using(event_id, occurred_at)"
 			+ " order by p.occurred_at desc, p.event_id";
-		List<AuditRecord> rows = jdbc.query(sql, (rs, row) -> new AuditRecord(
+		List<AuditRecord> rows = this.jdbc.query(sql, (rs, row) -> new AuditRecord(
 			AuditJson.decode(rs.getString(1)), rs.getTimestamp(2).toInstant()), args.toArray());
 		return PageResult.of(rows, total == null ? 0 : total, search.pageNum(), search.pageSize());
 	}
@@ -228,22 +237,23 @@ public class AuditGatewayImpl implements AuditGateway {
 		catch (RuntimeException error) {
 			throw new ServiceException(ErrorCode.PARAM_INVALID, "审计事件 ID 无效");
 		}
-		var args = new ArrayList<Object>();
+		List<Object> args = new ArrayList<Object>();
 		args.add(id);
-		var where = new StringBuilder(" where event_id=?");
+		StringBuilder where = new StringBuilder(" where event_id=?");
 		scope(where, args, null);
-		var rows = jdbc.query("select event_json::text,received_at from lx_sys_audit_event" + where,
-			(rs, row) -> new AuditRecord(AuditJson.decode(rs.getString(1)), rs.getTimestamp(2).toInstant()), args.toArray());
+		List<AuditRecord> rows = this.jdbc.query("select event_json::text,received_at from lx_sys_audit_event" + where,
+			(rs, row) -> new AuditRecord(AuditJson.decode(rs.getString(1)), rs.getTimestamp(2).toInstant()),
+					args.toArray());
 		return rows.stream().findFirst();
 	}
 
 	@Override
 	@Transactional
 	public int purgeBefore(Instant cutoff) {
-		return jdbc.update("""
+		return this.jdbc.update("""
 			with expired as (
-			  select event_id, occurred_at from lx_sys_audit_event
-			  where received_at < ? order by received_at, event_id limit ? for update skip locked
+			\s\sselect event_id, occurred_at from lx_sys_audit_event
+			\s\swhere received_at < ? order by received_at, event_id limit ? for update skip locked
 			)
 			delete from lx_sys_audit_event e using expired x
 			where e.event_id = x.event_id and e.occurred_at = x.occurred_at
@@ -251,7 +261,7 @@ public class AuditGatewayImpl implements AuditGateway {
 	}
 
 	private void scope(StringBuilder sql, List<Object> args, Long requested) {
-		var tenant = TenantContextHolder.require();
+		LxTenant tenant = TenantContextHolder.require();
 		if (tenant.platformWide()) {
 			if (requested != null) {
 				sql.append(" and tenant_id=?");

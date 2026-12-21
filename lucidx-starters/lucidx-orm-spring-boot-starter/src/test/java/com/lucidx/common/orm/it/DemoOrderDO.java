@@ -1,8 +1,12 @@
 package com.lucidx.common.orm.it;
 
-import com.baomidou.mybatisplus.annotation.*;
-
 import java.time.OffsetDateTime;
+
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 
 /**
  * 测试用数据对象。
@@ -13,68 +17,68 @@ import java.time.OffsetDateTime;
 @TableName("t_demo_order")
 public class DemoOrderDO {
 
-    @TableId(type = IdType.INPUT)
-    private Long id;
+	@TableId(type = IdType.INPUT)
+	private Long id;
 
-    private String name;
+	private String name;
 
-    @TableField(fill = FieldFill.INSERT)
-    private String createdBy;
+	@TableField(fill = FieldFill.INSERT)
+	private String createdBy;
 
-    @TableField(fill = FieldFill.INSERT)
-    private OffsetDateTime createdAt;
+	@TableField(fill = FieldFill.INSERT)
+	private OffsetDateTime createdAt;
 
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private String updatedBy;
+	@TableField(fill = FieldFill.INSERT_UPDATE)
+	private String updatedBy;
 
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private OffsetDateTime updatedAt;
+	@TableField(fill = FieldFill.INSERT_UPDATE)
+	private OffsetDateTime updatedAt;
 
-    public Long getId() {
-        return id;
-    }
+	public Long getId() {
+		return this.id;
+	}
 
-    public void setId(Long id) {
-        this.id = id;
-    }
+	public void setId(Long id) {
+		this.id = id;
+	}
 
-    public String getName() {
-        return name;
-    }
+	public String getName() {
+		return this.name;
+	}
 
-    public void setName(String name) {
-        this.name = name;
-    }
+	public void setName(String name) {
+		this.name = name;
+	}
 
-    public String getCreatedBy() {
-        return createdBy;
-    }
+	public String getCreatedBy() {
+		return this.createdBy;
+	}
 
-    public void setCreatedBy(String createdBy) {
-        this.createdBy = createdBy;
-    }
+	public void setCreatedBy(String createdBy) {
+		this.createdBy = createdBy;
+	}
 
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
-    }
+	public OffsetDateTime getCreatedAt() {
+		return this.createdAt;
+	}
 
-    public void setCreatedAt(OffsetDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
+	public void setCreatedAt(OffsetDateTime createdAt) {
+		this.createdAt = createdAt;
+	}
 
-    public String getUpdatedBy() {
-        return updatedBy;
-    }
+	public String getUpdatedBy() {
+		return this.updatedBy;
+	}
 
-    public void setUpdatedBy(String updatedBy) {
-        this.updatedBy = updatedBy;
-    }
+	public void setUpdatedBy(String updatedBy) {
+		this.updatedBy = updatedBy;
+	}
 
-    public OffsetDateTime getUpdatedAt() {
-        return updatedAt;
-    }
+	public OffsetDateTime getUpdatedAt() {
+		return this.updatedAt;
+	}
 
-    public void setUpdatedAt(OffsetDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
+	public void setUpdatedAt(OffsetDateTime updatedAt) {
+		this.updatedAt = updatedAt;
+	}
 }

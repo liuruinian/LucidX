@@ -1,8 +1,8 @@
 package com.lucidx.system.app.vo;
 
-import lombok.Data;
-
 import java.io.Serializable;
+
+import lombok.Data;
 
 /**
  * 字典项响应。
@@ -10,24 +10,24 @@ import java.io.Serializable;
 @Data
 public class DictItemVO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private Long id;
+	private Long id;
 
-    private String typeCode;
+	private String typeCode;
 
-    private String label;
+	private String label;
 
-    private String value;
+	private String value;
 
-    private Integer sortNo;
+	private Integer sortNo;
 
-    private String status;
+	private String status;
 
-    private String remark;
+	private String remark;
 
-    /**
-     * 所属类型是否为系统内置类型；前端据此禁用值编辑与删除
-     */
-    private Boolean systemFlag;
+	/**
+	 * 所属类型是否为系统内置类型；前端据此禁用值编辑与删除
+	 */
+	private Boolean systemFlag;
 }

@@ -1,11 +1,16 @@
 package com.lucidx.auth.password;
 
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+
 import jakarta.servlet.http.HttpServletRequest;
+
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.AuthenticationConverter;
-
-import java.util.*;
 
 /**
  * 把 {@code grant_type=password} 的 token 请求转换为 {@link LxPasswordGrantAuthenticationToken}。
@@ -14,36 +19,36 @@ import java.util.*;
  */
 public class LxPasswordGrantAuthenticationConverter implements AuthenticationConverter {
 
-    @Override
-    public Authentication convert(HttpServletRequest request) {
-        if (!"password".equals(request.getParameter("grant_type"))) {
-            return null;
-        }
-        Authentication clientPrincipal = SecurityContextHolder.getContext().getAuthentication();
-        if (clientPrincipal == null) {
-            return null;
-        }
-        Map<String, Object> additionalParameters = new LinkedHashMap<>();
-        additionalParameters.put(LxPasswordGrantAuthenticationToken.PARAM_USERNAME,
-            request.getParameter("username"));
-        additionalParameters.put(LxPasswordGrantAuthenticationToken.PARAM_PASSWORD,
-            request.getParameter("password"));
-        additionalParameters.put(LxPasswordGrantAuthenticationToken.PARAM_TENANT_CODE,
-            request.getParameter("tenant_code"));
-        additionalParameters.put(LxPasswordGrantAuthenticationToken.PARAM_SCOPES, parseScopes(request));
-        return new LxPasswordGrantAuthenticationToken(clientPrincipal, additionalParameters);
-    }
+	@Override
+	public Authentication convert(HttpServletRequest request) {
+		if (!"password".equals(request.getParameter("grant_type"))) {
+			return null;
+		}
+		Authentication clientPrincipal = SecurityContextHolder.getContext().getAuthentication();
+		if (clientPrincipal == null) {
+			return null;
+		}
+		Map<String, Object> additionalParameters = new LinkedHashMap<>();
+		additionalParameters.put(LxPasswordGrantAuthenticationToken.PARAM_USERNAME,
+			request.getParameter("username"));
+		additionalParameters.put(LxPasswordGrantAuthenticationToken.PARAM_PASSWORD,
+			request.getParameter("password"));
+		additionalParameters.put(LxPasswordGrantAuthenticationToken.PARAM_TENANT_CODE,
+			request.getParameter("tenant_code"));
+		additionalParameters.put(LxPasswordGrantAuthenticationToken.PARAM_SCOPES, parseScopes(request));
+		return new LxPasswordGrantAuthenticationToken(clientPrincipal, additionalParameters);
+	}
 
-    private Set<String> parseScopes(HttpServletRequest request) {
-        Set<String> scopes = new LinkedHashSet<>();
-        String[] values = request.getParameterValues("scope");
-        if (values != null) {
-            Arrays.stream(values)
-                .filter(value -> value != null && !value.isBlank())
-                .flatMap(value -> Arrays.stream(value.trim().split("\\s+")))
-                .filter(scope -> !scope.isBlank())
-                .forEach(scopes::add);
-        }
-        return scopes;
-    }
+	private Set<String> parseScopes(HttpServletRequest request) {
+		Set<String> scopes = new LinkedHashSet<>();
+		String[] values = request.getParameterValues("scope");
+		if (values != null) {
+			Arrays.stream(values)
+				.filter(value -> value != null && !value.isBlank())
+				.flatMap(value -> Arrays.stream(value.trim().split("\\s+")))
+				.filter(scope -> !scope.isBlank())
+				.forEach(scopes::add);
+		}
+		return scopes;
+	}
 }

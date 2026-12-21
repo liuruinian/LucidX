@@ -16,9 +16,9 @@ class ConnectionBudgetTest {
 
 	@Test
 	void reservesOtherClientsAndRollingOverlapBeforeCalculatingTheReplicaLimit() {
-		var configuration = new ConnectionBudget.Settings(6, 2, 13);
+		ConnectionBudget.Settings configuration = new ConnectionBudget.Settings(6, 2, 13);
 
-		var budget = ConnectionBudget.plan(93, 10, configuration);
+		ConnectionBudget budget = ConnectionBudget.plan(93, 10, configuration);
 
 		assertThat(budget.available()).isEqualTo(80);
 		assertThat(budget.required()).isEqualTo(80);
@@ -35,7 +35,7 @@ class ConnectionBudgetTest {
 		assertThatThrownBy(() -> new ConnectionBudget.Settings(1, -1, 10)).isInstanceOf(IllegalArgumentException.class);
 		assertThatThrownBy(() -> new ConnectionBudget.Settings(1, 1, -1)).isInstanceOf(IllegalArgumentException.class);
 
-		var enormous = new ConnectionBudget.Settings(Integer.MAX_VALUE, Integer.MAX_VALUE, 0);
+		ConnectionBudget.Settings enormous = new ConnectionBudget.Settings(Integer.MAX_VALUE, Integer.MAX_VALUE, 0);
 		assertThatThrownBy(() -> ConnectionBudget.plan(100, Integer.MAX_VALUE, enormous))
 			.isInstanceOf(IllegalStateException.class);
 		assertThatThrownBy(() -> ConnectionBudget.plan(100, 0, enormous)).isInstanceOf(IllegalArgumentException.class);
@@ -58,7 +58,7 @@ class ConnectionBudgetTest {
 
 	@Test
 	void customBudgetUsesTheSameBoundariesAndPreventsDefaultProbing() {
-		var custom = ConnectionBudget.plan(100, 10, new ConnectionBudget.Settings(4, 1, 15));
+		ConnectionBudget custom = ConnectionBudget.plan(100, 10, new ConnectionBudget.Settings(4, 1, 15));
 		this.context.withBean(HikariDataSource.class, HikariDataSource::new)
 			.withBean(ConnectionBudget.class, () -> custom)
 			.run(result -> assertThat(result.getBean(ConnectionBudget.class)).isSameAs(custom));

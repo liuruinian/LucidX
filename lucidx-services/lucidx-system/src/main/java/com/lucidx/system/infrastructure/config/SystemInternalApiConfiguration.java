@@ -3,6 +3,7 @@ package com.lucidx.system.infrastructure.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.system.infrastructure.security.InternalApiProperties;
 import com.lucidx.system.infrastructure.security.InternalTokenFilter;
+
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -18,14 +19,14 @@ import org.springframework.context.annotation.Configuration;
 @EnableConfigurationProperties(InternalApiProperties.class)
 public class SystemInternalApiConfiguration {
 
-    @Bean
-    public FilterRegistrationBean<InternalTokenFilter> lxInternalTokenFilter(
-        InternalApiProperties properties, ObjectMapper objectMapper) {
-        FilterRegistrationBean<InternalTokenFilter> registration =
-            new FilterRegistrationBean<>(new InternalTokenFilter(properties, objectMapper));
-        registration.setOrder(InternalTokenFilter.ORDER);
-        registration.addUrlPatterns("/internal/*");
-        registration.setEnabled(properties.isEnabled());
-        return registration;
-    }
+	@Bean
+	public FilterRegistrationBean<InternalTokenFilter> lxInternalTokenFilter(
+		InternalApiProperties properties, ObjectMapper objectMapper) {
+		FilterRegistrationBean<InternalTokenFilter> registration =
+			new FilterRegistrationBean<>(new InternalTokenFilter(properties, objectMapper));
+		registration.setOrder(InternalTokenFilter.ORDER);
+		registration.addUrlPatterns("/internal/*");
+		registration.setEnabled(properties.isEnabled());
+		return registration;
+	}
 }

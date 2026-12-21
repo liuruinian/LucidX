@@ -1,12 +1,17 @@
 package com.lucidx.system.app.service.support;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.system.domain.gateway.ResourceGateway;
 import com.lucidx.system.domain.model.entity.Resource;
-import org.springframework.stereotype.Component;
 
-import java.util.*;
+import org.springframework.stereotype.Component;
 
 /**
  * 产品包资源选择校验。
@@ -19,39 +24,39 @@ import java.util.*;
 @Component
 public class PackageResourceClosureService {
 
-    static final int MAX_RESOURCES_PER_PACKAGE = 2000;
+	static final int MAX_RESOURCES_PER_PACKAGE = 2000;
 
-    private final ResourceGateway resourceGateway;
+	private final ResourceGateway resourceGateway;
 
-    public PackageResourceClosureService(ResourceGateway resourceGateway) {
-        this.resourceGateway = resourceGateway;
-    }
+	public PackageResourceClosureService(ResourceGateway resourceGateway) {
+		this.resourceGateway = resourceGateway;
+	}
 
-    public LinkedHashSet<Long> resolveSelected(Collection<Long> selectedIds) {
-        if (selectedIds == null || selectedIds.isEmpty()) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "请至少选择一个资源");
-        }
-        List<Resource> nodes = resourceGateway.findAllNodes();
-        Map<Long, Resource> byId = new LinkedHashMap<>();
-        for (Resource node : nodes) {
-            byId.put(node.getId(), node);
-        }
+	public LinkedHashSet<Long> resolveSelected(Collection<Long> selectedIds) {
+		if (selectedIds == null || selectedIds.isEmpty()) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "请至少选择一个资源");
+		}
+		List<Resource> nodes = this.resourceGateway.findAllNodes();
+		Map<Long, Resource> byId = new LinkedHashMap<>();
+		for (Resource node : nodes) {
+			byId.put(node.getId(), node);
+		}
 
-        LinkedHashSet<Long> selected = new LinkedHashSet<>();
-        for (Long selectedId : selectedIds) {
-            if (selectedId == null || !byId.containsKey(selectedId)) {
-                throw new ServiceException(ErrorCode.PARAM_INVALID, "资源不存在: " + selectedId);
-            }
-            Resource node = byId.get(selectedId);
-            if (node.platformOnly()) {
-                throw new ServiceException(ErrorCode.OPERATION_REJECTED, "平台专属资源不能加入企业套餐");
-            }
-            selected.add(selectedId);
-        }
-        if (selected.size() > MAX_RESOURCES_PER_PACKAGE) {
-            throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                "产品包资源数超过上限 " + MAX_RESOURCES_PER_PACKAGE + "，请检查资源树粒度");
-        }
-        return selected;
-    }
+		LinkedHashSet<Long> selected = new LinkedHashSet<>();
+		for (Long selectedId : selectedIds) {
+			if (selectedId == null || !byId.containsKey(selectedId)) {
+				throw new ServiceException(ErrorCode.PARAM_INVALID, "资源不存在: " + selectedId);
+			}
+			Resource node = byId.get(selectedId);
+			if (node.platformOnly()) {
+				throw new ServiceException(ErrorCode.OPERATION_REJECTED, "平台专属资源不能加入企业套餐");
+			}
+			selected.add(selectedId);
+		}
+		if (selected.size() > MAX_RESOURCES_PER_PACKAGE) {
+			throw new ServiceException(ErrorCode.OPERATION_REJECTED,
+				"产品包资源数超过上限 " + MAX_RESOURCES_PER_PACKAGE + "，请检查资源树粒度");
+		}
+		return selected;
+	}
 }

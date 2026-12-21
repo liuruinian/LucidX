@@ -2,9 +2,9 @@ package com.lucidx.api.system.fallback;
 
 import com.lucidx.api.system.RemotePermissionService;
 import com.lucidx.api.system.SystemApiConstants;
-import com.lucidx.api.system.dto.PermissionSnapshotDTO;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
+
 import org.springframework.cloud.openfeign.FallbackFactory;
 
 /**
@@ -17,9 +17,9 @@ import org.springframework.cloud.openfeign.FallbackFactory;
  */
 public class RemotePermissionServiceFallbackFactory implements FallbackFactory<RemotePermissionService> {
 
-    @Override
-    public RemotePermissionService create(Throwable cause) {
-        String reason = RemoteCallFailures.describe(SystemApiConstants.SERVICE_NAME, cause);
-        return (tenantId, userId) -> R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
-    }
+	@Override
+	public RemotePermissionService create(Throwable cause) {
+		String reason = RemoteCallFailures.describe(SystemApiConstants.SERVICE_NAME, cause);
+		return (tenantId, userId) -> R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
+	}
 }

@@ -11,17 +11,17 @@ import lombok.Data;
 @Data
 public class UserAuthRow {
 
-    private Long userId;
+	private Long userId;
 
-    private Long tenantId;
+	private Long tenantId;
 
-    private String tenantCode;
+	private String tenantCode;
 
-    private String username;
+	private String username;
 
-    private String nickname;
+	private String nickname;
 
-    private String passwordHash;
+	private String passwordHash;
 
-    private String status;
+	private String status;
 }

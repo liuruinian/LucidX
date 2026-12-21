@@ -157,7 +157,7 @@ public class ApiKeyChanges {
 	}
 
 	private String nextUniqueAppKey() {
-		for (int i = 0; i < 8; i++) {
+		for (int index = 0; index < 8; index++) {
 			String candidate = ApiKeyGenerator.generateAppKey();
 			if (!this.bindGateway.existsByAppKey(candidate)) {
 				return candidate;

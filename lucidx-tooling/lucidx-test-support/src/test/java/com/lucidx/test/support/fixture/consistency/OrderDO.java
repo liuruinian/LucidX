@@ -7,27 +7,27 @@ import java.math.BigDecimal;
  */
 public class OrderDO {
 
-    private Long id;
+	private Long id;
 
-    private Integer quantity;
+	private Integer quantity;
 
-    private BigDecimal amount;
+	private BigDecimal amount;
 
-    private String remark;
+	private String remark;
 
-    public Long getId() {
-        return id;
-    }
+	public Long getId() {
+		return this.id;
+	}
 
-    public Integer getQuantity() {
-        return quantity;
-    }
+	public Integer getQuantity() {
+		return this.quantity;
+	}
 
-    public BigDecimal getAmount() {
-        return amount;
-    }
+	public BigDecimal getAmount() {
+		return this.amount;
+	}
 
-    public String getRemark() {
-        return remark;
-    }
+	public String getRemark() {
+		return this.remark;
+	}
 }

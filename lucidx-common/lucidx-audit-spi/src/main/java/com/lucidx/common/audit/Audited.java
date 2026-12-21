@@ -11,17 +11,17 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface Audited {
-    String operation();
+	String operation();
 
-    String targetType();
+	String targetType();
 
-    int targetIndex() default 0;
+	int targetIndex() default 0;
 
-    String targetProperty() default "id";
+	String targetProperty() default "id";
 
-    boolean fromResult() default false;
+	boolean fromResult() default false;
 
-    boolean tenantFromTarget() default false;
+	boolean tenantFromTarget() default false;
 
-    boolean countResult() default false;
+	boolean countResult() default false;
 }

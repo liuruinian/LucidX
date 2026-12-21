@@ -35,8 +35,8 @@ public final class ApisixAdminStub implements AutoCloseable {
 			server.start();
 			return stub;
 		}
-		catch (IOException e) {
-			throw new IllegalStateException("无法启动 APISIX Admin Stub", e);
+		catch (IOException failure) {
+			throw new IllegalStateException("无法启动 APISIX Admin Stub", failure);
 		}
 	}
 
@@ -54,8 +54,8 @@ public final class ApisixAdminStub implements AutoCloseable {
 	}
 
 	public RecordedRequest last(String method, String pathPrefix) {
-		for (int i = this.requests.size() - 1; i >= 0; i--) {
-			RecordedRequest request = this.requests.get(i);
+		for (int index = this.requests.size() - 1; index >= 0; index--) {
+			RecordedRequest request = this.requests.get(index);
 			if (request.method().equals(method) && request.path().startsWith(pathPrefix)) {
 				return request;
 			}
@@ -64,8 +64,8 @@ public final class ApisixAdminStub implements AutoCloseable {
 	}
 
 	public RecordedRequest lastExact(String method, String path) {
-		for (int i = this.requests.size() - 1; i >= 0; i--) {
-			RecordedRequest request = this.requests.get(i);
+		for (int index = this.requests.size() - 1; index >= 0; index--) {
+			RecordedRequest request = this.requests.get(index);
 			if (request.method().equals(method) && request.path().equals(path)) {
 				return request;
 			}

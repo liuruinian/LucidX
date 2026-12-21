@@ -1,80 +1,82 @@
 package com.lucidx.auth.config;
+
 import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
 import org.springframework.mock.env.MockEnvironment;
 
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 class AuthProductionConfigurationValidatorTest {
-    private final MockEnvironment env = new MockEnvironment();
-    private final LxAuthProperties config = new LxAuthProperties();
-    private final LxAuthProperties.Client bff = new LxAuthProperties.Client();
+	private final MockEnvironment env = new MockEnvironment();
+	private final LxAuthProperties config = new LxAuthProperties();
+	private final LxAuthProperties.Client bff = new LxAuthProperties.Client();
 
-    @BeforeEach
-    void setup() {
-        env.setActiveProfiles("cloud");
-        env.setProperty("lucidx.smoke.marker", "lucidx-auth.yaml@LUCIDX");
-        env.setProperty("lucidx.audit.durability-confirmed", "true");
-        config.setInternalToken(UUID.randomUUID().toString());
-        config.setIssuer("https://auth.example.org");
-        config.setJwkFile("/run/secrets/auth.json");
-        bff.setClientId("lucidx-bff");
-        bff.setClientSecret(UUID.randomUUID().toString());
-        bff.setGrantTypes(List.of("authorization_code", "refresh_token"));
-        bff.setRedirectUris(List.of("https://app.example.org/bff/callback"));
-        config.getClients().put("bff", bff);
-    }
+	@BeforeEach
+	void setup() {
+		this.env.setActiveProfiles("cloud");
+		this.env.setProperty("lucidx.smoke.marker", "lucidx-auth.yaml@LUCIDX");
+		this.env.setProperty("lucidx.audit.durability-confirmed", "true");
+		this.config.setInternalToken(UUID.randomUUID().toString());
+		this.config.setIssuer("https://auth.example.org");
+		this.config.setJwkFile("/run/secrets/auth.json");
+		this.bff.setClientId("lucidx-bff");
+		this.bff.setClientSecret(UUID.randomUUID().toString());
+		this.bff.setGrantTypes(List.of("authorization_code", "refresh_token"));
+		this.bff.setRedirectUris(List.of("https://app.example.org/bff/callback"));
+		this.config.getClients().put("bff", this.bff);
+	}
 
-    private void validate() {
-        new AuthProductionConfigurationValidator(config, env).afterPropertiesSet();
-    }
+	private void validate() {
+		new AuthProductionConfigurationValidator(this.config, this.env).afterPropertiesSet();
+	}
 
-    @Test
-    void productionRequiresJwkAndHttpsWithNoQueryOnIssuer() {
-        validate();
-        for (String bad : new String[]{"http://example.org", "https://example.org?q=x"}) {
-            config.setIssuer(bad);
-            assertThatIllegalStateException().isThrownBy(this::validate);
-        }
-        config.setIssuer("https://auth.example.org");
-        config.setJwkFile("");
-        assertThatIllegalStateException().isThrownBy(this::validate).withMessageContaining("JWK");
-        env.setActiveProfiles("dev");
-        validate();
-    }
+	@Test
+	void productionRequiresJwkAndHttpsWithNoQueryOnIssuer() {
+		validate();
+		for (String bad : new String[]{"http://example.org", "https://example.org?q=x"}) {
+			this.config.setIssuer(bad);
+			assertThatIllegalStateException().isThrownBy(this::validate);
+		}
+		this.config.setIssuer("https://auth.example.org");
+		this.config.setJwkFile("");
+		assertThatIllegalStateException().isThrownBy(this::validate).withMessageContaining("JWK");
+		this.env.setActiveProfiles("dev");
+		validate();
+	}
 
-    @Test
-    void productionRejectsImplicitPasswordGrantAndWeakClients() {
-        bff.setGrantTypes(List.of(" Password "));
-        assertThatIllegalStateException().isThrownBy(this::validate).withMessageContaining("password");
-        config.setPasswordGrantEnabled(true);
-        validate();
-        bff.setClientSecret("local-only");
-        assertThatIllegalStateException().isThrownBy(this::validate);
-        config.getClients().clear();
-        assertThatIllegalStateException().isThrownBy(this::validate);
-    }
+	@Test
+	void productionRejectsImplicitPasswordGrantAndWeakClients() {
+		this.bff.setGrantTypes(List.of(" Password "));
+		assertThatIllegalStateException().isThrownBy(this::validate).withMessageContaining("password");
+		this.config.setPasswordGrantEnabled(true);
+		validate();
+		this.bff.setClientSecret("local-only");
+		assertThatIllegalStateException().isThrownBy(this::validate);
+		this.config.getClients().clear();
+		assertThatIllegalStateException().isThrownBy(this::validate);
+	}
 
-    @Test
-    void productionRequiresExplicitClientSettingsInternalTokenAndMatchingMarker() {
-        bff.setPostLogoutRedirectUris(List.of("http://localhost"));
-        assertThatIllegalStateException().isThrownBy(this::validate);
-        bff.setPostLogoutRedirectUris(List.of());
-        bff.setRedirectUris(List.of("http://localhost/callback"));
-        assertThatIllegalStateException().isThrownBy(this::validate);
-        bff.setRedirectUris(List.of());
-        assertThatIllegalStateException().isThrownBy(this::validate);
-        bff.setRedirectUris(List.of("https://example.org/callback"));
-        bff.setRequireProofKey(false);
-        assertThatIllegalStateException().isThrownBy(this::validate);
-        bff.setRequireProofKey(true);
-        env.setProperty("lucidx.smoke.marker", "lucidx-bff.yaml@LUCIDX");
-        assertThatIllegalStateException().isThrownBy(this::validate);
-        env.setProperty("lucidx.smoke.marker", "lucidx-auth.yaml@LUCIDX");
-        config.setInternalToken("");
-        assertThatIllegalStateException().isThrownBy(this::validate);
-    }
+	@Test
+	void productionRequiresExplicitClientSettingsInternalTokenAndMatchingMarker() {
+		this.bff.setPostLogoutRedirectUris(List.of("http://localhost"));
+		assertThatIllegalStateException().isThrownBy(this::validate);
+		this.bff.setPostLogoutRedirectUris(List.of());
+		this.bff.setRedirectUris(List.of("http://localhost/callback"));
+		assertThatIllegalStateException().isThrownBy(this::validate);
+		this.bff.setRedirectUris(List.of());
+		assertThatIllegalStateException().isThrownBy(this::validate);
+		this.bff.setRedirectUris(List.of("https://example.org/callback"));
+		this.bff.setRequireProofKey(false);
+		assertThatIllegalStateException().isThrownBy(this::validate);
+		this.bff.setRequireProofKey(true);
+		this.env.setProperty("lucidx.smoke.marker", "lucidx-bff.yaml@LUCIDX");
+		assertThatIllegalStateException().isThrownBy(this::validate);
+		this.env.setProperty("lucidx.smoke.marker", "lucidx-auth.yaml@LUCIDX");
+		this.config.setInternalToken("");
+		assertThatIllegalStateException().isThrownBy(this::validate);
+	}
 }

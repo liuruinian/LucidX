@@ -11,16 +11,16 @@ import lombok.Setter;
 @Setter
 @TableName("lx_demo_asset")
 public class AssetDO {
-    @TableId(type = IdType.INPUT)
-    private Long id;
+	@TableId(type = IdType.INPUT)
+	private Long id;
 
-    private String code;
+	private String code;
 
-    private String name;
+	private String name;
 
-    private Integer quantity;
+	private Integer quantity;
 
-    private Boolean enabled;
+	private Boolean enabled;
 
-    private String email;
+	private String email;
 }

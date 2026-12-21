@@ -13,28 +13,28 @@ import com.lucidx.common.permission.SensitiveField;
 
 public final class [=entity]Fields {
 <#if sensitive?has_content>
-    private static final Set<String> OPERATIONS = Set.of(
-        "[=prefix]:list",
-        "[=prefix]:create",
-        "[=prefix]:update",
-        "[=prefix]:import",
-        "[=prefix]:export"
-    );
+	private static final Set<String> OPERATIONS = Set.of(
+		"[=prefix]:list",
+		"[=prefix]:create",
+		"[=prefix]:update",
+		"[=prefix]:import",
+		"[=prefix]:export"
+	);
 
-    public static final List<FieldDefinition> DEFINITIONS = List.of(
+	public static final List<FieldDefinition> DEFINITIONS = List.of(
 <#list sensitive as field>
-        new FieldDefinition(
-            "[=field.name]",
-            "[=prefix]:field:[=field.name]",
-            SensitiveField.Mask.[=field.mask],
-            OPERATIONS
-        )<#sep>,</#sep>
+		new FieldDefinition(
+			"[=field.name]",
+			"[=prefix]:field:[=field.name]",
+			SensitiveField.Mask.[=field.mask],
+			OPERATIONS
+		)<#sep>,</#sep>
 </#list>
-    );
+	);
 <#else>
-    public static final List<FieldDefinition> DEFINITIONS = List.of();
+	public static final List<FieldDefinition> DEFINITIONS = List.of();
 </#if>
 
-    private [=entity]Fields() {
-    }
+	private [=entity]Fields() {
+	}
 }

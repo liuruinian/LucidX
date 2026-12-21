@@ -54,7 +54,7 @@ class BffStreamingTest {
 
 	@BeforeEach
 	void setUp() {
-		var session = new BffSession();
+		BffSession session = new BffSession();
 		session.setAccessToken("bearer");
 		when(this.auth.refreshIfNeeded("session"))
 			.thenReturn(Mono.just(new BffAuthService.SessionHandle("session", session)));
@@ -62,7 +62,7 @@ class BffStreamingTest {
 
 	@Test
 	void stripsBrowserCredentialsAndConnectionSpecificHeadersBeforeCallingTheGateway() {
-		var upstream = ClientResponse.create(HttpStatus.NO_CONTENT).build();
+		ClientResponse upstream = ClientResponse.create(HttpStatus.NO_CONTENT).build();
 
 		controller(upstream).proxy(this.exchange).block(TIMEOUT);
 
@@ -74,10 +74,10 @@ class BffStreamingTest {
 
 	@Test
 	void signalsOnlyBffRotationAndForwardsNoBrowserSecret() {
-		var upstream = ClientResponse.create(HttpStatus.NO_CONTENT)
+		ClientResponse upstream = ClientResponse.create(HttpStatus.NO_CONTENT)
 			.header("X-Lx-Session-Rotated", "forged")
 			.build();
-		var session = new BffSession();
+		BffSession session = new BffSession();
 		session.setAccessToken("access");
 		session.setCsrfToken("csrf-private");
 		session.setLastSeenAt(java.time.Instant.parse("2099-01-01T00:00:00Z"));
@@ -87,7 +87,7 @@ class BffStreamingTest {
 
 		controller(upstream).proxy(this.exchange).block(TIMEOUT);
 
-		var headers = this.exchange.getResponse().getHeaders();
+		HttpHeaders headers = this.exchange.getResponse().getHeaders();
 		assertThat(headers.get("X-Lx-Session-Rotated")).containsExactly("true");
 		assertThat(headers.getFirst(HttpHeaders.SET_COOKIE)).contains("lx_session=rotated", "HttpOnly");
 		assertThat(headers.getCacheControl()).isEqualTo("no-store");
@@ -97,7 +97,7 @@ class BffStreamingTest {
 	@Test
 	void streamsFourMiBWithoutForwardingBrowserOrUpstreamSecrets() {
 		int size = 4 * 1024 * 1024;
-		var upstream = ClientResponse.create(HttpStatus.OK)
+		ClientResponse upstream = ClientResponse.create(HttpStatus.OK)
 			.header(HttpHeaders.CONTENT_LENGTH, Integer.toString(size))
 			.header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=file.txt")
 			.header(HttpHeaders.CONTENT_TYPE, "application/octet-stream")
@@ -106,7 +106,7 @@ class BffStreamingTest {
 			.header("X-Private", "hidden")
 			.body(chunks(512))
 			.build();
-		var written = new AtomicLong();
+		AtomicLong written = new AtomicLong();
 		this.exchange.getResponse().setWriteHandler(buffers -> buffers
 			.doOnNext(buffer -> {
 				written.addAndGet(buffer.readableByteCount());
@@ -117,7 +117,7 @@ class BffStreamingTest {
 		controller(upstream).proxy(this.exchange).block(TIMEOUT);
 
 		assertThat(written.get()).isEqualTo(size);
-		var headers = this.exchange.getResponse().getHeaders();
+		HttpHeaders headers = this.exchange.getResponse().getHeaders();
 		assertThat(headers.getContentLength()).isEqualTo(size);
 		assertThat(headers.getFirst(HttpHeaders.CONTENT_DISPOSITION)).contains("file.txt");
 		assertThat(headers.getFirst(HttpHeaders.SET_COOKIE)).isNull();
@@ -126,9 +126,9 @@ class BffStreamingTest {
 
 	@Test
 	void cancelledDownloadStopsTheUpstreamPublisherAfterTheFirstChunk() {
-		var cancelled = new AtomicBoolean();
-		var received = new AtomicLong();
-		var upstream = ClientResponse.create(HttpStatus.OK)
+		AtomicBoolean cancelled = new AtomicBoolean();
+		AtomicLong received = new AtomicLong();
+		ClientResponse upstream = ClientResponse.create(HttpStatus.OK)
 			.body(chunks(512)
 				.doOnNext(buffer -> received.incrementAndGet())
 				.doOnCancel(() -> cancelled.set(true)))
@@ -146,7 +146,7 @@ class BffStreamingTest {
 
 	@Test
 	void rejectsOversizedContentLengthBeforeCommittingHeaders() {
-		var upstream = ClientResponse.create(HttpStatus.OK)
+		ClientResponse upstream = ClientResponse.create(HttpStatus.OK)
 			.header(HttpHeaders.CONTENT_LENGTH, "2147483647")
 			.body(chunks(1))
 			.build();
@@ -162,16 +162,16 @@ class BffStreamingTest {
 		when(this.sessions.delete("session")).thenReturn(Mono.empty());
 
 		for (HttpStatus status : new HttpStatus[]{HttpStatus.OK, HttpStatus.UNAUTHORIZED}) {
-			var received = new AtomicLong();
-			var cancelled = new AtomicBoolean();
-			var upstream = ClientResponse.create(status)
+			AtomicLong received = new AtomicLong();
+			AtomicBoolean cancelled = new AtomicBoolean();
+			ClientResponse upstream = ClientResponse.create(status)
 				.header(HttpHeaders.CONTENT_LENGTH, "2147483647")
 				.body(chunks(20)
 					.doOnNext(buffer -> received.incrementAndGet())
 					.doOnCancel(() -> cancelled.set(true)))
 				.build();
 
-			var result = controller(upstream).proxy(this.exchange);
+			Mono<Void> result = controller(upstream).proxy(this.exchange);
 			if (status == HttpStatus.OK) {
 				assertThatThrownBy(() -> result.block(TIMEOUT)).isInstanceOf(BffException.class);
 			}
@@ -187,15 +187,15 @@ class BffStreamingTest {
 
 	@Test
 	void rejectsOversizedHeadersWithoutWaitingForAnUpstreamByte() {
-		var subscribed = new AtomicBoolean();
-		var cancelled = new AtomicBoolean();
+		AtomicBoolean subscribed = new AtomicBoolean();
+		AtomicBoolean cancelled = new AtomicBoolean();
 		Flux<DataBuffer> stalled = Flux.defer(() -> {
 			if (!subscribed.compareAndSet(false, true)) {
 				return Flux.empty();
 			}
 			return Flux.<DataBuffer>never().doOnCancel(() -> cancelled.set(true));
 		});
-		var upstream = ClientResponse.create(HttpStatus.OK)
+		ClientResponse upstream = ClientResponse.create(HttpStatus.OK)
 			.header(HttpHeaders.CONTENT_LENGTH, "2147483647")
 			.body(stalled)
 			.build();
@@ -208,10 +208,10 @@ class BffStreamingTest {
 	@Test
 	void stopsUnknownLengthResponsesAtTheConfiguredLimit() {
 		this.properties.getGateway().setMaxResponseBytes(262_144);
-		var upstream = ClientResponse.create(HttpStatus.OK)
+		ClientResponse upstream = ClientResponse.create(HttpStatus.OK)
 			.body(chunks(33))
 			.build();
-		var written = new AtomicLong();
+		AtomicLong written = new AtomicLong();
 		this.exchange.getResponse().setWriteHandler(buffers -> buffers
 			.doOnNext(buffer -> {
 				written.addAndGet(buffer.readableByteCount());
@@ -226,7 +226,7 @@ class BffStreamingTest {
 
 	@Test
 	void errorResponseIsSizeBoundedAndNeverForwardedAfterOverflow() {
-		var upstream = ClientResponse.create(HttpStatus.FORBIDDEN)
+		ClientResponse upstream = ClientResponse.create(HttpStatus.FORBIDDEN)
 			.body(chunks(33))
 			.build();
 
@@ -238,7 +238,7 @@ class BffStreamingTest {
 
 	@Test
 	void replacesUnauthorizedResponseWithSessionExpiryWithoutForwardingItsBody() {
-		var upstream = ClientResponse.create(HttpStatus.UNAUTHORIZED)
+		ClientResponse upstream = ClientResponse.create(HttpStatus.UNAUTHORIZED)
 			.header(HttpHeaders.SET_COOKIE, "private=upstream")
 			.body("sensitive reason")
 			.build();
@@ -248,7 +248,7 @@ class BffStreamingTest {
 
 		verify(this.sessions).delete("session");
 		assertThat(this.exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-		var headers = this.exchange.getResponse().getHeaders();
+		HttpHeaders headers = this.exchange.getResponse().getHeaders();
 		assertThat(headers.getFirst("X-Lx-Session-Expired")).isEqualTo("true");
 		assertThat(headers.getFirst(HttpHeaders.SET_COOKIE)).contains("lx_session=").doesNotContain("private");
 		assertThat(this.exchange.getResponse().getBodyAsString().block(TIMEOUT))
@@ -257,7 +257,7 @@ class BffStreamingTest {
 
 	private Flux<DataBuffer> chunks(int count) {
 		// 仿真网络响应只能消费一次。WebClient 在结束后会主动释放未消费的响应。
-		var subscribed = new AtomicBoolean();
+		AtomicBoolean subscribed = new AtomicBoolean();
 		return Flux.defer(() -> {
 			if (!subscribed.compareAndSet(false, true)) {
 				return Flux.empty();
@@ -268,7 +268,7 @@ class BffStreamingTest {
 	}
 
 	private BffProxyController controller(ClientResponse response) {
-		var gateway = WebClient.builder()
+		WebClient gateway = WebClient.builder()
 			.exchangeFunction(request -> {
 				this.sent = request.headers();
 				return Mono.just(response);

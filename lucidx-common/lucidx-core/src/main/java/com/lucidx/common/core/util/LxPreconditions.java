@@ -11,26 +11,26 @@ import com.lucidx.common.core.ServiceException;
  */
 public final class LxPreconditions {
 
-    private LxPreconditions() {
-    }
+	private LxPreconditions() {
+	}
 
-    public static void isTrue(boolean expression, ErrorCode errorCode, String message) {
-        if (!expression) {
-            throw new ServiceException(errorCode, message);
-        }
-    }
+	public static void isTrue(boolean expression, ErrorCode errorCode, String message) {
+		if (!expression) {
+			throw new ServiceException(errorCode, message);
+		}
+	}
 
-    public static <T> T requireNonNull(T value, ErrorCode errorCode, String message) {
-        if (value == null) {
-            throw new ServiceException(errorCode, message);
-        }
-        return value;
-    }
+	public static <T> T requireNonNull(T value, ErrorCode errorCode, String message) {
+		if (value == null) {
+			throw new ServiceException(errorCode, message);
+		}
+		return value;
+	}
 
-    public static String requireNonBlank(String value, ErrorCode errorCode, String message) {
-        if (value == null || value.isBlank()) {
-            throw new ServiceException(errorCode, message);
-        }
-        return value;
-    }
+	public static String requireNonBlank(String value, ErrorCode errorCode, String message) {
+		if (value == null || value.isBlank()) {
+			throw new ServiceException(errorCode, message);
+		}
+		return value;
+	}
 }

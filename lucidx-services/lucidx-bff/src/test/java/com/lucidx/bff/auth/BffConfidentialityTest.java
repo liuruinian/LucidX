@@ -13,9 +13,10 @@ class BffConfidentialityTest {
 	@Test
 	void diagnosticsNeverIncludeLoginValuesOrSecrets() {
 		String marker = "private-detail";
-		var request = new BffDtos.SasAuthorizationCodeRequest("acme", marker, marker, "client",
+		BffDtos.SasAuthorizationCodeRequest request = new BffDtos.SasAuthorizationCodeRequest("acme",
+				marker, marker, "client",
 			marker, "http://localhost", "openid", marker, marker, marker, "S256");
-		var profile = new BffDtos.Profile("1", marker, "2", "acme", "ROW",
+		BffDtos.Profile profile = new BffDtos.Profile("1", marker, "2", "acme", "ROW",
 			List.of(marker), List.of(marker), 1);
 		List<Object> values = List.of(
 			new BffDtos.LoginRequest("acme", marker, marker, false),
@@ -36,7 +37,7 @@ class BffConfidentialityTest {
 
 	@Test
 	void originConfigurationCannotBeRelaxedThroughAnAliasedList() {
-		var config = new LxBffProperties();
+		LxBffProperties config = new LxBffProperties();
 		List<String> accepted = new ArrayList<>(List.of("https://frontend.invalid"));
 		config.setAllowedOrigins(accepted);
 		accepted.clear();
@@ -46,7 +47,7 @@ class BffConfidentialityTest {
 
 	@Test
 	void sessionRetainsAnImmutableSnapshotOfGrants() {
-		var session = new BffSession();
+		BffSession session = new BffSession();
 		List<String> grants = new ArrayList<>(List.of("view"));
 		session.setPermissions(grants);
 		session.setRoles(grants);
@@ -59,7 +60,7 @@ class BffConfidentialityTest {
 	@Test
 	void profileCollectsADefensiveCopyOfPermissionsAndRoles() {
 		List<String> grants = new ArrayList<>(List.of("view"));
-		var profile = new BffDtos.Profile("1", "alice", "2", "acme", "ROW", grants, grants, 1);
+		BffDtos.Profile profile = new BffDtos.Profile("1", "alice", "2", "acme", "ROW", grants, grants, 1);
 		grants.clear();
 
 		assertThat(profile.permissions()).containsExactly("view");

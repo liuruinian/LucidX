@@ -1,7 +1,11 @@
 package com.lucidx.system.app;
 
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -32,6 +36,7 @@ import com.lucidx.system.domain.gateway.ApiKeyBindGateway;
 import com.lucidx.system.domain.gateway.ApisixAdminPort;
 import com.lucidx.system.domain.gateway.OpenApiRouteGateway;
 import com.lucidx.system.domain.model.entity.ApiKeyBind;
+import com.lucidx.system.domain.model.entity.OpenApiRoute;
 import com.lucidx.system.domain.model.value.UpstreamNode;
 import com.lucidx.system.support.ApisixAdminStub;
 import org.junit.jupiter.api.AfterAll;
@@ -94,15 +99,17 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 	@BeforeEach
 	void resetData() {
-		jdbcTemplate.execute("truncate table apisix_ak_custom_routes, apisix_openapi_routes, "
+		this.jdbcTemplate.execute("truncate table apisix_ak_custom_routes, apisix_openapi_routes, "
 			+ "apisix_ak_custom_binds");
-		jdbcTemplate.update("delete from lx_sys_user where tenant_id in (?, ?)", 9001L, 9002L);
-		jdbcTemplate.update("delete from lx_sys_tenant where id in (?, ?)", 9001L, 9002L);
-		jdbcTemplate.update("insert into lx_sys_tenant(id, tenant_code, tenant_name) values (9001, 'tenant-a', '租户A')");
-		jdbcTemplate.update("insert into lx_sys_tenant(id, tenant_code, tenant_name) values (9002, 'tenant-b', '租户B')");
-		jdbcTemplate.update("insert into lx_sys_user(id, tenant_id, username, password_hash, nickname, status) "
+		this.jdbcTemplate.update("delete from lx_sys_user where tenant_id in (?, ?)", 9001L, 9002L);
+		this.jdbcTemplate.update("delete from lx_sys_tenant where id in (?, ?)", 9001L, 9002L);
+		this.jdbcTemplate
+				.update("insert into lx_sys_tenant(id, tenant_code, tenant_name) values (9001, 'tenant-a', '租户A')");
+		this.jdbcTemplate
+				.update("insert into lx_sys_tenant(id, tenant_code, tenant_name) values (9002, 'tenant-b', '租户B')");
+		this.jdbcTemplate.update("insert into lx_sys_user(id, tenant_id, username, password_hash, nickname, status) "
 			+ "values (9101, 9001, 'alice', '$2a$10$abcdefghijklmnopqrstuv', 'Alice', 'ACTIVE')");
-		jdbcTemplate.update("insert into lx_sys_user(id, tenant_id, username, password_hash, nickname, status) "
+		this.jdbcTemplate.update("insert into lx_sys_user(id, tenant_id, username, password_hash, nickname, status) "
 			+ "values (9102, 9002, 'bob', '$2a$10$abcdefghijklmnopqrstuv', 'Bob', 'ACTIVE')");
 		APISIX.clear();
 	}
@@ -117,15 +124,15 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 	void listingUserAndRouteInformationUsesAConstantNumberOfReads() {
 		TenantContextHolder.runWith(TENANT_A, () -> {
 			long route = this.routeService.create(routeCmd("paged"));
-			for (int i = 0; i < 5; i++) {
-				long id = this.commandService.create(createCmd("Paged" + i)).getId();
-				var bind = new ApiKeyBindCmd();
+			for (int index = 0; index < 5; index++) {
+				long id = this.commandService.create(createCmd("Paged" + index)).getId();
+				ApiKeyBindCmd bind = new ApiKeyBindCmd();
 				bind.setUserId(USER_A);
 				this.commandService.bind(id, bind);
 				this.bindGateway.replaceAuthorizedRoutes(id, List.of(route));
 			}
 			int count = this.statements.count(() -> {
-				var page = this.queryService.page(new ApiKeyPageQuery());
+				PageResult<ApiKeyVO> page = this.queryService.page(new ApiKeyPageQuery());
 				assertThat(page.total()).isEqualTo(5);
 				assertThat(page.records()).hasSize(5).allSatisfy(row -> {
 					assertThat(row.getBindUsername()).isEqualTo("alice");
@@ -175,13 +182,13 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 	void revocationDuringDeliveryIsRecheckedBeforeAcknowledgement() {
 		TenantContextHolder.runWith(TENANT_A, () -> {
 			long id = this.commandService.create(createCmd("Recheck")).getId();
-			var bind = new ApiKeyBindCmd();
+			ApiKeyBindCmd bind = new ApiKeyBindCmd();
 			bind.setUserId(USER_A);
 			this.commandService.bind(id, bind);
-			var route = this.routeService.create(routeCmd("recheck"));
+			Long route = this.routeService.create(routeCmd("recheck"));
 			this.bindGateway.replaceAuthorizedRoutes(id, List.of(route));
 			APISIX.clear();
-			var once = new java.util.concurrent.atomic.AtomicBoolean();
+			AtomicBoolean once = new java.util.concurrent.atomic.AtomicBoolean();
 			doAnswer(call -> {
 				if (once.compareAndSet(false, true)) {
 					this.jdbcTemplate.update("update lx_sys_user set status = 'DISABLED' where id = ?", USER_A);
@@ -201,7 +208,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 	@Test
 	void mutationsAndReconciliationNeverCallTheAdminApiInADatabaseTransaction() {
-		var transactions = new java.util.ArrayList<Boolean>();
+		List<Boolean> transactions = new ArrayList<Boolean>();
 		org.mockito.stubbing.Answer<Object> recordTransaction = call -> {
 			transactions.add(TransactionSynchronizationManager.isActualTransactionActive());
 			return call.callRealMethod();
@@ -213,9 +220,9 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 		doAnswer(recordTransaction).when(this.admin).deleteConsumer(anyString());
 		doAnswer(recordTransaction).when(this.admin).disableRoute(anyString());
 		TenantContextHolder.runWith(TENANT_A, () -> {
-			var secret = this.commandService.create(createCmd("NoTx"));
+			ApiKeySecretVO secret = this.commandService.create(createCmd("NoTx"));
 			long id = secret.getId();
-			var cmd = new ApiKeyBindCmd();
+			ApiKeyBindCmd cmd = new ApiKeyBindCmd();
 			cmd.setUserId(USER_A);
 			this.commandService.bind(id, cmd);
 			this.commandService.rotateSecret(id);
@@ -232,12 +239,12 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 	@Test
 	void failedCredentialRotationKeepsEncryptedDesiredStateAndRetriesTheCredential() {
 		TenantContextHolder.runWith(TENANT_A, () -> {
-			var secret = this.commandService.create(createCmd("RetryRotate"));
+			ApiKeySecretVO secret = this.commandService.create(createCmd("RetryRotate"));
 			long id = secret.getId();
 			APISIX.respond(503, "private-detail");
 			assertThatThrownBy(() -> this.commandService.rotateSecret(id))
 				.isInstanceOf(ServiceException.class).hasMessageNotContaining("private-detail");
-			var pending = this.bindGateway.findById(id).orElseThrow();
+			ApiKeyBind pending = this.bindGateway.findById(id).orElseThrow();
 			assertThat(pending.getSyncStatus()).isEqualTo("FAILED");
 			assertThat(pending.getSyncMessage()).doesNotContain("private-detail");
 			APISIX.clear();
@@ -257,7 +264,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 			long id = this.commandService.create(createCmd("RetryDelete")).getId();
 			APISIX.respond(503, "private-detail");
 			assertThatThrownBy(() -> this.commandService.delete(id)).isInstanceOf(ServiceException.class);
-			var pending = this.bindGateway.findById(id).orElseThrow();
+			ApiKeyBind pending = this.bindGateway.findById(id).orElseThrow();
 			assertThat(pending.getSyncStatus()).isEqualTo("FAILED");
 			assertThat(pending.enabled()).isFalse();
 			APISIX.clear();
@@ -273,7 +280,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 	@Test
 	void oneTimeSecretsAreNotFormattedInApplicationLogs() {
 		TenantContextHolder.runWith(TENANT_A, () -> {
-			var secret = this.commandService.create(createCmd("NoLogs"));
+			ApiKeySecretVO secret = this.commandService.create(createCmd("NoLogs"));
 			boolean exposed = secret.toString().contains(secret.getSecret());
 			assertThat(exposed).isFalse();
 		});
@@ -329,18 +336,18 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 		TenantContextHolder.runWith(TENANT_B, () -> this.commandService.create(createCmd("ReconcileB")));
 		APISIX.clear();
 		assertThat(this.reconciler.runBatch()).isZero();
-		jdbcTemplate.update("update apisix_ak_custom_binds set last_sync_at = now() - interval '1 hour'");
+		this.jdbcTemplate.update("update apisix_ak_custom_binds set last_sync_at = now() - interval '1 hour'");
 
-		try (var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
-			var first = workers.submit(this.reconciler::runBatch);
-			var other = workers.submit(this.reconciler::runBatch);
+		try (ExecutorService workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+			Future<Integer> first = workers.submit(this.reconciler::runBatch);
+			Future<Integer> other = workers.submit(this.reconciler::runBatch);
 
 			assertThat(first.get() + other.get()).isEqualTo(2);
 		}
 		assertThat(this.reconciler.runBatch()).isZero();
 		assertThat(APISIX.requests()).hasSize(2);
 		assertThat(TenantContextHolder.getOrNull()).isNull();
-		assertThat(jdbcTemplate.queryForObject("""
+		assertThat(this.jdbcTemplate.queryForObject("""
 			select count(*) from apisix_ak_custom_binds where sync_status = 'SYNCED'
 			""", Integer.class)).isEqualTo(2);
 	}
@@ -354,7 +361,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 		assertThat(secret.getAppKey()).startsWith("ak_");
 		assertThat(secret.getSecret()).startsWith("sk_");
-		String dbCipher = jdbcTemplate.queryForObject(
+		String dbCipher = this.jdbcTemplate.queryForObject(
 			"select secret_key from apisix_ak_custom_binds where id = ?", String.class, secret.getId());
 		assertThat(dbCipher).startsWith("AK:v1:").doesNotContain(secret.getSecret());
 
@@ -460,10 +467,10 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 		assertThat(APISIX.last("DELETE", "/apisix/admin/consumers/" + created.getAppKey()
 			+ "/credentials/lucidx-hmac-" + created.getAppKey())).isNotNull();
 		assertThat(APISIX.last("DELETE", "/apisix/admin/consumers/" + created.getAppKey())).isNotNull();
-		Long remaining = jdbcTemplate.queryForObject(
+		Long remaining = this.jdbcTemplate.queryForObject(
 			"select count(*) from apisix_ak_custom_binds where id = ?", Long.class, created.getId());
 		assertThat(remaining).isZero();
-		Long relations = jdbcTemplate.queryForObject(
+		Long relations = this.jdbcTemplate.queryForObject(
 			"select count(*) from apisix_ak_custom_routes where bind_id = ?", Long.class, created.getId());
 		assertThat(relations).isZero();
 		assertThat(TenantContextHolder.callWith(TENANT_A,
@@ -494,7 +501,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 		Long routeId = TenantContextHolder.callWith(TENANT_A, () -> this.routeGateway.listActive().get(0).getId());
 		// 通过领域状态切换验证停用同步
-		var route = this.routeGateway.findById(routeId).orElseThrow().changeStatus("DISABLED");
+		OpenApiRoute route = this.routeGateway.findById(routeId).orElseThrow().changeStatus("DISABLED");
 		this.routeGateway.update(route);
 		APISIX.clear();
 		OpenApiRouteSyncResultVO second = this.routeService.sync(confirm);

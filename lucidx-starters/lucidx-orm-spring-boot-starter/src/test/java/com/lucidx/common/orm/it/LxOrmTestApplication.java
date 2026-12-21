@@ -1,6 +1,7 @@
 package com.lucidx.common.orm.it;
 
 import org.mybatis.spring.annotation.MapperScan;
+
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 

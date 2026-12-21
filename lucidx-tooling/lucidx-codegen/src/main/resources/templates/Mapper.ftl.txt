@@ -4,71 +4,70 @@ package [=pkg].infrastructure.mapper;
 import java.util.Set;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.lucidx.common.permission.DataScope;
+import [=pkg].infrastructure.dataobject.[=entity]DO;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
-import com.lucidx.common.permission.DataScope;
-import [=pkg].infrastructure.dataobject.[=entity]DO;
-
 public interface [=entity]Mapper {
-    @DataScope("[=prefix]:list")
-    @Select("""
-        <script>
-          select * from [=table]
-          <if test="code != null and code != ''">
-            where code = #{code}
-          </if>
-          order by id desc
-        </script>
-        """)
-    IPage<[=entity]DO> page(IPage<[=entity]DO> page, @Param("code") String code);
+	@DataScope("[=prefix]:list")
+	@Select("""
+		<script>
+		\s\sselect * from [=table]
+		\s\s<if test="code != null and code != ''">
+		\s\s\s\swhere code = #{code}
+		\s\s</if>
+		\s\sorder by id desc
+		</script>
+		""")
+	IPage<[=entity]DO> page(IPage<[=entity]DO> page, @Param("code") String code);
 
-    @DataScope("[=prefix]:list")
-    @Select("select * from [=table] where id = #{id}")
-    [=entity]DO find(@Param("id") long id);
+	@DataScope("[=prefix]:list")
+	@Select("select * from [=table] where id = #{id}")
+	[=entity]DO find(@Param("id") long id);
 
-    @DataScope("[=prefix]:create")
-    @Insert("""
-        insert into [=table] (
-          id,
+	@DataScope("[=prefix]:create")
+	@Insert("""
+		insert into [=table] (
+		\s\sid,
 <#list fields as field>
-          [=field.column],
+		\s\s[=field.column],
 </#list>
-          created_by, updated_by
-        ) values (
-          #{row.id},
+		\s\screated_by, updated_by
+		) values (
+		\s\s#{row.id},
 <#list fields as field>
-          #{row.[=field.name]},
+		\s\s#{row.[=field.name]},
 </#list>
-          #{actor}, #{actor}
-        )
-        """)
-    int insert(@Param("row") [=entity]DO row, @Param("actor") String actor);
+		\s\s#{actor}, #{actor}
+		)
+		""")
+	int insert(@Param("row") [=entity]DO row, @Param("actor") String actor);
 
-    @DataScope("[=prefix]:update")
-    @Update("""
-        <script>
-          update [=table] set
+	@DataScope("[=prefix]:update")
+	@Update("""
+		<script>
+		\s\supdate [=table] set
 <#list fields as field>
 <#if field.mask??>
-            <if test="submitted.contains('[=prefix]:field:[=field.name]')">
-              [=field.column] = #{row.[=field.name]},
-            </if>
+		\s\s\s\s<if test="submitted.contains('[=prefix]:field:[=field.name]')">
+		\s\s\s\s\s\s[=field.column] = #{row.[=field.name]},
+		\s\s\s\s</if>
 <#else>
-            [=field.column] = #{row.[=field.name]},
+		\s\s\s\s[=field.column] = #{row.[=field.name]},
 </#if>
 </#list>
-            updated_by = #{actor},
-            updated_at = current_timestamp
-          where id = #{row.id}
-        </script>
-        """)
-    int update(@Param("row") [=entity]DO row, @Param("submitted") Set<String> submitted, @Param("actor") String actor);
+		\s\s\s\supdated_by = #{actor},
+		\s\s\s\supdated_at = current_timestamp
+		\s\swhere id = #{row.id}
+		</script>
+		""")
+	int update(@Param("row") [=entity]DO row, @Param("submitted") Set<String> submitted, @Param("actor") String actor);
 
-    @DataScope("[=prefix]:delete")
-    @Delete("delete from [=table] where id = #{id}")
-    int delete(@Param("id") long id);
+	@DataScope("[=prefix]:delete")
+	@Delete("delete from [=table] where id = #{id}")
+	int delete(@Param("id") long id);
 }

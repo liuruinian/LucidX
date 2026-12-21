@@ -5,7 +5,12 @@ import com.lucidx.api.system.SystemApiConstants;
 import com.lucidx.api.system.dto.TenantInfoDTO;
 import com.lucidx.common.core.R;
 import com.lucidx.system.app.service.TenantQueryService;
-import org.springframework.web.bind.annotation.*;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 租户内部契约实现（供 lucidx-auth 登录链路调用）。
@@ -21,21 +26,21 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping(SystemApiConstants.INTERNAL_PREFIX + "/tenant")
 public class InternalTenantController implements RemoteTenantService {
 
-    private final TenantQueryService tenantQueryService;
+	private final TenantQueryService tenantQueryService;
 
-    public InternalTenantController(TenantQueryService tenantQueryService) {
-        this.tenantQueryService = tenantQueryService;
-    }
+	public InternalTenantController(TenantQueryService tenantQueryService) {
+		this.tenantQueryService = tenantQueryService;
+	}
 
-    @Override
-    @GetMapping("/by-code")
-    public R<TenantInfoDTO> findByCode(@RequestParam("tenantCode") String tenantCode) {
-        return R.ok(tenantQueryService.snapshotByCode(tenantCode));
-    }
+	@Override
+	@GetMapping("/by-code")
+	public R<TenantInfoDTO> findByCode(@RequestParam("tenantCode") String tenantCode) {
+		return R.ok(this.tenantQueryService.snapshotByCode(tenantCode));
+	}
 
-    @Override
-    @GetMapping("/{tenantId}")
-    public R<TenantInfoDTO> findById(@PathVariable("tenantId") Long tenantId) {
-        return R.ok(tenantQueryService.snapshotById(tenantId));
-    }
+	@Override
+	@GetMapping("/{tenantId}")
+	public R<TenantInfoDTO> findById(@PathVariable("tenantId") Long tenantId) {
+		return R.ok(this.tenantQueryService.snapshotById(tenantId));
+	}
 }

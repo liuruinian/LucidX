@@ -18,72 +18,72 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 public abstract class TenantIsolationTestSupport {
 
-    /**
-     * 测试租户 A
-     */
-    protected final LxTenant tenantA = LxTenant.of(9001L, "tenant-a", IsolationMode.ROW, 0L);
+	/**
+	 * 测试租户 A
+	 */
+	protected final LxTenant tenantA = LxTenant.of(9001L, "tenant-a", IsolationMode.ROW, 0L);
 
-    /**
-     * 测试租户 B
-     */
-    protected final LxTenant tenantB = LxTenant.of(9002L, "tenant-b", IsolationMode.ROW, 0L);
+	/**
+	 * 测试租户 B
+	 */
+	protected final LxTenant tenantB = LxTenant.of(9002L, "tenant-b", IsolationMode.ROW, 0L);
 
-    /**
-     * 平台全租户只读视图
-     */
-    protected final LxTenant platformWide = LxTenant.platformWide(9000L, "platform", 0L);
+	/**
+	 * 平台全租户只读视图
+	 */
+	protected final LxTenant platformWide = LxTenant.platformWide(9000L, "platform", 0L);
 
-    /**
-     * 以指定租户身份写入一条记录；实现方必须让租户拦截器生效。
-     */
-    protected abstract void writeAs(LxTenant tenant, long id);
+	/**
+	 * 以指定租户身份写入一条记录；实现方必须让租户拦截器生效。
+	 */
+	protected abstract void writeAs(LxTenant tenant, long id);
 
-    /**
-     * 以指定租户身份统计可见记录数。
-     */
-    protected abstract long countVisibleAs(LxTenant tenant);
+	/**
+	 * 以指定租户身份统计可见记录数。
+	 */
+	protected abstract long countVisibleAs(LxTenant tenant);
 
-    /**
-     * 平台全租户视图下的可见记录数。
-     */
-    protected abstract long countVisiblePlatformWide();
+	/**
+	 * 平台全租户视图下的可见记录数。
+	 */
+	protected abstract long countVisiblePlatformWide();
 
-    /**
-     * 平台视图下按主键查这条记录实际落在哪个租户；查不到返回 null。
-     */
-    protected abstract Long tenantIdOf(long id);
+	/**
+	 * 平台视图下按主键查这条记录实际落在哪个租户；查不到返回 null。
+	 */
+	protected abstract Long tenantIdOf(long id);
 
-    @Test
-    @DisplayName("租户A写入的数据_租户B查询为空")
-    void tenantBShouldNotSeeTenantAData() {
-        long id = 910_001L;
-        writeAs(tenantA, id);
+	@Test
+	@DisplayName("租户A写入的数据_租户B查询为空")
+	void tenantBShouldNotSeeTenantAData() {
+		long id = 910_001L;
+		writeAs(this.tenantA, id);
 
-        assertThat(countVisibleAs(tenantA)).isEqualTo(1L);
-        assertThat(countVisibleAs(tenantB)).isZero();
-    }
+		assertThat(countVisibleAs(this.tenantA)).isEqualTo(1L);
+		assertThat(countVisibleAs(this.tenantB)).isZero();
+	}
 
-    @Test
-    @DisplayName("平台全租户视图_能看到所有租户数据")
-    void platformWideShouldSeeAllTenants() {
-        long idA = 910_002L;
-        long idB = 910_003L;
-        writeAs(tenantA, idA);
-        writeAs(tenantB, idB);
+	@Test
+	@DisplayName("平台全租户视图_能看到所有租户数据")
+	void platformWideShouldSeeAllTenants() {
+		long idA = 910_002L;
+		long idB = 910_003L;
+		writeAs(this.tenantA, idA);
+		writeAs(this.tenantB, idB);
 
-        assertThat(countVisiblePlatformWide()).isEqualTo(2L);
-        assertThat(tenantIdOf(idA)).isEqualTo(tenantA.tenantId());
-        assertThat(tenantIdOf(idB)).isEqualTo(tenantB.tenantId());
-    }
+		assertThat(countVisiblePlatformWide()).isEqualTo(2L);
+		assertThat(tenantIdOf(idA)).isEqualTo(this.tenantA.tenantId());
+		assertThat(tenantIdOf(idB)).isEqualTo(this.tenantB.tenantId());
+	}
 
-    @Test
-    @DisplayName("跨租户写操作_必须落到当前租户")
-    void crossTenantWriteShouldLandOnActingTenant() {
-        long id = 910_004L;
-        writeAs(tenantB, id);
+	@Test
+	@DisplayName("跨租户写操作_必须落到当前租户")
+	void crossTenantWriteShouldLandOnActingTenant() {
+		long id = 910_004L;
+		writeAs(this.tenantB, id);
 
-        assertThat(tenantIdOf(id))
-            .as("写入必须落在发起写操作的租户上，而不是上下文里的其他身份")
-            .isEqualTo(tenantB.tenantId());
-    }
+		assertThat(tenantIdOf(id))
+			.as("写入必须落在发起写操作的租户上，而不是上下文里的其他身份")
+			.isEqualTo(this.tenantB.tenantId());
+	}
 }

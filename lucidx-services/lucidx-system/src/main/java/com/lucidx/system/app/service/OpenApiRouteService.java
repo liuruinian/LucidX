@@ -13,13 +13,13 @@ import com.lucidx.system.app.vo.OpenApiRouteVO;
  */
 public interface OpenApiRouteService {
 
-    PageResult<OpenApiRouteVO> page(OpenApiRoutePageQuery query);
+	PageResult<OpenApiRouteVO> page(OpenApiRoutePageQuery query);
 
-    Long create(OpenApiRouteCreateCmd cmd);
+	Long create(OpenApiRouteCreateCmd cmd);
 
-    void update(OpenApiRouteUpdateCmd cmd);
+	void update(OpenApiRouteUpdateCmd cmd);
 
-    void delete(long id);
+	void delete(long id);
 
-    OpenApiRouteSyncResultVO sync(OpenApiRouteSyncCmd cmd);
+	OpenApiRouteSyncResultVO sync(OpenApiRouteSyncCmd cmd);
 }

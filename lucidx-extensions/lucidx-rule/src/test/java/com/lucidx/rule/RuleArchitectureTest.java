@@ -1,13 +1,13 @@
 package com.lucidx.rule;
+
+import com.lucidx.test.support.arch.LxArchitectureRuleLibrary;
+import com.lucidx.test.support.arch.LxProductionClassesOnly;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.junit.ArchTests;
 
-import com.lucidx.test.support.arch.LxArchitectureRuleLibrary;
-import com.lucidx.test.support.arch.LxProductionClassesOnly;
-
 @AnalyzeClasses(packages = "com.lucidx", importOptions = LxProductionClassesOnly.class)
 class RuleArchitectureTest {
-    @ArchTest
-    static final ArchTests frameworkRules = ArchTests.in(LxArchitectureRuleLibrary.class);
+	@ArchTest
+	static final ArchTests frameworkRules = ArchTests.in(LxArchitectureRuleLibrary.class);
 }

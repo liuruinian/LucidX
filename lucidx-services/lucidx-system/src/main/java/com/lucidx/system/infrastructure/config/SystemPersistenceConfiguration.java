@@ -1,4 +1,5 @@
 package com.lucidx.system.infrastructure.config;
+
 import javax.sql.DataSource;
 
 import com.baomidou.mybatisplus.autoconfigure.ConfigurationCustomizer;
@@ -10,6 +11,7 @@ import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.mybatis.spring.annotation.MapperScan;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,33 +26,33 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 @Configuration(proxyBeanMethods = false)
 @MapperScan("com.lucidx.system.infrastructure.mapper")
 public class SystemPersistenceConfiguration {
-    @Bean
-    SqlSessionFactory sqlSessionFactory(DataSource dataSource,
-                                       MybatisPlusInterceptor mybatisPlusInterceptor,
-                                       ObjectProvider<ConfigurationCustomizer> customizers,
-                                       MetaObjectHandler metaObjectHandler) throws Exception {
-        MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
-        factory.setDataSource(dataSource);
-        factory.setTypeAliasesPackage("com.lucidx.system.infrastructure.dataobject");
-        MybatisConfiguration configuration = new MybatisConfiguration();
-        configuration.setMapUnderscoreToCamelCase(true);
-        // 手动创建工厂时也要应用 ORM Starter 的日志脱敏等定制。
-        customizers.orderedStream().forEach(customizer -> customizer.customize(configuration));
-        factory.setConfiguration(configuration);
-        factory.setPlugins(mybatisPlusInterceptor);
-        GlobalConfig globalConfig = new GlobalConfig();
-        globalConfig.setMetaObjectHandler(metaObjectHandler);
-        factory.setGlobalConfig(globalConfig);
-        return factory.getObject();
-    }
+	@Bean
+	SqlSessionFactory sqlSessionFactory(DataSource dataSource,
+			MybatisPlusInterceptor mybatisPlusInterceptor,
+					ObjectProvider<ConfigurationCustomizer> customizers,
+					MetaObjectHandler metaObjectHandler) throws Exception {
+		MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
+		factory.setDataSource(dataSource);
+		factory.setTypeAliasesPackage("com.lucidx.system.infrastructure.dataobject");
+		MybatisConfiguration configuration = new MybatisConfiguration();
+		configuration.setMapUnderscoreToCamelCase(true);
+		// 手动创建工厂时也要应用 ORM Starter 的日志脱敏等定制。
+		customizers.orderedStream().forEach(customizer -> customizer.customize(configuration));
+		factory.setConfiguration(configuration);
+		factory.setPlugins(mybatisPlusInterceptor);
+		GlobalConfig globalConfig = new GlobalConfig();
+		globalConfig.setMetaObjectHandler(metaObjectHandler);
+		factory.setGlobalConfig(globalConfig);
+		return factory.getObject();
+	}
 
-    @Bean
-    SqlSessionTemplate sqlSessionTemplate(SqlSessionFactory factory) {
-        return new SqlSessionTemplate(factory);
-    }
+	@Bean
+	SqlSessionTemplate sqlSessionTemplate(SqlSessionFactory factory) {
+		return new SqlSessionTemplate(factory);
+	}
 
-    @Bean
-    DataSourceTransactionManager transactionManager(DataSource dataSource) {
-        return new DataSourceTransactionManager(dataSource);
-    }
+	@Bean
+	DataSourceTransactionManager transactionManager(DataSource dataSource) {
+		return new DataSourceTransactionManager(dataSource);
+	}
 }

@@ -1,13 +1,13 @@
 package com.lucidx.test.support.container;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
-
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,21 +23,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("Testcontainers PostgreSQL 冒烟")
 class LxPostgresContainerTest {
 
-    @Test
-    @DisplayName("容器可启动、可执行 DDL/DML，且中文往返无损坏")
-    void shouldRunSqlAndKeepChineseIntact() throws Exception {
-        try (Connection connection = DriverManager.getConnection(
-            LxPostgresContainer.jdbcUrl(), LxPostgresContainer.username(), LxPostgresContainer.password());
-             Statement statement = connection.createStatement()) {
+	@Test
+	@DisplayName("容器可启动、可执行 DDL/DML，且中文往返无损坏")
+	void shouldRunSqlAndKeepChineseIntact() throws Exception {
+		try (Connection connection = DriverManager.getConnection(
+			LxPostgresContainer.jdbcUrl(), LxPostgresContainer.username(), LxPostgresContainer.password());
+			Statement statement = connection.createStatement()) {
 
-            statement.execute("drop table if exists t_lx_smoke");
-            statement.execute("create table t_lx_smoke(id bigint primary key, name varchar(64) not null)");
-            statement.execute("insert into t_lx_smoke(id, name) values (1, '多租户中文校验')");
+			statement.execute("drop table if exists t_lx_smoke");
+			statement.execute("create table t_lx_smoke(id bigint primary key, name varchar(64) not null)");
+			statement.execute("insert into t_lx_smoke(id, name) values (1, '多租户中文校验')");
 
-            try (ResultSet resultSet = statement.executeQuery("select name from t_lx_smoke where id = 1")) {
-                assertThat(resultSet.next()).isTrue();
-                assertThat(resultSet.getString(1)).isEqualTo("多租户中文校验");
-            }
-        }
-    }
+			try (ResultSet resultSet = statement.executeQuery("select name from t_lx_smoke where id = 1")) {
+				assertThat(resultSet.next()).isTrue();
+				assertThat(resultSet.getString(1)).isEqualTo("多租户中文校验");
+			}
+		}
+	}
 }

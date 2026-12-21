@@ -1,13 +1,17 @@
 package com.lucidx.common.web.exception;
 
+import java.util.stream.Collectors;
+
+import jakarta.validation.ConstraintViolationException;
+
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.core.context.TraceContext;
 import com.lucidx.common.permission.SensitiveLogSanitizer;
-import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -29,8 +33,6 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
-
-import java.util.stream.Collectors;
 
 /**
  * 全局异常处理：把任何异常都收敛成 {@link R} 结构，前端只需要认 {@code code}。
@@ -54,124 +56,129 @@ import java.util.stream.Collectors;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class GlobalExceptionHandler {
 
-    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
-    public ResponseEntity<R<Void>> handleAccessDenied(org.springframework.security.access.AccessDeniedException ignored) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(withTrace(R.fail(ErrorCode.FORBIDDEN)));
-    }
+	@ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+	public ResponseEntity<R<Void>> handleAccessDenied(
+			org.springframework.security.access.AccessDeniedException ignored) {
+		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(withTrace(R.fail(ErrorCode.FORBIDDEN)));
+	}
 
-    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
-    public ResponseEntity<R<Void>> handleAuthentication(org.springframework.security.core.AuthenticationException ignored) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(withTrace(R.fail(ErrorCode.UNAUTHORIZED)));
-    }
+	@ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+	public ResponseEntity<R<Void>> handleAuthentication(
+			org.springframework.security.core.AuthenticationException ignored) {
+		return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(withTrace(R.fail(ErrorCode.UNAUTHORIZED)));
+	}
 
-    @ExceptionHandler(ServiceException.class)
-    public ResponseEntity<R<Void>> handleServiceException(ServiceException e) {
-        HttpStatus status = switch (e.getCode()) {
-            case 401 -> HttpStatus.UNAUTHORIZED;
-            case 403 -> HttpStatus.FORBIDDEN;
-            case 500 -> HttpStatus.INTERNAL_SERVER_ERROR;
-            default -> HttpStatus.OK;
-        };
-        if (status.is5xxServerError()) {
-            log.error("业务异常(5xx) code={} msg={} traceId={} location={}", e.getCode(),
-                SensitiveLogSanitizer.message(e.getMessage()), TraceContext.get(), SensitiveLogSanitizer.exceptionSummary(e));
-        } else {
-            log.debug("业务异常 code={} msg={}", e.getCode(), SensitiveLogSanitizer.message(e.getMessage()));
-        }
-        return ResponseEntity.status(status).body(withTrace(R.<Void>fail(e.getCode(), SensitiveLogSanitizer.message(e.getMessage()))));
-    }
+	@ExceptionHandler(ServiceException.class)
+	public ResponseEntity<R<Void>> handleServiceException(ServiceException failure) {
+		HttpStatus status = switch (failure.getCode()) {
+			case 401 -> HttpStatus.UNAUTHORIZED;
+			case 403 -> HttpStatus.FORBIDDEN;
+			case 500 -> HttpStatus.INTERNAL_SERVER_ERROR;
+			default -> HttpStatus.OK;
+		};
+		if (status.is5xxServerError()) {
+			log.error("业务异常(5xx) code={} msg={} traceId={} location={}", failure.getCode(),
+				SensitiveLogSanitizer.message(failure.getMessage()), TraceContext.get(),
+					SensitiveLogSanitizer.exceptionSummary(failure));
+		}
+		else {
+			log.debug("业务异常 code={} msg={}", failure.getCode(), SensitiveLogSanitizer.message(failure.getMessage()));
+		}
+		return ResponseEntity.status(status)
+				.body(withTrace(R.<Void>fail(failure.getCode(), SensitiveLogSanitizer.message(failure.getMessage()))));
+	}
 
-    @ExceptionHandler({MethodArgumentNotValidException.class, BindException.class})
-    public ResponseEntity<R<Void>> handleBindException(BindException e) {
-        String detail = e.getBindingResult().getFieldErrors().stream()
-            .map(this::describeFieldError)
-            .collect(Collectors.joining("; "));
-        return badRequest(detail.isBlank() ? ErrorCode.PARAM_INVALID.getMessage() : detail);
-    }
+	@ExceptionHandler({MethodArgumentNotValidException.class, BindException.class})
+	public ResponseEntity<R<Void>> handleBindException(BindException failure) {
+		String detail = failure.getBindingResult().getFieldErrors().stream()
+			.map(this::describeFieldError)
+			.collect(Collectors.joining("; "));
+		return badRequest(detail.isBlank() ? ErrorCode.PARAM_INVALID.getMessage() : detail);
+	}
 
-    @ExceptionHandler(HandlerMethodValidationException.class)
-    public ResponseEntity<R<Void>> handleHandlerMethodValidation(HandlerMethodValidationException e) {
-        String detail = e.getAllErrors().stream()
-            .map(MessageSourceResolvable::getDefaultMessage)
-            .collect(Collectors.joining("; "));
-        return badRequest(detail.isBlank() ? ErrorCode.PARAM_INVALID.getMessage() : detail);
-    }
+	@ExceptionHandler(HandlerMethodValidationException.class)
+	public ResponseEntity<R<Void>> handleHandlerMethodValidation(HandlerMethodValidationException failure) {
+		String detail = failure.getAllErrors().stream()
+			.map(MessageSourceResolvable::getDefaultMessage)
+			.collect(Collectors.joining("; "));
+		return badRequest(detail.isBlank() ? ErrorCode.PARAM_INVALID.getMessage() : detail);
+	}
 
-    @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<R<Void>> handleConstraintViolation(ConstraintViolationException e) {
-        String detail = e.getConstraintViolations().stream()
-            .map(violation -> violation.getPropertyPath() + ": " + violation.getMessage())
-            .collect(Collectors.joining("; "));
-        return badRequest(detail.isBlank() ? ErrorCode.PARAM_INVALID.getMessage() : detail);
-    }
+	@ExceptionHandler(ConstraintViolationException.class)
+	public ResponseEntity<R<Void>> handleConstraintViolation(ConstraintViolationException failure) {
+		String detail = failure.getConstraintViolations().stream()
+			.map(violation -> violation.getPropertyPath() + ": " + violation.getMessage())
+			.collect(Collectors.joining("; "));
+		return badRequest(detail.isBlank() ? ErrorCode.PARAM_INVALID.getMessage() : detail);
+	}
 
-    @ExceptionHandler({
-        MissingRequestHeaderException.class,
-        MissingServletRequestParameterException.class,
-        MethodArgumentTypeMismatchException.class
-    })
-    public ResponseEntity<R<Void>> handleMissingOrMismatch(Exception e) {
-        return badRequest("参数缺失或类型不正确");
-    }
+	@ExceptionHandler({
+		MissingRequestHeaderException.class,
+		MissingServletRequestParameterException.class,
+		MethodArgumentTypeMismatchException.class
+	})
+	public ResponseEntity<R<Void>> handleMissingOrMismatch(Exception failure) {
+		return badRequest("参数缺失或类型不正确");
+	}
 
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<R<Void>> handleUploadLimit(MaxUploadSizeExceededException error) {
-        return ResponseEntity.status(413)
-            .body(withTrace(R.fail(ErrorCode.PARAM_INVALID, "文件或请求大小超出限制")));
-    }
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	public ResponseEntity<R<Void>> handleUploadLimit(MaxUploadSizeExceededException error) {
+		return ResponseEntity.status(413)
+			.body(withTrace(R.fail(ErrorCode.PARAM_INVALID, "文件或请求大小超出限制")));
+	}
 
-    @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
-    public ResponseEntity<R<Void>> handleInvalidUpload(Exception error) {
-        log.warn("上传解析失败 traceId={} location={}", TraceContext.get(), SensitiveLogSanitizer.exceptionSummary(error));
-        return badRequest("缺少文件或上传请求格式无效");
-    }
+	@ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
+	public ResponseEntity<R<Void>> handleInvalidUpload(Exception error) {
+		log.warn("上传解析失败 traceId={} location={}", TraceContext.get(), SensitiveLogSanitizer.exceptionSummary(error));
+		return badRequest("缺少文件或上传请求格式无效");
+	}
 
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<R<Void>> handleNotReadable(HttpMessageNotReadableException e) {
-        // 不把 Jackson 的原始报错抛给前端：里面常带类名与字段结构
-        return badRequest("请求体格式错误");
-    }
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	public ResponseEntity<R<Void>> handleNotReadable(HttpMessageNotReadableException failure) {
+		// 不把 Jackson 的原始报错抛给前端：里面常带类名与字段结构
+		return badRequest("请求体格式错误");
+	}
 
-    @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<R<Void>> handleNoResource(NoResourceFoundException e) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-            .body(withTrace(R.fail(ErrorCode.NOT_FOUND, "接口不存在: " + e.getResourcePath())));
-    }
+	@ExceptionHandler(NoResourceFoundException.class)
+	public ResponseEntity<R<Void>> handleNoResource(NoResourceFoundException failure) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND)
+			.body(withTrace(R.fail(ErrorCode.NOT_FOUND, "接口不存在: " + failure.getResourcePath())));
+	}
 
-    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<R<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
-        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
-            .body(withTrace(R.fail(ErrorCode.PARAM_INVALID, "不支持的请求方法: " + e.getMethod())));
-    }
+	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+	public ResponseEntity<R<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException failure) {
+		return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+			.body(withTrace(R.fail(ErrorCode.PARAM_INVALID, "不支持的请求方法: " + failure.getMethod())));
+	}
 
-    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
-    public ResponseEntity<R<Void>> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException e) {
-        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
-            .body(withTrace(R.fail(ErrorCode.PARAM_INVALID, "不支持的 Content-Type: " + e.getContentType())));
-    }
+	@ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+	public ResponseEntity<R<Void>> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException failure) {
+		return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+			.body(withTrace(R.fail(ErrorCode.PARAM_INVALID, "不支持的 Content-Type: " + failure.getContentType())));
+	}
 
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<R<Void>> handleUnexpected(Exception e) {
-        log.error("未捕获异常 traceId={} location={}", TraceContext.get(), SensitiveLogSanitizer.exceptionSummary(e));
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-            .body(withTrace(R.fail(ErrorCode.SYSTEM_ERROR)));
-    }
+	@ExceptionHandler(Exception.class)
+	public ResponseEntity<R<Void>> handleUnexpected(Exception failure) {
+		log.error("未捕获异常 traceId={} location={}", TraceContext.get(), SensitiveLogSanitizer.exceptionSummary(failure));
+		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+			.body(withTrace(R.fail(ErrorCode.SYSTEM_ERROR)));
+	}
 
-    private ResponseEntity<R<Void>> badRequest(String detail) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-            .body(withTrace(R.fail(ErrorCode.PARAM_INVALID, SensitiveLogSanitizer.message(detail))));
-    }
+	private ResponseEntity<R<Void>> badRequest(String detail) {
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+			.body(withTrace(R.fail(ErrorCode.PARAM_INVALID, SensitiveLogSanitizer.message(detail))));
+	}
 
-    private String describeFieldError(FieldError fieldError) {
-        if (SensitiveLogSanitizer.sensitiveKey(fieldError.getField())) {
-            return "受保护字段 " + fieldError.getField() + " 格式或值不正确";
-        }
-        return fieldError.getField() + ": " + fieldError.getDefaultMessage();
-    }
+	private String describeFieldError(FieldError fieldError) {
+		if (SensitiveLogSanitizer.sensitiveKey(fieldError.getField())) {
+			return "受保护字段 " + fieldError.getField() + " 格式或值不正确";
+		}
+		return fieldError.getField() + ": " + fieldError.getDefaultMessage();
+	}
 
-    private R<Void> withTrace(R<Void> body) {
-        return body.withTraceId(TraceContext.get());
-    }
+	private R<Void> withTrace(R<Void> body) {
+		return body.withTraceId(TraceContext.get());
+	}
 }

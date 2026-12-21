@@ -8,27 +8,27 @@ import com.lucidx.system.infrastructure.dataobject.DictTypeDO;
  */
 final class DictTypeConverter {
 
-    private DictTypeConverter() {
-    }
+	private DictTypeConverter() {
+	}
 
-    static DictTypeDO toDataObject(DictType dictType) {
-        DictTypeDO dataObject = new DictTypeDO();
-        dataObject.setId(dictType.getId());
-        dataObject.setTypeCode(dictType.getTypeCode());
-        dataObject.setTypeName(dictType.getTypeName());
-        dataObject.setDescription(dictType.getDescription());
-        dataObject.setSystemFlag(dictType.isSystemFlag());
-        dataObject.setStatus(dictType.getStatus());
-        return dataObject;
-    }
+	static DictTypeDO toDataObject(DictType dictType) {
+		DictTypeDO dataObject = new DictTypeDO();
+		dataObject.setId(dictType.getId());
+		dataObject.setTypeCode(dictType.getTypeCode());
+		dataObject.setTypeName(dictType.getTypeName());
+		dataObject.setDescription(dictType.getDescription());
+		dataObject.setSystemFlag(dictType.isSystemFlag());
+		dataObject.setStatus(dictType.getStatus());
+		return dataObject;
+	}
 
-    static DictType toDomain(DictTypeDO dataObject) {
-        return DictType.restore(
-            dataObject.getId(),
-            dataObject.getTypeCode(),
-            dataObject.getTypeName(),
-            dataObject.getDescription(),
-            Boolean.TRUE.equals(dataObject.getSystemFlag()),
-            dataObject.getStatus());
-    }
+	static DictType toDomain(DictTypeDO dataObject) {
+		return DictType.restore(
+			dataObject.getId(),
+			dataObject.getTypeCode(),
+			dataObject.getTypeName(),
+			dataObject.getDescription(),
+			Boolean.TRUE.equals(dataObject.getSystemFlag()),
+			dataObject.getStatus());
+	}
 }

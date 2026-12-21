@@ -8,28 +8,28 @@ package com.lucidx.common.tenant;
  */
 public interface IsolationStrategy {
 
-    /**
-     * 本策略负责的隔离模式。
-     */
-    IsolationMode mode();
+	/**
+	 * 本策略负责的隔离模式。
+	 */
+	IsolationMode mode();
 
-    /**
-     * 请求进入时绑定租户物理落点（切 schema / 选数据源），实现必须幂等。
-     */
-    void bind(TenantDescriptor tenant);
+	/**
+	 * 请求进入时绑定租户物理落点（切 schema / 选数据源），实现必须幂等。
+	 */
+	void bind(TenantDescriptor tenant);
 
-    /**
-     * 请求结束时清理绑定，实现必须容忍未 bind 的调用（异常路径一定会走到）。
-     */
-    void clear();
+	/**
+	 * 请求结束时清理绑定，实现必须容忍未 bind 的调用（异常路径一定会走到）。
+	 */
+	void clear();
 
-    /**
-     * SCHEMA 模式下的 schema 名；非 SCHEMA 模式返回 null。
-     */
-    String resolveSchema(TenantDescriptor tenant);
+	/**
+	 * SCHEMA 模式下的 schema 名；非 SCHEMA 模式返回 null。
+	 */
+	String resolveSchema(TenantDescriptor tenant);
 
-    /**
-     * DATASOURCE 模式下的数据源 key；非 DATASOURCE 模式返回 null。
-     */
-    String resolveDataSourceKey(TenantDescriptor tenant);
+	/**
+	 * DATASOURCE 模式下的数据源 key；非 DATASOURCE 模式返回 null。
+	 */
+	String resolveDataSourceKey(TenantDescriptor tenant);
 }

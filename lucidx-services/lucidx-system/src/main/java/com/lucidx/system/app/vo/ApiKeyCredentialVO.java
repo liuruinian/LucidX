@@ -1,9 +1,9 @@
 package com.lucidx.system.app.vo;
 
-import lombok.Data;
-
 import java.io.Serializable;
 import java.time.OffsetDateTime;
+
+import lombok.Data;
 
 /**
  * 凭证查询 VO；永不包含 Secret。
@@ -11,31 +11,31 @@ import java.time.OffsetDateTime;
 @Data
 public class ApiKeyCredentialVO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private Long id;
+	private Long id;
 
-    private String appKey;
+	private String appKey;
 
-    private String consumerUsername;
+	private String consumerUsername;
 
-    private String credentialId;
+	private String credentialId;
 
-    private String credentialKeyId;
+	private String credentialKeyId;
 
-    private Integer status;
+	private Integer status;
 
-    private Integer bindStatus;
+	private Integer bindStatus;
 
-    private Long userId;
+	private Long userId;
 
-    private String bindUsername;
+	private String bindUsername;
 
-    private String bindNickname;
+	private String bindNickname;
 
-    private String syncStatus;
+	private String syncStatus;
 
-    private String syncMessage;
+	private String syncMessage;
 
-    private OffsetDateTime lastSyncAt;
+	private OffsetDateTime lastSyncAt;
 }

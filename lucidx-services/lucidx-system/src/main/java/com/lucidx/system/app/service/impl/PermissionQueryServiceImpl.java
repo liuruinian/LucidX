@@ -23,7 +23,8 @@ public class PermissionQueryServiceImpl implements PermissionQueryService {
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public PermissionSnapshotDTO snapshot(long tenantId, long userId) {
 		// 签发令牌时版本尚未产生，使用数据库当前版本作为快照键。
-		return subjects.resolve(tenantId, userId, null, "auth:token:issue", PermissionSnapshotDTO.class, grants -> {
+		return this.subjects.resolve(tenantId, userId, null, "auth:token:issue", PermissionSnapshotDTO.class,
+				grants -> {
 			List<String> roleCodes = grants.roles().stream()
 				.map(Role::getRoleCode)
 				.sorted()

@@ -1,15 +1,16 @@
 package com.lucidx.common.security.jwt;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
 import com.lucidx.common.security.property.LxSecurityProperties;
+
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
 
 /**
  * JWT → Authentication：{@code permissions} 直接成为 authorities，{@code roles} 补 {@code ROLE_} 前缀。
@@ -22,34 +23,34 @@ import java.util.Set;
  */
 public class LxJwtAuthenticationConverter implements Converter<Jwt, JwtAuthenticationToken> {
 
-    private static final String ROLE_PREFIX = "ROLE_";
+	private static final String ROLE_PREFIX = "ROLE_";
 
-    private final LxSecurityProperties properties;
+	private final LxSecurityProperties properties;
 
-    public LxJwtAuthenticationConverter(LxSecurityProperties properties) {
-        this.properties = properties;
-    }
+	public LxJwtAuthenticationConverter(LxSecurityProperties properties) {
+		this.properties = properties;
+	}
 
-    @Override
-    public JwtAuthenticationToken convert(Jwt jwt) {
-        Set<GrantedAuthority> authorities = new LinkedHashSet<>();
-        for (String permission : readList(jwt, properties.getPermissionsClaim())) {
-            if (!permission.isBlank()) {
-                authorities.add(new SimpleGrantedAuthority(permission));
-            }
-        }
-        for (String role : readList(jwt, properties.getRolesClaim())) {
-            if (role.isBlank()) {
-                continue;
-            }
-            authorities.add(new SimpleGrantedAuthority(
-                role.startsWith(ROLE_PREFIX) ? role : ROLE_PREFIX + role));
-        }
-        return new JwtAuthenticationToken(jwt, authorities, jwt.getSubject());
-    }
+	@Override
+	public JwtAuthenticationToken convert(Jwt jwt) {
+		Set<GrantedAuthority> authorities = new LinkedHashSet<>();
+		for (String permission : readList(jwt, this.properties.getPermissionsClaim())) {
+			if (!permission.isBlank()) {
+				authorities.add(new SimpleGrantedAuthority(permission));
+			}
+		}
+		for (String role : readList(jwt, this.properties.getRolesClaim())) {
+			if (role.isBlank()) {
+				continue;
+			}
+			authorities.add(new SimpleGrantedAuthority(
+				role.startsWith(ROLE_PREFIX) ? role : ROLE_PREFIX + role));
+		}
+		return new JwtAuthenticationToken(jwt, authorities, jwt.getSubject());
+	}
 
-    private List<String> readList(Jwt jwt, String claimName) {
-        List<String> values = jwt.getClaimAsStringList(claimName);
-        return values == null ? List.of() : values;
-    }
+	private List<String> readList(Jwt jwt, String claimName) {
+		List<String> values = jwt.getClaimAsStringList(claimName);
+		return values == null ? List.of() : values;
+	}
 }

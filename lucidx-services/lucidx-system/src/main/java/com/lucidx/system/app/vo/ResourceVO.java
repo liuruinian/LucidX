@@ -1,9 +1,9 @@
 package com.lucidx.system.app.vo;
 
-import lombok.Data;
-
 import java.io.Serializable;
 import java.util.List;
+
+import lombok.Data;
 
 /**
  * 资源树节点响应（树与导航共用）。
@@ -11,46 +11,46 @@ import java.util.List;
 @Data
 public class ResourceVO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private Long id;
+	private Long id;
 
-    private Long parentId;
+	private Long parentId;
 
-    /**
-     * DIR / MENU / BUTTON / API
-     */
-    private String resourceType;
+	/**
+	 * DIR / MENU / BUTTON / API
+	 */
+	private String resourceType;
 
-    /**
-     * P 平台专属 / T 租户可用
-     */
-    private String scope;
+	/**
+	 * P 平台专属 / T 租户可用
+	 */
+	private String scope;
 
-    private String resourceCode;
+	private String resourceCode;
 
-    private String resourceName;
+	private String resourceName;
 
-    private String perms;
+	private String perms;
 
-    private String routePath;
+	private String routePath;
 
-    private String component;
+	private String component;
 
-    private String icon;
+	private String icon;
 
-    private Integer sortNo;
+	private Integer sortNo;
 
-    private Boolean visible;
+	private Boolean visible;
 
-    private String httpMethod;
+	private String httpMethod;
 
-    private String apiPattern;
+	private String apiPattern;
 
-    private String status;
+	private String status;
 
-    /**
-     * 子节点；树接口递归填充，导航接口只到 MENU 层
-     */
-    private List<ResourceVO> children;
+	/**
+	 * 子节点；树接口递归填充，导航接口只到 MENU 层
+	 */
+	private List<ResourceVO> children;
 }

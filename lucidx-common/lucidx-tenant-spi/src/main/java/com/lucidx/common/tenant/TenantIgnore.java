@@ -20,26 +20,26 @@ import java.lang.annotation.Target;
 @Documented
 public @interface TenantIgnore {
 
-    Reason value();
+	Reason value();
 
-    /**
-     * 豁免原因，必填——写不出原因，多半说明这个查询本来就不该跨租户。
-     */
-    enum Reason {
+	/**
+	 * 豁免原因，必填——写不出原因，多半说明这个查询本来就不该跨租户。
+	 */
+	enum Reason {
 
-        /**
-         * 本身就不带 tenant_id 的全局表（如资源字典、字典项）
-         */
-        SELF_TABLE,
+		/**
+		 * 本身就不带 tenant_id 的全局表（如资源字典、字典项）
+		 */
+		SELF_TABLE,
 
-        /**
-         * 全局配置表，平台级数据
-         */
-        GLOBAL_TABLE,
+		/**
+		 * 全局配置表，平台级数据
+		 */
+		GLOBAL_TABLE,
 
-        /**
-         * 显式的跨租户查询：平台视图、租户列表、审计检索
-         */
-        CROSS_TENANT_QUERY
-    }
+		/**
+		 * 显式的跨租户查询：平台视图、租户列表、审计检索
+		 */
+		CROSS_TENANT_QUERY
+	}
 }

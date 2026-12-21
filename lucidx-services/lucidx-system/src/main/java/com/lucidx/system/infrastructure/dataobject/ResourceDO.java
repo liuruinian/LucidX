@@ -15,35 +15,35 @@ import lombok.Data;
 @TableName("lx_sys_resource")
 public class ResourceDO {
 
-    @TableId(type = IdType.INPUT)
-    private Long id;
+	@TableId(type = IdType.INPUT)
+	private Long id;
 
-    private Long parentId;
+	private Long parentId;
 
-    private String resourceType;
+	private String resourceType;
 
-    private String scope;
+	private String scope;
 
-    private String resourceCode;
+	private String resourceCode;
 
-    private String resourceName;
+	private String resourceName;
 
-    private String perms;
+	private String perms;
 
-    private String routePath;
+	private String routePath;
 
-    private String component;
+	private String component;
 
-    private String icon;
+	private String icon;
 
-    private Integer sortNo;
+	private Integer sortNo;
 
-    private Boolean visible;
+	private Boolean visible;
 
-    private String httpMethod;
+	private String httpMethod;
 
-    private String apiPattern;
+	private String apiPattern;
 
-    private String status;
+	private String status;
 
 }

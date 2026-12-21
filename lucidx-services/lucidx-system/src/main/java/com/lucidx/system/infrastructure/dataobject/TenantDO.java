@@ -1,9 +1,14 @@
 package com.lucidx.system.infrastructure.dataobject;
 
-import com.baomidou.mybatisplus.annotation.*;
-import lombok.Data;
-
 import java.time.OffsetDateTime;
+
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.Data;
 
 /**
  * 租户表数据对象（{@code lx_sys_tenant}）。
@@ -17,50 +22,50 @@ import java.time.OffsetDateTime;
 @TableName("lx_sys_tenant")
 public class TenantDO {
 
-    @TableId(type = IdType.INPUT)
-    private Long id;
+	@TableId(type = IdType.INPUT)
+	private Long id;
 
-    private String tenantCode;
+	private String tenantCode;
 
-    private String tenantName;
+	private String tenantName;
 
-    private String tenantType;
+	private String tenantType;
 
-    private String isolationMode;
+	private String isolationMode;
 
-    private String schemaName;
+	private String schemaName;
 
-    private String dsKey;
+	private String dsKey;
 
-    private String status;
+	private String status;
 
-    private OffsetDateTime expireAt;
+	private OffsetDateTime expireAt;
 
-    private Integer maxUsers;
+	private Integer maxUsers;
 
-    private Long sessionVersion;
+	private Long sessionVersion;
 
-    @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
-    private String policyRevision;
+	@TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
+	private String policyRevision;
 
-    private Long packageId;
+	private Long packageId;
 
-    private String contactPerson;
+	private String contactPerson;
 
-    private String contactPhone;
+	private String contactPhone;
 
-    private String boundDomain;
+	private String boundDomain;
 
-    @TableField(fill = FieldFill.INSERT)
-    private String createdBy;
+	@TableField(fill = FieldFill.INSERT)
+	private String createdBy;
 
-    @TableField(fill = FieldFill.INSERT)
-    private OffsetDateTime createdAt;
+	@TableField(fill = FieldFill.INSERT)
+	private OffsetDateTime createdAt;
 
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private String updatedBy;
+	@TableField(fill = FieldFill.INSERT_UPDATE)
+	private String updatedBy;
 
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private OffsetDateTime updatedAt;
+	@TableField(fill = FieldFill.INSERT_UPDATE)
+	private OffsetDateTime updatedAt;
 
 }

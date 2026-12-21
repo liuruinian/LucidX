@@ -5,7 +5,7 @@ package com.lucidx.system.domain.model.value;
  */
 public record UpstreamNode(String host, int port, int weight) {
 
-    public String nodeKey() {
-        return host + ":" + port;
-    }
+	public String nodeKey() {
+		return this.host + ":" + this.port;
+	}
 }

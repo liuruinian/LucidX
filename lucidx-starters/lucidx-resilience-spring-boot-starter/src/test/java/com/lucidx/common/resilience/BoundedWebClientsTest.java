@@ -2,14 +2,17 @@ package com.lucidx.common.resilience;
 
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import com.lucidx.common.resilience.autoconfigure.HttpResilienceAutoConfiguration;
 import io.github.resilience4j.bulkhead.BulkheadFullException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.junit.jupiter.api.Test;
+import reactor.core.Disposable;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
+import reactor.netty.DisposableServer;
 import reactor.netty.http.server.HttpServer;
 import reactor.test.StepVerifier;
 
@@ -28,8 +31,8 @@ class BoundedWebClientsTest {
 
 	@Test
 	void transportFailureAfterReceivingOAuthPostDoesNotReplayTheRequest() {
-		var calls = new AtomicInteger();
-		var server = HttpServer.create()
+		AtomicInteger calls = new AtomicInteger();
+		DisposableServer server = HttpServer.create()
 			.host("127.0.0.1")
 			.port(0)
 			.handle((request, response) -> request.receive().then(Mono.fromRunnable(() -> {
@@ -39,9 +42,9 @@ class BoundedWebClientsTest {
 			.bindNow();
 		try {
 			this.web.run(context -> {
-				var clients = context.getBean(BoundedWebClients.class);
-				var client = clients.build(Target.AUTH, WebClient.builder());
-				var exchange = client.post()
+				BoundedWebClients clients = context.getBean(BoundedWebClients.class);
+				WebClient client = clients.build(Target.AUTH, WebClient.builder());
+				Mono<String> exchange = client.post()
 					.uri("http://127.0.0.1:" + server.port() + "/oauth2/token")
 					.bodyValue("synthetic")
 					.retrieve()
@@ -60,8 +63,8 @@ class BoundedWebClientsTest {
 
 	@Test
 	void twoServerErrorsTripOnlyThatTargetAndClientErrorsAreNotOutages() {
-		var calls = new AtomicInteger();
-		var server = HttpServer.create()
+		AtomicInteger calls = new AtomicInteger();
+		DisposableServer server = HttpServer.create()
 			.host("127.0.0.1")
 			.port(0)
 			.handle((request, response) -> {
@@ -72,10 +75,10 @@ class BoundedWebClientsTest {
 			.bindNow();
 		try {
 			this.web.run(context -> {
-				var clients = context.getBean(BoundedWebClients.class);
+				BoundedWebClients clients = context.getBean(BoundedWebClients.class);
 				String base = "http://127.0.0.1:" + server.port();
-				var auth = clients.build(Target.AUTH, WebClient.builder().baseUrl(base));
-				var gateway = clients.build(Target.GATEWAY, WebClient.builder().baseUrl(base));
+				WebClient auth = clients.build(Target.AUTH, WebClient.builder().baseUrl(base));
+				WebClient gateway = clients.build(Target.GATEWAY, WebClient.builder().baseUrl(base));
 
 				for (int index = 0; index < 2; index++) {
 					assertThat(response(auth, "/denied").block()).isEqualTo("401 downstream");
@@ -96,8 +99,8 @@ class BoundedWebClientsTest {
 
 	@Test
 	void streamingBodyHoldsPermitUntilCancellationAndReleasesItExactlyOnce() {
-		var subscribed = Sinks.<Boolean>one();
-		var server = HttpServer.create()
+		Sinks.One<Boolean> subscribed = Sinks.<Boolean>one();
+		DisposableServer server = HttpServer.create()
 			.host("127.0.0.1")
 			.port(0)
 			.handle((request, response) -> response.sendHeaders()
@@ -108,11 +111,11 @@ class BoundedWebClientsTest {
 			.bindNow();
 		try {
 			this.web.run(context -> {
-				var clients = context.getBean(BoundedWebClients.class);
+				BoundedWebClients clients = context.getBean(BoundedWebClients.class);
 				String base = "http://127.0.0.1:" + server.port();
-				var client = clients.build(Target.GATEWAY, WebClient.builder().baseUrl(base));
-				var received = Sinks.<Boolean>one();
-				var holding = client.get().uri("/slow").exchangeToMono(result -> {
+				WebClient client = clients.build(Target.GATEWAY, WebClient.builder().baseUrl(base));
+				Sinks.One<Boolean> received = Sinks.<Boolean>one();
+				Disposable holding = client.get().uri("/slow").exchangeToMono(result -> {
 					received.tryEmitValue(true);
 					return result.bodyToMono(String.class);
 				}).subscribe();
@@ -141,19 +144,20 @@ class BoundedWebClientsTest {
 
 	@Test
 	void slowResponseTimesOutAndConnectionPoolIsDisposedWithTheContext() {
-		var server = HttpServer.create()
+		DisposableServer server = HttpServer.create()
 			.host("127.0.0.1")
 			.port(0)
 			.handle((request, response) -> Mono.never())
 			.bindNow();
-		var created = new java.util.concurrent.atomic.AtomicReference<BoundedWebClients>();
+		AtomicReference<BoundedWebClients> created =
+				new java.util.concurrent.atomic.AtomicReference<BoundedWebClients>();
 		try {
 			this.web.withPropertyValues("lucidx.http.response-timeout-ms=200")
 				.run(context -> {
-					var clients = context.getBean(BoundedWebClients.class);
+					BoundedWebClients clients = context.getBean(BoundedWebClients.class);
 					created.set(clients);
 					String url = "http://127.0.0.1:" + server.port();
-					var client = clients.build(Target.AUTH, WebClient.builder().baseUrl(url));
+					WebClient client = clients.build(Target.AUTH, WebClient.builder().baseUrl(url));
 
 					StepVerifier.create(response(client, "/slow"))
 						.expectError(WebClientRequestException.class)

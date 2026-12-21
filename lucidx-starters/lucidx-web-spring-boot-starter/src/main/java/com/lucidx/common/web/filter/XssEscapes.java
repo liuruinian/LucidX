@@ -18,8 +18,8 @@ final class XssEscapes {
 			return value;
 		}
 		StringBuilder builder = new StringBuilder(value.length() + 16);
-		for (int i = 0; i < value.length(); i++) {
-			char ch = value.charAt(i);
+		for (int index = 0; index < value.length(); index++) {
+			char ch = value.charAt(index);
 			switch (ch) {
 				case '&' -> builder.append("&amp;");
 				case '<' -> builder.append("&lt;");
@@ -34,8 +34,8 @@ final class XssEscapes {
 
 	static String[] escape(String[] values) {
 		String[] escaped = new String[values.length];
-		for (int i = 0; i < values.length; i++) {
-			escaped[i] = escape(values[i]);
+		for (int index = 0; index < values.length; index++) {
+			escaped[index] = escape(values[index]);
 		}
 		return escaped;
 	}

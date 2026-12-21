@@ -1,11 +1,11 @@
 package com.lucidx.system.domain.gateway;
 
-import com.lucidx.system.domain.model.entity.Resource;
-import com.lucidx.system.domain.model.entity.ResourceRef;
-
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+
+import com.lucidx.system.domain.model.entity.Resource;
+import com.lucidx.system.domain.model.entity.ResourceRef;
 
 /**
  * 资源树持久化端口。
@@ -15,34 +15,34 @@ import java.util.Optional;
  */
 public interface ResourceGateway {
 
-    /**
-     * 展开用最小投影：只含父子关系与类型
-     */
-    List<ResourceRef> findAll();
+	/**
+	 * 展开用最小投影：只含父子关系与类型
+	 */
+	List<ResourceRef> findAll();
 
-    /**
-     * 完整节点列表（树与导航用）
-     */
-    List<Resource> findAllNodes();
+	/**
+	 * 完整节点列表（树与导航用）
+	 */
+	List<Resource> findAllNodes();
 
-    Optional<Resource> findById(long resourceId);
+	Optional<Resource> findById(long resourceId);
 
-    boolean existsByCode(String resourceCode);
+	boolean existsByCode(String resourceCode);
 
-    void insert(Resource resource);
+	void insert(Resource resource);
 
-    void update(Resource resource);
+	void update(Resource resource);
 
-    /**
-     * 物理删除叶子节点，并清掉它在角色/权限池里的引用（由网关实现负责）
-     */
-    void deleteById(long resourceId);
+	/**
+	 * 物理删除叶子节点，并清掉它在角色/权限池里的引用（由网关实现负责）
+	 */
+	void deleteById(long resourceId);
 
-    long countChildren(long resourceId);
+	long countChildren(long resourceId);
 
-    long countRoleReferences(long resourceId);
+	long countRoleReferences(long resourceId);
 
-    long countPackageReferences(long resourceId);
+	long countPackageReferences(long resourceId);
 
-    List<Long> findByIds(Collection<Long> ids);
+	List<Long> findByIds(Collection<Long> ids);
 }

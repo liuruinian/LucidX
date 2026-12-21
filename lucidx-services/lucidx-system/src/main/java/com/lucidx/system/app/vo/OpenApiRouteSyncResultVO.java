@@ -1,11 +1,11 @@
 package com.lucidx.system.app.vo;
 
-import lombok.Data;
-
 import java.io.Serializable;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+
+import lombok.Data;
 
 /**
  * “同步 API 路由”结果。
@@ -13,23 +13,23 @@ import java.util.List;
 @Data
 public class OpenApiRouteSyncResultVO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private int total;
+	private int total;
 
-    private int createdCount;
+	private int createdCount;
 
-    private int updatedCount;
+	private int updatedCount;
 
-    private int disabledCount;
+	private int disabledCount;
 
-    private int deletedCount;
+	private int deletedCount;
 
-    private int failedCount;
+	private int failedCount;
 
-    private boolean cleanup;
+	private boolean cleanup;
 
-    private OffsetDateTime syncedAt;
+	private OffsetDateTime syncedAt;
 
-    private List<RouteSyncErrorVO> errors = new ArrayList<>();
+	private List<RouteSyncErrorVO> errors = new ArrayList<>();
 }

@@ -1,6 +1,10 @@
 package com.lucidx.common.resilience;
 
+import java.util.Collection;
+
 import com.lucidx.common.resilience.autoconfigure.HttpResilienceAutoConfiguration;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -22,7 +26,7 @@ class HttpResilienceAutoConfigurationTest {
 		this.web.run(context -> {
 			assertThat(context).hasSingleBean(BoundedWebClients.class);
 			assertThat(context).doesNotHaveBean("lxAuditWebClient");
-			var properties = context.getBean(HttpResilienceProperties.class);
+			HttpResilienceProperties properties = context.getBean(HttpResilienceProperties.class);
 			assertThat(properties.connectTimeoutMs()).isEqualTo(3000);
 			assertThat(properties.maxConnections()).isEqualTo(64);
 			assertThat(properties.totalTimeout(Target.AUTH).toMillis()).isEqualTo(15_000);
@@ -50,11 +54,11 @@ class HttpResilienceAutoConfigurationTest {
 		this.web.withBean(io.micrometer.core.instrument.simple.SimpleMeterRegistry.class,
 			io.micrometer.core.instrument.simple.SimpleMeterRegistry::new)
 			.run(context -> {
-				var metrics = context.getBean(io.micrometer.core.instrument.MeterRegistry.class);
-				var permits = metrics.get("lucidx.http.permits").gauges();
+				MeterRegistry metrics = context.getBean(io.micrometer.core.instrument.MeterRegistry.class);
+				Collection<Gauge> permits = metrics.get("lucidx.http.permits").gauges();
 
 				assertThat(permits).hasSize(4);
-				for (var permit : permits) {
+				for (Gauge permit : permits) {
 					assertThat(permit.getId().getTags()).hasSize(1);
 					assertThat(permit.getId().getTag("target")).isIn("AUTH", "JWKS", "GATEWAY", "AUDIT");
 				}
@@ -63,7 +67,7 @@ class HttpResilienceAutoConfigurationTest {
 
 	@Test
 	void respectsApplicationOwnedClients() {
-		var custom = mock(BoundedWebClients.class);
+		BoundedWebClients custom = mock(BoundedWebClients.class);
 		this.web.withBean(BoundedWebClients.class, () -> custom)
 			.run(context -> assertThat(context.getBean(BoundedWebClients.class)).isSameAs(custom));
 	}
@@ -80,7 +84,7 @@ class HttpResilienceAutoConfigurationTest {
 		this.web.withPropertyValues("lucidx.audit.source=AUTH", "lucidx.http.max-concurrent=3")
 			.run(context -> {
 				assertThat(context).hasBean("lxAuditWebClient");
-				var clients = context.getBean(BoundedWebClients.class);
+				BoundedWebClients clients = context.getBean(BoundedWebClients.class);
 				assertThat(clients.available(Target.AUDIT)).isEqualTo(3);
 			});
 	}

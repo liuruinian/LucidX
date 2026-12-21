@@ -19,7 +19,7 @@ public final class ProductionSettings {
 	}
 
 	public static boolean production(String... profiles) {
-		return Arrays.stream(profiles).map(p -> p.toLowerCase(Locale.ROOT)).anyMatch(PROFILES::contains);
+		return Arrays.stream(profiles).map(profile -> profile.toLowerCase(Locale.ROOT)).anyMatch(PROFILES::contains);
 	}
 
 	public static boolean production(String[] active, String[] defaults) {
@@ -35,7 +35,8 @@ public final class ProductionSettings {
 	public static void secret(String setting, @Nullable String value) {
 		String normalized = value == null ? "" : value.toLowerCase(Locale.ROOT);
 		if (normalized.length() < 32 || normalized.chars().distinct().limit(6).count() < 6
-			|| normalized.chars().anyMatch(c -> Character.isWhitespace(c) || Character.isISOControl(c))
+			|| normalized.chars().anyMatch(codePoint -> Character.isWhitespace(codePoint)
+					|| Character.isISOControl(codePoint))
 			|| normalized.contains("${") || normalized.startsWith("{noop}")
 			|| normalized.contains("dev-secret") || normalized.contains("changeme")
 			|| normalized.contains("change-me") || normalized.contains("replace-me")

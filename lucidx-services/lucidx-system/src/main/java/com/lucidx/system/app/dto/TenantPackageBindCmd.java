@@ -8,5 +8,5 @@ import lombok.Data;
 @Data
 public class TenantPackageBindCmd {
 
-    private Long packageId;
+	private Long packageId;
 }

@@ -5,7 +5,7 @@ package com.lucidx.test.support.fixture.arch.good.domain;
  */
 public class GoodDomain {
 
-    public String value() {
-        return "domain";
-    }
+	public String value() {
+		return "domain";
+	}
 }

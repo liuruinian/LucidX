@@ -8,24 +8,24 @@ import java.util.Base64;
  */
 public final class ApiKeyGenerator {
 
-    private static final char[] ALPHABET =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray();
-    private static final SecureRandom RANDOM = new SecureRandom();
+	private static final char[] ALPHABET =
+		"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray();
+	private static final SecureRandom RANDOM = new SecureRandom();
 
-    private ApiKeyGenerator() {
-    }
+	private ApiKeyGenerator() {
+	}
 
-    public static String generateAppKey() {
-        StringBuilder builder = new StringBuilder("ak_");
-        for (int i = 0; i < 24; i++) {
-            builder.append(ALPHABET[RANDOM.nextInt(ALPHABET.length)]);
-        }
-        return builder.toString();
-    }
+	public static String generateAppKey() {
+		StringBuilder builder = new StringBuilder("ak_");
+		for (int index = 0; index < 24; index++) {
+			builder.append(ALPHABET[RANDOM.nextInt(ALPHABET.length)]);
+		}
+		return builder.toString();
+	}
 
-    public static String generateSecret() {
-        byte[] bytes = new byte[32];
-        RANDOM.nextBytes(bytes);
-        return "sk_" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
+	public static String generateSecret() {
+		byte[] bytes = new byte[32];
+		RANDOM.nextBytes(bytes);
+		return "sk_" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+	}
 }

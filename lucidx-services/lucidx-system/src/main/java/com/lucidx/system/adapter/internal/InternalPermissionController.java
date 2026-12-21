@@ -5,6 +5,7 @@ import com.lucidx.api.system.SystemApiConstants;
 import com.lucidx.api.system.dto.PermissionSnapshotDTO;
 import com.lucidx.common.core.R;
 import com.lucidx.system.app.service.PermissionQueryService;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -19,16 +20,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping(SystemApiConstants.INTERNAL_PREFIX + "/permission")
 public class InternalPermissionController implements RemotePermissionService {
 
-    private final PermissionQueryService permissionQueryService;
+	private final PermissionQueryService permissionQueryService;
 
-    public InternalPermissionController(PermissionQueryService permissionQueryService) {
-        this.permissionQueryService = permissionQueryService;
-    }
+	public InternalPermissionController(PermissionQueryService permissionQueryService) {
+		this.permissionQueryService = permissionQueryService;
+	}
 
-    @Override
-    @GetMapping("/snapshot")
-    public R<PermissionSnapshotDTO> loadSnapshot(@RequestParam("tenantId") Long tenantId,
-                                                 @RequestParam("userId") Long userId) {
-        return R.ok(permissionQueryService.snapshot(tenantId, userId));
-    }
+	@Override
+	@GetMapping("/snapshot")
+	public R<PermissionSnapshotDTO> loadSnapshot(@RequestParam("tenantId") Long tenantId,
+			@RequestParam("userId") Long userId) {
+		return R.ok(this.permissionQueryService.snapshot(tenantId, userId));
+	}
 }

@@ -1,11 +1,11 @@
 package com.lucidx.common.orm.handler;
 
-import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
-import org.apache.ibatis.reflection.MetaObject;
-
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Optional;
+
+import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
+import org.apache.ibatis.reflection.MetaObject;
 
 /**
  * 审计字段统一填充：{@code created_by / created_at / updated_by / updated_at}。
@@ -19,55 +19,55 @@ import java.util.Optional;
  */
 public class LxMetaObjectHandler implements MetaObjectHandler {
 
-    public static final String FIELD_CREATED_BY = "createdBy";
-    public static final String FIELD_CREATED_AT = "createdAt";
-    public static final String FIELD_UPDATED_BY = "updatedBy";
-    public static final String FIELD_UPDATED_AT = "updatedAt";
+	public static final String FIELD_CREATED_BY = "createdBy";
+	public static final String FIELD_CREATED_AT = "createdAt";
+	public static final String FIELD_UPDATED_BY = "updatedBy";
+	public static final String FIELD_UPDATED_AT = "updatedAt";
 
-    private final Clock clock;
+	private final Clock clock;
 
-    private final LxAuditorProvider auditorProvider;
+	private final LxAuditorProvider auditorProvider;
 
-    public LxMetaObjectHandler(Clock clock, LxAuditorProvider auditorProvider) {
-        this.clock = clock;
-        this.auditorProvider = auditorProvider;
-    }
+	public LxMetaObjectHandler(Clock clock, LxAuditorProvider auditorProvider) {
+		this.clock = clock;
+		this.auditorProvider = auditorProvider;
+	}
 
-    @Override
-    public void insertFill(MetaObject metaObject) {
-        OffsetDateTime now = OffsetDateTime.now(clock);
-        auditor().ifPresent(auditor -> {
-            fillIfNull(metaObject, FIELD_CREATED_BY, auditor);
-            fillIfNull(metaObject, FIELD_UPDATED_BY, auditor);
-        });
-        fillIfNull(metaObject, FIELD_CREATED_AT, now);
-        fillIfNull(metaObject, FIELD_UPDATED_AT, now);
-    }
+	@Override
+	public void insertFill(MetaObject metaObject) {
+		OffsetDateTime now = OffsetDateTime.now(this.clock);
+		auditor().ifPresent(auditor -> {
+			fillIfNull(metaObject, FIELD_CREATED_BY, auditor);
+			fillIfNull(metaObject, FIELD_UPDATED_BY, auditor);
+		});
+		fillIfNull(metaObject, FIELD_CREATED_AT, now);
+		fillIfNull(metaObject, FIELD_UPDATED_AT, now);
+	}
 
-    @Override
-    public void updateFill(MetaObject metaObject) {
-        auditor().ifPresent(auditor -> fillIfNull(metaObject, FIELD_UPDATED_BY, auditor));
-        fillIfNull(metaObject, FIELD_UPDATED_AT, OffsetDateTime.now(clock));
-    }
+	@Override
+	public void updateFill(MetaObject metaObject) {
+		auditor().ifPresent(auditor -> fillIfNull(metaObject, FIELD_UPDATED_BY, auditor));
+		fillIfNull(metaObject, FIELD_UPDATED_AT, OffsetDateTime.now(this.clock));
+	}
 
-    /**
-     * 字段存在、类型匹配且当前为空时才填充；业务方显式赋的值不会被覆盖。
-     */
-    private void fillIfNull(MetaObject metaObject, String fieldName, Object value) {
-        if (!metaObject.hasSetter(fieldName) || !metaObject.hasGetter(fieldName)) {
-            return;
-        }
-        if (!metaObject.getSetterType(fieldName).isInstance(value)) {
-            return;
-        }
-        if (metaObject.getValue(fieldName) != null) {
-            return;
-        }
-        metaObject.setValue(fieldName, value);
-    }
+	/**
+	 * 字段存在、类型匹配且当前为空时才填充；业务方显式赋的值不会被覆盖。
+	 */
+	private void fillIfNull(MetaObject metaObject, String fieldName, Object value) {
+		if (!metaObject.hasSetter(fieldName) || !metaObject.hasGetter(fieldName)) {
+			return;
+		}
+		if (!metaObject.getSetterType(fieldName).isInstance(value)) {
+			return;
+		}
+		if (metaObject.getValue(fieldName) != null) {
+			return;
+		}
+		metaObject.setValue(fieldName, value);
+	}
 
-    private Optional<String> auditor() {
-        String auditor = auditorProvider.currentAuditor();
-        return (auditor == null || auditor.isBlank()) ? Optional.empty() : Optional.of(auditor);
-    }
+	private Optional<String> auditor() {
+		String auditor = this.auditorProvider.currentAuditor();
+		return (auditor == null || auditor.isBlank()) ? Optional.empty() : Optional.of(auditor);
+	}
 }

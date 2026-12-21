@@ -38,8 +38,8 @@ class ResponseDeadlineTest {
 	@Test
 	void filterWhenSlowChunksKeepArrivingHonorsOneDeadlineIncludingHeaders() {
 		int available = this.permits.getMetrics().getAvailableConcurrentCalls();
-		var chunks = new AtomicInteger();
-		var cancelled = new AtomicBoolean();
+		AtomicInteger chunks = new AtomicInteger();
+		AtomicBoolean cancelled = new AtomicBoolean();
 
 		StepVerifier.withVirtualTime(() -> this.guard.filter(this.request, ignored ->
 				Mono.delay(Duration.ofSeconds(12)).map(sequence -> dripping(cancelled)))
@@ -62,7 +62,7 @@ class ResponseDeadlineTest {
 	@Test
 	void filterWhenNoHeadersArriveCancelsOnceAndReturnsThePermit() {
 		int available = this.permits.getMetrics().getAvailableConcurrentCalls();
-		var cancelled = new AtomicInteger();
+		AtomicInteger cancelled = new AtomicInteger();
 
 		StepVerifier.withVirtualTime(() -> this.guard.filter(this.request, ignored ->
 				Mono.<ClientResponse>never().doOnCancel(cancelled::incrementAndGet)))

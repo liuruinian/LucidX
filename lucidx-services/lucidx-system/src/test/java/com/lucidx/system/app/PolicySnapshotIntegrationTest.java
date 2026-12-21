@@ -2,9 +2,11 @@ package com.lucidx.system.app;
 
 import java.sql.Connection;
 import java.util.List;
+import java.util.Set;
 
 import com.baomidou.mybatisplus.autoconfigure.ConfigurationCustomizer;
 import com.lucidx.common.core.ServiceException;
+import com.lucidx.common.dto.PageResult;
 import com.lucidx.common.permission.FieldAccess;
 import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.LxTenant;
@@ -17,9 +19,11 @@ import com.lucidx.system.app.service.PermissionQueryService;
 import com.lucidx.system.app.service.RoleQueryService;
 import com.lucidx.system.app.service.TenantQueryService;
 import com.lucidx.system.app.service.UserCommandService;
+import com.lucidx.system.app.vo.RoleVO;
 import com.lucidx.system.domain.gateway.RoleGateway;
 import com.lucidx.system.domain.gateway.TenantGateway;
 import com.lucidx.system.domain.model.entity.Role;
+import com.lucidx.system.domain.model.entity.Tenant;
 import org.apache.ibatis.executor.statement.StatementHandler;
 import org.apache.ibatis.plugin.Interceptor;
 import org.apache.ibatis.plugin.Intercepts;
@@ -72,20 +76,20 @@ class PolicySnapshotIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 	@BeforeEach
 	void prepare() {
-		jdbcTemplate.update("""
+		this.jdbcTemplate.update("""
 			insert into lx_sys_tenant(id, tenant_code, tenant_name, tenant_type)
 			values (70911, 'policy-test', '权限测试', 'ENTERPRISE'),
 					(70915, 'policy-other', '隔离租户', 'ENTERPRISE')
 			""");
-		jdbcTemplate.update("""
+		this.jdbcTemplate.update("""
 			insert into lx_sys_user(id, tenant_id, username, password_hash)
 			values (70912, 70911, 'tester', 'no-login')
 			""");
-		jdbcTemplate.update("""
+		this.jdbcTemplate.update("""
 			insert into lx_sys_organization(id, tenant_id, organization_code, organization_name)
 			values (70913, 70911, 'policy-org', '权限组织')
 			""");
-		jdbcTemplate.update("""
+		this.jdbcTemplate.update("""
 			insert into lx_sys_tenant_resource(tenant_id, resource_id)
 			values (70911, 1200), (70911, 1207)
 			""");
@@ -94,19 +98,19 @@ class PolicySnapshotIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 	@AfterEach
 	void cleanup() {
-		jdbcTemplate.update("delete from lx_sys_user_role where user_id = 70912");
-		jdbcTemplate.update("delete from lx_sys_tenant_resource where tenant_id = 70911");
-		jdbcTemplate.update("delete from lx_sys_role_resource where role_id between 71101 and 71200");
-		jdbcTemplate.update("delete from lx_sys_role where tenant_id = 70911");
-		jdbcTemplate.update("delete from lx_sys_user where tenant_id = 70911");
-		jdbcTemplate.update("delete from lx_sys_organization where tenant_id = 70911");
-		jdbcTemplate.update("delete from lx_sys_tenant where id in (70911, 70915)");
+		this.jdbcTemplate.update("delete from lx_sys_user_role where user_id = 70912");
+		this.jdbcTemplate.update("delete from lx_sys_tenant_resource where tenant_id = 70911");
+		this.jdbcTemplate.update("delete from lx_sys_role_resource where role_id between 71101 and 71200");
+		this.jdbcTemplate.update("delete from lx_sys_role where tenant_id = 70911");
+		this.jdbcTemplate.update("delete from lx_sys_user where tenant_id = 70911");
+		this.jdbcTemplate.update("delete from lx_sys_organization where tenant_id = 70911");
+		this.jdbcTemplate.update("delete from lx_sys_tenant where id in (70911, 70915)");
 	}
 
 	@Test
 	void rolePageCountsVisibleRowsInOneReadAndKeepsTotalOnAnEmptyPage() {
-		var local = LxTenant.of(TENANT, "policy-test", IsolationMode.ROW, 0L);
-		var other = LxTenant.of(70915L, "policy-other", IsolationMode.ROW, 0L);
+		LxTenant local = LxTenant.of(TENANT, "policy-test", IsolationMode.ROW, 0L);
+		LxTenant other = LxTenant.of(70915L, "policy-other", IsolationMode.ROW, 0L);
 		addRoles(2, 3);
 		this.jdbcTemplate.update("""
 			update lx_sys_role set created_at = timestamp '2026-01-01 00:00:00'
@@ -115,7 +119,7 @@ class PolicySnapshotIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 		TenantContextHolder.runWith(local, () -> {
 			int reads = this.statements.count(() -> {
-				var first = this.roles.page("polICy_", null, 1, 2);
+				PageResult<Role> first = this.roles.page("polICy_", null, 1, 2);
 				assertThat(first.total()).isEqualTo(3L);
 				assertThat(first.records()).hasSize(2);
 			});
@@ -124,7 +128,7 @@ class PolicySnapshotIntegrationTest extends AbstractPersistenceIntegrationTest {
 				.containsExactly(71103L, 71102L);
 			assertThat(this.roles.page(null, null, 2, 2).records()).extracting(Role::getId)
 				.containsExactly(71101L);
-			var overflow = this.roles.page("自定义", null, 3, 2);
+			PageResult<Role> overflow = this.roles.page("自定义", null, 3, 2);
 			assertThat(overflow.total()).isEqualTo(3L);
 			assertThat(overflow.records()).isEmpty();
 			assertThat(this.roles.page(null, "DISABLED", 1, 2).total()).isZero();
@@ -139,7 +143,7 @@ class PolicySnapshotIntegrationTest extends AbstractPersistenceIntegrationTest {
 	void roleListDoesNotOpenAnAdditionalReadTransaction(@Autowired RoleQueryService service) {
 		LxTenant local = LxTenant.of(TENANT, "policy-test", IsolationMode.ROW, 0L);
 		TenantContextHolder.runWith(local, () -> this.statements.expectSingleRead(() -> {
-			var page = service.page(new RolePageQuery());
+			PageResult<RoleVO> page = service.page(new RolePageQuery());
 			assertThat(page.total()).isOne();
 		}));
 	}
@@ -154,11 +158,11 @@ class PolicySnapshotIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 	@Test
 	void policySqlCostIsConstantFromOneThroughOneHundredCustomRoles() {
-		var one = queries(1);
-		var cached = queries(1);
+		List<Integer> one = queries(1);
+		List<Integer> cached = queries(1);
 		addRoles(2, 100);
 
-		var hundred = queries(100);
+		List<Integer> hundred = queries(100);
 
 		log.info("SQL count (grants, data, fields) one={} cached={} hundred={}", one, cached, hundred);
 		assertThat(hundred).isEqualTo(one);
@@ -171,25 +175,25 @@ class PolicySnapshotIntegrationTest extends AbstractPersistenceIntegrationTest {
 	@Test
 	void directRevocationAndDirectoryChangesCannotBeHiddenByWarmSnapshots() {
 		queries(1);
-		jdbcTemplate.update("update lx_sys_organization set status = 'DISABLED' where id = 70913");
-		jdbcTemplate.update("delete from lx_sys_role_resource where role_id = 71101 and resource_id = 1207");
+		this.jdbcTemplate.update("update lx_sys_organization set status = 'DISABLED' where id = 70913");
+		this.jdbcTemplate.update("delete from lx_sys_role_resource where role_id = 71101 and resource_id = 1207");
 
 		assertThat(this.scopes.snapshot(TENANT, USER, 0, READ).organizationIds()).isEmpty();
 		assertThat(this.fields.snapshot(TENANT, USER, 0, READ).access("system:user:field:email"))
 			.isEqualTo(FieldAccess.hidden());
 		assertThat(this.permissions.snapshot(TENANT, USER).permissions()).containsExactly(READ);
 
-		jdbcTemplate.update("update lx_sys_tenant set session_version = 8 where id = 70911");
+		this.jdbcTemplate.update("update lx_sys_tenant set session_version = 8 where id = 70911");
 		assertThatThrownBy(() -> this.fields.snapshot(TENANT, USER, 0, READ)).isInstanceOf(ServiceException.class);
 		assertThatThrownBy(() -> this.scopes.snapshot(TENANT, USER, 0, READ)).isInstanceOf(ServiceException.class);
-		jdbcTemplate.update("update lx_sys_user set status = 'DISABLED' where id = 70912");
+		this.jdbcTemplate.update("update lx_sys_user set status = 'DISABLED' where id = 70912");
 		assertThatThrownBy(() -> this.permissions.snapshot(TENANT, USER)).isInstanceOf(ServiceException.class);
 	}
 
 	@Test
 	void disabledOrDeletedUserInvalidatesIssuedClaimsEvenWithoutDepartmentMembership() {
-		var context = LxTenant.of(TENANT, "policy-test", IsolationMode.ROW, 0L);
-		var update = new UserUpdateCmd();
+		LxTenant context = LxTenant.of(TENANT, "policy-test", IsolationMode.ROW, 0L);
+		UserUpdateCmd update = new UserUpdateCmd();
 		update.setId(USER);
 		update.setStatus("DISABLED");
 
@@ -202,7 +206,7 @@ class PolicySnapshotIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 	@Test
 	void staleTenantUpdateCannotRestoreAnOlderSessionVersion() {
-		var before = this.tenants.findById(TENANT).orElseThrow();
+		Tenant before = this.tenants.findById(TENANT).orElseThrow();
 		this.tenants.bumpSessionVersion(TENANT);
 
 		assertThatThrownBy(() -> this.tenants.update(before.rename("迟到的更新"))).isInstanceOf(ServiceException.class);
@@ -212,27 +216,29 @@ class PolicySnapshotIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 	@Test
 	void changingGlobalResourceGrantsRevokesOnlyTheAffectedTenants() {
-		var original = jdbcTemplate.queryForObject("select status from lx_sys_resource where id = 1207", String.class);
-		var unaffectedVersion = this.tenants.findById(70915L).orElseThrow().getSessionVersion();
+		String original = this.jdbcTemplate.queryForObject("select status from lx_sys_resource where id = 1207",
+				String.class);
+		long unaffectedVersion = this.tenants.findById(70915L).orElseThrow().getSessionVersion();
 		try {
 			queries(1);
 
-			jdbcTemplate.update("update lx_sys_resource set status = 'DISABLED' where id = 1207");
+			this.jdbcTemplate.update("update lx_sys_resource set status = 'DISABLED' where id = 1207");
 
 			assertThat(this.tenants.findById(TENANT).orElseThrow().getSessionVersion()).isEqualTo(1);
 			assertThat(this.tenants.findById(70915L).orElseThrow().getSessionVersion()).isEqualTo(unaffectedVersion);
 			assertThat(this.permissions.snapshot(TENANT, USER).permissions()).containsExactly(READ);
 		}
 		finally {
-			jdbcTemplate.update("update lx_sys_resource set status = ? where id = 1207", original);
+			this.jdbcTemplate.update("update lx_sys_resource set status = ? where id = 1207", original);
 		}
 	}
 
 	@Test
 	void batchGrantLookupDoesNotReadGlobalLinksForForeignRoleIds() {
-		var other = LxTenant.of(70915L, "policy-other", IsolationMode.ROW, 0L);
+		LxTenant other = LxTenant.of(70915L, "policy-other", IsolationMode.ROW, 0L);
 
-		var grants = TenantContextHolder.callWith(other, () -> this.roles.findResourceIdsByRoleIds(List.of(71101L)));
+		Set<Long> grants = TenantContextHolder.callWith(other,
+				() -> this.roles.findResourceIdsByRoleIds(List.of(71101L)));
 
 		assertThat(grants).isEmpty();
 	}
@@ -249,20 +255,20 @@ class PolicySnapshotIntegrationTest extends AbstractPersistenceIntegrationTest {
 	}
 
 	private void addRoles(int start, int end) {
-		jdbcTemplate.update("""
+		this.jdbcTemplate.update("""
 			insert into lx_sys_role(id, tenant_id, role_code, role_name, data_scope)
 			select 71100 + n, 70911, 'POLICY_' || n, '自定义角色', 'CUSTOM'
 			from generate_series(?, ?) n
 			""", start, end);
-		jdbcTemplate.update("""
+		this.jdbcTemplate.update("""
 			insert into lx_sys_user_role(user_id, role_id)
 			select 70912, 71100 + n from generate_series(?, ?) n
 			""", start, end);
-		jdbcTemplate.update("""
+		this.jdbcTemplate.update("""
 			insert into lx_sys_role_resource(role_id, resource_id)
 			select 71100 + n, resource from generate_series(?, ?) n cross join (values (1200), (1207)) v(resource)
 			""", start, end);
-		jdbcTemplate.update("""
+		this.jdbcTemplate.update("""
 			insert into lx_sys_role_scope_organization(tenant_id, role_id, organization_id)
 			select 70911, 71100 + n, 70913 from generate_series(?, ?) n
 			""", start, end);

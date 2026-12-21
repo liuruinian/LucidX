@@ -43,7 +43,7 @@ class BffAuthClientTest {
 	}
 
 	private static BffAuthClient client(Function<ClientRequest, Mono<ClientResponse>> responder,
-										AtomicReference<ClientRequest> captured) {
+			AtomicReference<ClientRequest> captured) {
 		WebClient webClient = WebClient.builder()
 			.exchangeFunction(request -> {
 				if (captured != null) {
@@ -105,8 +105,8 @@ class BffAuthClientTest {
 
 	@Test
 	void upstreamFailuresRetainTheCauseAndNeverExposeItsDetails() {
-		var failure = new IllegalStateException("private detail");
-		var client = client(Mono.error(failure), null);
+		IllegalStateException failure = new IllegalStateException("private detail");
+		BffAuthClient client = client(Mono.error(failure), null);
 		StepVerifier.create(client.issueCode(authorizationRequest()))
 			.expectErrorSatisfies(error -> assertThat(error).hasCause(failure)
 				.hasMessageNotContaining("private"))
@@ -157,9 +157,9 @@ class BffAuthClientTest {
 		AtomicReference<ClientRequest> captured = new AtomicReference<>();
 		BffAuthClient client = client(request -> Mono.just(json(HttpStatus.OK,
 				"{\"code\":0,\"msg\":\"ok\",\"success\":true,\"data\":{\"code\":\"local-code\","
-					+ "\"redirectUri\":\"http://localhost:3001/bff/callback\",\"username\":\"alice\"}}")),
+				+ "\"redirectUri\":\"http://localhost:3001/bff/callback\",\"username\":\"alice\"}}")),
 			captured);
-		var local = authorizationRequest();
+		BffDtos.SasAuthorizationCodeRequest local = authorizationRequest();
 
 		StepVerifier.create(client.oidcCallback(
 				new BffDtos.OidcCallback(local, "up-code", "verifier-1", "nonce-1")))
@@ -183,7 +183,8 @@ class BffAuthClientTest {
 	@Test
 	@DisplayName("OIDC 内部业务错误：401 保留未绑定文案、400 保留参数文案、服务端错误转 503")
 	void oidcInternalErrorsShouldPreserveBusinessMessages() {
-		var callback = new BffDtos.OidcCallback(authorizationRequest(), "up-code", "verifier-1", "nonce-1");
+		BffDtos.OidcCallback callback = new BffDtos.OidcCallback(authorizationRequest(), "up-code",
+				"verifier-1", "nonce-1");
 
 		BffAuthClient unbound = client(HttpStatus.UNAUTHORIZED,
 			"{\"code\":401,\"msg\":\"企业身份未绑定或用户不可用\",\"success\":false}");
@@ -258,7 +259,7 @@ class BffAuthClientTest {
 		AtomicReference<ClientRequest> captured = new AtomicReference<>();
 		BffAuthClient client = client(request -> Mono.just(json(HttpStatus.OK,
 				"{\"access_token\":\"at\",\"refresh_token\":\"rt\",\"expires_in\":7200,"
-					+ "\"scope\":\"openid profile api\",\"id_token\":null}")),
+				+ "\"scope\":\"openid profile api\",\"id_token\":null}")),
 			captured);
 
 		StepVerifier.create(client.exchangeCode("code", "verifier"))

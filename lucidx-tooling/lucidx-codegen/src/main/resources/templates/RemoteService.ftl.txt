@@ -1,21 +1,21 @@
 // [=marker]
 package com.lucidx.api.[=domain];
 
-import org.springframework.cloud.openfeign.FeignClient;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
-
 import com.lucidx.api.[=domain].fallback.Remote[=entity]ServiceFallbackFactory;
 import com.lucidx.common.core.R;
 import com.lucidx.common.core.constant.LxConstants;
 
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+
 @FeignClient(
-    name = "lucidx-[=domain]",
-    contextId = "remote[=entity]Service",
-    path = "/internal/[=domain]",
-    fallbackFactory = Remote[=entity]ServiceFallbackFactory.class
+	name = "lucidx-[=domain]",
+	contextId = "remote[=entity]Service",
+	path = "/internal/[=domain]",
+	fallbackFactory = Remote[=entity]ServiceFallbackFactory.class
 )
 public interface Remote[=entity]Service {
-    @GetMapping("/capabilities")
-    R<[=entity]Summary> capabilities(@RequestHeader(LxConstants.HEADER_INTERNAL_TOKEN) String token);
+	@GetMapping("/capabilities")
+	R<[=entity]Summary> capabilities(@RequestHeader(LxConstants.HEADER_INTERNAL_TOKEN) String token);
 }

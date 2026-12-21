@@ -1,8 +1,8 @@
 package com.lucidx.gateway.auth;
 
-import reactor.core.publisher.Mono;
-
 import java.time.Duration;
+
+import reactor.core.publisher.Mono;
 
 /**
  * 令牌黑名单（按 jti）。
@@ -12,7 +12,7 @@ import java.time.Duration;
  */
 public interface LxTokenBlacklist {
 
-    Mono<Boolean> isBlacklisted(String jti);
+	Mono<Boolean> isBlacklisted(String jti);
 
-    Mono<Void> blacklist(String jti, Duration ttl);
+	Mono<Void> blacklist(String jti, Duration ttl);
 }

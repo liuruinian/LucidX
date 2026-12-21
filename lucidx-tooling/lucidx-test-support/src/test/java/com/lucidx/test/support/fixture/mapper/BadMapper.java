@@ -7,5 +7,5 @@ import java.util.List;
  */
 public interface BadMapper {
 
-    List<String> listByTenant(Long tenantId);
+	List<String> listByTenant(Long tenantId);
 }

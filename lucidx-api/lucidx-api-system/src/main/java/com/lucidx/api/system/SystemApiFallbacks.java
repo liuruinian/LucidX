@@ -3,6 +3,7 @@ package com.lucidx.api.system;
 import com.lucidx.api.system.fallback.RemotePermissionServiceFallbackFactory;
 import com.lucidx.api.system.fallback.RemoteTenantServiceFallbackFactory;
 import com.lucidx.api.system.fallback.RemoteUserServiceFallbackFactory;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -16,33 +17,35 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class SystemApiFallbacks {
 
-    @Bean
-    public com.lucidx.api.system.fallback.RemoteAuditServiceFallbackFactory remoteAuditServiceFallbackFactory() {
-        return new com.lucidx.api.system.fallback.RemoteAuditServiceFallbackFactory();
-    }
+	@Bean
+	public com.lucidx.api.system.fallback.RemoteAuditServiceFallbackFactory remoteAuditServiceFallbackFactory() {
+		return new com.lucidx.api.system.fallback.RemoteAuditServiceFallbackFactory();
+	}
 
-    @Bean
-    public com.lucidx.api.system.fallback.RemoteFieldPolicyServiceFallbackFactory remoteFieldPolicyServiceFallbackFactory() {
-        return new com.lucidx.api.system.fallback.RemoteFieldPolicyServiceFallbackFactory();
-    }
+	@Bean
+	public com.lucidx.api.system.fallback.RemoteFieldPolicyServiceFallbackFactory
+			remoteFieldPolicyServiceFallbackFactory() {
+		return new com.lucidx.api.system.fallback.RemoteFieldPolicyServiceFallbackFactory();
+	}
 
-    @Bean
-    public com.lucidx.api.system.fallback.RemoteDataScopeServiceFallbackFactory remoteDataScopeServiceFallbackFactory() {
-        return new com.lucidx.api.system.fallback.RemoteDataScopeServiceFallbackFactory();
-    }
+	@Bean
+	public com.lucidx.api.system.fallback.RemoteDataScopeServiceFallbackFactory
+			remoteDataScopeServiceFallbackFactory() {
+		return new com.lucidx.api.system.fallback.RemoteDataScopeServiceFallbackFactory();
+	}
 
-    @Bean
-    public RemoteTenantServiceFallbackFactory remoteTenantServiceFallbackFactory() {
-        return new RemoteTenantServiceFallbackFactory();
-    }
+	@Bean
+	public RemoteTenantServiceFallbackFactory remoteTenantServiceFallbackFactory() {
+		return new RemoteTenantServiceFallbackFactory();
+	}
 
-    @Bean
-    public RemoteUserServiceFallbackFactory remoteUserServiceFallbackFactory() {
-        return new RemoteUserServiceFallbackFactory();
-    }
+	@Bean
+	public RemoteUserServiceFallbackFactory remoteUserServiceFallbackFactory() {
+		return new RemoteUserServiceFallbackFactory();
+	}
 
-    @Bean
-    public RemotePermissionServiceFallbackFactory remotePermissionServiceFallbackFactory() {
-        return new RemotePermissionServiceFallbackFactory();
-    }
+	@Bean
+	public RemotePermissionServiceFallbackFactory remotePermissionServiceFallbackFactory() {
+		return new RemotePermissionServiceFallbackFactory();
+	}
 }

@@ -5,9 +5,6 @@ package [=pkg].infrastructure.config;
 import java.util.List;
 
 </#if>
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-
 <#if standalone>
 import com.lucidx.api.[=domain].[=entity]Registration;
 import com.lucidx.common.permission.DataScopeTable;
@@ -18,39 +15,42 @@ import com.lucidx.common.permission.FieldDefinition;
 import [=pkg].domain.model.entity.[=entity]Fields;
 </#if>
 
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
 @Configuration(proxyBeanMethods = false)
 <#if standalone>
 public class [=entity]Configuration extends [=entity]Registration {
 <#else>
 public class [=entity]Configuration implements BusinessResources {
-    @Override
-    public int migrationVersion() {
-        return [=version];
-    }
+	@Override
+	public int migrationVersion() {
+		return [=version];
+	}
 
-    @Override
-    public String resourceSeed() {
-        return "[=seed]";
-    }
+	@Override
+	public String resourceSeed() {
+		return "[=seed]";
+	}
 
-    @Override
-    public long menuId() {
-        return [=startId]L;
-    }
+	@Override
+	public long menuId() {
+		return [=startId]L;
+	}
 
-    @Override
-    public String prefix() {
-        return "[=prefix]";
-    }
+	@Override
+	public String prefix() {
+		return "[=prefix]";
+	}
 
-    @Override
-    public List<FieldDefinition> fields() {
-        return [=entity]Fields.DEFINITIONS;
-    }
+	@Override
+	public List<FieldDefinition> fields() {
+		return [=entity]Fields.DEFINITIONS;
+	}
 
 </#if>
-    @Bean
-    DataScopeTable [=variable]Table() {
-        return DataScopeTable.standard("[=table]");
-    }
+	@Bean
+	DataScopeTable [=variable]Table() {
+		return DataScopeTable.standard("[=table]");
+	}
 }

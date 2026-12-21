@@ -5,31 +5,31 @@ import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 
 public record [=entity](
-    long id,
+	long id,
 <#list fields as field>
-    [=field.java] [=field.name]<#sep>,</#sep>
+	[=field.java] [=field.name]<#sep>,</#sep>
 </#list>
 ) {
-    public [=entity] {
-        if (id <= 0) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "主键无效");
-        }
+	public [=entity] {
+		if (id <= 0) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "主键无效");
+		}
 <#list fields as field>
 <#if field.mask??>
-        if ([=field.name] != null && [=field.name].length() > [=field.length]) {
+		if ([=field.name] != null && [=field.name].length() > [=field.length]) {
 <#elseif field.type == "STRING">
-        if ([=field.name] == null || [=field.name].isBlank() || [=field.name].length() > [=field.length]) {
+		if ([=field.name] == null || [=field.name].isBlank() || [=field.name].length() > [=field.length]) {
 <#else>
-        if ([=field.name] == null) {
+		if ([=field.name] == null) {
 </#if>
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "[=field.label]无效");
-        }
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "[=field.label]无效");
+		}
 </#list>
-        [=entity]Rules.checkCode(code);
-    }
+		[=entity]Rules.checkCode(code);
+	}
 
-    @Override
-    public String toString() {
-        return "[=entity][id=" + id + "]";
-    }
+	@Override
+	public String toString() {
+		return "[=entity][id=" + this.id + "]";
+	}
 }

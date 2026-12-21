@@ -27,17 +27,19 @@ import com.tngtech.archunit.lang.ArchRule;
  */
 public final class LxArchitectureRuleLibrary {
 
-    @ArchTest
-    public static final ArchRule layering = LxArchitectureRules.LAYERING;
-    @ArchTest
-    public static final ArchRule crossTenantQueryMustBeAnnotated = LxArchitectureRules.CROSS_TENANT_QUERY_MUST_BE_ANNOTATED;
-    @ArchTest
-    public static final ArchRule autoconfigureClassesMustBeIsolated = LxArchitectureRules.AUTOCONFIGURE_CLASSES_MUST_BE_ISOLATED;
-    @ArchTest
-    public static final ArchRule commonMustStayFrameworkFree = LxArchitectureRules.COMMON_MUST_STAY_FRAMEWORK_FREE;
-    @ArchTest
-    public static final ArchRule domainMustNotDependOnWeb = LxArchitectureRules.DOMAIN_MUST_NOT_DEPEND_ON_WEB;
+	@ArchTest
+	public static final ArchRule layering = LxArchitectureRules.LAYERING;
+	@ArchTest
+	public static final ArchRule crossTenantQueryMustBeAnnotated =
+			LxArchitectureRules.CROSS_TENANT_QUERY_MUST_BE_ANNOTATED;
+	@ArchTest
+	public static final ArchRule autoconfigureClassesMustBeIsolated =
+			LxArchitectureRules.AUTOCONFIGURE_CLASSES_MUST_BE_ISOLATED;
+	@ArchTest
+	public static final ArchRule commonMustStayFrameworkFree = LxArchitectureRules.COMMON_MUST_STAY_FRAMEWORK_FREE;
+	@ArchTest
+	public static final ArchRule domainMustNotDependOnWeb = LxArchitectureRules.DOMAIN_MUST_NOT_DEPEND_ON_WEB;
 
-    private LxArchitectureRuleLibrary() {
-    }
+	private LxArchitectureRuleLibrary() {
+	}
 }

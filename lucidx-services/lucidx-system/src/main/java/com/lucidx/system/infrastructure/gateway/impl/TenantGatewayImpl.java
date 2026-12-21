@@ -1,5 +1,8 @@
 package com.lucidx.system.infrastructure.gateway.impl;
 
+import java.util.List;
+import java.util.Optional;
+
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucidx.common.core.ErrorCode;
@@ -8,17 +11,15 @@ import com.lucidx.common.core.constant.LxConstants;
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.domain.event.PolicyChanged;
 import com.lucidx.system.domain.gateway.TenantGateway;
-import org.springframework.context.ApplicationEventPublisher;
 import com.lucidx.system.domain.model.entity.Tenant;
 import com.lucidx.system.infrastructure.dataobject.TenantDO;
 import com.lucidx.system.infrastructure.mapper.TenantMapper;
 import com.lucidx.system.infrastructure.mapper.TenantResourceMapper;
+
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-import java.util.Optional;
 
 /**
  * 租户持久化适配器。
@@ -35,166 +36,166 @@ import java.util.Optional;
 @Component
 public class TenantGatewayImpl implements TenantGateway {
 
-    private final TenantMapper tenantMapper;
-    private final TenantResourceMapper tenantResourceMapper;
+	private final TenantMapper tenantMapper;
+	private final TenantResourceMapper tenantResourceMapper;
 
-    private final ApplicationEventPublisher events;
+	private final ApplicationEventPublisher events;
 
-    public TenantGatewayImpl(
-        TenantMapper tenantMapper,
-        TenantResourceMapper tenantResourceMapper,
-        ApplicationEventPublisher events
-    ) {
-        this.tenantMapper = tenantMapper;
-        this.tenantResourceMapper = tenantResourceMapper;
-        this.events = events;
-    }
+	public TenantGatewayImpl(
+		TenantMapper tenantMapper,
+		TenantResourceMapper tenantResourceMapper,
+		ApplicationEventPublisher events
+	) {
+		this.tenantMapper = tenantMapper;
+		this.tenantResourceMapper = tenantResourceMapper;
+		this.events = events;
+	}
 
-    @Override
-    public Optional<PolicyTenant> findForPolicy(long tenantId) {
-        return Optional.ofNullable(tenantMapper.selectById(tenantId))
-            .map(row -> new PolicyTenant(TenantConverter.toDomain(row), row.getPolicyRevision()));
-    }
+	@Override
+	public Optional<PolicyTenant> findForPolicy(long tenantId) {
+		return Optional.ofNullable(this.tenantMapper.selectById(tenantId))
+			.map(row -> new PolicyTenant(TenantConverter.toDomain(row), row.getPolicyRevision()));
+	}
 
 	@Override
 	public Optional<AccessSnapshot> findAccess(long tenantId) {
 		return Optional.ofNullable(this.tenantMapper.selectAccess(tenantId));
 	}
 
-    @Override
-    public Optional<Tenant> findById(long tenantId) {
-        return Optional.ofNullable(tenantMapper.selectById(tenantId)).map(TenantConverter::toDomain);
-    }
+	@Override
+	public Optional<Tenant> findById(long tenantId) {
+		return Optional.ofNullable(this.tenantMapper.selectById(tenantId)).map(TenantConverter::toDomain);
+	}
 
-    @Override
-    public Optional<Tenant> findByCode(String tenantCode) {
-        if (tenantCode == null || tenantCode.isBlank()) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(tenantMapper.selectOne(Wrappers.<TenantDO>lambdaQuery()
-            .eq(TenantDO::getTenantCode, tenantCode)
-            .last("limit 1"))).map(TenantConverter::toDomain);
-    }
+	@Override
+	public Optional<Tenant> findByCode(String tenantCode) {
+		if (tenantCode == null || tenantCode.isBlank()) {
+			return Optional.empty();
+		}
+		return Optional.ofNullable(this.tenantMapper.selectOne(Wrappers.<TenantDO>lambdaQuery()
+			.eq(TenantDO::getTenantCode, tenantCode)
+			.last("limit 1"))).map(TenantConverter::toDomain);
+	}
 
-    @Override
-    public boolean existsByCode(String tenantCode) {
-        return tenantMapper.exists(Wrappers.<TenantDO>lambdaQuery()
-            .eq(TenantDO::getTenantCode, tenantCode));
-    }
+	@Override
+	public boolean existsByCode(String tenantCode) {
+		return this.tenantMapper.exists(Wrappers.<TenantDO>lambdaQuery()
+			.eq(TenantDO::getTenantCode, tenantCode));
+	}
 
-    @Override
-    public PageResult<Tenant> page(String keyword, String status, int pageNum, int pageSize) {
-        Page<TenantDO> page = tenantMapper.selectPage(new Page<>(pageNum, pageSize),
-            Wrappers.<TenantDO>lambdaQuery()
-                // 大小写不敏感搜索：{0} 是参数占位符，不拼接字符串
-                .and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
-                    .apply("lower(tenant_code) like lower({0})", "%" + keyword + "%")
-                    .or()
-                    .apply("lower(tenant_name) like lower({0})", "%" + keyword + "%")
-                    .or()
-                    .apply("lower(contact_person) like lower({0})", "%" + keyword + "%"))
-                .eq(status != null && !status.isBlank(), TenantDO::getStatus, status)
-                .orderByDesc(TenantDO::getCreatedAt));
-        List<Tenant> records = page.getRecords().stream().map(TenantConverter::toDomain).toList();
-        return PageResult.of(records, page.getTotal(), pageNum, pageSize);
-    }
+	@Override
+	public PageResult<Tenant> page(String keyword, String status, int pageNum, int pageSize) {
+		Page<TenantDO> page = this.tenantMapper.selectPage(new Page<>(pageNum, pageSize),
+			Wrappers.<TenantDO>lambdaQuery()
+				// 大小写不敏感搜索：{0} 是参数占位符，不拼接字符串
+				.and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
+					.apply("lower(tenant_code) like lower({0})", "%" + keyword + "%")
+					.or()
+					.apply("lower(tenant_name) like lower({0})", "%" + keyword + "%")
+					.or()
+					.apply("lower(contact_person) like lower({0})", "%" + keyword + "%"))
+				.eq(status != null && !status.isBlank(), TenantDO::getStatus, status)
+				.orderByDesc(TenantDO::getCreatedAt));
+		List<Tenant> records = page.getRecords().stream().map(TenantConverter::toDomain).toList();
+		return PageResult.of(records, page.getTotal(), pageNum, pageSize);
+	}
 
-    @Override
-    public void insert(Tenant tenant) {
-        try {
-            tenantMapper.insert(TenantConverter.toDataObject(tenant));
-        } catch (DuplicateKeyException e) {
-            throw new ServiceException(ErrorCode.CONFLICT, "租户编码已存在: " + tenant.getTenantCode());
-        }
-    }
+	@Override
+	public void insert(Tenant tenant) {
+		try {
+			this.tenantMapper.insert(TenantConverter.toDataObject(tenant));
+		}
+		catch (DuplicateKeyException failure) {
+			throw new ServiceException(ErrorCode.CONFLICT, "租户编码已存在: " + tenant.getTenantCode());
+		}
+	}
 
-    @Override
-    public void update(Tenant tenant, long expectedVersion) {
-        // 传一个只带审计字段的实体，让 MetaObjectHandler 负责 updated_by / updated_at；
-        // 业务列一律用显式 SET，避免 null 被忽略
-        TenantDO patch = new TenantDO();
-        int rows = tenantMapper.update(patch, Wrappers.<TenantDO>lambdaUpdate()
-            .eq(TenantDO::getId, tenant.getId())
-            .eq(TenantDO::getSessionVersion, expectedVersion)
-            .set(TenantDO::getTenantName, tenant.getTenantName())
-            .set(TenantDO::getStatus, tenant.getStatus())
-            .set(TenantDO::getExpireAt, tenant.getExpireAt())
-            .set(TenantDO::getMaxUsers, tenant.getMaxUsers())
-            .set(TenantDO::getContactPerson, tenant.getContactPerson())
-            .set(TenantDO::getContactPhone, tenant.getContactPhone())
-            .set(TenantDO::getBoundDomain, tenant.getBoundDomain())
-            .set(TenantDO::getPackageId, tenant.getPackageId())
-            .set(TenantDO::getSessionVersion, tenant.getSessionVersion()));
-        if (rows == 0) {
-            if (findById(tenant.getId()).isEmpty()) {
-                throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在或已删除: " + tenant.getId());
-            }
-            throw new ServiceException(ErrorCode.CONFLICT, "租户权限已变更，请重新加载");
-        }
-        if (expectedVersion != tenant.getSessionVersion()) {
-            events.publishEvent(new PolicyChanged(tenant.getId()));
-        }
-    }
+	@Override
+	public void update(Tenant tenant, long expectedVersion) {
+		// 传一个只带审计字段的实体，让 MetaObjectHandler 负责 updated_by / updated_at；
+		// 业务列一律用显式 SET，避免 null 被忽略
+		TenantDO patch = new TenantDO();
+		int rows = this.tenantMapper.update(patch, Wrappers.<TenantDO>lambdaUpdate()
+			.eq(TenantDO::getId, tenant.getId())
+			.eq(TenantDO::getSessionVersion, expectedVersion)
+			.set(TenantDO::getTenantName, tenant.getTenantName())
+			.set(TenantDO::getStatus, tenant.getStatus())
+			.set(TenantDO::getExpireAt, tenant.getExpireAt())
+			.set(TenantDO::getMaxUsers, tenant.getMaxUsers())
+			.set(TenantDO::getContactPerson, tenant.getContactPerson())
+			.set(TenantDO::getContactPhone, tenant.getContactPhone())
+			.set(TenantDO::getBoundDomain, tenant.getBoundDomain())
+			.set(TenantDO::getPackageId, tenant.getPackageId())
+			.set(TenantDO::getSessionVersion, tenant.getSessionVersion()));
+		if (rows == 0) {
+			if (findById(tenant.getId()).isEmpty()) {
+				throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在或已删除: " + tenant.getId());
+			}
+			throw new ServiceException(ErrorCode.CONFLICT, "租户权限已变更，请重新加载");
+		}
+		if (expectedVersion != tenant.getSessionVersion()) {
+			this.events.publishEvent(new PolicyChanged(tenant.getId()));
+		}
+	}
 
-    @Override
-    public void updatePackageId(long tenantId, Long packageId) {
-        TenantDO patch = new TenantDO();
-        int rows = tenantMapper.update(patch, Wrappers.<TenantDO>lambdaUpdate()
-            .eq(TenantDO::getId, tenantId)
-            .set(TenantDO::getPackageId, packageId));
-        if (rows == 0) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在或已删除: " + tenantId);
-        }
-    }
+	@Override
+	public void updatePackageId(long tenantId, Long packageId) {
+		TenantDO patch = new TenantDO();
+		int rows = this.tenantMapper.update(patch, Wrappers.<TenantDO>lambdaUpdate()
+			.eq(TenantDO::getId, tenantId)
+			.set(TenantDO::getPackageId, packageId));
+		if (rows == 0) {
+			throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在或已删除: " + tenantId);
+		}
+	}
 
-    @Override
-    @Transactional
-    public void deleteById(long tenantId) {
-        int rows = tenantMapper.deleteById(tenantId);
-        if (rows == 0) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在或已删除: " + tenantId);
-        }
-        tenantResourceMapper.deleteByTenantId(tenantId);
-    }
+	@Override
+	@Transactional
+	public void deleteById(long tenantId) {
+		int rows = this.tenantMapper.deleteById(tenantId);
+		if (rows == 0) {
+			throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在或已删除: " + tenantId);
+		}
+		this.tenantResourceMapper.deleteByTenantId(tenantId);
+	}
 
-    @Override
-    public long countByPackageId(long packageId) {
-        return tenantMapper.selectCount(Wrappers.<TenantDO>lambdaQuery()
-            .eq(TenantDO::getPackageId, packageId));
-    }
+	@Override
+	public long countByPackageId(long packageId) {
+		return this.tenantMapper.selectCount(Wrappers.<TenantDO>lambdaQuery()
+			.eq(TenantDO::getPackageId, packageId));
+	}
 
-    @Override
-    public List<Long> findIdsByPackageId(long packageId) {
-        return tenantMapper.selectList(Wrappers.<TenantDO>lambdaQuery()
-                .select(TenantDO::getId)
-                .eq(TenantDO::getPackageId, packageId)
-                .orderByAsc(TenantDO::getId))
-            .stream()
-            .map(TenantDO::getId)
-            .toList();
-    }
+	@Override
+	public List<Long> findIdsByPackageId(long packageId) {
+		return this.tenantMapper.selectList(Wrappers.<TenantDO>lambdaQuery()
+				.select(TenantDO::getId)
+				.eq(TenantDO::getPackageId, packageId)
+				.orderByAsc(TenantDO::getId))
+			.stream()
+			.map(TenantDO::getId)
+			.toList();
+	}
 
-    @Override
-    public List<Tenant> listActive() {
-        return tenantMapper.selectList(Wrappers.<TenantDO>lambdaQuery()
-                .eq(TenantDO::getStatus, LxConstants.STATUS_ACTIVE)
-                .orderByAsc(TenantDO::getId))
-            .stream()
-            .map(TenantConverter::toDomain)
-            .toList();
-    }
+	@Override
+	public List<Tenant> listActive() {
+		return this.tenantMapper.selectList(Wrappers.<TenantDO>lambdaQuery()
+				.eq(TenantDO::getStatus, LxConstants.STATUS_ACTIVE)
+				.orderByAsc(TenantDO::getId))
+			.stream()
+			.map(TenantConverter::toDomain)
+			.toList();
+	}
 
-    @Override
-    public void bumpSessionVersion(long tenantId) {
-        // 数据库侧自增而不是先读后写：并发授权变更时两者都提交会丢一次递增，
-        // 旧令牌就继续有效了
-        int rows = tenantMapper.update(null, Wrappers.<TenantDO>lambdaUpdate()
-            .eq(TenantDO::getId, tenantId)
-            .setSql("session_version = session_version + 1"));
-        if (rows == 0) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId);
-        }
-        events.publishEvent(new PolicyChanged(tenantId));
-    }
+	@Override
+	public void bumpSessionVersion(long tenantId) {
+		// 数据库侧自增而不是先读后写：并发授权变更时两者都提交会丢一次递增，
+		// 旧令牌就继续有效了
+		int rows = this.tenantMapper.update(null, Wrappers.<TenantDO>lambdaUpdate()
+			.eq(TenantDO::getId, tenantId)
+			.setSql("session_version = session_version + 1"));
+		if (rows == 0) {
+			throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId);
+		}
+		this.events.publishEvent(new PolicyChanged(tenantId));
+	}
 }
-

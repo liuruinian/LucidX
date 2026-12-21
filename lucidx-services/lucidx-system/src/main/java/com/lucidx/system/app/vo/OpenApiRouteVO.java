@@ -1,11 +1,11 @@
 package com.lucidx.system.app.vo;
 
-import com.lucidx.system.domain.model.value.UpstreamNode;
-import lombok.Data;
-
 import java.io.Serializable;
 import java.time.OffsetDateTime;
 import java.util.List;
+
+import com.lucidx.system.domain.model.value.UpstreamNode;
+import lombok.Data;
 
 /**
  * OpenAPI 路由 VO。
@@ -13,41 +13,41 @@ import java.util.List;
 @Data
 public class OpenApiRouteVO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private Long id;
+	private Long id;
 
-    private String routeKey;
+	private String routeKey;
 
-    private String routeName;
+	private String routeName;
 
-    private String module;
+	private String module;
 
-    private String httpMethod;
+	private String httpMethod;
 
-    private String uri;
+	private String uri;
 
-    private List<String> hosts;
+	private List<String> hosts;
 
-    private List<UpstreamNode> upstreamNodes;
+	private List<UpstreamNode> upstreamNodes;
 
-    private String hostHeader;
+	private String hostHeader;
 
-    private Boolean aclEnabled;
+	private Boolean aclEnabled;
 
-    private String status;
+	private String status;
 
-    private String remark;
+	private String remark;
 
-    private String syncStatus;
+	private String syncStatus;
 
-    private String syncMessage;
+	private String syncMessage;
 
-    private OffsetDateTime lastSyncAt;
+	private OffsetDateTime lastSyncAt;
 
-    private long version;
+	private long version;
 
-    private OffsetDateTime createdAt;
+	private OffsetDateTime createdAt;
 
-    private OffsetDateTime updatedAt;
+	private OffsetDateTime updatedAt;
 }

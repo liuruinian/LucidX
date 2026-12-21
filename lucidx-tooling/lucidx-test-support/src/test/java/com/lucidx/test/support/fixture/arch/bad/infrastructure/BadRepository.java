@@ -5,7 +5,7 @@ package com.lucidx.test.support.fixture.arch.bad.infrastructure;
  */
 public class BadRepository {
 
-    public String load() {
-        return "bad";
-    }
+	public String load() {
+		return "bad";
+	}
 }

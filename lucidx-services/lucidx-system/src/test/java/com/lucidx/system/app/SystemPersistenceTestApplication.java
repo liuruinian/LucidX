@@ -1,6 +1,7 @@
 package com.lucidx.system.app;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 
@@ -11,13 +12,13 @@ import org.springframework.context.annotation.Bean;
  * 把安全过滤器链拉进来只会让上下文变慢、失败信息变远。</p>
  */
 @SpringBootApplication(scanBasePackages = {
-    "com.lucidx.system.app",
-    "com.lucidx.system.infrastructure"
+	"com.lucidx.system.app",
+	"com.lucidx.system.infrastructure"
 })
 public class SystemPersistenceTestApplication {
 
-    @Bean
-    ObjectMapper objectMapper() {
-        return new ObjectMapper();
-    }
+	@Bean
+	ObjectMapper objectMapper() {
+		return new ObjectMapper();
+	}
 }

@@ -30,10 +30,10 @@ public class ReactiveAuditQueue {
 
 	public Mono<Void> append(AuditEvent event) {
 		return Mono.defer(() -> {
-			AuditRedisScripts.validate(properties, event);
+			AuditRedisScripts.validate(this.properties, event);
 			List<String> keys = List.of(key(), key() + ":dead");
-			List<String> arguments = List.of(AuditJson.encode(event), String.valueOf(properties.getMaxPending()));
-			return redis.execute(AuditRedisScripts.APPEND, keys, arguments)
+			List<String> arguments = List.of(AuditJson.encode(event), String.valueOf(this.properties.getMaxPending()));
+			return this.redis.execute(AuditRedisScripts.APPEND, keys, arguments)
 				.singleOrEmpty()
 				.switchIfEmpty(Mono.error(AuditRedisScripts.unavailable()))
 				.then();
@@ -46,8 +46,8 @@ public class ReactiveAuditQueue {
 	}
 
 	Mono<Depth> depth() {
-		Mono<Long> pending = redis.opsForStream().size(key());
-		Mono<Long> dead = redis.opsForStream().size(key() + ":dead");
+		Mono<Long> pending = this.redis.opsForStream().size(key());
+		Mono<Long> dead = this.redis.opsForStream().size(key() + ":dead");
 		return Mono.zip(pending, dead, Depth::new);
 	}
 
@@ -57,19 +57,19 @@ public class ReactiveAuditQueue {
 	Mono<String> acquire() {
 		List<String> keys = List.of(key() + ":lease", key() + ":epoch");
 		List<String> arguments = List.of(UUID.randomUUID().toString(), String.valueOf(LEASE_TIME.toMillis()));
-		return redis.execute(AuditRedisScripts.ACQUIRE, keys, arguments)
+		return this.redis.execute(AuditRedisScripts.ACQUIRE, keys, arguments)
 			.singleOrEmpty();
 	}
 
 	Mono<Void> release(String lease) {
-		return redis.execute(AuditRedisScripts.RELEASE, List.of(key() + ":lease"), List.of(lease))
+		return this.redis.execute(AuditRedisScripts.RELEASE, List.of(key() + ":lease"), List.of(lease))
 			.then();
 	}
 
 	Flux<Entry> read(String lease) {
 		List<String> keys = List.of(key(), key() + ":lease");
-		List<String> arguments = List.of(lease, String.valueOf(properties.getBatchSize()));
-		return redis.execute(AuditRedisScripts.PENDING, keys, arguments)
+		List<String> arguments = List.of(lease, String.valueOf(this.properties.getBatchSize()));
+		return this.redis.execute(AuditRedisScripts.PENDING, keys, arguments)
 			.next()
 			.flatMapMany(values -> {
 				List<Entry> result = new ArrayList<>();
@@ -82,12 +82,12 @@ public class ReactiveAuditQueue {
 
 	Mono<Long> settle(String lease, Map<String, Result> decisions) {
 		List<String> keys = List.of(key(), key() + ":lease", key() + ":attempts", key() + ":dead");
-		List<String> arguments = new ArrayList<>(List.of(lease, String.valueOf(properties.getMaxAttempts())));
+		List<String> arguments = new ArrayList<>(List.of(lease, String.valueOf(this.properties.getMaxAttempts())));
 		decisions.forEach((id, decision) -> {
 			arguments.add(id);
 			arguments.add(decision.name());
 		});
-		return redis.execute(AuditRedisScripts.SETTLE, keys, arguments)
+		return this.redis.execute(AuditRedisScripts.SETTLE, keys, arguments)
 			.single()
 			.map(moved -> {
 				if (moved < 0) {
@@ -101,7 +101,7 @@ public class ReactiveAuditQueue {
 		if (streamId == null || !streamId.matches("[0-9]{1,20}-[0-9]{1,20}")) {
 			throw new IllegalArgumentException("无效的审计死信流 ID");
 		}
-		return redis.execute(AuditRedisScripts.REPLAY, List.of(key(), key() + ":dead"), List.of(streamId))
+		return this.redis.execute(AuditRedisScripts.REPLAY, List.of(key(), key() + ":dead"), List.of(streamId))
 			.single()
 			.map(count -> count == 1);
 	}
@@ -111,7 +111,7 @@ public class ReactiveAuditQueue {
 	}
 
 	AuditEvent.Source source() {
-		return properties.getSource();
+		return this.properties.getSource();
 	}
 
 	private String text(Object value) {

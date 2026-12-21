@@ -15,60 +15,60 @@ import java.util.Objects;
  * @param sessionVersion 租户会话版本，与 JWT 的 tsv 比对，不一致即要求重新登录
  */
 public record LxTenant(
-    Long tenantId,
-    String tenantCode,
-    IsolationMode isolation,
-    boolean platformWide,
-    String actingBy,
-    long sessionVersion
+	Long tenantId,
+	String tenantCode,
+	IsolationMode isolation,
+	boolean platformWide,
+	String actingBy,
+	long sessionVersion
 ) {
 
-    public LxTenant {
-        Objects.requireNonNull(tenantId, "tenantId 不能为空");
-        Objects.requireNonNull(tenantCode, "tenantCode 不能为空");
-        if (tenantCode.isBlank()) {
-            throw new IllegalArgumentException("tenantCode 不能为空白");
-        }
-        if (isolation == null) {
-            isolation = IsolationMode.ROW;
-        }
-    }
+	public LxTenant {
+		Objects.requireNonNull(tenantId, "tenantId 不能为空");
+		Objects.requireNonNull(tenantCode, "tenantCode 不能为空");
+		if (tenantCode.isBlank()) {
+			throw new IllegalArgumentException("tenantCode 不能为空白");
+		}
+		if (isolation == null) {
+			isolation = IsolationMode.ROW;
+		}
+	}
 
-    /**
-     * 普通租户身份（非平台视图、非代入）。
-     */
-    public static LxTenant of(Long tenantId, String tenantCode, IsolationMode isolation, long sessionVersion) {
-        return new LxTenant(tenantId, tenantCode, isolation, false, null, sessionVersion);
-    }
+	/**
+	 * 普通租户身份（非平台视图、非代入）。
+	 */
+	public static LxTenant of(Long tenantId, String tenantCode, IsolationMode isolation, long sessionVersion) {
+		return new LxTenant(tenantId, tenantCode, isolation, false, null, sessionVersion);
+	}
 
-    /**
-     * 平台全租户只读视图。
-     */
-    public static LxTenant platformWide(Long tenantId, String tenantCode, long sessionVersion) {
-        return new LxTenant(tenantId, tenantCode, IsolationMode.ROW, true, null, sessionVersion);
-    }
+	/**
+	 * 平台全租户只读视图。
+	 */
+	public static LxTenant platformWide(Long tenantId, String tenantCode, long sessionVersion) {
+		return new LxTenant(tenantId, tenantCode, IsolationMode.ROW, true, null, sessionVersion);
+	}
 
-    /**
-     * 超管代入企业：数据范围收敛到目标企业，写操作必须落到该企业。
-     *
-     * @param targetTenant 目标企业身份
-     * @param realActor    真实操作者（平台超管）
-     */
-    public static LxTenant actingAs(LxTenant targetTenant, String realActor) {
-        return new LxTenant(
-            targetTenant.tenantId(),
-            targetTenant.tenantCode(),
-            targetTenant.isolation(),
-            false,
-            realActor,
-            targetTenant.sessionVersion()
-        );
-    }
+	/**
+	 * 超管代入企业：数据范围收敛到目标企业，写操作必须落到该企业。
+	 *
+	 * @param targetTenant 目标企业身份
+	 * @param realActor    真实操作者（平台超管）
+	 */
+	public static LxTenant actingAs(LxTenant targetTenant, String realActor) {
+		return new LxTenant(
+			targetTenant.tenantId(),
+			targetTenant.tenantCode(),
+			targetTenant.isolation(),
+			false,
+			realActor,
+			targetTenant.sessionVersion()
+		);
+	}
 
-    /**
-     * 跨租户写操作一律拒绝：平台视图是只读的，写必须收敛到具体企业。
-     */
-    public boolean allowsWrite() {
-        return !platformWide;
-    }
+	/**
+	 * 跨租户写操作一律拒绝：平台视图是只读的，写必须收敛到具体企业。
+	 */
+	public boolean allowsWrite() {
+		return !this.platformWide;
+	}
 }

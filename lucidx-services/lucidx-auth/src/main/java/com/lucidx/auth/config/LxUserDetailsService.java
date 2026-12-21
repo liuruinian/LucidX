@@ -1,17 +1,18 @@
 package com.lucidx.auth.config;
 
+import java.time.OffsetDateTime;
+import java.util.List;
+
 import com.lucidx.api.system.RemoteTenantService;
 import com.lucidx.api.system.RemoteUserService;
 import com.lucidx.api.system.dto.TenantInfoDTO;
 import com.lucidx.api.system.dto.UserAuthSnapshotDTO;
 import com.lucidx.common.core.R;
+
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
-
-import java.time.OffsetDateTime;
-import java.util.List;
 
 /**
  * 授权码流程（浏览器表单登录）的用户加载器。
@@ -22,39 +23,39 @@ import java.util.List;
  */
 public class LxUserDetailsService implements UserDetailsService {
 
-    private final RemoteTenantService remoteTenantService;
-    private final RemoteUserService remoteUserService;
+	private final RemoteTenantService remoteTenantService;
+	private final RemoteUserService remoteUserService;
 
-    public LxUserDetailsService(RemoteTenantService remoteTenantService, RemoteUserService remoteUserService) {
-        this.remoteTenantService = remoteTenantService;
-        this.remoteUserService = remoteUserService;
-    }
+	public LxUserDetailsService(RemoteTenantService remoteTenantService, RemoteUserService remoteUserService) {
+		this.remoteTenantService = remoteTenantService;
+		this.remoteUserService = remoteUserService;
+	}
 
-    @Override
-    public UserDetails loadUserByUsername(String combinedUsername) throws UsernameNotFoundException {
-        if (combinedUsername == null) {
-            throw new UsernameNotFoundException("用户名为空");
-        }
-        int separator = combinedUsername.indexOf(':');
-        if (separator <= 0 || separator == combinedUsername.length() - 1) {
-            throw new UsernameNotFoundException("用户名格式应为 企业编码:用户名");
-        }
-        String tenantCode = combinedUsername.substring(0, separator).trim();
-        String username = combinedUsername.substring(separator + 1).trim();
+	@Override
+	public UserDetails loadUserByUsername(String combinedUsername) throws UsernameNotFoundException {
+		if (combinedUsername == null) {
+			throw new UsernameNotFoundException("用户名为空");
+		}
+		int separator = combinedUsername.indexOf(':');
+		if (separator <= 0 || separator == combinedUsername.length() - 1) {
+			throw new UsernameNotFoundException("用户名格式应为 企业编码:用户名");
+		}
+		String tenantCode = combinedUsername.substring(0, separator).trim();
+		String username = combinedUsername.substring(separator + 1).trim();
 
-        R<TenantInfoDTO> tenantResult = remoteTenantService.findByCode(tenantCode);
-        if (!tenantResult.isSuccess() || tenantResult.data() == null
-            || !tenantResult.data().usable(OffsetDateTime.now())) {
-            throw new UsernameNotFoundException("租户不可用");
-        }
-        R<UserAuthSnapshotDTO> userResult = remoteUserService.findForAuthentication(tenantCode, username);
-        if (!userResult.isSuccess() || userResult.data() == null || !userResult.data().active()) {
-            throw new UsernameNotFoundException("用户不存在或已停用");
-        }
-        UserAuthSnapshotDTO snapshot = userResult.data();
-        return User.withUsername(combinedUsername)
-            .password(snapshot.passwordHash())
-            .authorities(List.of())
-            .build();
-    }
+		R<TenantInfoDTO> tenantResult = this.remoteTenantService.findByCode(tenantCode);
+		if (!tenantResult.isSuccess() || tenantResult.data() == null
+			|| !tenantResult.data().usable(OffsetDateTime.now())) {
+			throw new UsernameNotFoundException("租户不可用");
+		}
+		R<UserAuthSnapshotDTO> userResult = this.remoteUserService.findForAuthentication(tenantCode, username);
+		if (!userResult.isSuccess() || userResult.data() == null || !userResult.data().active()) {
+			throw new UsernameNotFoundException("用户不存在或已停用");
+		}
+		UserAuthSnapshotDTO snapshot = userResult.data();
+		return User.withUsername(combinedUsername)
+			.password(snapshot.passwordHash())
+			.authorities(List.of())
+			.build();
+	}
 }

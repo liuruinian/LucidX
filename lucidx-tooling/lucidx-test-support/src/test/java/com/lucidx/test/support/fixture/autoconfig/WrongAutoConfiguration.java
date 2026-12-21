@@ -5,7 +5,7 @@ package com.lucidx.test.support.fixture.autoconfig;
  */
 public class WrongAutoConfiguration {
 
-    public String marker() {
-        return "wrong";
-    }
+	public String marker() {
+		return "wrong";
+	}
 }

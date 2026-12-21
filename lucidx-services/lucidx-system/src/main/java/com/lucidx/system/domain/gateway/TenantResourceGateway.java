@@ -16,33 +16,33 @@ import java.util.Set;
  */
 public interface TenantResourceGateway {
 
-    /**
-     * 有效权限池（PACKAGE ∪ MANUAL）
-     */
-    Set<Long> findResourceIds(long tenantId);
+	/**
+	 * 有效权限池（PACKAGE ∪ MANUAL）
+	 */
+	Set<Long> findResourceIds(long tenantId);
 
-    /**
-     * 产品包来源的权限池资源
-     */
-    Set<Long> findPackageResourceIds(long tenantId);
+	/**
+	 * 产品包来源的权限池资源
+	 */
+	Set<Long> findPackageResourceIds(long tenantId);
 
-    /**
-     * 手工补充的权限池资源
-     */
-    Set<Long> findManualResourceIds(long tenantId);
+	/**
+	 * 手工补充的权限池资源
+	 */
+	Set<Long> findManualResourceIds(long tenantId);
 
-    /**
-     * 覆盖式替换手工补充授权（保留 PACKAGE 行；重叠资源升级为 MANUAL）
-     */
-    void replaceManual(long tenantId, Collection<Long> resourceIds);
+	/**
+	 * 覆盖式替换手工补充授权（保留 PACKAGE 行；重叠资源升级为 MANUAL）
+	 */
+	void replaceManual(long tenantId, Collection<Long> resourceIds);
 
-    /**
-     * 覆盖式替换产品包授权（保留 MANUAL 行；重叠资源保持 MANUAL）
-     */
-    void replacePackage(long tenantId, Collection<Long> resourceIds);
+	/**
+	 * 覆盖式替换产品包授权（保留 MANUAL 行；重叠资源保持 MANUAL）
+	 */
+	void replacePackage(long tenantId, Collection<Long> resourceIds);
 
-    /**
-     * 清理租户全部权限池关系（删除租户时使用）
-     */
-    void deleteByTenantId(long tenantId);
+	/**
+	 * 清理租户全部权限池关系（删除租户时使用）
+	 */
+	void deleteByTenantId(long tenantId);
 }

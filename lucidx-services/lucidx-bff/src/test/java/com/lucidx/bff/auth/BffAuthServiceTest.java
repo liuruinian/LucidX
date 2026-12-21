@@ -8,6 +8,8 @@ import com.lucidx.bff.config.LxBffProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import reactor.core.Disposable;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -60,9 +62,11 @@ class BffAuthServiceTest {
 	@Test
 	@DisplayName("OIDC 回调：用上游身份换取本地授权码，并以新 PKCE 换取令牌建立会话")
 	void finishOidcShouldExchangeCodeAndCreateSession() {
-		var tx = new BffLoginTransactionStore.OidcTransaction("platform", "up-state", "up-nonce", "up-verifier");
-		var callbackCaptor = org.mockito.ArgumentCaptor.forClass(BffDtos.OidcCallback.class);
-		var verifierCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+		BffLoginTransactionStore.OidcTransaction tx = new BffLoginTransactionStore.OidcTransaction("platform",
+				"up-state", "up-nonce", "up-verifier");
+		ArgumentCaptor<BffDtos.OidcCallback> callbackCaptor = org.mockito.ArgumentCaptor
+				.forClass(BffDtos.OidcCallback.class);
+		ArgumentCaptor<String> verifierCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
 		when(this.authClient.oidcCallback(callbackCaptor.capture())).thenReturn(Mono.just(
 			new BffDtos.SasAuthorizationCodeResponse("local-code",
 				this.properties.getAuth().getRedirectUri(), "alice")));
@@ -86,7 +90,7 @@ class BffAuthServiceTest {
 		assertThat(callback.code()).isEqualTo("up-code");
 		assertThat(callback.verifier()).isEqualTo("up-verifier");
 		assertThat(callback.nonce()).isEqualTo("up-nonce");
-		var local = callback.local();
+		BffDtos.SasAuthorizationCodeRequest local = callback.local();
 		assertThat(local.tenantCode()).isEqualTo("platform");
 		assertThat(local.username()).isNull();
 		assertThat(local.password()).isNull();
@@ -104,7 +108,8 @@ class BffAuthServiceTest {
 	@Test
 	@DisplayName("OIDC 未绑定身份或上游失败：不换取本地令牌、不建立会话")
 	void finishOidcFailureShouldNotOpenSession() {
-		var tx = new BffLoginTransactionStore.OidcTransaction("platform", "up-state", "up-nonce", "up-verifier");
+		BffLoginTransactionStore.OidcTransaction tx = new BffLoginTransactionStore.OidcTransaction("platform",
+				"up-state", "up-nonce", "up-verifier");
 		when(this.authClient.oidcCallback(any())).thenReturn(Mono.error(
 			new BffException(HttpStatus.UNAUTHORIZED, 401, "企业身份未绑定或用户不可用")));
 
@@ -192,7 +197,7 @@ class BffAuthServiceTest {
 	@Test
 	void rotationRequiresOwnershipAndPublishesTheCanonicalId() {
 		String id = BffTokens.randomToken();
-		var session = session(Instant.now());
+		BffSession session = session(Instant.now());
 		session.setSessionId(id);
 		session.setAccessExpiresAt(Instant.now());
 		when(this.sessionService.touch(id)).thenReturn(Mono.just(session));
@@ -218,7 +223,7 @@ class BffAuthServiceTest {
 	@Test
 	void cancellingRefreshStillReleasesTheLease() {
 		String id = BffTokens.randomToken();
-		var session = session(Instant.now());
+		BffSession session = session(Instant.now());
 		session.setSessionId(id);
 		session.setAccessExpiresAt(Instant.now());
 		when(this.sessionService.touch(id)).thenReturn(Mono.just(session));
@@ -227,7 +232,7 @@ class BffAuthServiceTest {
 		when(this.sessionService.unlock(eq(id), anyString())).thenReturn(Mono.just(true));
 		when(this.authClient.refresh(anyString())).thenReturn(Mono.never());
 
-		var subscription = this.service.refreshIfNeeded(id).subscribe();
+		Disposable subscription = this.service.refreshIfNeeded(id).subscribe();
 		subscription.dispose();
 
 		verify(this.sessionService).unlock(eq(id), anyString());
@@ -235,7 +240,7 @@ class BffAuthServiceTest {
 
 	@Test
 	void missingSessionDuringAnotherRefreshFailsClosed() {
-		var session = session(Instant.now());
+		BffSession session = session(Instant.now());
 		session.setAccessExpiresAt(Instant.now());
 		when(this.sessionService.touch("session-1")).thenReturn(Mono.just(session));
 		when(this.sessionService.tryLock(anyString(), anyString())).thenReturn(Mono.just(false));

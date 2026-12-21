@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+
 import lombok.Data;
 
 /**
@@ -12,16 +13,16 @@ import lombok.Data;
 @Data
 public class DictTypeUpdateCmd {
 
-    @NotNull(message = "字典类型主键不能为空")
-    private Long id;
+	@NotNull(message = "字典类型主键不能为空")
+	private Long id;
 
-    @NotBlank(message = "字典类型名称不能为空")
-    @Size(max = 128, message = "字典类型名称不超过 128 字符")
-    private String typeName;
+	@NotBlank(message = "字典类型名称不能为空")
+	@Size(max = 128, message = "字典类型名称不超过 128 字符")
+	private String typeName;
 
-    @Size(max = 255, message = "字典类型说明不超过 255 字符")
-    private String description;
+	@Size(max = 255, message = "字典类型说明不超过 255 字符")
+	private String description;
 
-    @Pattern(regexp = "(?i)ACTIVE|DISABLED", message = "状态只能是 ACTIVE 或 DISABLED")
-    private String status;
+	@Pattern(regexp = "(?i)ACTIVE|DISABLED", message = "状态只能是 ACTIVE 或 DISABLED")
+	private String status;
 }

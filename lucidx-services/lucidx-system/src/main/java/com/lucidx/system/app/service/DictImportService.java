@@ -7,5 +7,5 @@ import com.lucidx.system.app.vo.DictImportResultVO;
  */
 public interface DictImportService {
 
-    DictImportResultVO importCsv(byte[] content, boolean upsert);
+	DictImportResultVO importCsv(byte[] content, boolean upsert);
 }

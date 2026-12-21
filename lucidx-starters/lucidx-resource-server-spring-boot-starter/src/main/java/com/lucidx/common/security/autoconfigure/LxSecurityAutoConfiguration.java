@@ -1,5 +1,7 @@
 package com.lucidx.common.security.autoconfigure;
 
+import java.util.List;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.security.handler.LxJsonAccessDeniedHandler;
 import com.lucidx.common.security.handler.LxJsonAuthenticationEntryPoint;
@@ -8,6 +10,7 @@ import com.lucidx.common.security.property.LxSecurityProperties;
 import com.lucidx.common.security.tenant.ClaimBasedTenantResolver;
 import com.lucidx.common.security.tenant.LxTenantResolver;
 import com.lucidx.common.security.tenant.TenantContextFilter;
+
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -23,8 +26,6 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
-
-import java.util.List;
 
 /**
  * 资源服务器自动装配。
@@ -49,68 +50,68 @@ import java.util.List;
 @EnableWebSecurity
 public class LxSecurityAutoConfiguration {
 
-    @Bean
-    @ConditionalOnMissingBean
-    public LxJwtAuthenticationConverter lxJwtAuthenticationConverter(LxSecurityProperties properties) {
-        return new LxJwtAuthenticationConverter(properties);
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	public LxJwtAuthenticationConverter lxJwtAuthenticationConverter(LxSecurityProperties properties) {
+		return new LxJwtAuthenticationConverter(properties);
+	}
 
-    @Bean
-    @ConditionalOnMissingBean(LxTenantResolver.class)
-    public LxTenantResolver lxClaimBasedTenantResolver(LxSecurityProperties properties) {
-        return new ClaimBasedTenantResolver(properties);
-    }
+	@Bean
+	@ConditionalOnMissingBean(LxTenantResolver.class)
+	public LxTenantResolver lxClaimBasedTenantResolver(LxSecurityProperties properties) {
+		return new ClaimBasedTenantResolver(properties);
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    public TenantContextFilter lxTenantContextFilter(LxTenantResolver tenantResolver, LxSecurityProperties properties) {
-        return new TenantContextFilter(tenantResolver, properties);
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	public TenantContextFilter lxTenantContextFilter(LxTenantResolver tenantResolver, LxSecurityProperties properties) {
+		return new TenantContextFilter(tenantResolver, properties);
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    public LxJsonAuthenticationEntryPoint lxJsonAuthenticationEntryPoint(ObjectMapper objectMapper) {
-        return new LxJsonAuthenticationEntryPoint(objectMapper);
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	public LxJsonAuthenticationEntryPoint lxJsonAuthenticationEntryPoint(ObjectMapper objectMapper) {
+		return new LxJsonAuthenticationEntryPoint(objectMapper);
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    public LxJsonAccessDeniedHandler lxJsonAccessDeniedHandler(ObjectMapper objectMapper) {
-        return new LxJsonAccessDeniedHandler(objectMapper);
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	public LxJsonAccessDeniedHandler lxJsonAccessDeniedHandler(ObjectMapper objectMapper) {
+		return new LxJsonAccessDeniedHandler(objectMapper);
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    public SecurityFilterChain lxSecurityFilterChain(HttpSecurity http,
-                                                     LxSecurityProperties properties,
-                                                     LxJwtAuthenticationConverter jwtAuthenticationConverter,
-                                                     LxJsonAuthenticationEntryPoint authenticationEntryPoint,
-                                                     LxJsonAccessDeniedHandler accessDeniedHandler) throws Exception {
-        List<String> permitAll = List.copyOf(properties.getPermitAll());
-        List<RequestMatcher> permitAllMatchers = permitAll.stream()
-            // 用 AntPathRequestMatcher 而不是 requestMatchers(String)：后者在 classpath 有 Spring MVC
-            // 时会改用 MvcRequestMatcher，并要求 mvcHandlerMappingIntrospector 存在，容器里没有就直接启动失败
-            .map(pattern -> (RequestMatcher) PathPatternRequestMatcher.pathPattern(pattern))
-            .toList();
-        http
-            .csrf(AbstractHttpConfigurer::disable)
-            // 不开 CORS：LucidX 的唯一入口是网关，CORS 统一在网关处理；
-            // 服务端再配一次会重复下发 Access-Control-* 头，浏览器直接报跨域错误
-            .formLogin(AbstractHttpConfigurer::disable)
-            .httpBasic(AbstractHttpConfigurer::disable)
-            .logout(AbstractHttpConfigurer::disable)
-            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(authorize -> {
-                permitAllMatchers.forEach(matcher -> authorize.requestMatchers(matcher).permitAll());
-                authorize.anyRequest().authenticated();
-            })
-            .exceptionHandling(handling -> handling
-                .authenticationEntryPoint(authenticationEntryPoint)
-                .accessDeniedHandler(accessDeniedHandler))
-            .oauth2ResourceServer(resourceServer -> resourceServer
-                .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter::convert))
-                .authenticationEntryPoint(authenticationEntryPoint)
-                .accessDeniedHandler(accessDeniedHandler));
-        return http.build();
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	public SecurityFilterChain lxSecurityFilterChain(HttpSecurity http,
+			LxSecurityProperties properties,
+					LxJwtAuthenticationConverter jwtAuthenticationConverter,
+					LxJsonAuthenticationEntryPoint authenticationEntryPoint,
+					LxJsonAccessDeniedHandler accessDeniedHandler) throws Exception {
+		List<String> permitAll = List.copyOf(properties.getPermitAll());
+		List<RequestMatcher> permitAllMatchers = permitAll.stream()
+			// 用 AntPathRequestMatcher 而不是 requestMatchers(String)：后者在 classpath 有 Spring MVC
+			// 时会改用 MvcRequestMatcher，并要求 mvcHandlerMappingIntrospector 存在，容器里没有就直接启动失败
+			.map(pattern -> (RequestMatcher) PathPatternRequestMatcher.pathPattern(pattern))
+			.toList();
+		http
+			.csrf(AbstractHttpConfigurer::disable)
+			// 不开 CORS：LucidX 的唯一入口是网关，CORS 统一在网关处理；
+			// 服务端再配一次会重复下发 Access-Control-* 头，浏览器直接报跨域错误
+			.formLogin(AbstractHttpConfigurer::disable)
+			.httpBasic(AbstractHttpConfigurer::disable)
+			.logout(AbstractHttpConfigurer::disable)
+			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.authorizeHttpRequests(authorize -> {
+				permitAllMatchers.forEach(matcher -> authorize.requestMatchers(matcher).permitAll());
+				authorize.anyRequest().authenticated();
+			})
+			.exceptionHandling(handling -> handling
+				.authenticationEntryPoint(authenticationEntryPoint)
+				.accessDeniedHandler(accessDeniedHandler))
+			.oauth2ResourceServer(resourceServer -> resourceServer
+				.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter::convert))
+				.authenticationEntryPoint(authenticationEntryPoint)
+				.accessDeniedHandler(accessDeniedHandler));
+		return http.build();
+	}
 }

@@ -15,6 +15,6 @@ import com.tngtech.archunit.junit.ArchTests;
 @AnalyzeClasses(packages = "com.lucidx", importOptions = LxProductionClassesOnly.class)
 class SystemArchitectureTest {
 
-    @ArchTest
-    static final ArchTests frameworkRules = ArchTests.in(LxArchitectureRuleLibrary.class);
+	@ArchTest
+	static final ArchTests frameworkRules = ArchTests.in(LxArchitectureRuleLibrary.class);
 }

@@ -18,10 +18,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TraceIdFilterTest {
 	@Test
 	void logsStatusWithoutRequestDetailsAndCleansTheVerifiedTenant(CapturedOutput output) throws Exception {
-		var filter = new TraceIdFilter(new LxWebProperties.Trace());
-		var request = new MockHttpServletRequest("GET", "/sensitive-path");
+		TraceIdFilter filter = new TraceIdFilter(new LxWebProperties.Trace());
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/sensitive-path");
 		request.setQueryString("code=untrusted");
-		var response = new MockHttpServletResponse();
+		MockHttpServletResponse response = new MockHttpServletResponse();
 
 		filter.doFilter(request, response, (req, res) -> {
 			req.setAttribute("lucidx.verifiedTenantCode", "fixture");
@@ -36,17 +36,17 @@ class TraceIdFilterTest {
 
 	@Test
 	void replacesInvalidOrDuplicateTraceIdsAndClearsMdc() throws Exception {
-		var filter = new TraceIdFilter(new LxWebProperties.Trace());
+		TraceIdFilter filter = new TraceIdFilter(new LxWebProperties.Trace());
 		for (String value : new String[] {"untrusted user", "token=raw", "a".repeat(65), "duplicate"}) {
-			var request = new MockHttpServletRequest();
-			var response = new MockHttpServletResponse();
+			MockHttpServletRequest request = new MockHttpServletRequest();
+			MockHttpServletResponse response = new MockHttpServletResponse();
 			request.addHeader(LxConstants.HEADER_TRACE_ID, value);
 			if (value.equals("duplicate")) {
 				request.addHeader(LxConstants.HEADER_TRACE_ID, "second");
 			}
 
 			filter.doFilter(request, response, (req, res) -> {
-				var trace = TraceContext.get();
+				String trace = TraceContext.get();
 
 				assertThat(trace).matches("[a-f0-9]{32}");
 				assertThat(MDC.get(LxConstants.MDC_TRACE_ID)).isEqualTo(trace);

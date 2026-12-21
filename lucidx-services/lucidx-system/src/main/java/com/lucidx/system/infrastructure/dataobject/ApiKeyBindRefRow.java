@@ -8,9 +8,9 @@ import lombok.Data;
 @Data
 public class ApiKeyBindRefRow {
 
-    private Long id;
+	private Long id;
 
-    private Long tenantId;
+	private Long tenantId;
 
-    private String tenantCode;
+	private String tenantCode;
 }

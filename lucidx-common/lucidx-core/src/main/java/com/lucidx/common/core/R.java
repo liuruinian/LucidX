@@ -16,46 +16,46 @@ import java.io.Serializable;
  */
 public record R<T>(int code, String msg, T data, String traceId) implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    public R {
-        if (msg == null) {
-            msg = "";
-        }
-    }
+	public R {
+		if (msg == null) {
+			msg = "";
+		}
+	}
 
-    public static <T> R<T> ok() {
-        return ok(null);
-    }
+	public static <T> R<T> ok() {
+		return ok(null);
+	}
 
-    public static <T> R<T> ok(T data) {
-        return new R<>(ErrorCode.SUCCESS.getCode(), ErrorCode.SUCCESS.getMessage(), data, null);
-    }
+	public static <T> R<T> ok(T data) {
+		return new R<>(ErrorCode.SUCCESS.getCode(), ErrorCode.SUCCESS.getMessage(), data, null);
+	}
 
-    public static <T> R<T> fail(ErrorCode errorCode) {
-        return fail(errorCode.getCode(), errorCode.getMessage());
-    }
+	public static <T> R<T> fail(ErrorCode errorCode) {
+		return fail(errorCode.getCode(), errorCode.getMessage());
+	}
 
-    public static <T> R<T> fail(ErrorCode errorCode, String msg) {
-        return fail(errorCode.getCode(), msg);
-    }
+	public static <T> R<T> fail(ErrorCode errorCode, String msg) {
+		return fail(errorCode.getCode(), msg);
+	}
 
-    public static <T> R<T> fail(int code, String msg) {
-        return new R<>(code, msg, null, null);
-    }
+	public static <T> R<T> fail(int code, String msg) {
+		return new R<>(code, msg, null, null);
+	}
 
-    public static <T> R<T> fail(ServiceException e) {
-        return fail(e.getCode(), e.getMessage());
-    }
+	public static <T> R<T> fail(ServiceException failure) {
+		return fail(failure.getCode(), failure.getMessage());
+	}
 
-    /**
-     * 回填 traceId，便于前端报错时直接携带链路 ID 反馈问题。
-     */
-    public R<T> withTraceId(String traceId) {
-        return new R<>(code, msg, data, traceId);
-    }
+	/**
+	 * 回填 traceId，便于前端报错时直接携带链路 ID 反馈问题。
+	 */
+	public R<T> withTraceId(String traceId) {
+		return new R<>(this.code, this.msg, this.data, traceId);
+	}
 
-    public boolean isSuccess() {
-        return code == ErrorCode.SUCCESS.getCode();
-    }
+	public boolean isSuccess() {
+		return this.code == ErrorCode.SUCCESS.getCode();
+	}
 }

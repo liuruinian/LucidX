@@ -1,8 +1,8 @@
 package com.lucidx.common.dto;
 
-import lombok.Data;
-
 import java.io.Serializable;
+
+import lombok.Data;
 
 /**
  * 通用写操作入参基类：新建时 {@code id} 为空，更新时必填。
@@ -13,10 +13,10 @@ import java.io.Serializable;
 @Data
 public class BaseCmd implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    /**
-     * 更新时必填；新建时必须为空，防止前端指定主键越权写入
-     */
-    private Long id;
+	/**
+	 * 更新时必填；新建时必须为空，防止前端指定主键越权写入
+	 */
+	private Long id;
 }

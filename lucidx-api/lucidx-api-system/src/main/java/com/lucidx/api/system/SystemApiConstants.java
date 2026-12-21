@@ -8,15 +8,15 @@ package com.lucidx.api.system;
  */
 public final class SystemApiConstants {
 
-    /**
-     * Nacos 注册的服务名，Feign 与网关路由必须一致
-     */
-    public static final String SERVICE_NAME = "lucidx-system";
-    /**
-     * 内部调用路径前缀：外部不可达，仅供服务间契约使用
-     */
-    public static final String INTERNAL_PREFIX = "/internal/system";
+	/**
+	 * Nacos 注册的服务名，Feign 与网关路由必须一致
+	 */
+	public static final String SERVICE_NAME = "lucidx-system";
+	/**
+	 * 内部调用路径前缀：外部不可达，仅供服务间契约使用
+	 */
+	public static final String INTERNAL_PREFIX = "/internal/system";
 
-    private SystemApiConstants() {
-    }
+	private SystemApiConstants() {
+	}
 }

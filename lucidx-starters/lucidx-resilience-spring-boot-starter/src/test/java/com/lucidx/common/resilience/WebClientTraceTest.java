@@ -3,8 +3,10 @@ package com.lucidx.common.resilience;
 import java.time.Duration;
 
 import com.lucidx.common.resilience.autoconfigure.HttpResilienceAutoConfiguration;
+import io.netty.handler.codec.http.HttpHeaders;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
+import reactor.netty.DisposableServer;
 import reactor.netty.http.server.HttpServer;
 
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -18,11 +20,11 @@ class WebClientTraceTest {
 
 	@Test
 	void usesSubscriptionTraceForInternalRequestsOnly() {
-		var server = HttpServer.create()
+		DisposableServer server = HttpServer.create()
 			.host("127.0.0.1")
 			.port(0)
 			.handle((request, response) -> {
-				var incoming = request.requestHeaders();
+				HttpHeaders incoming = request.requestHeaders();
 				String result = incoming.get("X-Lx-Trace-Id") + "|" + incoming.get("traceparent");
 
 				return response.sendString(Mono.just(result));
@@ -32,16 +34,16 @@ class WebClientTraceTest {
 			new ReactiveWebApplicationContextRunner()
 				.withConfiguration(AutoConfigurations.of(HttpResilienceAutoConfiguration.class))
 				.run(context -> {
-					var clients = context.getBean(BoundedWebClients.class);
-					var client = clients.build(Target.GATEWAY, WebClient.builder());
-					var exchange = client.get()
+					BoundedWebClients clients = context.getBean(BoundedWebClients.class);
+					WebClient client = clients.build(Target.GATEWAY, WebClient.builder());
+					Mono<String> exchange = client.get()
 						.uri("http://127.0.0.1:" + server.port())
 						.header("X-Lx-Trace-Id", "forged")
 						.header("traceparent", "caller")
 						.retrieve()
 						.bodyToMono(String.class);
 
-					var traced = exchange.contextWrite(ctx -> ctx.put("lucidx.traceId", TRACE_ID))
+					String traced = exchange.contextWrite(ctx -> ctx.put("lucidx.traceId", TRACE_ID))
 						.block(Duration.ofSeconds(4));
 
 					assertThat(traced).matches(TRACE_ID + "\\|00-" + TRACE_ID + "-[a-f0-9]{16}-00");

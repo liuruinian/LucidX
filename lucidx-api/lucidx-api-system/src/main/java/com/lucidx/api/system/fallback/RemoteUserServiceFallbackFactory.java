@@ -5,6 +5,7 @@ import com.lucidx.api.system.SystemApiConstants;
 import com.lucidx.api.system.dto.UserAuthSnapshotDTO;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
+
 import org.springframework.cloud.openfeign.FallbackFactory;
 
 /**
@@ -17,24 +18,24 @@ import org.springframework.cloud.openfeign.FallbackFactory;
  */
 public class RemoteUserServiceFallbackFactory implements FallbackFactory<RemoteUserService> {
 
-    @Override
-    public RemoteUserService create(Throwable cause) {
-        String reason = RemoteCallFailures.describe(SystemApiConstants.SERVICE_NAME, cause);
-        return new RemoteUserService() {
-            @Override
-            public R<Long> resolveOidc(OidcIdentity identity) {
-                return R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
-            }
+	@Override
+	public RemoteUserService create(Throwable cause) {
+		String reason = RemoteCallFailures.describe(SystemApiConstants.SERVICE_NAME, cause);
+		return new RemoteUserService() {
+			@Override
+			public R<Long> resolveOidc(OidcIdentity identity) {
+				return R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
+			}
 
-            @Override
-            public R<UserAuthSnapshotDTO> findForAuthentication(String tenantCode, String username) {
-                return R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
-            }
+			@Override
+			public R<UserAuthSnapshotDTO> findForAuthentication(String tenantCode, String username) {
+				return R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
+			}
 
-            @Override
-            public R<UserAuthSnapshotDTO> findById(Long userId) {
-                return R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
-            }
-        };
-    }
+			@Override
+			public R<UserAuthSnapshotDTO> findById(Long userId) {
+				return R.fail(ErrorCode.REMOTE_CALL_FAILED, reason);
+			}
+		};
+	}
 }

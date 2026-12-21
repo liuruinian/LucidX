@@ -10,10 +10,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.connection.lettuce.LettucePoolingClientConfiguration;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.reactive.function.client.WebClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,9 +39,9 @@ class BffHealthIntegrationTest extends ServiceHealthContract {
 
 	@Test
 	void transportGuardsAreAttachedToTheApplicationClients(@Autowired ApplicationContext context) {
-		var webClient = org.springframework.web.reactive.function.client.WebClient.class;
+		Class<WebClient> webClient = org.springframework.web.reactive.function.client.WebClient.class;
 		for (String bean : java.util.List.of("gatewayWebClient", "authWebClient", "lxAuditWebClient")) {
-			var client = context.getBean(bean, webClient);
+			WebClient client = context.getBean(bean, webClient);
 			client.mutate().filters(filters -> assertThat(filters)
 				.anyMatch(filter -> filter.getClass().getSimpleName().equals("ResponseGuard")));
 		}
@@ -50,8 +52,8 @@ class BffHealthIntegrationTest extends ServiceHealthContract {
 		@Autowired LettuceConnectionFactory factory,
 		@Autowired ApplicationContext context
 	) {
-		var client = factory.getClientConfiguration();
-		var options = client.getClientOptions().orElseThrow();
+		LettuceClientConfiguration client = factory.getClientConfiguration();
+		ClientOptions options = client.getClientOptions().orElseThrow();
 
 		assertThat(client.getCommandTimeout()).isEqualTo(Duration.ofMillis(2450));
 		assertThat(options.getSocketOptions().getConnectTimeout()).isEqualTo(Duration.ofMillis(1800));

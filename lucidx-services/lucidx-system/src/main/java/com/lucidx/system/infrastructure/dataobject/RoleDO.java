@@ -1,9 +1,13 @@
 package com.lucidx.system.infrastructure.dataobject;
 
-import com.baomidou.mybatisplus.annotation.*;
-import lombok.Data;
-
 import java.time.OffsetDateTime;
+
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.Data;
 
 /**
  * 角色表数据对象（{@code lx_sys_role}）。
@@ -16,30 +20,30 @@ import java.time.OffsetDateTime;
 @TableName("lx_sys_role")
 public class RoleDO {
 
-    @TableId(type = IdType.INPUT)
-    private Long id;
+	@TableId(type = IdType.INPUT)
+	private Long id;
 
-    private String roleCode;
+	private String roleCode;
 
-    private String roleName;
+	private String roleName;
 
-    private String dataScope;
+	private String dataScope;
 
-    @TableField("protected")
-    private Boolean protectedRole;
+	@TableField("protected")
+	private Boolean protectedRole;
 
-    private String status;
+	private String status;
 
-    @TableField(fill = FieldFill.INSERT)
-    private String createdBy;
+	@TableField(fill = FieldFill.INSERT)
+	private String createdBy;
 
-    @TableField(fill = FieldFill.INSERT)
-    private OffsetDateTime createdAt;
+	@TableField(fill = FieldFill.INSERT)
+	private OffsetDateTime createdAt;
 
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private String updatedBy;
+	@TableField(fill = FieldFill.INSERT_UPDATE)
+	private String updatedBy;
 
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private OffsetDateTime updatedAt;
+	@TableField(fill = FieldFill.INSERT_UPDATE)
+	private OffsetDateTime updatedAt;
 
 }

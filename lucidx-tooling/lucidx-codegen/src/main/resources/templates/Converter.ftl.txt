@@ -5,24 +5,24 @@ import [=pkg].domain.model.entity.[=entity];
 import [=pkg].infrastructure.dataobject.[=entity]DO;
 
 public final class [=entity]Converter {
-    private [=entity]Converter() {
-    }
+	private [=entity]Converter() {
+	}
 
-    public static [=entity] toDomain([=entity]DO source) {
-        return new [=entity](
-            source.getId(),
+	public static [=entity] toDomain([=entity]DO source) {
+		return new [=entity](
+			source.getId(),
 <#list fields as field>
-            source.get[=field.getter]()<#sep>,</#sep>
+			source.get[=field.getter]()<#sep>,</#sep>
 </#list>
-        );
-    }
+		);
+	}
 
-    public static [=entity]DO toRow([=entity] source) {
-        var row = new [=entity]DO();
-        row.setId(source.id());
+	public static [=entity]DO toRow([=entity] source) {
+		[=entity]DO row = new [=entity]DO();
+		row.setId(source.id());
 <#list fields as field>
-        row.set[=field.getter](source.[=field.name]());
+		row.set[=field.getter](source.[=field.name]());
 </#list>
-        return row;
-    }
+		return row;
+	}
 }

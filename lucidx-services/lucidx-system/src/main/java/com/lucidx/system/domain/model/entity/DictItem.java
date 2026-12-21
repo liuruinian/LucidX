@@ -1,10 +1,10 @@
 package com.lucidx.system.domain.model.entity;
 
+import java.util.Objects;
+
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.core.constant.LxConstants;
-
-import java.util.Objects;
 
 /**
  * 字典项实体。
@@ -14,150 +14,150 @@ import java.util.Objects;
  */
 public class DictItem {
 
-    private final Long id;
-    private final String typeCode;
-    private final String label;
-    private final String value;
-    private final int sortNo;
-    private final String status;
-    private final String remark;
+	private final Long id;
+	private final String typeCode;
+	private final String label;
+	private final String value;
+	private final int sortNo;
+	private final String status;
+	private final String remark;
 
-    private DictItem(Long id, String typeCode, String label, String value, int sortNo,
-                     String status, String remark) {
-        this.id = id;
-        this.typeCode = typeCode;
-        this.label = label;
-        this.value = value;
-        this.sortNo = sortNo;
-        this.status = status;
-        this.remark = remark;
-    }
+	private DictItem(Long id, String typeCode, String label, String value, int sortNo,
+			String status, String remark) {
+		this.id = id;
+		this.typeCode = typeCode;
+		this.label = label;
+		this.value = value;
+		this.sortNo = sortNo;
+		this.status = status;
+		this.remark = remark;
+	}
 
-    public static DictItem create(Long id, String typeCode, String label, String value,
-                                  int sortNo, String remark) {
-        return new DictItem(id, normalizeTypeCode(typeCode), normalizeText(label, "标签", 128, false),
-            normalizeText(value, "值", 128, false), normalizeSort(sortNo),
-            LxConstants.STATUS_ACTIVE, normalizeRemark(remark));
-    }
+	public static DictItem create(Long id, String typeCode, String label, String value,
+			int sortNo, String remark) {
+		return new DictItem(id, normalizeTypeCode(typeCode), normalizeText(label, "标签", 128, false),
+			normalizeText(value, "值", 128, false), normalizeSort(sortNo),
+			LxConstants.STATUS_ACTIVE, normalizeRemark(remark));
+	}
 
-    public static DictItem restore(Long id, String typeCode, String label, String value,
-                                   int sortNo, String status, String remark) {
-        return new DictItem(id, typeCode, label, value, sortNo, status, remark);
-    }
+	public static DictItem restore(Long id, String typeCode, String label, String value,
+			int sortNo, String status, String remark) {
+		return new DictItem(id, typeCode, label, value, sortNo, status, remark);
+	}
 
-    private static String normalizeTypeCode(String typeCode) {
-        String normalized = typeCode == null ? "" : typeCode.trim();
-        if (!normalized.matches("^[a-z][a-z0-9_]{2,63}$")) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "字典类型编码无效: " + typeCode);
-        }
-        return normalized;
-    }
+	private static String normalizeTypeCode(String typeCode) {
+		String normalized = typeCode == null ? "" : typeCode.trim();
+		if (!normalized.matches("^[a-z][a-z0-9_]{2,63}$")) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "字典类型编码无效: " + typeCode);
+		}
+		return normalized;
+	}
 
-    private static String normalizeText(String value, String field, int maxLength, boolean allowEmpty) {
-        if (value == null) {
-            if (allowEmpty) {
-                return null;
-            }
-            throw new ServiceException(ErrorCode.PARAM_INVALID, field + "不能为空");
-        }
-        String trimmed = value.trim();
-        if (!allowEmpty && trimmed.isEmpty()) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, field + "不能为空");
-        }
-        if (trimmed.length() > maxLength) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, field + "不能超过 " + maxLength + " 字符");
-        }
-        return trimmed;
-    }
+	private static String normalizeText(String value, String field, int maxLength, boolean allowEmpty) {
+		if (value == null) {
+			if (allowEmpty) {
+				return null;
+			}
+			throw new ServiceException(ErrorCode.PARAM_INVALID, field + "不能为空");
+		}
+		String trimmed = value.trim();
+		if (!allowEmpty && trimmed.isEmpty()) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, field + "不能为空");
+		}
+		if (trimmed.length() > maxLength) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, field + "不能超过 " + maxLength + " 字符");
+		}
+		return trimmed;
+	}
 
-    private static int normalizeSort(int sortNo) {
-        if (sortNo < 0) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "排序不能小于 0");
-        }
-        return sortNo;
-    }
+	private static int normalizeSort(int sortNo) {
+		if (sortNo < 0) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "排序不能小于 0");
+		}
+		return sortNo;
+	}
 
-    private static String normalizeRemark(String remark) {
-        if (remark == null) {
-            return null;
-        }
-        String trimmed = remark.trim();
-        if (trimmed.length() > 255) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "备注不能超过 255 字符");
-        }
-        return trimmed.isEmpty() ? null : trimmed;
-    }
+	private static String normalizeRemark(String remark) {
+		if (remark == null) {
+			return null;
+		}
+		String trimmed = remark.trim();
+		if (trimmed.length() > 255) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "备注不能超过 255 字符");
+		}
+		return trimmed.isEmpty() ? null : trimmed;
+	}
 
-    private static String normalizeStatus(String status) {
-        String target = status == null ? "" : status.trim().toUpperCase();
-        if (!LxConstants.STATUS_ACTIVE.equals(target) && !LxConstants.STATUS_DISABLED.equals(target)) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "状态只能是 ACTIVE 或 DISABLED");
-        }
-        return target;
-    }
+	private static String normalizeStatus(String status) {
+		String target = status == null ? "" : status.trim().toUpperCase();
+		if (!LxConstants.STATUS_ACTIVE.equals(target) && !LxConstants.STATUS_DISABLED.equals(target)) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "状态只能是 ACTIVE 或 DISABLED");
+		}
+		return target;
+	}
 
-    public DictItem update(String newLabel, String newValue, int newSortNo, String newRemark,
-                           boolean systemType) {
-        String normalizedValue = normalizeText(newValue, "值", 128, false);
-        if (systemType && !Objects.equals(value, normalizedValue)) {
-            throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                "系统内置字典项不允许修改值: " + typeCode + "=" + value);
-        }
-        return new DictItem(id, typeCode, normalizeText(newLabel, "标签", 128, false),
-            normalizedValue, normalizeSort(newSortNo), status, normalizeRemark(newRemark));
-    }
+	public DictItem update(String newLabel, String newValue, int newSortNo, String newRemark,
+			boolean systemType) {
+		String normalizedValue = normalizeText(newValue, "值", 128, false);
+		if (systemType && !Objects.equals(this.value, normalizedValue)) {
+			throw new ServiceException(ErrorCode.OPERATION_REJECTED,
+				"系统内置字典项不允许修改值: " + this.typeCode + "=" + this.value);
+		}
+		return new DictItem(this.id, this.typeCode, normalizeText(newLabel, "标签", 128, false),
+			normalizedValue, normalizeSort(newSortNo), this.status, normalizeRemark(newRemark));
+	}
 
-    public DictItem changeStatus(String targetStatus) {
-        return new DictItem(id, typeCode, label, value, sortNo, normalizeStatus(targetStatus), remark);
-    }
+	public DictItem changeStatus(String targetStatus) {
+		return new DictItem(this.id, this.typeCode, this.label, this.value, this.sortNo,
+				normalizeStatus(targetStatus), this.remark);
+	}
 
-    public void checkDeletable(boolean systemType) {
-        if (systemType) {
-            throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                "系统内置字典项不允许删除: " + typeCode + "=" + value);
-        }
-    }
+	public void checkDeletable(boolean systemType) {
+		if (systemType) {
+			throw new ServiceException(ErrorCode.OPERATION_REJECTED,
+				"系统内置字典项不允许删除: " + this.typeCode + "=" + this.value);
+		}
+	}
 
-    public boolean active() {
-        return LxConstants.STATUS_ACTIVE.equals(status);
-    }
+	public boolean active() {
+		return LxConstants.STATUS_ACTIVE.equals(this.status);
+	}
 
-    public Long getId() {
-        return id;
-    }
+	public Long getId() {
+		return this.id;
+	}
 
-    public String getTypeCode() {
-        return typeCode;
-    }
+	public String getTypeCode() {
+		return this.typeCode;
+	}
 
-    public String getLabel() {
-        return label;
-    }
+	public String getLabel() {
+		return this.label;
+	}
 
-    public String getValue() {
-        return value;
-    }
+	public String getValue() {
+		return this.value;
+	}
 
-    public int getSortNo() {
-        return sortNo;
-    }
+	public int getSortNo() {
+		return this.sortNo;
+	}
 
-    public String getStatus() {
-        return status;
-    }
+	public String getStatus() {
+		return this.status;
+	}
 
-    public String getRemark() {
-        return remark;
-    }
+	public String getRemark() {
+		return this.remark;
+	}
 
-    @Override
-    public boolean equals(Object other) {
-        return other instanceof DictItem item && Objects.equals(id, item.id);
-    }
+	@Override
+	public boolean equals(Object other) {
+		return other instanceof DictItem item && Objects.equals(this.id, item.id);
+	}
 
-    @Override
-    public int hashCode() {
-        return Objects.hashCode(id);
-    }
+	@Override
+	public int hashCode() {
+		return Objects.hashCode(this.id);
+	}
 }
-

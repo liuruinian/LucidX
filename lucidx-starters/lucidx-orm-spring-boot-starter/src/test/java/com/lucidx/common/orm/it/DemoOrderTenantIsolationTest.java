@@ -1,5 +1,7 @@
 package com.lucidx.common.orm.it;
 
+import java.util.Map;
+
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
 import com.lucidx.test.support.container.LxPostgresContainer;
@@ -8,15 +10,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Testcontainers;
-
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -33,115 +34,117 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("ORM 租户隔离（真实 PG）")
 class DemoOrderTenantIsolationTest extends TenantIsolationTestSupport {
 
-    /**
-     * 不含 tenant_id 的全局表不出现在这里；本表带 tenant_id，因此不进 ignore-tables
-     */
-    private static final String CREATE_TABLE = """
-        create table if not exists t_demo_order (
-            id         bigint       primary key,
-            tenant_id  bigint       not null,
-            name       varchar(64)  not null,
-            created_by varchar(64),
-            created_at timestamptz,
-            updated_by varchar(64),
-            updated_at timestamptz
-        )
-        """;
+	/**
+	 * 不含 tenant_id 的全局表不出现在这里；本表带 tenant_id，因此不进 ignore-tables
+	 */
+	private static final String CREATE_TABLE = """
+		create table if not exists t_demo_order (
+		\s\s\s\sid         bigint       primary key,
+		\s\s\s\stenant_id  bigint       not null,
+		\s\s\s\sname       varchar(64)  not null,
+		\s\s\s\screated_by varchar(64),
+		\s\s\s\screated_at timestamptz,
+		\s\s\s\supdated_by varchar(64),
+		\s\s\s\supdated_at timestamptz
+		)
+		""";
 
-    @Autowired
-    private DemoOrderMapper demoOrderMapper;
+	@Autowired
+	private DemoOrderMapper demoOrderMapper;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
 
-    @DynamicPropertySource
-    static void postgresProperties(DynamicPropertyRegistry registry) {
-        PostgreSQLContainer<?> postgres = LxPostgresContainer.get();
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-        registry.add("spring.datasource.hikari.maximum-pool-size", () -> 4);
-    }
+	@DynamicPropertySource
+	static void postgresProperties(DynamicPropertyRegistry registry) {
+		PostgreSQLContainer<?> postgres = LxPostgresContainer.get();
+		registry.add("spring.datasource.url", postgres::getJdbcUrl);
+		registry.add("spring.datasource.username", postgres::getUsername);
+		registry.add("spring.datasource.password", postgres::getPassword);
+		registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+		registry.add("spring.datasource.hikari.maximum-pool-size", () -> 4);
+	}
 
-    @BeforeEach
-    void prepareTable() {
-        TenantContextHolder.clear();
-        jdbcTemplate.execute(CREATE_TABLE);
-        jdbcTemplate.execute("truncate table t_demo_order");
-    }
+	@BeforeEach
+	void prepareTable() {
+		TenantContextHolder.clear();
+		this.jdbcTemplate.execute(CREATE_TABLE);
+		this.jdbcTemplate.execute("truncate table t_demo_order");
+	}
 
-    @AfterEach
-    void clearTenantContext() {
-        TenantContextHolder.clear();
-    }
+	@AfterEach
+	void clearTenantContext() {
+		TenantContextHolder.clear();
+	}
 
-    @Override
-    protected void writeAs(LxTenant tenant, long id) {
-        TenantContextHolder.runWith(tenant, () -> {
-            DemoOrderDO entity = new DemoOrderDO();
-            entity.setId(id);
-            entity.setName("order-" + id);
-            demoOrderMapper.insert(entity);
-        });
-    }
+	@Override
+	protected void writeAs(LxTenant tenant, long id) {
+		TenantContextHolder.runWith(tenant, () -> {
+			DemoOrderDO entity = new DemoOrderDO();
+			entity.setId(id);
+			entity.setName("order-" + id);
+			this.demoOrderMapper.insert(entity);
+		});
+	}
 
-    @Override
-    protected long countVisibleAs(LxTenant tenant) {
-        return TenantContextHolder.callWith(tenant, () -> demoOrderMapper.selectCount(null));
-    }
+	@Override
+	protected long countVisibleAs(LxTenant tenant) {
+		return TenantContextHolder.callWith(tenant, () -> this.demoOrderMapper.selectCount(null));
+	}
 
-    @Override
-    protected long countVisiblePlatformWide() {
-        return TenantContextHolder.callWith(platformWide, () -> demoOrderMapper.selectCount(null));
-    }
+	@Override
+	protected long countVisiblePlatformWide() {
+		return TenantContextHolder.callWith(this.platformWide, () -> this.demoOrderMapper.selectCount(null));
+	}
 
-    @Override
-    protected Long tenantIdOf(long id) {
-        return TenantContextHolder.callWith(platformWide, () -> demoOrderMapper.selectTenantIdById(id));
-    }
+	@Override
+	protected Long tenantIdOf(long id) {
+		return TenantContextHolder.callWith(this.platformWide, () -> this.demoOrderMapper.selectTenantIdById(id));
+	}
 
-    @Test
-    @DisplayName("插入时自动补 tenant_id 并填充审计字段")
-    void insertShouldFillTenantAndAuditFields() {
-        long id = 930_001L;
-        writeAs(tenantA, id);
+	@Test
+	@DisplayName("插入时自动补 tenant_id 并填充审计字段")
+	void insertShouldFillTenantAndAuditFields() {
+		long id = 930_001L;
+		writeAs(this.tenantA, id);
 
-        Map<String, Object> row = jdbcTemplate.queryForMap(
-            "select tenant_id, created_by, created_at from t_demo_order where id = ?", id);
+		Map<String, Object> row = this.jdbcTemplate.queryForMap(
+			"select tenant_id, created_by, created_at from t_demo_order where id = ?", id);
 
-        assertThat(((Number) row.get("tenant_id")).longValue()).isEqualTo(tenantA.tenantId());
-        assertThat(row.get("created_by")).isEqualTo(tenantA.tenantCode());
-        assertThat(row.get("created_at")).isNotNull();
-    }
+		assertThat(((Number) row.get("tenant_id")).longValue()).isEqualTo(this.tenantA.tenantId());
+		assertThat(row.get("created_by")).isEqualTo(this.tenantA.tenantCode());
+		assertThat(row.get("created_at")).isNotNull();
+	}
 
-    @Test
-    @DisplayName("deleteById 为物理删除：删除后记录不存在")
-    void deleteShouldRemoveRowPhysically() {
-        long id = 950_001L;
-        writeAs(tenantA, id);
+	@Test
+	@DisplayName("deleteById 为物理删除：删除后记录不存在")
+	void deleteShouldRemoveRowPhysically() {
+		long id = 950_001L;
+		writeAs(this.tenantA, id);
 
-        TenantContextHolder.runWith(tenantA, () -> demoOrderMapper.deleteById(id));
+		TenantContextHolder.runWith(this.tenantA, () -> this.demoOrderMapper.deleteById(id));
 
-        Long remaining = jdbcTemplate.queryForObject(
-            "select count(*) from t_demo_order where id = ?", Long.class, id);
-        assertThat(remaining).isZero();
-    }
+		Long remaining = this.jdbcTemplate.queryForObject(
+			"select count(*) from t_demo_order where id = ?", Long.class, id);
+		assertThat(remaining).isZero();
+	}
 
-    @Test
-    @DisplayName("标注 @TenantIgnore 的 Mapper 方法可以跨租户取数，普通查询仍然被过滤")
-    void annotatedMapperMethodShouldIgnoreTenantFilter() {
-        writeAs(tenantA, 940_001L);
-        writeAs(tenantB, 940_002L);
+	@Test
+	@DisplayName("标注 @TenantIgnore 的 Mapper 方法可以跨租户取数，普通查询仍然被过滤")
+	void annotatedMapperMethodShouldIgnoreTenantFilter() {
+		writeAs(this.tenantA, 940_001L);
+		writeAs(this.tenantB, 940_002L);
 
-        long crossTenantCount = TenantContextHolder.callWith(tenantA, () -> demoOrderMapper.countAllCrossTenant());
-        long tenantScopedCount = TenantContextHolder.callWith(tenantA, () -> demoOrderMapper.selectCount(null));
+		long crossTenantCount = TenantContextHolder.callWith(this.tenantA,
+				() -> this.demoOrderMapper.countAllCrossTenant());
+		long tenantScopedCount = TenantContextHolder.callWith(this.tenantA,
+				() -> this.demoOrderMapper.selectCount(null));
 
-        assertThat(crossTenantCount)
-            .as("跨租户查询应该看到全部 2 条")
-            .isEqualTo(2L);
-        assertThat(tenantScopedCount)
-            .as("普通查询只能看到本租户 1 条")
-            .isEqualTo(1L);
-    }
+		assertThat(crossTenantCount)
+			.as("跨租户查询应该看到全部 2 条")
+			.isEqualTo(2L);
+		assertThat(tenantScopedCount)
+			.as("普通查询只能看到本租户 1 条")
+			.isEqualTo(1L);
+	}
 }

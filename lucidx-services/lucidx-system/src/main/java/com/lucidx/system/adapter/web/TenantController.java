@@ -1,5 +1,7 @@
 package com.lucidx.system.adapter.web;
 
+import jakarta.validation.Valid;
+
 import com.lucidx.common.core.R;
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.app.dto.TenantCreateCmd;
@@ -9,10 +11,17 @@ import com.lucidx.system.app.dto.TenantUpdateCmd;
 import com.lucidx.system.app.service.TenantCommandService;
 import com.lucidx.system.app.service.TenantQueryService;
 import com.lucidx.system.app.vo.TenantVO;
-import jakarta.validation.Valid;
+
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 租户管理接口。
@@ -27,52 +36,52 @@ import org.springframework.web.bind.annotation.*;
 @Validated
 public class TenantController {
 
-    private final TenantCommandService tenantCommandService;
-    private final TenantQueryService tenantQueryService;
+	private final TenantCommandService tenantCommandService;
+	private final TenantQueryService tenantQueryService;
 
-    public TenantController(TenantCommandService tenantCommandService, TenantQueryService tenantQueryService) {
-        this.tenantCommandService = tenantCommandService;
-        this.tenantQueryService = tenantQueryService;
-    }
+	public TenantController(TenantCommandService tenantCommandService, TenantQueryService tenantQueryService) {
+		this.tenantCommandService = tenantCommandService;
+		this.tenantQueryService = tenantQueryService;
+	}
 
-    @GetMapping("/page")
-    @PreAuthorize("hasAuthority('system:tenant:list')")
-    public R<PageResult<TenantVO>> page(@Valid TenantPageQuery query) {
-        return R.ok(tenantQueryService.page(query));
-    }
+	@GetMapping("/page")
+	@PreAuthorize("hasAuthority('system:tenant:list')")
+	public R<PageResult<TenantVO>> page(@Valid TenantPageQuery query) {
+		return R.ok(this.tenantQueryService.page(query));
+	}
 
-    @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('system:tenant:list')")
-    public R<TenantVO> detail(@PathVariable("id") long id) {
-        return R.ok(tenantQueryService.detail(id));
-    }
+	@GetMapping("/{id}")
+	@PreAuthorize("hasAuthority('system:tenant:list')")
+	public R<TenantVO> detail(@PathVariable("id") long id) {
+		return R.ok(this.tenantQueryService.detail(id));
+	}
 
-    @PostMapping
-    @PreAuthorize("hasAuthority('system:tenant:create')")
-    public R<Long> create(@Validated @RequestBody TenantCreateCmd cmd) {
-        return R.ok(tenantCommandService.create(cmd));
-    }
+	@PostMapping
+	@PreAuthorize("hasAuthority('system:tenant:create')")
+	public R<Long> create(@Validated @RequestBody TenantCreateCmd cmd) {
+		return R.ok(this.tenantCommandService.create(cmd));
+	}
 
-    @PutMapping
-    @PreAuthorize("hasAuthority('system:tenant:update')")
-    public R<Void> update(@Validated @RequestBody TenantUpdateCmd cmd) {
-        tenantCommandService.update(cmd);
-        return R.ok();
-    }
+	@PutMapping
+	@PreAuthorize("hasAuthority('system:tenant:update')")
+	public R<Void> update(@Validated @RequestBody TenantUpdateCmd cmd) {
+		this.tenantCommandService.update(cmd);
+		return R.ok();
+	}
 
-    @PutMapping("/{id}/status")
-    @PreAuthorize("hasAuthority('system:tenant:update')")
-    public R<Void> changeStatus(@PathVariable("id") long id, @Validated @RequestBody TenantStatusCmd cmd) {
-        // 路径上的 id 是唯一事实源：请求体里的 id 被覆盖，避免"路径改 A、身体改 B"的越权
-        cmd.setId(id);
-        tenantCommandService.changeStatus(cmd);
-        return R.ok();
-    }
+	@PutMapping("/{id}/status")
+	@PreAuthorize("hasAuthority('system:tenant:update')")
+	public R<Void> changeStatus(@PathVariable("id") long id, @Validated @RequestBody TenantStatusCmd cmd) {
+		// 路径上的 id 是唯一事实源：请求体里的 id 被覆盖，避免"路径改 A、身体改 B"的越权
+		cmd.setId(id);
+		this.tenantCommandService.changeStatus(cmd);
+		return R.ok();
+	}
 
-    @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('system:tenant:delete')")
-    public R<Void> delete(@PathVariable("id") long id) {
-        tenantCommandService.delete(id);
-        return R.ok();
-    }
+	@DeleteMapping("/{id}")
+	@PreAuthorize("hasAuthority('system:tenant:delete')")
+	public R<Void> delete(@PathVariable("id") long id) {
+		this.tenantCommandService.delete(id);
+		return R.ok();
+	}
 }

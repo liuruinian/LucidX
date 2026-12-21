@@ -57,12 +57,13 @@ class BffLoginTransactionStoreTest {
 	void saveOidcShouldPersistWithBrowserBoundKeyAndTtl() {
 		when(this.valueOps.set(anyString(), anyString(), any(Duration.class)))
 			.thenReturn(Mono.just(true));
-		var tx = new BffLoginTransactionStore.OidcTransaction("acme", "state-1", "nonce-1", "verifier-1");
+		BffLoginTransactionStore.OidcTransaction tx = new BffLoginTransactionStore.OidcTransaction("acme",
+				"state-1", "nonce-1", "verifier-1");
 
 		StepVerifier.create(this.store.saveOidc("browser-token-1", tx)).verifyComplete();
 
-		var jsonCaptor = ArgumentCaptor.forClass(String.class);
-		var ttlCaptor = ArgumentCaptor.forClass(Duration.class);
+		ArgumentCaptor<String> jsonCaptor = ArgumentCaptor.forClass(String.class);
+		ArgumentCaptor<Duration> ttlCaptor = ArgumentCaptor.forClass(Duration.class);
 		verify(this.valueOps).set(eq("lucidx:bff:login:v2:oidc:" + BffTokens.sha256("browser-token-1")),
 			jsonCaptor.capture(), ttlCaptor.capture());
 		assertThat(ttlCaptor.getValue()).isEqualTo(Duration.ofMinutes(5));
@@ -120,8 +121,8 @@ class BffLoginTransactionStoreTest {
 			.thenReturn(Mono.just(true));
 
 		StepVerifier.create(this.store.save("state-1", "verifier-1", "nonce-1", "acme", "alice")).verifyComplete();
-		var jsonCaptor = ArgumentCaptor.forClass(String.class);
-		var ttlCaptor = ArgumentCaptor.forClass(Duration.class);
+		ArgumentCaptor<String> jsonCaptor = ArgumentCaptor.forClass(String.class);
+		ArgumentCaptor<Duration> ttlCaptor = ArgumentCaptor.forClass(Duration.class);
 		verify(this.valueOps).set(eq("lucidx:bff:login:v2:form:" + BffTokens.sha256("state-1")),
 			jsonCaptor.capture(), ttlCaptor.capture());
 		assertThat(ttlCaptor.getValue()).isEqualTo(Duration.ofMinutes(2));
@@ -153,8 +154,10 @@ class BffLoginTransactionStoreTest {
 
 	@Test
 	void transactionDiagnosticsOmitVerifierNonceAndState() {
-		var tx = new BffLoginTransactionStore.Transaction("hidden", "hidden", "acme", "user");
-		var oidc = new BffLoginTransactionStore.OidcTransaction("acme", "hidden", "hidden", "hidden");
+		BffLoginTransactionStore.Transaction tx = new BffLoginTransactionStore.Transaction("hidden",
+				"hidden", "acme", "user");
+		BffLoginTransactionStore.OidcTransaction oidc = new BffLoginTransactionStore.OidcTransaction("acme",
+				"hidden", "hidden", "hidden");
 
 		assertThat(tx.toString()).doesNotContain("hidden");
 		assertThat(oidc.toString()).doesNotContain("hidden");

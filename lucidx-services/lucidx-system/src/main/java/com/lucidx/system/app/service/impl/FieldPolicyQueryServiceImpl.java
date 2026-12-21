@@ -31,11 +31,11 @@ public class FieldPolicyQueryServiceImpl implements FieldPolicyQueryService {
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, propagation = Propagation.REQUIRES_NEW)
 	public FieldPolicySnapshot snapshot(long tenantId, long userId, long version, String operation) {
 		FieldPolicySnapshot.deny(operation);
-		return subjects.resolve(tenantId, userId, version, operation, FieldPolicySnapshot.class, grants -> {
+		return this.subjects.resolve(tenantId, userId, version, operation, FieldPolicySnapshot.class, grants -> {
 			List<Set<String>> contributing = grants.forOperation(operation).stream()
 				.map(role -> grants.operations().get(role.getId()))
 				.toList();
-			return FieldPolicyResolver.resolve(tenantId, userId, version, operation, definitions, contributing);
+			return FieldPolicyResolver.resolve(tenantId, userId, version, operation, this.definitions, contributing);
 		});
 	}
 }

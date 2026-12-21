@@ -1,15 +1,15 @@
 // [=marker]
 package [=pkg];
 
+import com.lucidx.api.system.RemoteDataScopeService;
+import com.lucidx.api.system.RemoteFieldPolicyService;
 import org.mybatis.spring.annotation.MapperScan;
+
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
-
-import com.lucidx.api.system.RemoteDataScopeService;
-import com.lucidx.api.system.RemoteFieldPolicyService;
 
 @EnableDiscoveryClient
 @EnableMethodSecurity
@@ -17,7 +17,7 @@ import com.lucidx.api.system.RemoteFieldPolicyService;
 @MapperScan("[=pkg].infrastructure.mapper")
 @SpringBootApplication
 public class [=entity]Application {
-    public static void main(String[] args) {
-        SpringApplication.run([=entity]Application.class, args);
-    }
+	public static void main(String[] args) {
+		SpringApplication.run([=entity]Application.class, args);
+	}
 }

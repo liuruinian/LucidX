@@ -8,13 +8,13 @@ import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.domain.model.entity.Asset;
 
 public interface AssetGateway {
-    PageResult<Asset> page(String code, int pageNum, int pageSize);
+	PageResult<Asset> page(String code, int pageNum, int pageSize);
 
-    Optional<Asset> find(long id);
+	Optional<Asset> find(long id);
 
-    void insert(Asset value);
+	void insert(Asset value);
 
-    void update(Asset value, Set<String> submitted);
+	void update(Asset value, Set<String> submitted);
 
-    void delete(long id);
+	void delete(long id);
 }

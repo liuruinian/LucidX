@@ -10,20 +10,20 @@ import com.lucidx.system.app.vo.UserVO;
  */
 public interface UserQueryService {
 
-    PageResult<UserVO> page(UserPageQuery query);
+	PageResult<UserVO> page(UserPageQuery query);
 
-    /**
-     * 详情会带上角色主键列表
-     */
-    UserVO detail(long userId);
+	/**
+	 * 详情会带上角色主键列表
+	 */
+	UserVO detail(long userId);
 
-    /**
-     * 登录：企业编码 + 用户名，跨租户
-     */
-    UserAuthSnapshotDTO snapshotForAuthentication(String tenantCode, String username);
+	/**
+	 * 登录：企业编码 + 用户名，跨租户
+	 */
+	UserAuthSnapshotDTO snapshotForAuthentication(String tenantCode, String username);
 
-    /**
-     * 刷新令牌：按主键跨租户
-     */
-    UserAuthSnapshotDTO snapshotById(long userId);
+	/**
+	 * 刷新令牌：按主键跨租户
+	 */
+	UserAuthSnapshotDTO snapshotById(long userId);
 }

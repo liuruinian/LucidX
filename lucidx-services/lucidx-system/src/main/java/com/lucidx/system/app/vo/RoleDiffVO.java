@@ -1,9 +1,9 @@
 package com.lucidx.system.app.vo;
 
-import lombok.Data;
-
 import java.io.Serializable;
 import java.util.List;
+
+import lombok.Data;
 
 /**
  * 授权差集预览：勾选后「会新增哪些资源 / 会移除哪些资源」。
@@ -14,20 +14,20 @@ import java.util.List;
 @Data
 public class RoleDiffVO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    /**
-     * 本次会新增的资源（展开后 - 已授权）
-     */
-    private List<Long> added;
+	/**
+	 * 本次会新增的资源（展开后 - 已授权）
+	 */
+	private List<Long> added;
 
-    /**
-     * 本次会移除的资源（已授权 - 展开后）
-     */
-    private List<Long> removed;
+	/**
+	 * 本次会移除的资源（已授权 - 展开后）
+	 */
+	private List<Long> removed;
 
-    /**
-     * 展开后的授权总数，管理员可以据此判断是否触发了写时展开
-     */
-    private int total;
+	/**
+	 * 展开后的授权总数，管理员可以据此判断是否触发了写时展开
+	 */
+	private int total;
 }

@@ -7,6 +7,7 @@ import com.lucidx.system.domain.model.entity.User;
 import com.lucidx.test.support.tenant.TenantIsolationTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
+
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
@@ -17,45 +18,45 @@ import org.springframework.beans.factory.annotation.Autowired;
  */
 class UserTenantIsolationTest extends AbstractPersistenceIntegrationTest {
 
-    private static final String FAKE_HASH = "$2a$10$abcdefghijklmnopqrstuv";
+	private static final String FAKE_HASH = "$2a$10$abcdefghijklmnopqrstuv";
 
-    @Autowired
-    private UserGateway userGateway;
+	@Autowired
+	private UserGateway userGateway;
 
-    @BeforeEach
-    void cleanUp() {
-        jdbcTemplate.execute("truncate table lx_sys_user_role");
-        jdbcTemplate.execute("truncate table lx_sys_user_department, lx_sys_user_post, lx_sys_user");
-    }
+	@BeforeEach
+	void cleanUp() {
+		this.jdbcTemplate.execute("truncate table lx_sys_user_role");
+		this.jdbcTemplate.execute("truncate table lx_sys_user_department, lx_sys_user_post, lx_sys_user");
+	}
 
-    @Nested
-    class Isolation extends TenantIsolationTestSupport {
+	@Nested
+	class Isolation extends TenantIsolationTestSupport {
 
-        @Override
-        protected void writeAs(LxTenant tenant, long id) {
-            TenantContextHolder.runWith(tenant, () -> userGateway.insert(
-                User.create(id, "user" + id, FAKE_HASH, null, null, null)));
-        }
+		@Override
+		protected void writeAs(LxTenant tenant, long id) {
+			TenantContextHolder.runWith(tenant, () -> UserTenantIsolationTest.this.userGateway.insert(
+				User.create(id, "user" + id, FAKE_HASH, null, null, null)));
+		}
 
-        @Override
-        protected long countVisibleAs(LxTenant tenant) {
-            return TenantContextHolder.callWith(tenant,
-                () -> userGateway.page(null, null, 1, 500).total());
-        }
+		@Override
+		protected long countVisibleAs(LxTenant tenant) {
+			return TenantContextHolder.callWith(tenant,
+				() -> UserTenantIsolationTest.this.userGateway.page(null, null, 1, 500).total());
+		}
 
-        @Override
-        protected long countVisiblePlatformWide() {
-            return countVisibleAs(platformWide);
-        }
+		@Override
+		protected long countVisiblePlatformWide() {
+			return countVisibleAs(this.platformWide);
+		}
 
-        @Override
-        protected Long tenantIdOf(long id) {
-            // 断言"数据实际落在哪个租户"必须看物理列：DO 不声明 tenantId，
-            // 用业务查询就变成用被测对象验证被测对象了
-            return jdbcTemplate.query(
-                "select tenant_id from lx_sys_user where id = ?",
-                rs -> rs.next() ? rs.getLong(1) : null,
-                id);
-        }
-    }
+		@Override
+		protected Long tenantIdOf(long id) {
+			// 断言"数据实际落在哪个租户"必须看物理列：DO 不声明 tenantId，
+			// 用业务查询就变成用被测对象验证被测对象了
+			return UserTenantIsolationTest.this.jdbcTemplate.query(
+				"select tenant_id from lx_sys_user where id = ?",
+				rs -> rs.next() ? rs.getLong(1) : null,
+				id);
+		}
+	}
 }

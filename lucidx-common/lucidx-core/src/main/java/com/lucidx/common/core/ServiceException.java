@@ -9,44 +9,44 @@ import java.text.MessageFormat;
  */
 public class ServiceException extends RuntimeException {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private final int code;
+	private final int code;
 
-    public ServiceException(int code, String message) {
-        super(message);
-        this.code = code;
-    }
+	public ServiceException(int code, String message) {
+		super(message);
+		this.code = code;
+	}
 
-    public ServiceException(int code, String message, Throwable cause) {
-        super(message, cause);
-        this.code = code;
-    }
+	public ServiceException(int code, String message, Throwable cause) {
+		super(message, cause);
+		this.code = code;
+	}
 
-    public ServiceException(ErrorCode errorCode) {
-        this(errorCode.getCode(), errorCode.getMessage());
-    }
+	public ServiceException(ErrorCode errorCode) {
+		this(errorCode.getCode(), errorCode.getMessage());
+	}
 
-    public ServiceException(ErrorCode errorCode, String message) {
-        this(errorCode.getCode(), message);
-    }
+	public ServiceException(ErrorCode errorCode, String message) {
+		this(errorCode.getCode(), message);
+	}
 
-    public ServiceException(ErrorCode errorCode, String message, Throwable cause) {
-        this(errorCode.getCode(), message, cause);
-    }
+	public ServiceException(ErrorCode errorCode, String message, Throwable cause) {
+		this(errorCode.getCode(), message, cause);
+	}
 
-    /**
-     * 按错误码模板做占位符替换，例如 {@code ServiceException.of(ErrorCode.NOT_FOUND, "用户", id)}。
-     */
-    public static ServiceException of(ErrorCode errorCode, Object... args) {
-        return new ServiceException(errorCode.getCode(), MessageFormat.format(errorCode.getMessage(), args));
-    }
+	/**
+	 * 按错误码模板做占位符替换，例如 {@code ServiceException.of(ErrorCode.NOT_FOUND, "用户", id)}。
+	 */
+	public static ServiceException of(ErrorCode errorCode, Object... args) {
+		return new ServiceException(errorCode.getCode(), MessageFormat.format(errorCode.getMessage(), args));
+	}
 
-    public static ServiceException paramInvalid(String message) {
-        return new ServiceException(ErrorCode.PARAM_INVALID, message);
-    }
+	public static ServiceException paramInvalid(String message) {
+		return new ServiceException(ErrorCode.PARAM_INVALID, message);
+	}
 
-    public int getCode() {
-        return code;
-    }
+	public int getCode() {
+		return this.code;
+	}
 }

@@ -8,5 +8,5 @@ import com.lucidx.system.app.vo.GatewayDebugVO;
  */
 public interface ApiKeyDebugService {
 
-    GatewayDebugVO debug(ApiKeyDebugRequestCmd cmd);
+	GatewayDebugVO debug(ApiKeyDebugRequestCmd cmd);
 }

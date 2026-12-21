@@ -1,9 +1,9 @@
 package com.lucidx.common.dto;
 
+import java.io.Serializable;
+
 import com.lucidx.common.core.constant.LxConstants;
 import lombok.Data;
-
-import java.io.Serializable;
 
 /**
  * 分页查询基类：所有列表查询的入参继承它，参数拼装统一在这里收口。
@@ -14,52 +14,52 @@ import java.io.Serializable;
 @Data
 public class PageQuery implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    /**
-     * 页码，从 1 开始
-     */
-    private int pageNum = LxConstants.DEFAULT_PAGE_NUM;
+	/**
+	 * 页码，从 1 开始
+	 */
+	private int pageNum = LxConstants.DEFAULT_PAGE_NUM;
 
-    /**
-     * 页大小，上限 {@link LxConstants#MAX_PAGE_SIZE}
-     */
-    private int pageSize = LxConstants.DEFAULT_PAGE_SIZE;
+	/**
+	 * 页大小，上限 {@link LxConstants#MAX_PAGE_SIZE}
+	 */
+	private int pageSize = LxConstants.DEFAULT_PAGE_SIZE;
 
-    /**
-     * 排序字段（下划线列名），真正的白名单校验在 Mapper 层
-     */
-    private String orderBy;
+	/**
+	 * 排序字段（下划线列名），真正的白名单校验在 Mapper 层
+	 */
+	private String orderBy;
 
-    /**
-     * 排序方向：ASC / DESC
-     */
-    private String orderDirection = "ASC";
+	/**
+	 * 排序方向：ASC / DESC
+	 */
+	private String orderDirection = "ASC";
 
-    public void setPageNum(int pageNum) {
-        this.pageNum = Math.max(pageNum, LxConstants.DEFAULT_PAGE_NUM);
-    }
+	public void setPageNum(int pageNum) {
+		this.pageNum = Math.max(pageNum, LxConstants.DEFAULT_PAGE_NUM);
+	}
 
-    public void setPageSize(int pageSize) {
-        if (pageSize <= 0) {
-            this.pageSize = LxConstants.DEFAULT_PAGE_SIZE;
-            return;
-        }
-        this.pageSize = Math.min(pageSize, LxConstants.MAX_PAGE_SIZE);
-    }
+	public void setPageSize(int pageSize) {
+		if (pageSize <= 0) {
+			this.pageSize = LxConstants.DEFAULT_PAGE_SIZE;
+			return;
+		}
+		this.pageSize = Math.min(pageSize, LxConstants.MAX_PAGE_SIZE);
+	}
 
-    public void setOrderDirection(String orderDirection) {
-        this.orderDirection = "DESC".equalsIgnoreCase(orderDirection) ? "DESC" : "ASC";
-    }
+	public void setOrderDirection(String orderDirection) {
+		this.orderDirection = "DESC".equalsIgnoreCase(orderDirection) ? "DESC" : "ASC";
+	}
 
-    /**
-     * SQL OFFSET，用 long 计算防止大页码时 int 溢出成负数。
-     */
-    public long offset() {
-        return (long) (pageNum - 1) * pageSize;
-    }
+	/**
+	 * SQL OFFSET，用 long 计算防止大页码时 int 溢出成负数。
+	 */
+	public long offset() {
+		return (long) (this.pageNum - 1) * this.pageSize;
+	}
 
-    public boolean isOrdered() {
-        return orderBy != null && !orderBy.isBlank();
-    }
+	public boolean isOrdered() {
+		return this.orderBy != null && !this.orderBy.isBlank();
+	}
 }

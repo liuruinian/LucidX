@@ -1,16 +1,17 @@
 package com.lucidx.common.security.tenant;
 
+import java.util.List;
+import java.util.Locale;
+
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.core.constant.LxConstants;
 import com.lucidx.common.security.property.LxSecurityProperties;
 import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.LxTenant;
+
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-
-import java.util.List;
-import java.util.Locale;
 
 /**
  * 仅基于 JWT claims 的租户解析（v0.1 默认实现）。
@@ -29,83 +30,84 @@ import java.util.Locale;
  */
 public class ClaimBasedTenantResolver implements LxTenantResolver {
 
-    private final LxSecurityProperties properties;
+	private final LxSecurityProperties properties;
 
-    public ClaimBasedTenantResolver(LxSecurityProperties properties) {
-        this.properties = properties;
-    }
+	public ClaimBasedTenantResolver(LxSecurityProperties properties) {
+		this.properties = properties;
+	}
 
-    private static String stripRolePrefix(String role) {
-        if (role == null) {
-            return "";
-        }
-        return role.regionMatches(true, 0, "ROLE_", 0, 5) ? role.substring(5) : role;
-    }
+	private static String stripRolePrefix(String role) {
+		if (role == null) {
+			return "";
+		}
+		return role.regionMatches(true, 0, "ROLE_", 0, 5) ? role.substring(5) : role;
+	}
 
-    @Override
-    public LxTenant resolve(JwtAuthenticationToken authentication, String targetTenantHeader) {
-        Jwt jwt = authentication.getToken();
-        Long tenantId = readLong(jwt, properties.getTenantIdClaim());
-        String tenantCode = jwt.getClaimAsString(properties.getTenantCodeClaim());
-        if (tenantId == null || tenantCode == null || tenantCode.isBlank()) {
-            return null;
-        }
+	@Override
+	public LxTenant resolve(JwtAuthenticationToken authentication, String targetTenantHeader) {
+		Jwt jwt = authentication.getToken();
+		Long tenantId = readLong(jwt, this.properties.getTenantIdClaim());
+		String tenantCode = jwt.getClaimAsString(this.properties.getTenantCodeClaim());
+		if (tenantId == null || tenantCode == null || tenantCode.isBlank()) {
+			return null;
+		}
 
-        IsolationMode isolation = IsolationMode.fromCode(jwt.getClaimAsString(properties.getIsolationClaim()));
-        long sessionVersion = readLongOrDefault(jwt, properties.getSessionVersionClaim());
-        List<String> roles = readStringList(jwt, properties.getRolesClaim());
+		IsolationMode isolation = IsolationMode.fromCode(jwt.getClaimAsString(this.properties.getIsolationClaim()));
+		long sessionVersion = readLongOrDefault(jwt, this.properties.getSessionVersionClaim());
+		List<String> roles = readStringList(jwt, this.properties.getRolesClaim());
 
-        boolean actingOnPlatformTenant = LxConstants.PLATFORM_TENANT_CODE.equalsIgnoreCase(tenantCode);
-        boolean platformAdmin = actingOnPlatformTenant && hasPlatformAdminRole(roles);
-        boolean hasTargetHeader = targetTenantHeader != null && !targetTenantHeader.isBlank();
+		boolean actingOnPlatformTenant = LxConstants.PLATFORM_TENANT_CODE.equalsIgnoreCase(tenantCode);
+		boolean platformAdmin = actingOnPlatformTenant && hasPlatformAdminRole(roles);
+		boolean hasTargetHeader = targetTenantHeader != null && !targetTenantHeader.isBlank();
 
-        if (platformAdmin && hasTargetHeader) {
-            throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-                "超管代入企业需要解析目标租户信息，请提供基于租户表的 LxTenantResolver 实现（lucidx-system）");
-        }
-        if (platformAdmin) {
-            return LxTenant.platformWide(tenantId, tenantCode, sessionVersion);
-        }
+		if (platformAdmin && hasTargetHeader) {
+			throw new ServiceException(ErrorCode.OPERATION_REJECTED,
+				"超管代入企业需要解析目标租户信息，请提供基于租户表的 LxTenantResolver 实现（lucidx-system）");
+		}
+		if (platformAdmin) {
+			return LxTenant.platformWide(tenantId, tenantCode, sessionVersion);
+		}
 
-        String actingBy = jwt.getClaimAsString(properties.getActingByClaim());
-        if (actingBy != null && !actingBy.isBlank()) {
-            return new LxTenant(tenantId, tenantCode, isolation, false, actingBy, sessionVersion);
-        }
-        return LxTenant.of(tenantId, tenantCode, isolation, sessionVersion);
-    }
+		String actingBy = jwt.getClaimAsString(this.properties.getActingByClaim());
+		if (actingBy != null && !actingBy.isBlank()) {
+			return new LxTenant(tenantId, tenantCode, isolation, false, actingBy, sessionVersion);
+		}
+		return LxTenant.of(tenantId, tenantCode, isolation, sessionVersion);
+	}
 
-    private boolean hasPlatformAdminRole(List<String> roles) {
-        String platformAdmin = stripRolePrefix(LxConstants.ROLE_PLATFORM_ADMIN);
-        return roles.stream()
-            .map(ClaimBasedTenantResolver::stripRolePrefix)
-            .anyMatch(role -> role.equalsIgnoreCase(platformAdmin));
-    }
+	private boolean hasPlatformAdminRole(List<String> roles) {
+		String platformAdmin = stripRolePrefix(LxConstants.ROLE_PLATFORM_ADMIN);
+		return roles.stream()
+			.map(ClaimBasedTenantResolver::stripRolePrefix)
+			.anyMatch(role -> role.equalsIgnoreCase(platformAdmin));
+	}
 
-    private Long readLong(Jwt jwt, String claimName) {
-        Object value = jwt.getClaim(claimName);
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        if (value instanceof String text && !text.isBlank()) {
-            try {
-                return Long.parseLong(text.trim());
-            } catch (NumberFormatException e) {
-                return null;
-            }
-        }
-        return null;
-    }
+	private Long readLong(Jwt jwt, String claimName) {
+		Object value = jwt.getClaim(claimName);
+		if (value instanceof Number number) {
+			return number.longValue();
+		}
+		if (value instanceof String text && !text.isBlank()) {
+			try {
+				return Long.parseLong(text.trim());
+			}
+			catch (NumberFormatException failure) {
+				return null;
+			}
+		}
+		return null;
+	}
 
-    private long readLongOrDefault(Jwt jwt, String claimName) {
-        Long value = readLong(jwt, claimName);
-        return value == null ? 0L : value;
-    }
+	private long readLongOrDefault(Jwt jwt, String claimName) {
+		Long value = readLong(jwt, claimName);
+		return value == null ? 0L : value;
+	}
 
-    private List<String> readStringList(Jwt jwt, String claimName) {
-        List<String> values = jwt.getClaimAsStringList(claimName);
-        return values == null ? List.of() : values.stream()
-            .filter(value -> value != null && !value.isBlank())
-            .map(value -> value.trim().toLowerCase(Locale.ROOT))
-            .toList();
-    }
+	private List<String> readStringList(Jwt jwt, String claimName) {
+		List<String> values = jwt.getClaimAsStringList(claimName);
+		return values == null ? List.of() : values.stream()
+			.filter(value -> value != null && !value.isBlank())
+			.map(value -> value.trim().toLowerCase(Locale.ROOT))
+			.toList();
+	}
 }

@@ -1,37 +1,37 @@
 package com.lucidx.system.infrastructure.mapper;
 
+import java.util.Collection;
+import java.util.List;
+
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
-
-import java.util.Collection;
-import java.util.List;
 
 /**
  * 产品包资源闭包关系表（{@code lx_sys_product_package_resource}）。
  */
 public interface ProductPackageResourceMapper {
 
-    @Select("select resource_id from lx_sys_product_package_resource "
-        + "where package_id = #{packageId} order by resource_id")
-    List<Long> selectResourceIds(@Param("packageId") long packageId);
+	@Select("select resource_id from lx_sys_product_package_resource "
+		+ "where package_id = #{packageId} order by resource_id")
+	List<Long> selectResourceIds(@Param("packageId") long packageId);
 
-    @Delete("delete from lx_sys_product_package_resource where package_id = #{packageId}")
-    int deleteByPackageId(@Param("packageId") long packageId);
+	@Delete("delete from lx_sys_product_package_resource where package_id = #{packageId}")
+	int deleteByPackageId(@Param("packageId") long packageId);
 
-    @Delete("delete from lx_sys_product_package_resource where resource_id = #{resourceId}")
-    int deleteByResourceId(@Param("resourceId") long resourceId);
+	@Delete("delete from lx_sys_product_package_resource where resource_id = #{resourceId}")
+	int deleteByResourceId(@Param("resourceId") long resourceId);
 
-    @Select("select count(*) from lx_sys_product_package_resource where resource_id = #{resourceId}")
-    long countByResourceId(@Param("resourceId") long resourceId);
+	@Select("select count(*) from lx_sys_product_package_resource where resource_id = #{resourceId}")
+	long countByResourceId(@Param("resourceId") long resourceId);
 
-    @Insert("<script>"
-        + "insert into lx_sys_product_package_resource (package_id, resource_id) values "
-        + "<foreach collection='resourceIds' item='resourceId' separator=','>"
-        + "(#{packageId}, #{resourceId})"
-        + "</foreach>"
-        + " on conflict do nothing"
-        + "</script>")
-    int insertBatch(@Param("packageId") long packageId, @Param("resourceIds") Collection<Long> resourceIds);
+	@Insert("<script>"
+		+ "insert into lx_sys_product_package_resource (package_id, resource_id) values "
+		+ "<foreach collection='resourceIds' item='resourceId' separator=','>"
+		+ "(#{packageId}, #{resourceId})"
+		+ "</foreach>"
+		+ " on conflict do nothing"
+		+ "</script>")
+	int insertBatch(@Param("packageId") long packageId, @Param("resourceIds") Collection<Long> resourceIds);
 }

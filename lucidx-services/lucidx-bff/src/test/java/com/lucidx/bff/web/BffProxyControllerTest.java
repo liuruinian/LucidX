@@ -1,6 +1,7 @@
 package com.lucidx.bff.web;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -21,6 +22,7 @@ import org.springframework.http.HttpCookie;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.http.server.reactive.MockServerHttpResponse;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.reactive.function.client.WebClient;
 
@@ -44,7 +46,7 @@ class BffProxyControllerTest {
 			byte[] body = "{\"code\":0}".getBytes(StandardCharsets.UTF_8);
 			exchange.getResponseHeaders().add(HttpHeaders.CONTENT_TYPE, "application/json");
 			exchange.sendResponseHeaders(200, body.length);
-			try (var output = exchange.getResponseBody()) {
+			try (OutputStream output = exchange.getResponseBody()) {
 				output.write(body);
 			}
 		});
@@ -75,7 +77,7 @@ class BffProxyControllerTest {
 					.header(HttpHeaders.AUTHORIZATION, "Bearer browser-token"));
 
 			controller.proxy(exchange).block(Duration.ofSeconds(5));
-			var response = exchange.getResponse();
+			MockServerHttpResponse response = exchange.getResponse();
 
 			assertThat(response).isNotNull();
 			assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);

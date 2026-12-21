@@ -1,10 +1,10 @@
 package com.lucidx.api.system.dto;
 
+import java.time.OffsetDateTime;
+
 import com.lucidx.common.core.constant.LxConstants;
 import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.TenantDescriptor;
-
-import java.time.OffsetDateTime;
 
 /**
  * 租户认证快照：lucidx-auth 签发 JWT 前需要的全部租户信息。
@@ -24,49 +24,49 @@ import java.time.OffsetDateTime;
  * @param sessionVersion 会话版本，写入 JWT 的 {@code tsv}
  */
 public record TenantInfoDTO(
-    Long tenantId,
-    String tenantCode,
-    String tenantName,
-    String tenantType,
-    String isolationMode,
-    String schemaName,
-    String dsKey,
-    String status,
-    OffsetDateTime expireAt,
-    Long sessionVersion
+	Long tenantId,
+	String tenantCode,
+	String tenantName,
+	String tenantType,
+	String isolationMode,
+	String schemaName,
+	String dsKey,
+	String status,
+	OffsetDateTime expireAt,
+	Long sessionVersion
 ) {
 
-    /**
-     * 平台租户：唯一允许出现跨租户只读视图的租户类型
-     */
-    public boolean platform() {
-        return "PLATFORM".equalsIgnoreCase(tenantType);
-    }
+	/**
+	 * 平台租户：唯一允许出现跨租户只读视图的租户类型
+	 */
+	public boolean platform() {
+		return "PLATFORM".equalsIgnoreCase(this.tenantType);
+	}
 
-    public boolean active() {
-        return LxConstants.STATUS_ACTIVE.equalsIgnoreCase(status);
-    }
+	public boolean active() {
+		return LxConstants.STATUS_ACTIVE.equalsIgnoreCase(this.status);
+	}
 
-    public boolean expired(OffsetDateTime now) {
-        return expireAt != null && !expireAt.isAfter(now);
-    }
+	public boolean expired(OffsetDateTime now) {
+		return this.expireAt != null && !this.expireAt.isAfter(now);
+	}
 
-    /**
-     * 能否签发令牌：状态生效且未过期，两者缺一不可
-     */
-    public boolean usable(OffsetDateTime now) {
-        return active() && !expired(now);
-    }
+	/**
+	 * 能否签发令牌：状态生效且未过期，两者缺一不可
+	 */
+	public boolean usable(OffsetDateTime now) {
+		return active() && !expired(now);
+	}
 
-    /**
-     * 会话版本缺失时按 0 处理，避免历史数据导致所有令牌被判为失效
-     */
-    public long sessionVersionOrZero() {
-        return sessionVersion == null ? 0L : sessionVersion;
-    }
+	/**
+	 * 会话版本缺失时按 0 处理，避免历史数据导致所有令牌被判为失效
+	 */
+	public long sessionVersionOrZero() {
+		return this.sessionVersion == null ? 0L : this.sessionVersion;
+	}
 
-    public TenantDescriptor toDescriptor() {
-        return new TenantDescriptor(tenantId, tenantCode,
-            IsolationMode.fromCode(isolationMode), schemaName, dsKey);
-    }
+	public TenantDescriptor toDescriptor() {
+		return new TenantDescriptor(this.tenantId, this.tenantCode,
+			IsolationMode.fromCode(this.isolationMode), this.schemaName, this.dsKey);
+	}
 }

@@ -7,13 +7,13 @@ import com.lucidx.test.support.fixture.arch.good.domain.GoodDomain;
  */
 public class GoodAppService {
 
-    private final GoodDomain domain;
+	private final GoodDomain domain;
 
-    public GoodAppService(GoodDomain domain) {
-        this.domain = domain;
-    }
+	public GoodAppService(GoodDomain domain) {
+		this.domain = domain;
+	}
 
-    public String execute() {
-        return domain.value();
-    }
+	public String execute() {
+		return this.domain.value();
+	}
 }

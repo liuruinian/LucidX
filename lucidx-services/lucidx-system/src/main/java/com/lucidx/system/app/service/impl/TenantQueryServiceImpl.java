@@ -68,7 +68,7 @@ public class TenantQueryServiceImpl implements TenantQueryService {
 			return Map.of();
 		}
 		return this.productPackageGateway.findByIds(packageIds).stream()
-			.collect(Collectors.toMap(ProductPackage::getId, ProductPackage::getPackageName, (a, b) -> a));
+			.collect(Collectors.toMap(ProductPackage::getId, ProductPackage::getPackageName, (first, second) -> first));
 	}
 
 	@Override

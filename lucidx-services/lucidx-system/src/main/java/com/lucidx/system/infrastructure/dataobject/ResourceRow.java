@@ -8,11 +8,11 @@ import lombok.Data;
 @Data
 public class ResourceRow {
 
-    private Long id;
+	private Long id;
 
-    private Long parentId;
+	private Long parentId;
 
-    private String resourceType;
+	private String resourceType;
 
-    private String status;
+	private String status;
 }

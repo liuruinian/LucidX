@@ -15,14 +15,14 @@ public final class AuditRedisScripts {
 	static final DefaultRedisScript<String> APPEND = new DefaultRedisScript<>("""
 		local queued = redis.call('XLEN', KEYS[1]) + redis.call('XLEN', KEYS[2])
 		if queued >= tonumber(ARGV[2]) then
-		  return nil
+		\s\sreturn nil
 		end
 		return redis.call('XADD', KEYS[1], '*', 'event', ARGV[1])
 		""", String.class);
 
 	static final DefaultRedisScript<String> ACQUIRE = new DefaultRedisScript<>("""
 		if redis.call('EXISTS', KEYS[1]) == 1 then
-		  return nil
+		\s\sreturn nil
 		end
 		local epoch = redis.call('INCR', KEYS[2])
 		local token = tostring(epoch) .. ':' .. ARGV[1]
@@ -32,7 +32,7 @@ public final class AuditRedisScripts {
 
 	static final DefaultRedisScript<Long> RELEASE = new DefaultRedisScript<>("""
 		if redis.call('GET', KEYS[1]) == ARGV[1] then
-		  return redis.call('DEL', KEYS[1])
+		\s\sreturn redis.call('DEL', KEYS[1])
 		end
 		return 0
 		""", Long.class);
@@ -40,13 +40,13 @@ public final class AuditRedisScripts {
 	@SuppressWarnings("rawtypes")
 	static final DefaultRedisScript<List> PENDING = new DefaultRedisScript<>("""
 		if ARGV[1] ~= '' and redis.call('GET', KEYS[2]) ~= ARGV[1] then
-		  return redis.error_reply('expired audit lease')
+		\s\sreturn redis.error_reply('expired audit lease')
 		end
 		local rows = redis.call('XRANGE', KEYS[1], '-', '+', 'COUNT', ARGV[2])
 		local result = {}
 		for _, row in ipairs(rows) do
-		  table.insert(result, row[1])
-		  table.insert(result, row[2][2])
+		\s\stable.insert(result, row[1])
+		\s\stable.insert(result, row[2][2])
 		end
 		return result
 		""", List.class);

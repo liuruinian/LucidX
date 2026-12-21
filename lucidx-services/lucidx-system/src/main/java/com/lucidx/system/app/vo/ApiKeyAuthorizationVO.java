@@ -1,9 +1,9 @@
 package com.lucidx.system.app.vo;
 
-import lombok.Data;
-
 import java.io.Serializable;
 import java.util.List;
+
+import lombok.Data;
 
 /**
  * 某 AppKey 的 API 授权视图。
@@ -11,11 +11,11 @@ import java.util.List;
 @Data
 public class ApiKeyAuthorizationVO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private Long bindId;
+	private Long bindId;
 
-    private List<Long> authorizedRouteIds;
+	private List<Long> authorizedRouteIds;
 
-    private List<OpenApiRouteVO> routes;
+	private List<OpenApiRouteVO> routes;
 }

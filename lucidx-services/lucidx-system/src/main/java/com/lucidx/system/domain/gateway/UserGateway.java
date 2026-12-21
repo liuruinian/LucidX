@@ -1,11 +1,11 @@
 package com.lucidx.system.domain.gateway;
 
+import java.util.List;
+import java.util.Optional;
+
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.domain.model.entity.User;
 import com.lucidx.system.domain.model.entity.UserAuth;
-
-import java.util.List;
-import java.util.Optional;
 
 /**
  * 用户持久化端口。
@@ -18,42 +18,42 @@ import java.util.Optional;
  */
 public interface UserGateway {
 
-    Optional<User> findById(long userId);
+	Optional<User> findById(long userId);
 
-    /**
-     * 按主键 + 归属租户精确查询：平台全租户视图下绑定用户时也不能跨租户
-     */
-    Optional<User> findByIdAndTenant(long userId, long tenantId);
+	/**
+	 * 按主键 + 归属租户精确查询：平台全租户视图下绑定用户时也不能跨租户
+	 */
+	Optional<User> findByIdAndTenant(long userId, long tenantId);
 
-    Optional<User> findByUsername(String username);
+	Optional<User> findByUsername(String username);
 
-    boolean existsByUsername(String username);
+	boolean existsByUsername(String username);
 
-    PageResult<User> page(String keyword, String status, int pageNum, int pageSize);
+	PageResult<User> page(String keyword, String status, int pageNum, int pageSize);
 
-    void insert(User user);
+	void insert(User user);
 
-    void update(User user);
+	void update(User user);
 
-    /**
-     * 物理删除用户，并清理其角色绑定关系
-     */
-    void deleteById(long userId);
+	/**
+	 * 物理删除用户，并清理其角色绑定关系
+	 */
+	void deleteById(long userId);
 
-    /**
-     * 登录：企业编码 + 用户名唯一确定用户，跨租户
-     */
-    Optional<UserAuth> findAuthByTenantCode(String tenantCode, String username);
+	/**
+	 * 登录：企业编码 + 用户名唯一确定用户，跨租户
+	 */
+	Optional<UserAuth> findAuthByTenantCode(String tenantCode, String username);
 
-    /**
-     * 刷新令牌/会话核对：按主键跨租户取认证投影
-     */
-    Optional<UserAuth> findAuthById(long userId);
+	/**
+	 * 刷新令牌/会话核对：按主键跨租户取认证投影
+	 */
+	Optional<UserAuth> findAuthById(long userId);
 
-    List<Long> findRoleIds(long userId);
+	List<Long> findRoleIds(long userId);
 
-    /**
-     * 覆盖式替换角色绑定（先删后插），并发下以最后一次为准
-     */
-    void replaceRoles(long userId, List<Long> roleIds);
+	/**
+	 * 覆盖式替换角色绑定（先删后插），并发下以最后一次为准
+	 */
+	void replaceRoles(long userId, List<Long> roleIds);
 }

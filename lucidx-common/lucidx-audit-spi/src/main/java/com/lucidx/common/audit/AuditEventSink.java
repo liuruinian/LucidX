@@ -5,5 +5,5 @@ package com.lucidx.common.audit;
  */
 @FunctionalInterface
 public interface AuditEventSink {
-    void append(AuditEvent event);
+	void append(AuditEvent event);
 }

@@ -58,7 +58,7 @@ public class LxRedisAutoConfiguration {
 	@Bean(name = TEMPLATE_BEAN_NAME)
 	@ConditionalOnMissingBean(name = TEMPLATE_BEAN_NAME)
 	public RedisTemplate<String, Object> lxRedisTemplate(RedisConnectionFactory connectionFactory,
-														 LxRedisProperties properties) {
+			LxRedisProperties properties) {
 		RedisTemplate<String, Object> template = new RedisTemplate<>();
 		template.setConnectionFactory(connectionFactory);
 		// key 侧带上租户段；value 侧用 JSON（带类型信息，才能原样取回对象）

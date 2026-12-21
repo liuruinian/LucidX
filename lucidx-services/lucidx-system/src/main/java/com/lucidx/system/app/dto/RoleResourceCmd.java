@@ -1,9 +1,10 @@
 package com.lucidx.system.app.dto;
 
-import jakarta.validation.constraints.NotNull;
-import lombok.Data;
-
 import java.util.List;
+
+import jakarta.validation.constraints.NotNull;
+
+import lombok.Data;
 
 /**
  * 角色授权入参：传的是「用户勾选的节点」而不是展开后的全集。
@@ -14,6 +15,6 @@ import java.util.List;
 @Data
 public class RoleResourceCmd {
 
-    @NotNull(message = "资源列表不能为 null；清空授权请传空数组")
-    private List<Long> resourceIds;
+	@NotNull(message = "资源列表不能为 null；清空授权请传空数组")
+	private List<Long> resourceIds;
 }

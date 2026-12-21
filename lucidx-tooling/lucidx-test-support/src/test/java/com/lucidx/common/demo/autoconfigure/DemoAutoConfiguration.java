@@ -5,7 +5,7 @@ package com.lucidx.common.demo.autoconfigure;
  */
 public class DemoAutoConfiguration {
 
-    public String marker() {
-        return "ok";
-    }
+	public String marker() {
+		return "ok";
+	}
 }

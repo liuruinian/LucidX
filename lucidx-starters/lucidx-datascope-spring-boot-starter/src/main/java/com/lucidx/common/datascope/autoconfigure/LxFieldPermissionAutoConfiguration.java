@@ -3,6 +3,7 @@ package com.lucidx.common.datascope.autoconfigure;
 import com.lucidx.common.datascope.FieldGuard;
 import com.lucidx.common.permission.FieldPolicyProvider;
 import com.lucidx.common.permission.FieldPolicySnapshot;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -15,15 +16,15 @@ import org.springframework.context.annotation.Bean;
 @AutoConfiguration
 @ConditionalOnProperty(prefix = "lucidx.datascope.fields", name = "enabled", matchIfMissing = true)
 public class LxFieldPermissionAutoConfiguration {
-    @Bean
-    @ConditionalOnMissingBean
-    public FieldPolicyProvider lxFieldPolicyProvider() {
-        return FieldPolicySnapshot::deny;
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	public FieldPolicyProvider lxFieldPolicyProvider() {
+		return FieldPolicySnapshot::deny;
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    public FieldGuard lxFieldGuard(ObjectProvider<FieldPolicyProvider> provider) {
-        return new FieldGuard(operation -> provider.getObject().currentPolicy(operation));
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	public FieldGuard lxFieldGuard(ObjectProvider<FieldPolicyProvider> provider) {
+		return new FieldGuard(operation -> provider.getObject().currentPolicy(operation));
+	}
 }

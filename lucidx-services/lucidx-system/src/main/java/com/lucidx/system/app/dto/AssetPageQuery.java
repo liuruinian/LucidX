@@ -2,16 +2,16 @@
 package com.lucidx.system.app.dto;
 
 import jakarta.validation.constraints.Size;
-import lombok.Getter;
-import lombok.Setter;
 
 import com.lucidx.common.dto.PageQuery;
+import lombok.Getter;
+import lombok.Setter;
 
 @Getter
 @Setter
 public class AssetPageQuery extends PageQuery {
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    @Size(max = 64)
-    private String code;
+	@Size(max = 64)
+	private String code;
 }

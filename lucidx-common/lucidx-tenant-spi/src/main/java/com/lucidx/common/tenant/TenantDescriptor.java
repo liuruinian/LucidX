@@ -14,22 +14,22 @@ package com.lucidx.common.tenant;
  * @param dsKey      DATASOURCE 模式下的数据源 key，其余模式为 null
  */
 public record TenantDescriptor(
-    Long tenantId,
-    String tenantCode,
-    IsolationMode isolation,
-    String schemaName,
-    String dsKey
+	Long tenantId,
+	String tenantCode,
+	IsolationMode isolation,
+	String schemaName,
+	String dsKey
 ) {
 
-    public static TenantDescriptor row(Long tenantId, String tenantCode) {
-        return new TenantDescriptor(tenantId, tenantCode, IsolationMode.ROW, null, null);
-    }
+	public static TenantDescriptor row(Long tenantId, String tenantCode) {
+		return new TenantDescriptor(tenantId, tenantCode, IsolationMode.ROW, null, null);
+	}
 
-    public boolean hasSchema() {
-        return schemaName != null && !schemaName.isBlank();
-    }
+	public boolean hasSchema() {
+		return this.schemaName != null && !this.schemaName.isBlank();
+	}
 
-    public boolean hasDataSource() {
-        return dsKey != null && !dsKey.isBlank();
-    }
+	public boolean hasDataSource() {
+		return this.dsKey != null && !this.dsKey.isBlank();
+	}
 }

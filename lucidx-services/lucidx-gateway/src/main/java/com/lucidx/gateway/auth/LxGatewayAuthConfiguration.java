@@ -41,14 +41,14 @@ public class LxGatewayAuthConfiguration {
 
 	@Bean
 	public LxTokenBlacklist lxTokenBlacklist(ReactiveStringRedisTemplate redisTemplate,
-											 LxGatewayAuthProperties properties) {
+			LxGatewayAuthProperties properties) {
 		return new RedisTokenBlacklist(redisTemplate, properties.getBlacklistKeyPrefix());
 	}
 
 	@Bean
 	public LxGatewayAuthFilter lxGatewayAuthFilter(ReactiveJwtDecoder jwtDecoder,
-												   LxTokenBlacklist blacklist,
-												   LxGatewayAuthProperties properties) {
+			LxTokenBlacklist blacklist,
+					LxGatewayAuthProperties properties) {
 		Cache<String, Jwt> cache = Caffeine.newBuilder()
 			.maximumSize(10_000)
 			.expireAfterWrite(Duration.ofSeconds(properties.getJwtCacheSeconds()))

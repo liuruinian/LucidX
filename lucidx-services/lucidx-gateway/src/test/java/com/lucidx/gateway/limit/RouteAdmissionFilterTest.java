@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.lucidx.common.resilience.HttpResilienceProperties;
 import com.lucidx.common.resilience.Target;
 import org.junit.jupiter.api.Test;
+import reactor.core.Disposable;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -25,14 +26,14 @@ class RouteAdmissionFilterTest {
 		Map.of("lx-rate", "30", "lx-burst", 40, "lx-concurrency", 1);
 
 	private static MockServerWebExchange request(String route, Map<String, Object> metadata) {
-		var exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/test"));
+		MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/test"));
 		exchange.getAttributes().put(GATEWAY_ROUTE_ATTR, Route.async().id(route).uri("http://localhost")
 			.metadata(metadata).asyncPredicate(ex -> Mono.just(true)).build());
 		return exchange;
 	}
 
 	private RouteAdmissionFilter filter(Mono<Boolean> decision) {
-		var limits = mock(HttpResilienceProperties.class);
+		HttpResilienceProperties limits = mock(HttpResilienceProperties.class);
 		when(limits.totalTimeout(Target.GATEWAY)).thenReturn(Duration.ofSeconds(120));
 		return new RouteAdmissionFilter(ex -> Mono.just("tenant:1:user:2"), (route, key, rate, burst) -> {
 			assertThat(key).isEqualTo("tenant:1:user:2");
@@ -48,8 +49,9 @@ class RouteAdmissionFilterTest {
 		rejected(Mono.error(new IllegalStateException("down")), HttpStatus.SERVICE_UNAVAILABLE);
 		rejected(Mono.just(false), HttpStatus.TOO_MANY_REQUESTS);
 
-		for (var invalid : java.util.List.of(Map.<String, Object>of(), Map.<String, Object>of("lx-rate", -1))) {
-			var exchange = request("system", invalid);
+		for (Map<String, Object> invalid : java.util.List.of(Map.<String, Object>of(), Map.<String,
+				Object>of("lx-rate", -1))) {
+			MockServerWebExchange exchange = request("system", invalid);
 
 			filter(Mono.just(true)).filter(exchange, this::unexpectedForward).block();
 
@@ -58,7 +60,7 @@ class RouteAdmissionFilterTest {
 	}
 
 	private void rejected(Mono<Boolean> decision, HttpStatus status) {
-		var exchange = request("system", POLICY);
+		MockServerWebExchange exchange = request("system", POLICY);
 
 		filter(decision).filter(exchange, this::unexpectedForward).block();
 
@@ -72,9 +74,9 @@ class RouteAdmissionFilterTest {
 
 	@Test
 	void deadlineCancelsSlowUpstreamAndReleasesRouteCapacity() {
-		var filter = filter(Mono.just(true));
-		var slow = request("system", POLICY);
-		var calls = new AtomicInteger();
+		RouteAdmissionFilter filter = filter(Mono.just(true));
+		MockServerWebExchange slow = request("system", POLICY);
+		AtomicInteger calls = new AtomicInteger();
 
 		StepVerifier.withVirtualTime(() -> filter.filter(slow, ignored ->
 				Mono.<Void>never().doOnCancel(calls::incrementAndGet)))
@@ -92,8 +94,8 @@ class RouteAdmissionFilterTest {
 
 	@Test
 	void deadlineAfterCommitAbortsAndNeverAppendsAnErrorDocument() {
-		var filter = filter(Mono.just(true));
-		var slow = request("system", POLICY);
+		RouteAdmissionFilter filter = filter(Mono.just(true));
+		MockServerWebExchange slow = request("system", POLICY);
 		slow.getResponse().setStatusCode(HttpStatus.OK);
 
 		StepVerifier.withVirtualTime(() -> filter.filter(slow,
@@ -107,16 +109,16 @@ class RouteAdmissionFilterTest {
 
 	@Test
 	void concurrencyIsPerRouteAndReleasedOnCancellationErrorsAndSuccess() {
-		var filter = filter(Mono.just(true));
-		var first = filter.filter(request("a", POLICY), ex -> Mono.never()).subscribe();
-		var rejected = request("a", POLICY);
-		var calls = new AtomicInteger();
+		RouteAdmissionFilter filter = filter(Mono.just(true));
+		Disposable first = filter.filter(request("a", POLICY), ex -> Mono.never()).subscribe();
+		MockServerWebExchange rejected = request("a", POLICY);
+		AtomicInteger calls = new AtomicInteger();
 
 		filter.filter(rejected, this::unexpectedForward).block();
 		assertThat(rejected.getResponse().getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
 		filter.filter(request("b", POLICY), ex -> Mono.fromRunnable(calls::incrementAndGet)).block();
 		first.dispose();
-		var failingRequest = filter.filter(request("a", POLICY), ex -> {
+		Mono<Void> failingRequest = filter.filter(request("a", POLICY), ex -> {
 			throw new IllegalStateException("downstream");
 		});
 		StepVerifier.create(failingRequest)

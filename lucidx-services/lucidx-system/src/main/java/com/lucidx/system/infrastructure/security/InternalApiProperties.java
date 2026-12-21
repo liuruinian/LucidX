@@ -11,42 +11,42 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "lucidx.system.internal")
 public class InternalApiProperties {
 
-    /**
-     * 开关：仅集成测试可关闭；关闭意味着 /internal/** 无鉴权
-     */
-    private boolean enabled = true;
+	/**
+	 * 开关：仅集成测试可关闭；关闭意味着 /internal/** 无鉴权
+	 */
+	private boolean enabled = true;
 
-    /**
-     * 共享令牌，由部署环境注入（INTERNAL_API_TOKEN）
-     */
-    private String token;
+	/**
+	 * 共享令牌，由部署环境注入（INTERNAL_API_TOKEN）
+	 */
+	private String token;
 
-    /**
-     * 需要鉴权的路径前缀
-     */
-    private String pathPrefix = "/internal/";
+	/**
+	 * 需要鉴权的路径前缀
+	 */
+	private String pathPrefix = "/internal/";
 
-    public boolean isEnabled() {
-        return enabled;
-    }
+	public boolean isEnabled() {
+		return this.enabled;
+	}
 
-    public void setEnabled(boolean enabled) {
-        this.enabled = enabled;
-    }
+	public void setEnabled(boolean enabled) {
+		this.enabled = enabled;
+	}
 
-    public String getToken() {
-        return token;
-    }
+	public String getToken() {
+		return this.token;
+	}
 
-    public void setToken(String token) {
-        this.token = token;
-    }
+	public void setToken(String token) {
+		this.token = token;
+	}
 
-    public String getPathPrefix() {
-        return pathPrefix;
-    }
+	public String getPathPrefix() {
+		return this.pathPrefix;
+	}
 
-    public void setPathPrefix(String pathPrefix) {
-        this.pathPrefix = pathPrefix;
-    }
+	public void setPathPrefix(String pathPrefix) {
+		this.pathPrefix = pathPrefix;
+	}
 }

@@ -1,11 +1,12 @@
 package com.lucidx.system.app.dto;
 
+import java.time.OffsetDateTime;
+
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import lombok.Data;
 
-import java.time.OffsetDateTime;
+import lombok.Data;
 
 /**
  * 修改租户入参。
@@ -16,23 +17,23 @@ import java.time.OffsetDateTime;
 @Data
 public class TenantUpdateCmd {
 
-    @NotNull(message = "租户主键不能为空")
-    private Long id;
+	@NotNull(message = "租户主键不能为空")
+	private Long id;
 
-    @Size(max = 128, message = "租户名称不超过 128 字符")
-    private String tenantName;
+	@Size(max = 128, message = "租户名称不超过 128 字符")
+	private String tenantName;
 
-    private OffsetDateTime expireAt;
+	private OffsetDateTime expireAt;
 
-    @Min(value = 1, message = "人数上限必须大于 0")
-    private Integer maxUsers;
+	@Min(value = 1, message = "人数上限必须大于 0")
+	private Integer maxUsers;
 
-    @Size(max = 64, message = "联系人不超过 64 字符")
-    private String contactPerson;
+	@Size(max = 64, message = "联系人不超过 64 字符")
+	private String contactPerson;
 
-    @Size(max = 32, message = "联系电话不超过 32 字符")
-    private String contactPhone;
+	@Size(max = 32, message = "联系电话不超过 32 字符")
+	private String contactPhone;
 
-    @Size(max = 128, message = "绑定域名不超过 128 字符")
-    private String boundDomain;
+	@Size(max = 128, message = "绑定域名不超过 128 字符")
+	private String boundDomain;
 }

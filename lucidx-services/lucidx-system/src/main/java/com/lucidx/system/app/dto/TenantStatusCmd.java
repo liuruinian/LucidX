@@ -3,6 +3,7 @@ package com.lucidx.system.app.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+
 import lombok.Data;
 
 /**
@@ -14,10 +15,10 @@ import lombok.Data;
 @Data
 public class TenantStatusCmd {
 
-    @NotNull(message = "租户主键不能为空")
-    private Long id;
+	@NotNull(message = "租户主键不能为空")
+	private Long id;
 
-    @NotBlank(message = "目标状态不能为空")
-    @Pattern(regexp = "(?i)ACTIVE|DISABLED", message = "状态只能是 ACTIVE 或 DISABLED")
-    private String status;
+	@NotBlank(message = "目标状态不能为空")
+	@Pattern(regexp = "(?i)ACTIVE|DISABLED", message = "状态只能是 ACTIVE 或 DISABLED")
+	private String status;
 }

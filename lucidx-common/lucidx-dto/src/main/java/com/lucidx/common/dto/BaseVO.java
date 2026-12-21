@@ -1,9 +1,9 @@
 package com.lucidx.common.dto;
 
-import lombok.Data;
-
 import java.io.Serializable;
 import java.time.OffsetDateTime;
+
+import lombok.Data;
 
 /**
  * 通用 VO 基类：列表/详情响应的公共审计字段。
@@ -14,15 +14,15 @@ import java.time.OffsetDateTime;
 @Data
 public class BaseVO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    private Long id;
+	private Long id;
 
-    private String createdBy;
+	private String createdBy;
 
-    private OffsetDateTime createdAt;
+	private OffsetDateTime createdAt;
 
-    private String updatedBy;
+	private String updatedBy;
 
-    private OffsetDateTime updatedAt;
+	private OffsetDateTime updatedAt;
 }

@@ -1,10 +1,12 @@
 package com.lucidx.bff.web;
 
+import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.concurrent.TimeoutException;
 
 import com.lucidx.bff.auth.BffException;
 import com.lucidx.bff.config.LxBffProperties;
+import com.lucidx.common.core.R;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -19,9 +21,9 @@ class BffErrorHandlerTest {
 
 	@Test
 	void deadlineUsesTheSanitizedUnavailableResponse() {
-		var resolver = new ExceptionHandlerMethodResolver(
+		ExceptionHandlerMethodResolver resolver = new ExceptionHandlerMethodResolver(
 			BffErrorHandler.class);
-		var method = resolver.resolveMethod(new TimeoutException("private route"));
+		Method method = resolver.resolveMethod(new TimeoutException("private route"));
 
 		assertThat(method).isNotNull();
 		assertThat(method.getName()).isEqualTo("upstreamUnavailable");
@@ -29,9 +31,9 @@ class BffErrorHandlerTest {
 
 	@Test
 	void upstreamRefusalKeepsTheSessionAndDoesNotReflectCredentialsOrSuggestRetryingAPost() {
-		var handler = new BffErrorHandler(new LxBffProperties());
+		BffErrorHandler handler = new BffErrorHandler(new LxBffProperties());
 
-		var result = handler.upstreamUnavailable(new IllegalStateException("sensitive location"));
+		ResponseEntity<R<Void>> result = handler.upstreamUnavailable(new IllegalStateException("sensitive location"));
 
 		assertThat(result.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
 		assertThat(result.getHeaders().getCacheControl()).isEqualTo("no-store");

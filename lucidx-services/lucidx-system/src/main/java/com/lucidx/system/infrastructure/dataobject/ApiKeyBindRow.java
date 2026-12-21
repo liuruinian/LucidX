@@ -10,7 +10,7 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class ApiKeyBindRow extends ApiKeyBindDO {
 
-    private Long tenantId;
+	private Long tenantId;
 
-    private String tenantCode;
+	private String tenantCode;
 }

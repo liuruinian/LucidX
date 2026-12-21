@@ -7,13 +7,13 @@ import com.lucidx.test.support.fixture.arch.good.app.GoodAppService;
  */
 public class GoodAdapter {
 
-    private final GoodAppService appService;
+	private final GoodAppService appService;
 
-    public GoodAdapter(GoodAppService appService) {
-        this.appService = appService;
-    }
+	public GoodAdapter(GoodAppService appService) {
+		this.appService = appService;
+	}
 
-    public String handle() {
-        return appService.execute();
-    }
+	public String handle() {
+		return this.appService.execute();
+	}
 }

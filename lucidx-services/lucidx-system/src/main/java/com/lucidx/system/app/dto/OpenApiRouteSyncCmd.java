@@ -8,13 +8,13 @@ import lombok.Data;
 @Data
 public class OpenApiRouteSyncCmd {
 
-    /**
-     * 必须显式确认已知晓启用 ACL 后未授权 AppKey 将被拒绝
-     */
-    private boolean confirmAcl;
+	/**
+	 * 必须显式确认已知晓启用 ACL 后未授权 AppKey 将被拒绝
+	 */
+	private boolean confirmAcl;
 
-    /**
-     * 是否清理表外但带 lucidx-managed 标签的路由
-     */
-    private boolean cleanup;
+	/**
+	 * 是否清理表外但带 lucidx-managed 标签的路由
+	 */
+	private boolean cleanup;
 }

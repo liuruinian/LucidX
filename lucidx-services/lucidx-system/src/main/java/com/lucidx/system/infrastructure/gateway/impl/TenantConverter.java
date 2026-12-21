@@ -11,45 +11,45 @@ import com.lucidx.system.infrastructure.dataobject.TenantDO;
  */
 final class TenantConverter {
 
-    private TenantConverter() {
-    }
+	private TenantConverter() {
+	}
 
-    static TenantDO toDataObject(Tenant tenant) {
-        TenantDO dataObject = new TenantDO();
-        dataObject.setId(tenant.getId());
-        dataObject.setTenantCode(tenant.getTenantCode());
-        dataObject.setTenantName(tenant.getTenantName());
-        dataObject.setTenantType(tenant.getTenantType());
-        dataObject.setIsolationMode(tenant.getIsolationMode());
-        dataObject.setSchemaName(tenant.getSchemaName());
-        dataObject.setDsKey(tenant.getDsKey());
-        dataObject.setStatus(tenant.getStatus());
-        dataObject.setExpireAt(tenant.getExpireAt());
-        dataObject.setMaxUsers(tenant.getMaxUsers());
-        dataObject.setSessionVersion(tenant.getSessionVersion());
-        dataObject.setPackageId(tenant.getPackageId());
-        dataObject.setContactPerson(tenant.getContactPerson());
-        dataObject.setContactPhone(tenant.getContactPhone());
-        dataObject.setBoundDomain(tenant.getBoundDomain());
-        return dataObject;
-    }
+	static TenantDO toDataObject(Tenant tenant) {
+		TenantDO dataObject = new TenantDO();
+		dataObject.setId(tenant.getId());
+		dataObject.setTenantCode(tenant.getTenantCode());
+		dataObject.setTenantName(tenant.getTenantName());
+		dataObject.setTenantType(tenant.getTenantType());
+		dataObject.setIsolationMode(tenant.getIsolationMode());
+		dataObject.setSchemaName(tenant.getSchemaName());
+		dataObject.setDsKey(tenant.getDsKey());
+		dataObject.setStatus(tenant.getStatus());
+		dataObject.setExpireAt(tenant.getExpireAt());
+		dataObject.setMaxUsers(tenant.getMaxUsers());
+		dataObject.setSessionVersion(tenant.getSessionVersion());
+		dataObject.setPackageId(tenant.getPackageId());
+		dataObject.setContactPerson(tenant.getContactPerson());
+		dataObject.setContactPhone(tenant.getContactPhone());
+		dataObject.setBoundDomain(tenant.getBoundDomain());
+		return dataObject;
+	}
 
-    static Tenant toDomain(TenantDO dataObject) {
-        return Tenant.restore(
-            dataObject.getId(),
-            dataObject.getTenantCode(),
-            dataObject.getTenantName(),
-            dataObject.getTenantType(),
-            dataObject.getIsolationMode(),
-            dataObject.getSchemaName(),
-            dataObject.getDsKey(),
-            dataObject.getStatus(),
-            dataObject.getExpireAt(),
-            dataObject.getMaxUsers(),
-            dataObject.getSessionVersion() == null ? 0L : dataObject.getSessionVersion(),
-            dataObject.getContactPerson() == null ? "" : dataObject.getContactPerson(),
-            dataObject.getContactPhone() == null ? "" : dataObject.getContactPhone(),
-            dataObject.getBoundDomain() == null ? "" : dataObject.getBoundDomain(),
-            dataObject.getPackageId());
-    }
+	static Tenant toDomain(TenantDO dataObject) {
+		return Tenant.restore(
+			dataObject.getId(),
+			dataObject.getTenantCode(),
+			dataObject.getTenantName(),
+			dataObject.getTenantType(),
+			dataObject.getIsolationMode(),
+			dataObject.getSchemaName(),
+			dataObject.getDsKey(),
+			dataObject.getStatus(),
+			dataObject.getExpireAt(),
+			dataObject.getMaxUsers(),
+			dataObject.getSessionVersion() == null ? 0L : dataObject.getSessionVersion(),
+			dataObject.getContactPerson() == null ? "" : dataObject.getContactPerson(),
+			dataObject.getContactPhone() == null ? "" : dataObject.getContactPhone(),
+			dataObject.getBoundDomain() == null ? "" : dataObject.getBoundDomain(),
+			dataObject.getPackageId());
+	}
 }

@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.system.domain.model.value.ApisixRouteSpec;
+import com.lucidx.system.domain.model.value.GatewayDebugResponse;
 import com.lucidx.system.domain.model.value.UpstreamNode;
 import com.lucidx.system.infrastructure.config.ApiKeyProperties;
 import com.lucidx.system.support.ApisixAdminStub;
@@ -155,7 +156,7 @@ class ApisixAdminClientTest {
 	void rejectsUrisThatCouldLeakAdminCredentials() {
 		for (String url : List.of("//host", "http://user@host", "http://host?q", "file:///tmp",
 				"http://host#part", "https://host:70000")) {
-			var properties = new ApiKeyProperties();
+			ApiKeyProperties properties = new ApiKeyProperties();
 			properties.setApisixAdminUrl(url);
 			assertThatThrownBy(() -> new ApisixAdminClient(properties,
 				tools.jackson.databind.json.JsonMapper.builder().build(), this.transport))
@@ -165,11 +166,11 @@ class ApisixAdminClientTest {
 
 	@Test
 	void debugOnlyForwardsSignatureAndDateToTheConfiguredGateway() {
-		var properties = new ApiKeyProperties();
+		ApiKeyProperties properties = new ApiKeyProperties();
 		properties.setApisixGatewayUrl(this.stub.url());
-		var gateway = new ApisixGatewayClient(properties, this.transport);
+		ApisixGatewayClient gateway = new ApisixGatewayClient(properties, this.transport);
 		this.stub.respond(200, "x".repeat(1024 * 128));
-		var response = gateway.send("GET", "/apisix/admin/debug?key=value",
+		GatewayDebugResponse response = gateway.send("GET", "/apisix/admin/debug?key=value",
 			Map.of("Date", "Mon, 01 Jan 2024 12:00:00 GMT", "Authorization", "Signature opaque",
 				"X-API-KEY", "not-for-gateway", "Cookie", "not-for-gateway"), "");
 		assertThat(this.stub.last("GET", "/apisix/admin/debug").apiKey()).isNull();

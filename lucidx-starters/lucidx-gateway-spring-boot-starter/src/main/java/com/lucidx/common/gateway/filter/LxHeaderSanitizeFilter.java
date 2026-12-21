@@ -56,14 +56,14 @@ public class LxHeaderSanitizeFilter implements GlobalFilter, Ordered {
 
 	@Override
 	public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-		if (!properties.getSanitize().isEnabled()) {
+		if (!this.properties.getSanitize().isEnabled()) {
 			return chain.filter(exchange);
 		}
 		String trace = exchange.getAttribute(TraceContext.TRACE_ATTRIBUTE);
 		ServerHttpRequest sanitized = exchange.getRequest()
 			.mutate()
 			.headers(headers -> {
-				strip(headers, properties.getTenantHeader());
+				strip(headers, this.properties.getTenantHeader());
 				if (TraceContext.isW3cId(trace)) {
 					headers.set(LxConstants.HEADER_TRACE_ID, trace);
 				}

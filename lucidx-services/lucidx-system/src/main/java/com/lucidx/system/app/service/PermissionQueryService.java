@@ -10,10 +10,10 @@ import com.lucidx.api.system.dto.PermissionSnapshotDTO;
  */
 public interface PermissionQueryService {
 
-    /**
-     * @param tenantId 租户主键
-     * @param userId   用户主键
-     * @throws com.lucidx.common.core.ServiceException 租户或用户不存在时 {@code NOT_FOUND}
-     */
-    PermissionSnapshotDTO snapshot(long tenantId, long userId);
+	/**
+	 * @param tenantId 租户主键
+	 * @param userId   用户主键
+	 * @throws com.lucidx.common.core.ServiceException 租户或用户不存在时 {@code NOT_FOUND}
+	 */
+	PermissionSnapshotDTO snapshot(long tenantId, long userId);
 }

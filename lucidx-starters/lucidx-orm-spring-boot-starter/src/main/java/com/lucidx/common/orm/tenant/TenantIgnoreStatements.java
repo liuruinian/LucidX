@@ -1,13 +1,13 @@
 package com.lucidx.common.orm.tenant;
 
+import java.lang.reflect.Method;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 import com.lucidx.common.tenant.TenantIgnore;
 import org.apache.ibatis.io.Resources;
 import org.apache.ibatis.mapping.MappedStatement;
 import org.apache.ibatis.mapping.SqlCommandType;
-
-import java.lang.reflect.Method;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 记录「当前正在执行的 Mapper 方法是否声明了 {@link TenantIgnore}」。
@@ -20,69 +20,70 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class TenantIgnoreStatements {
 
-    private static final ThreadLocal<String> CURRENT_STATEMENT = new ThreadLocal<>();
-    private static final ThreadLocal<SqlCommandType> CURRENT_COMMAND_TYPE = new ThreadLocal<>();
+	private static final ThreadLocal<String> CURRENT_STATEMENT = new ThreadLocal<>();
+	private static final ThreadLocal<SqlCommandType> CURRENT_COMMAND_TYPE = new ThreadLocal<>();
 
-    private static final Map<String, Boolean> CACHE = new ConcurrentHashMap<>();
+	private static final Map<String, Boolean> CACHE = new ConcurrentHashMap<>();
 
-    private TenantIgnoreStatements() {
-    }
+	private TenantIgnoreStatements() {
+	}
 
-    public static void bind(MappedStatement statement) {
-        CURRENT_STATEMENT.set(statement.getId());
-        CURRENT_COMMAND_TYPE.set(statement.getSqlCommandType());
-    }
+	public static void bind(MappedStatement statement) {
+		CURRENT_STATEMENT.set(statement.getId());
+		CURRENT_COMMAND_TYPE.set(statement.getSqlCommandType());
+	}
 
-    public static void unbind() {
-        CURRENT_STATEMENT.remove();
-        CURRENT_COMMAND_TYPE.remove();
-    }
+	public static void unbind() {
+		CURRENT_STATEMENT.remove();
+		CURRENT_COMMAND_TYPE.remove();
+	}
 
-    /**
-     * 当前 SQL 是否为 SELECT。平台全租户视图只放大读，不放大写。
-     */
-    public static boolean isSelect() {
-        return CURRENT_COMMAND_TYPE.get() == SqlCommandType.SELECT;
-    }
+	/**
+	 * 当前 SQL 是否为 SELECT。平台全租户视图只放大读，不放大写。
+	 */
+	public static boolean isSelect() {
+		return CURRENT_COMMAND_TYPE.get() == SqlCommandType.SELECT;
+	}
 
-    /**
-     * 当前 SQL 是否允许跳过租户过滤。
-     */
-    public static boolean shouldIgnoreCurrent() {
-        String statementId = CURRENT_STATEMENT.get();
-        return statementId != null && CACHE.computeIfAbsent(statementId, TenantIgnoreStatements::resolve);
-    }
+	/**
+	 * 当前 SQL 是否允许跳过租户过滤。
+	 */
+	public static boolean shouldIgnoreCurrent() {
+		String statementId = CURRENT_STATEMENT.get();
+		return statementId != null && CACHE.computeIfAbsent(statementId, TenantIgnoreStatements::resolve);
+	}
 
-    /**
-     * 清空缓存与线程上下文（测试用）。
-     */
-    static void reset() {
-        CACHE.clear();
-        CURRENT_STATEMENT.remove();
-        CURRENT_COMMAND_TYPE.remove();
-    }
+	/**
+	 * 清空缓存与线程上下文（测试用）。
+	 */
+	static void reset() {
+		CACHE.clear();
+		CURRENT_STATEMENT.remove();
+		CURRENT_COMMAND_TYPE.remove();
+	}
 
-    private static boolean resolve(String statementId) {
-        int lastDot = statementId.lastIndexOf('.');
-        if (lastDot <= 0) {
-            return false;
-        }
-        String mapperClassName = statementId.substring(0, lastDot);
-        String methodName = statementId.substring(lastDot + 1);
-        try {
-            Class<?> mapperType = Resources.classForName(mapperClassName);
-            if (mapperType.isAnnotationPresent(TenantIgnore.class)) {
-                return true;
-            }
-            for (Method method : mapperType.getMethods()) {
-                if (method.getName().equals(methodName) && method.isAnnotationPresent(TenantIgnore.class)) {
-                    return true;
-                }
-            }
-        } catch (ClassNotFoundException e) {
-            // 解析不到就不豁免：宁可查询被过滤，也不要在无提示的情况下跨租户取数
-            return false;
-        }
-        return false;
-    }
+	private static boolean resolve(String statementId) {
+		int lastDot = statementId.lastIndexOf('.');
+		if (lastDot <= 0) {
+			return false;
+		}
+		String mapperClassName = statementId.substring(0, lastDot);
+		String methodName = statementId.substring(lastDot + 1);
+		try {
+			Class<?> mapperType = Resources.classForName(mapperClassName);
+			if (mapperType.isAnnotationPresent(TenantIgnore.class)) {
+				return true;
+			}
+			for (Method method : mapperType.getMethods()) {
+				if (method.getName().equals(methodName) && method.isAnnotationPresent(TenantIgnore.class)) {
+					return true;
+				}
+			}
+		}
+		catch (ClassNotFoundException failure) {
+			// 解析不到就不豁免：宁可查询被过滤，也不要在无提示的情况下跨租户取数
+			return false;
+		}
+		return false;
+	}
 }

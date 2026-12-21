@@ -8,9 +8,9 @@ import com.lucidx.system.app.dto.DictTypeUpdateCmd;
  */
 public interface DictTypeCommandService {
 
-    long create(DictTypeCreateCmd cmd);
+	long create(DictTypeCreateCmd cmd);
 
-    void update(DictTypeUpdateCmd cmd);
+	void update(DictTypeUpdateCmd cmd);
 
-    void delete(long id);
+	void delete(long id);
 }

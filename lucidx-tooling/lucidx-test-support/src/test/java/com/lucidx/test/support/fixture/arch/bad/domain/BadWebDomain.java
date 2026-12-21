@@ -7,7 +7,7 @@ import org.springframework.web.client.RestTemplate;
  */
 public final class BadWebDomain {
 
-    public Class<?> forbiddenWebType() {
-        return RestTemplate.class;
-    }
+	public Class<?> forbiddenWebType() {
+		return RestTemplate.class;
+	}
 }

@@ -4,50 +4,51 @@ package [=pkg].app.dto;
 import java.util.HashSet;
 import java.util.Set;
 
-import com.fasterxml.jackson.annotation.JsonAnySetter;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Getter;
 import lombok.Setter;
 
 public class [=entity]SaveCmd {
-    @JsonIgnore
-    private final Set<String> provided = new HashSet<>();
+	@JsonIgnore
+	private final Set<String> provided = new HashSet<>();
 
 <#list fields as field>
-    @Getter
+	@Getter
 <#if !field.mask??>
-    @Setter
+	@Setter
 <#if field.type == "STRING">
-    @NotBlank
+	@NotBlank
 <#else>
-    @NotNull
+	@NotNull
 </#if>
 <#elseif field.mask == "EMAIL">
-    @Email
+	@Email
 </#if>
 <#if field.type == "STRING">
-    @Size(max = [=field.length])
+	@Size(max = [=field.length])
 </#if>
-    private [=field.java] [=field.name];
+	private [=field.java] [=field.name];
 
 </#list>
 <#list sensitive as field>
-    public void set[=field.getter](String [=field.name]) {
-        provided.add("[=prefix]:field:[=field.name]");
-        this.[=field.name] = [=field.name];
-    }
+	public void set[=field.getter](String [=field.name]) {
+		this.provided.add("[=prefix]:field:[=field.name]");
+		this.[=field.name] = [=field.name];
+	}
 
 </#list>
-    public Set<String> submitted() {
-        return Set.copyOf(provided);
-    }
+	public Set<String> submitted() {
+		return Set.copyOf(this.provided);
+	}
 
-    @JsonAnySetter
-    public void rejectUnknown(String key, Object value) {
-        throw new IllegalArgumentException("不支持的[=title]请求字段");
-    }
+	@JsonAnySetter
+	public void rejectUnknown(String key, Object value) {
+		throw new IllegalArgumentException("不支持的[=title]请求字段");
+	}
 }

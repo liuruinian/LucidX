@@ -1,15 +1,16 @@
 package com.lucidx.system.app.service.support;
 
-import com.lucidx.system.domain.gateway.RoleGateway;
-import com.lucidx.system.domain.gateway.TenantGateway;
-import com.lucidx.system.domain.gateway.TenantResourceGateway;
-import com.lucidx.system.domain.model.entity.RoleResourceCleanup;
-import org.springframework.stereotype.Component;
-
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.TreeSet;
+
+import com.lucidx.system.domain.gateway.RoleGateway;
+import com.lucidx.system.domain.gateway.TenantGateway;
+import com.lucidx.system.domain.gateway.TenantResourceGateway;
+import com.lucidx.system.domain.model.entity.RoleResourceCleanup;
+
+import org.springframework.stereotype.Component;
 
 /**
  * 租户权限池同步与角色超权清理。
@@ -24,72 +25,72 @@ import java.util.TreeSet;
 @Component
 public class TenantPoolSynchronizer {
 
-    private final TenantResourceGateway tenantResourceGateway;
-    private final RoleGateway roleGateway;
-    private final TenantGateway tenantGateway;
+	private final TenantResourceGateway tenantResourceGateway;
+	private final RoleGateway roleGateway;
+	private final TenantGateway tenantGateway;
 
-    public TenantPoolSynchronizer(TenantResourceGateway tenantResourceGateway,
-                                  RoleGateway roleGateway,
-                                  TenantGateway tenantGateway) {
-        this.tenantResourceGateway = tenantResourceGateway;
-        this.roleGateway = roleGateway;
-        this.tenantGateway = tenantGateway;
-    }
+	public TenantPoolSynchronizer(TenantResourceGateway tenantResourceGateway,
+			RoleGateway roleGateway,
+					TenantGateway tenantGateway) {
+		this.tenantResourceGateway = tenantResourceGateway;
+		this.roleGateway = roleGateway;
+		this.tenantGateway = tenantGateway;
+	}
 
-    private static Set<Long> union(Collection<Long> first, Collection<Long> second) {
-        Set<Long> result = new LinkedHashSet<>();
-        if (first != null) {
-            result.addAll(first);
-        }
-        if (second != null) {
-            result.addAll(second);
-        }
-        return result;
-    }
+	private static Set<Long> union(Collection<Long> first, Collection<Long> second) {
+		Set<Long> result = new LinkedHashSet<>();
+		if (first != null) {
+			result.addAll(first);
+		}
+		if (second != null) {
+			result.addAll(second);
+		}
+		return result;
+	}
 
-    public TenantPoolChange previewPackageChange(long tenantId, Collection<Long> newPackageResources) {
-        Set<Long> currentPool = tenantResourceGateway.findResourceIds(tenantId);
-        Set<Long> manual = tenantResourceGateway.findManualResourceIds(tenantId);
-        Set<Long> nextPool = union(manual, newPackageResources);
-        return buildChange(tenantId, currentPool, nextPool);
-    }
+	public TenantPoolChange previewPackageChange(long tenantId, Collection<Long> newPackageResources) {
+		Set<Long> currentPool = this.tenantResourceGateway.findResourceIds(tenantId);
+		Set<Long> manual = this.tenantResourceGateway.findManualResourceIds(tenantId);
+		Set<Long> nextPool = union(manual, newPackageResources);
+		return buildChange(tenantId, currentPool, nextPool);
+	}
 
-    public TenantPoolChange previewManualChange(long tenantId, Collection<Long> newManualResources) {
-        Set<Long> currentPool = tenantResourceGateway.findResourceIds(tenantId);
-        Set<Long> packageResources = tenantResourceGateway.findPackageResourceIds(tenantId);
-        Set<Long> nextPool = union(packageResources, newManualResources);
-        return buildChange(tenantId, currentPool, nextPool);
-    }
+	public TenantPoolChange previewManualChange(long tenantId, Collection<Long> newManualResources) {
+		Set<Long> currentPool = this.tenantResourceGateway.findResourceIds(tenantId);
+		Set<Long> packageResources = this.tenantResourceGateway.findPackageResourceIds(tenantId);
+		Set<Long> nextPool = union(packageResources, newManualResources);
+		return buildChange(tenantId, currentPool, nextPool);
+	}
 
-    public TenantPoolChange applyPackageChange(long tenantId, Collection<Long> newPackageResources) {
-        TenantPoolChange preview = previewPackageChange(tenantId, newPackageResources);
-        tenantResourceGateway.replacePackage(tenantId, newPackageResources);
-        return applyCleanupAndVersion(tenantId, preview);
-    }
+	public TenantPoolChange applyPackageChange(long tenantId, Collection<Long> newPackageResources) {
+		TenantPoolChange preview = previewPackageChange(tenantId, newPackageResources);
+		this.tenantResourceGateway.replacePackage(tenantId, newPackageResources);
+		return applyCleanupAndVersion(tenantId, preview);
+	}
 
-    public TenantPoolChange applyManualChange(long tenantId, Collection<Long> newManualResources) {
-        TenantPoolChange preview = previewManualChange(tenantId, newManualResources);
-        tenantResourceGateway.replaceManual(tenantId, newManualResources);
-        return applyCleanupAndVersion(tenantId, preview);
-    }
+	public TenantPoolChange applyManualChange(long tenantId, Collection<Long> newManualResources) {
+		TenantPoolChange preview = previewManualChange(tenantId, newManualResources);
+		this.tenantResourceGateway.replaceManual(tenantId, newManualResources);
+		return applyCleanupAndVersion(tenantId, preview);
+	}
 
-    private TenantPoolChange applyCleanupAndVersion(long tenantId, TenantPoolChange preview) {
-        if (preview.cleanup().changed()) {
-            roleGateway.removeResourcesOutsidePool(tenantId, preview.effectivePool());
-        }
-        if (preview.sessionInvalidated()) {
-            tenantGateway.bumpSessionVersion(tenantId);
-        }
-        return preview;
-    }
+	private TenantPoolChange applyCleanupAndVersion(long tenantId, TenantPoolChange preview) {
+		if (preview.cleanup().changed()) {
+			this.roleGateway.removeResourcesOutsidePool(tenantId, preview.effectivePool());
+		}
+		if (preview.sessionInvalidated()) {
+			this.tenantGateway.bumpSessionVersion(tenantId);
+		}
+		return preview;
+	}
 
-    private TenantPoolChange buildChange(long tenantId, Set<Long> currentPool, Set<Long> nextPool) {
-        Set<Long> added = new TreeSet<>(nextPool);
-        added.removeAll(currentPool);
-        Set<Long> removed = new TreeSet<>(currentPool);
-        removed.removeAll(nextPool);
-        RoleResourceCleanup cleanup = roleGateway.countResourcesOutsidePool(tenantId, nextPool);
-        boolean sessionInvalidated = !currentPool.equals(nextPool) || cleanup.changed();
-        return new TenantPoolChange(added, removed, nextPool, cleanup, sessionInvalidated);
-    }
+	private TenantPoolChange buildChange(long tenantId, Set<Long> currentPool, Set<Long> nextPool) {
+		Set<Long> added = new TreeSet<>(nextPool);
+		added.removeAll(currentPool);
+		Set<Long> removed = new TreeSet<>(currentPool);
+		removed.removeAll(nextPool);
+		RoleResourceCleanup cleanup = this.roleGateway.countResourcesOutsidePool(tenantId, nextPool);
+		boolean sessionInvalidated = !currentPool.equals(nextPool) || cleanup.changed();
+		return new TenantPoolChange(added, removed, nextPool, cleanup, sessionInvalidated);
+	}
 }

@@ -7,28 +7,28 @@ import com.lucidx.common.permission.BusinessResources;
 import com.lucidx.common.permission.FieldDefinition;
 
 public class [=entity]Registration implements BusinessResources {
-    @Override
-    public int migrationVersion() {
-        return [=version];
-    }
+	@Override
+	public int migrationVersion() {
+		return [=version];
+	}
 
-    @Override
-    public String resourceSeed() {
-        return "[=seed]";
-    }
+	@Override
+	public String resourceSeed() {
+		return "[=seed]";
+	}
 
-    @Override
-    public long menuId() {
-        return [=startId]L;
-    }
+	@Override
+	public long menuId() {
+		return [=startId]L;
+	}
 
-    @Override
-    public String prefix() {
-        return "[=prefix]";
-    }
+	@Override
+	public String prefix() {
+		return "[=prefix]";
+	}
 
-    @Override
-    public List<FieldDefinition> fields() {
-        return [=entity]Fields.DEFINITIONS;
-    }
+	@Override
+	public List<FieldDefinition> fields() {
+		return [=entity]Fields.DEFINITIONS;
+	}
 }

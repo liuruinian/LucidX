@@ -19,53 +19,53 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("远程契约兜底")
 class RemoteFallbackFactoryTest {
 
-    private static final RuntimeException CAUSE = new RuntimeException("connect timed out");
+	private static final RuntimeException CAUSE = new RuntimeException("connect timed out");
 
-    private static void assertFailed(R<?> result) {
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.code()).isEqualTo(ErrorCode.REMOTE_CALL_FAILED.getCode());
-        assertThat(result.msg()).isNotBlank();
-    }
+	private static void assertFailed(R<?> result) {
+		assertThat(result.isSuccess()).isFalse();
+		assertThat(result.code()).isEqualTo(ErrorCode.REMOTE_CALL_FAILED.getCode());
+		assertThat(result.msg()).isNotBlank();
+	}
 
-    @Test
-    @DisplayName("租户兜底：两条查询都返回 REMOTE_CALL_FAILED")
-    void tenantFallbackShouldFailClosed() {
-        RemoteTenantService fallback = new RemoteTenantServiceFallbackFactory().create(CAUSE);
+	@Test
+	@DisplayName("租户兜底：两条查询都返回 REMOTE_CALL_FAILED")
+	void tenantFallbackShouldFailClosed() {
+		RemoteTenantService fallback = new RemoteTenantServiceFallbackFactory().create(CAUSE);
 
-        assertFailed(fallback.findByCode("T001"));
-        assertFailed(fallback.findById(1L));
-    }
+		assertFailed(fallback.findByCode("T001"));
+		assertFailed(fallback.findById(1L));
+	}
 
-    @Test
-    @DisplayName("用户兜底：绝不返回可用的用户快照")
-    void userFallbackShouldFailClosed() {
-        RemoteUserService fallback = new RemoteUserServiceFallbackFactory().create(CAUSE);
+	@Test
+	@DisplayName("用户兜底：绝不返回可用的用户快照")
+	void userFallbackShouldFailClosed() {
+		RemoteUserService fallback = new RemoteUserServiceFallbackFactory().create(CAUSE);
 
-        assertFailed(fallback.findForAuthentication("T001", "alice"));
-        assertFailed(fallback.findById(1L));
-    }
+		assertFailed(fallback.findForAuthentication("T001", "alice"));
+		assertFailed(fallback.findById(1L));
+	}
 
-    @Test
-    @DisplayName("权限兜底：绝不返回空权限集合冒充成功")
-    void permissionFallbackShouldFailClosed() {
-        RemotePermissionService fallback = new RemotePermissionServiceFallbackFactory().create(CAUSE);
+	@Test
+	@DisplayName("权限兜底：绝不返回空权限集合冒充成功")
+	void permissionFallbackShouldFailClosed() {
+		RemotePermissionService fallback = new RemotePermissionServiceFallbackFactory().create(CAUSE);
 
-        R<com.lucidx.api.system.dto.PermissionSnapshotDTO> result = fallback.loadSnapshot(1L, 2L);
+		R<com.lucidx.api.system.dto.PermissionSnapshotDTO> result = fallback.loadSnapshot(1L, 2L);
 
-        assertFailed(result);
-        assertThat(result.data()).isNull();
-    }
+		assertFailed(result);
+		assertThat(result.data()).isNull();
+	}
 
-    @Test
-    @DisplayName("提示信息只说服务名与异常类型，不泄露堆栈")
-    void messageShouldNotLeakStackTrace() {
-        R<Object> result = (R<Object>) (R<?>) new RemoteTenantServiceFallbackFactory()
-            .create(CAUSE).findByCode("T001");
+	@Test
+	@DisplayName("提示信息只说服务名与异常类型，不泄露堆栈")
+	void messageShouldNotLeakStackTrace() {
+		R<Object> result = (R<Object>) (R<?>) new RemoteTenantServiceFallbackFactory()
+			.create(CAUSE).findByCode("T001");
 
-        assertThat(result.msg())
-            .contains("lucidx-system")
-            .contains("RuntimeException")
-            .doesNotContain("at com.")
-            .doesNotContain("\n");
-    }
+		assertThat(result.msg())
+			.contains("lucidx-system")
+			.contains("RuntimeException")
+			.doesNotContain("at com.")
+			.doesNotContain("\n");
+	}
 }

@@ -5,5 +5,5 @@ package com.lucidx.common.permission;
  */
 @FunctionalInterface
 public interface DataScopePolicyProvider {
-    DataScopePolicy currentPolicy(String permission);
+	DataScopePolicy currentPolicy(String permission);
 }

@@ -49,13 +49,13 @@ public class DataScopeQueryServiceImpl implements DataScopeQueryService {
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public DataScopePolicy snapshot(long tenantId, long userId, long sessionVersion, String permission) {
 		DataScopePolicy.deny(tenantId, userId, sessionVersion, permission);
-		return subjects.resolve(tenantId, userId, sessionVersion, permission, DataScopePolicy.class, grants -> {
+		return this.subjects.resolve(tenantId, userId, sessionVersion, permission, DataScopePolicy.class, grants -> {
 			List<Role> roles = grants.forOperation(permission);
 			List<Long> customIds = roles.stream()
 				.filter(role -> "CUSTOM".equals(role.getDataScope()))
 				.map(Role::getId)
 				.toList();
-			Set<Long> activeOrganizations = organizations.listAll().stream()
+			Set<Long> activeOrganizations = this.organizations.listAll().stream()
 				.filter(Organization::active)
 				.map(Organization::id)
 				.collect(Collectors.toSet());
@@ -65,10 +65,10 @@ public class DataScopeQueryServiceImpl implements DataScopeQueryService {
 				sessionVersion,
 				permission,
 				roles,
-				memberships.find(userId).primaryDepartmentId(),
-				departments.listAll(),
+				this.memberships.find(userId).primaryDepartmentId(),
+				this.departments.listAll(),
 				activeOrganizations,
-				custom.findByRoles(customIds)
+				this.custom.findByRoles(customIds)
 			);
 		});
 	}

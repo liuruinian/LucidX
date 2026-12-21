@@ -41,7 +41,7 @@ class PolicySnapshotCacheTest {
 
 	@Test
 	void snapshotRequiresBothSessionAndDatabaseRevisionAndSupportsActiveEviction() {
-		var cache = new PolicySnapshotCache();
+		PolicySnapshotCache cache = new PolicySnapshotCache();
 
 		cache.resolve(KEY, "one", this.source);
 		cache.resolve(KEY, "one", this.source);
@@ -56,7 +56,7 @@ class PolicySnapshotCacheTest {
 
 	@Test
 	void invalidSourceAndPoisonedCacheNeverAuthorizeAnotherSubject() {
-		var cache = new PolicySnapshotCache();
+		PolicySnapshotCache cache = new PolicySnapshotCache();
 		assertThatThrownBy(() -> cache.resolve(KEY, "one", () -> DataScopePolicy.deny(8L, 23L, 12L, ACTION)))
 			.isInstanceOf(IllegalStateException.class);
 
@@ -66,16 +66,17 @@ class PolicySnapshotCacheTest {
 
 	@Test
 	void identityAndOperationAreAlwaysPartOfTheKey() {
-		var cache = new PolicySnapshotCache();
+		PolicySnapshotCache cache = new PolicySnapshotCache();
 
 		cache.resolve(KEY, "one", this.source);
 		cache.resolve(new PolicySnapshotCache.Key<>(8, 23, 12, ACTION, DataScopePolicy.class), "one",
 			() -> DataScopePolicy.deny(8L, 23L, 12L, ACTION));
 		cache.resolve(new PolicySnapshotCache.Key<>(7, 24, 12, ACTION, DataScopePolicy.class), "one",
 			() -> DataScopePolicy.deny(7L, 24L, 12L, ACTION));
-		var changed = cache.resolve(new PolicySnapshotCache.Key<>(7, 23, 13, ACTION, DataScopePolicy.class), "one",
+		DataScopePolicy changed = cache.resolve(new PolicySnapshotCache.Key<>(7, 23, 13, ACTION, DataScopePolicy.class),
+				"one",
 			() -> DataScopePolicy.deny(7L, 23L, 13L, ACTION));
-		var other = cache.resolve(
+		DataScopePolicy other = cache.resolve(
 			new PolicySnapshotCache.Key<>(7, 23, 12, "system:user:export", DataScopePolicy.class), "one",
 			() -> DataScopePolicy.deny(7L, 23L, 12L, "system:user:export"));
 
@@ -89,11 +90,11 @@ class PolicySnapshotCacheTest {
 		Cache<PolicySnapshotCache.Key<?>, PolicySnapshotCache.Snapshot> storage = mock(Cache.class);
 		when(storage.getIfPresent(any())).thenThrow(new IllegalStateException("read failed"));
 		doThrow(new IllegalStateException("write failed")).when(storage).put(any(), any());
-		var cache = new PolicySnapshotCache(storage);
+		PolicySnapshotCache cache = new PolicySnapshotCache(storage);
 		RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
 
-		var first = cache.resolve(KEY, "one", this.source);
-		var second = cache.resolve(KEY, "one", this.source);
+		DataScopePolicy first = cache.resolve(KEY, "one", this.source);
+		DataScopePolicy second = cache.resolve(KEY, "one", this.source);
 
 		assertThat(first).isSameAs(second);
 		verify(storage).getIfPresent(KEY);

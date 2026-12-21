@@ -7,13 +7,13 @@ import com.lucidx.test.support.fixture.arch.bad.infrastructure.BadRepository;
  */
 public class BadAdapter {
 
-    private final BadRepository repository;
+	private final BadRepository repository;
 
-    public BadAdapter(BadRepository repository) {
-        this.repository = repository;
-    }
+	public BadAdapter(BadRepository repository) {
+		this.repository = repository;
+	}
 
-    public String handle() {
-        return repository.load();
-    }
+	public String handle() {
+		return this.repository.load();
+	}
 }

@@ -155,8 +155,8 @@ public class OpenApiRouteServiceImpl implements OpenApiRouteService {
 					result.setDisabledCount(result.getDisabledCount() + 1);
 				}
 			}
-			catch (RuntimeException e) {
-				String message = failureMessage(e);
+			catch (RuntimeException exception) {
+				String message = failureMessage(exception);
 				this.routeGateway.updateSyncStatus(route.getId(), "FAILED", message, now);
 				result.setFailedCount(result.getFailedCount() + 1);
 				result.getErrors().add(error(route.getRouteKey(), message));
@@ -172,10 +172,10 @@ public class OpenApiRouteServiceImpl implements OpenApiRouteService {
 					this.apisixAdmin.deleteRoute(managed.id());
 					result.setDeletedCount(result.getDeletedCount() + 1);
 				}
-				catch (RuntimeException e) {
+				catch (RuntimeException exception) {
 					result.setFailedCount(result.getFailedCount() + 1);
 					result.getErrors().add(error(managed.routeKey().isBlank() ? managed.id() : managed.routeKey(),
-						failureMessage(e)));
+						failureMessage(exception)));
 				}
 			}
 		}

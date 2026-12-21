@@ -1,13 +1,13 @@
 package com.lucidx.common.web.jackson;
 
+import java.math.BigDecimal;
+
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.lucidx.common.web.property.LxWebProperties;
-
-import java.math.BigDecimal;
 
 /**
  * 统一 JSON 序列化口径：
@@ -19,27 +19,27 @@ import java.math.BigDecimal;
  */
 public class LxJacksonCustomizer {
 
-    private final LxWebProperties.Jackson properties;
+	private final LxWebProperties.Jackson properties;
 
-    public LxJacksonCustomizer(LxWebProperties.Jackson properties) {
-        this.properties = properties;
-    }
+	public LxJacksonCustomizer(LxWebProperties.Jackson properties) {
+		this.properties = properties;
+	}
 
-    public void customize(ObjectMapper mapper) {
-        mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
-            DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE);
-        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS,
-            SerializationFeature.WRITE_DATES_WITH_CONTEXT_TIME_ZONE);
-        SimpleModule module = new SimpleModule("lucidx-json-format");
-        if (properties.isLongAsString()) {
-            module.addSerializer(Long.class, ToStringSerializer.instance)
-                .addSerializer(Long.TYPE, ToStringSerializer.instance);
-        }
-        if (properties.isBigDecimalAsString()) {
-            module.addSerializer(BigDecimal.class, ToStringSerializer.instance);
-        }
-        if (properties.isLongAsString() || properties.isBigDecimalAsString()) {
-            mapper.registerModule(module);
-        }
-    }
+	public void customize(ObjectMapper mapper) {
+		mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
+			DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE);
+		mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS,
+			SerializationFeature.WRITE_DATES_WITH_CONTEXT_TIME_ZONE);
+		SimpleModule module = new SimpleModule("lucidx-json-format");
+		if (this.properties.isLongAsString()) {
+			module.addSerializer(Long.class, ToStringSerializer.instance)
+				.addSerializer(Long.TYPE, ToStringSerializer.instance);
+		}
+		if (this.properties.isBigDecimalAsString()) {
+			module.addSerializer(BigDecimal.class, ToStringSerializer.instance);
+		}
+		if (this.properties.isLongAsString() || this.properties.isBigDecimalAsString()) {
+			mapper.registerModule(module);
+		}
+	}
 }

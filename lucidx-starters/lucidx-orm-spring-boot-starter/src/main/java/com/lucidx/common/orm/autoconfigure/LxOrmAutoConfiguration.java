@@ -1,5 +1,11 @@
 package com.lucidx.common.orm.autoconfigure;
 
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.sql.DataSource;
+
 import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
@@ -17,6 +23,7 @@ import com.lucidx.common.orm.tenant.LxTenantLineHandler;
 import com.lucidx.common.tenant.IsolationStrategy;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -24,11 +31,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-
-import javax.sql.DataSource;
-import java.time.Clock;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * orm starter 自动装配。
@@ -43,68 +45,68 @@ import java.util.List;
 @EnableConfigurationProperties({LxOrmProperties.class, LxTenantProperties.class})
 public class LxOrmAutoConfiguration {
 
-    @Bean
-    @ConditionalOnMissingBean(name = "lxSensitiveSqlLoggingCustomizer")
-    public com.baomidou.mybatisplus.autoconfigure.ConfigurationCustomizer lxSensitiveSqlLoggingCustomizer() {
-        return configuration -> configuration.setLogImpl(com.lucidx.common.orm.logging.SensitiveSqlLog.class);
-    }
+	@Bean
+	@ConditionalOnMissingBean(name = "lxSensitiveSqlLoggingCustomizer")
+	public com.baomidou.mybatisplus.autoconfigure.ConfigurationCustomizer lxSensitiveSqlLoggingCustomizer() {
+		return configuration -> configuration.setLogImpl(com.lucidx.common.orm.logging.SensitiveSqlLog.class);
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    public TenantLineHandler lxTenantLineHandler(LxTenantProperties properties) {
-        return new LxTenantLineHandler(properties);
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	public TenantLineHandler lxTenantLineHandler(LxTenantProperties properties) {
+		return new LxTenantLineHandler(properties);
+	}
 
-    @Bean
-    @ConditionalOnMissingBean(IsolationStrategy.class)
-    public IsolationStrategy lxRowIsolationStrategy() {
-        return new RowIsolationStrategy();
-    }
+	@Bean
+	@ConditionalOnMissingBean(IsolationStrategy.class)
+	public IsolationStrategy lxRowIsolationStrategy() {
+		return new RowIsolationStrategy();
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    public Clock lxClock() {
-        return Clock.systemDefaultZone();
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	public Clock lxClock() {
+		return Clock.systemDefaultZone();
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    public LxAuditorProvider lxAuditorProvider() {
-        // 默认把「谁在操作」落到租户上下文：超管代入时是真实操作者，普通租户下是租户编码
-        return () -> {
-            LxTenant tenant = TenantContextHolder.getOrNull();
-            if (tenant == null) {
-                return null;
-            }
-            return tenant.actingBy() != null ? tenant.actingBy() : tenant.tenantCode();
-        };
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	public LxAuditorProvider lxAuditorProvider() {
+		// 默认把「谁在操作」落到租户上下文：超管代入时是真实操作者，普通租户下是租户编码
+		return () -> {
+			LxTenant tenant = TenantContextHolder.getOrNull();
+			if (tenant == null) {
+				return null;
+			}
+			return tenant.actingBy() != null ? tenant.actingBy() : tenant.tenantCode();
+		};
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    public MetaObjectHandler lxMetaObjectHandler(Clock clock, LxAuditorProvider auditorProvider) {
-        return new LxMetaObjectHandler(clock, auditorProvider);
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	public MetaObjectHandler lxMetaObjectHandler(Clock clock, LxAuditorProvider auditorProvider) {
+		return new LxMetaObjectHandler(clock, auditorProvider);
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    public MybatisPlusInterceptor lxMybatisPlusInterceptor(TenantLineHandler tenantLineHandler,
-                                                           LxOrmProperties properties,
-                                                           ObjectProvider<InnerInterceptor> extensions) {
-        MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
-        List<InnerInterceptor> innerInterceptors = new ArrayList<>(3);
-        // 三段顺序都不能变：
-        // 1) 先记录当前 statement（决定是否豁免租户过滤）
-        // 2) 再拼租户条件
-        // 3) 最后做分页改写，否则 count(*) 会绕过租户条件
-        innerInterceptors.add(new LxTenantIgnoreInnerInterceptor());
-        innerInterceptors.add(new TenantLineInnerInterceptor(tenantLineHandler));
-        // 数据权限等消费者扩展固定在租户之后、分页之前，不引入 Starter 相互依赖。
-        extensions.orderedStream().forEach(innerInterceptors::add);
-        if (properties.isPaginationEnabled()) {
-            innerInterceptors.add(new PaginationInnerInterceptor(DbType.POSTGRE_SQL));
-        }
-        innerInterceptors.forEach(interceptor::addInnerInterceptor);
-        return interceptor;
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	public MybatisPlusInterceptor lxMybatisPlusInterceptor(TenantLineHandler tenantLineHandler,
+			LxOrmProperties properties,
+					ObjectProvider<InnerInterceptor> extensions) {
+		MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
+		List<InnerInterceptor> innerInterceptors = new ArrayList<>(3);
+		// 三段顺序都不能变：
+		// 1) 先记录当前 statement（决定是否豁免租户过滤）
+		// 2) 再拼租户条件
+		// 3) 最后做分页改写，否则 count(*) 会绕过租户条件
+		innerInterceptors.add(new LxTenantIgnoreInnerInterceptor());
+		innerInterceptors.add(new TenantLineInnerInterceptor(tenantLineHandler));
+		// 数据权限等消费者扩展固定在租户之后、分页之前，不引入 Starter 相互依赖。
+		extensions.orderedStream().forEach(innerInterceptors::add);
+		if (properties.isPaginationEnabled()) {
+			innerInterceptors.add(new PaginationInnerInterceptor(DbType.POSTGRE_SQL));
+		}
+		innerInterceptors.forEach(interceptor::addInnerInterceptor);
+		return interceptor;
+	}
 }

@@ -41,7 +41,7 @@ class OidcProviderClientTest {
     private static final String JWKS_URI = "https://idp.example.com/jwks";
     private static final String REDIRECT_URI = "https://app.example.com/bff/auth/oidc/callback/acme";
     private static final String CLIENT_ID = "client id";
-    private static final String CLIENT_SECRET = "sec ret";
+    private static final String CLIENT_SECRET = java.util.UUID.randomUUID() + " &";
     private static final String VERIFIER = "verifier-1";
     private static final String NONCE = "nonce-1";
 
@@ -60,7 +60,7 @@ class OidcProviderClientTest {
 
     private static String basicAuth() {
         return "Basic " + Base64.getEncoder().encodeToString(
-            "client+id:sec+ret".getBytes(StandardCharsets.UTF_8));
+            ("client+id:" + CLIENT_SECRET.replace(" ", "+").replace("&", "%26")).getBytes(StandardCharsets.UTF_8));
     }
 
     private static String idToken(RSAKey key, JWTClaimsSet.Builder claims) throws Exception {

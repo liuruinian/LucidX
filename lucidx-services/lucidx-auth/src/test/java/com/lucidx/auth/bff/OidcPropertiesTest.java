@@ -83,7 +83,7 @@ class OidcPropertiesTest {
             .hasMessageContaining("HTTPS");
 
         for (String bad : new String[]{
-            "https://user:pass@idp.example.com/token",
+            "https://user:" + java.util.UUID.randomUUID() + "@idp.example.com/token",
             "https://idp.example.com/token?debug=1",
             "https://idp.example.com/token#frag",
             "https:///token"

@@ -62,6 +62,8 @@ function createTestRouter() {
   });
 }
 
+const samplePassword = 'Aa9!' + crypto.randomUUID().slice(0, 10);
+
 describe('LoginView', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -97,13 +99,18 @@ describe('LoginView', () => {
     const inputs = wrapper.findAll('input');
     await inputs[0]?.setValue('platform');
     await inputs[1]?.setValue('admin');
-    await inputs[2]?.setValue('secret');
+    await inputs[2]?.setValue(samplePassword);
     await wrapper.get('form').trigger('submit');
     await flushPromises();
 
     expect(getCsrf).toHaveBeenCalledTimes(1);
     expect(login).toHaveBeenCalledWith(
-      { tenantCode: 'platform', username: 'admin', password: 'secret', rememberIdentity: false },
+      {
+        tenantCode: 'platform',
+        username: 'admin',
+        password: samplePassword,
+        rememberIdentity: false,
+      },
       'pre-auth-csrf',
     );
     expect(getNavigation).toHaveBeenCalledTimes(1);
@@ -158,14 +165,14 @@ describe('LoginView', () => {
     await router.push('/login');
     const wrapper = mount(LoginView, { global: { plugins: [createPinia(), router] } });
     await wrapper.get('input[type="checkbox"]').setValue(true);
-    await wrapper.get('#password').setValue('secret');
+    await wrapper.get('#password').setValue(samplePassword);
     await wrapper.get('form').trigger('submit');
     await flushPromises();
 
     const stored = window.localStorage.getItem('lucidx-login-identity');
     expect(stored).toContain('platform');
     expect(stored).toContain('admin');
-    expect(stored).not.toContain('secret');
+    expect(stored).not.toContain(samplePassword);
     expect(window.localStorage.getItem('lucidx-auth-session')).toBeNull();
 
     wrapper.unmount();
@@ -207,7 +214,7 @@ describe('LoginView', () => {
     const router = createTestRouter();
     await router.push('/login');
     const wrapper = mount(LoginView, { global: { plugins: [createPinia(), router] } });
-    await wrapper.get('#password').setValue('secret');
+    await wrapper.get('#password').setValue(samplePassword);
     await wrapper.get('form').trigger('submit');
     await flushPromises();
 
@@ -222,7 +229,7 @@ describe('LoginView', () => {
     const router = createTestRouter();
     await router.push('/login?redirect=//evil.example');
     const wrapper = mount(LoginView, { global: { plugins: [createPinia(), router] } });
-    await wrapper.get('#password').setValue('secret');
+    await wrapper.get('#password').setValue(samplePassword);
     await wrapper.get('form').trigger('submit');
     await flushPromises();
 

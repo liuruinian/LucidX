@@ -122,9 +122,7 @@ def rate_override():
     key = "spring.cloud.gateway.server.webflux.routes"
     routes = gateway["spring"]["cloud"]["gateway"]["server"]["webflux"]["routes"]
     system = next(route for route in routes if route["id"] == "lucidx-system")
-    args = next(item["args"] for item in system["filters"] if item["name"] == "RequestRateLimiter")
-    args["redis-rate-limiter.replenishRate"] = 2
-    args["redis-rate-limiter.burstCapacity"] = 3
+    system["metadata"].update({"lx-rate": 2, "lx-burst": 3})
     return {"gateway": {key: routes}}
 
 

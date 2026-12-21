@@ -2,7 +2,7 @@
 server:
   port: ${BFF_PORT:8083}
   shutdown: graceful
-  forward-headers-strategy: framework
+  forward-headers-strategy: none
 
 spring:
   application:
@@ -40,12 +40,13 @@ lucidx:
     idle-timeout: ${BFF_IDLE_TIMEOUT:30m}
     absolute-timeout: ${BFF_ABSOLUTE_TIMEOUT:12h}
     allowed-origins: ${BFF_ALLOWED_ORIGINS:http://localhost:3001,http://127.0.0.1:3001,http://localhost:3000,http://127.0.0.1:3000}
-    trusted-proxies: ${BFF_TRUSTED_PROXIES:127.0.0.1,::1}
+    trusted-proxies: ${BFF_TRUSTED_PROXIES:}
     auth:
       base-url: ${BFF_AUTH_BASE_URL:http://127.0.0.1:8081}
+      issuer: ${AUTH_ISSUER:http://127.0.0.1:8081}
       jwks-uri: ${BFF_AUTH_JWKS_URI:http://127.0.0.1:8081/oauth2/jwks}
       client-id: ${BFF_AUTH_CLIENT_ID:lucidx-bff}
-      client-secret: ${BFF_AUTH_CLIENT_SECRET:lucidx-bff-dev-secret}
+      client-secret: ${BFF_AUTH_CLIENT_SECRET:}
       redirect-uri: ${BFF_AUTH_REDIRECT_URI:http://localhost:3001/bff/callback}
       scope: ${BFF_AUTH_SCOPE:openid profile api}
       internal-token: ${INTERNAL_API_TOKEN:}

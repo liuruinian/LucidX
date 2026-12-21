@@ -5,6 +5,7 @@ import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.web.reactive.function.client.WebClient;
 
@@ -44,6 +45,8 @@ public class BffWebClientConfiguration {
 
     @Bean
     ReactiveJwtDecoder bffJwtDecoder(LxBffProperties properties) {
-        return NimbusReactiveJwtDecoder.withJwkSetUri(properties.getAuth().getJwksUri()).build();
+        var decoder = NimbusReactiveJwtDecoder.withJwkSetUri(properties.getAuth().getJwksUri()).build();
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.getAuth().getIssuer()));
+        return decoder;
     }
 }

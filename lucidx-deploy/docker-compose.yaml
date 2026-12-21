@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${LX_PG_USER:-postgres}
-      POSTGRES_PASSWORD: ${LX_PG_PASSWORD:-lucidx_local_pwd}
+      POSTGRES_PASSWORD: ${LX_PG_PASSWORD:?required}
       POSTGRES_DB: ${LX_PG_DB:-lucidx}
       # 排序规则固定，避免不同宿主机 collation 差异导致唯一索引行为不一致
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
@@ -41,7 +41,7 @@ services:
     image: ${LX_REDIS_IMAGE:-redis:7.4-alpine}
     container_name: lucidx-redis
     restart: unless-stopped
-    command: [ "redis-server", "--appendonly", "yes", "--requirepass", "${LX_REDIS_PASSWORD:-lucidx_local_pwd}" ]
+    command: [ "redis-server", "--appendonly", "yes", "--requirepass", "${LX_REDIS_PASSWORD:?required}" ]
     environment:
       TZ: Asia/Shanghai
     ports:
@@ -49,7 +49,7 @@ services:
     volumes:
       - ./data/redis:/data
     healthcheck:
-      test: [ "CMD-SHELL", "redis-cli -a ${LX_REDIS_PASSWORD:-lucidx_local_pwd} --no-auth-warning ping | grep PONG" ]
+      test: [ "CMD-SHELL", "redis-cli -a ${LX_REDIS_PASSWORD:?required} --no-auth-warning ping | grep PONG" ]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -65,9 +65,9 @@ services:
       # 单机模式用内嵌存储：本地开发不需要额外建库；远程环境请指向 PG 并置空 EMBEDDED_STORAGE
       EMBEDDED_STORAGE: ${LX_NACOS_EMBEDDED_STORAGE:-embedded}
       NACOS_AUTH_ENABLE: "true"
-      NACOS_AUTH_TOKEN: ${LX_NACOS_AUTH_TOKEN:-TGlkY2lkWExvY2FsTmFjb3NBdXRoVG9rZW5NdXN0QmVMb25nRW5vdWdo}
-      NACOS_AUTH_IDENTITY_KEY: ${LX_NACOS_IDENTITY_KEY:-lucidx}
-      NACOS_AUTH_IDENTITY_VALUE: ${LX_NACOS_IDENTITY_VALUE:-lucidx_local}
+      NACOS_AUTH_TOKEN: ${LX_NACOS_AUTH_TOKEN:?required}
+      NACOS_AUTH_IDENTITY_KEY: ${LX_NACOS_IDENTITY_KEY:?required}
+      NACOS_AUTH_IDENTITY_VALUE: ${LX_NACOS_IDENTITY_VALUE:?required}
       JVM_XMS: 512m
       JVM_XMX: 512m
       JVM_XMN: 256m

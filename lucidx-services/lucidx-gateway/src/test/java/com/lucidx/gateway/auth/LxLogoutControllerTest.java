@@ -1,7 +1,9 @@
 package com.lucidx.gateway.auth;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
-import com.lucidx.common.core.ErrorCode;
-import com.lucidx.common.core.R;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -11,10 +13,8 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import reactor.core.publisher.Mono;
 
-import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
+import com.lucidx.common.core.ErrorCode;
+import com.lucidx.common.core.R;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -38,6 +38,27 @@ class LxLogoutControllerTest {
                 return Mono.empty();
             }
         };
+    }
+
+    @Test
+    void decoderOutageDoesNotMasqueradeAsInvalidToken() {
+        var store = recordInto(new ArrayList<>(), new ArrayList<>());
+        var endpoint = new LxLogoutController(value -> Mono.error(new IllegalStateException("offline")), store);
+
+        var result = endpoint.logout("Bearer valid").block();
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(result.getHeaders().getFirst("Retry-After")).isEqualTo("1");
+    }
+
+    @Test
+    void redisWriteFailureIsRetryable() {
+        var store = org.mockito.Mockito.mock(LxTokenBlacklist.class);
+        org.mockito.Mockito.when(store.blacklist(org.mockito.Mockito.anyString(), org.mockito.Mockito.any()))
+            .thenReturn(Mono.error(new IllegalStateException("redis")));
+        var result = new LxLogoutController(t -> Mono.just(jwt()), store).logout("Bearer valid").block();
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(result.getHeaders().getFirst("Retry-After")).isEqualTo("1");
     }
 
     private static Jwt jwt() {

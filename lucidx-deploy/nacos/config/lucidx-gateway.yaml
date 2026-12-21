@@ -15,25 +15,30 @@ spring:
             # 浏览器会话 BFF：登录/会话/业务代理，浏览器不直连 /oauth2/**
             - id: lucidx-bff
               uri: lb://lucidx-bff
+              metadata:
+                lx-rate: 100
+                lx-burst: 200
+                lx-concurrency: 128
               predicates:
                 - Path=/bff/**
             # 授权服务：换令牌 / JWKS / 授权端点 / 表单登录
             - id: lucidx-auth
               uri: lb://lucidx-auth
+              metadata:
+                lx-rate: 20
+                lx-burst: 40
+                lx-concurrency: 32
               predicates:
                 - Path=/oauth2/**,/login,/connect/**
-            # 系统服务：按租户限流（key 取网关 starter 的 LxTenantKeyResolver）
+            # 系统服务：按已验签的租户与用户组合限流
             - id: lucidx-system
               uri: lb://lucidx-system
+              metadata:
+                lx-rate: 100
+                lx-burst: 200
+                lx-concurrency: 128
               predicates:
                 - Path=/system/**
-              filters:
-                - name: RequestRateLimiter
-                  args:
-                    key-resolver: "#{@lxTenantKeyResolver}"
-                    redis-rate-limiter.replenishRate: 100
-                    redis-rate-limiter.burstCapacity: 200
-                    redis-rate-limiter.requestedTokens: 1
 
 lucidx:
   smoke:

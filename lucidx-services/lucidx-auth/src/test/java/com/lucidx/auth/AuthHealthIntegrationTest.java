@@ -12,5 +12,9 @@ class AuthHealthIntegrationTest extends ServiceHealthContract {
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry registry) {
         redis(registry);
+        for (String key : java.util.List.of("AUTH_WEB_CLIENT_SECRET", "BFF_AUTH_CLIENT_SECRET", "AUTH_SERVICE_CLIENT_SECRET")) {
+            var secret = java.util.UUID.randomUUID().toString();
+            registry.add(key, () -> secret);
+        }
     }
 }

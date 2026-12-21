@@ -40,6 +40,7 @@ spring:
         jwt:
           # 授权服务尚未上线时该地址不可达只影响「带 token 的请求」，不影响启动：
           # NimbusJwtDecoder 懒加载 JWKS，部署时由环境变量指向 Auth。
+          issuer-uri: ${AUTH_ISSUER:http://127.0.0.1:8081}
           jwk-set-uri: ${JWT_JWK_SET_URI:http://127.0.0.1:8081/oauth2/jwks}
 
 mybatis-plus:

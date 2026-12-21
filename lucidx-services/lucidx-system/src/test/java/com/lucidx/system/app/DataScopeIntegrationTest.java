@@ -224,6 +224,21 @@ class DataScopeIntegrationTest extends AbstractPersistenceIntegrationTest {
     }
 
     @Test
+    void evenAnAuthenticatedPlatformWideViewCannotReadOrChangeControlledRows() {
+        var platform = LxTenant.platformWide(1L, "platform", 0);
+        authenticated(() -> {
+            TenantContextHolder.runWith(platform, () -> {
+                denied(documents::list);
+                denied(() -> documents.update(1, "不允许的平台写入"));
+            });
+            assertThat(documents.list()).containsExactly(1L);
+            return null;
+        });
+        denied(documents::list);
+        assertThat(TenantContextHolder.getOrNull()).isNull();
+    }
+
+    @Test
     void cursorExportUsesSamePolicy() {
         List<Long> ids = authenticated(() -> new TransactionTemplate(transactions).execute(status -> {
             try (var cursor = documents.export()) {

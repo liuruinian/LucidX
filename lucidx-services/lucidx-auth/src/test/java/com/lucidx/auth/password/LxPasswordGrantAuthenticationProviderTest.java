@@ -11,8 +11,7 @@ import com.lucidx.auth.config.LxAuthorizationServerConfiguration;
 import com.lucidx.auth.config.LxCredentialAuthenticator;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
-import com.nimbusds.jose.jwk.source.JWKSource;
-import com.nimbusds.jose.proc.SecurityContext;
+import com.lucidx.auth.config.JwkKeySource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -54,10 +53,10 @@ import static org.mockito.Mockito.mock;
 class LxPasswordGrantAuthenticationProviderTest {
 
     private static final String ISSUER = "http://auth.test";
-    private static final String PASSWORD = "Passw0rd!";
+    private static final String PASSWORD = java.util.UUID.randomUUID().toString();
 
     private LxAuthorizationServerConfiguration configuration;
-    private JWKSource<SecurityContext> jwkSource;
+    private JwkKeySource jwkSource;
     private PasswordEncoder passwordEncoder;
     private OAuth2AuthorizationService authorizationService;
     private OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator;
@@ -87,7 +86,7 @@ class LxPasswordGrantAuthenticationProviderTest {
     @BeforeEach
     void setUp() {
         configuration = new LxAuthorizationServerConfiguration();
-        jwkSource = configuration.jwkSource();
+        jwkSource = JwkKeySource.load(null, null, false);
         passwordEncoder = configuration.passwordEncoder();
         authorizationService = new InMemoryOAuth2AuthorizationService();
         tokenGenerator = configuration.lxTokenGenerator(jwkSource);

@@ -20,6 +20,17 @@ public class LxBffProperties {
     private Duration absoluteTimeout = Duration.ofHours(12);
     private List<String> allowedOrigins = new ArrayList<>();
     private List<String> trustedProxies = new ArrayList<>();
+
+    public void setTrustedProxies(List<String> addresses) {
+        trustedProxies = addresses == null ? List.of() : addresses.stream()
+            .filter(value -> !value.isBlank()).map(value -> {
+                var address = io.netty.util.NetUtil.createInetAddressFromIpAddressString(value.trim());
+                if (address == null) {
+                    throw new IllegalArgumentException("trusted-proxies 只允许具体 IP 地址");
+                }
+                return address.getHostAddress();
+            }).distinct().toList();
+    }
     private Auth auth = new Auth();
     private Gateway gateway = new Gateway();
     private RateLimit rateLimit = new RateLimit();
@@ -30,7 +41,8 @@ public class LxBffProperties {
         private String baseUrl = "lb://lucidx-auth";
         private String jwksUri = "http://127.0.0.1:8081/oauth2/jwks";
         private String clientId = "lucidx-bff";
-        private String clientSecret = "lucidx-bff-dev-secret";
+        private String clientSecret = "";
+        private String issuer = "http://127.0.0.1:8081";
         private String redirectUri = "http://localhost:3001/bff/callback";
         private String scope = "openid profile api";
         private String internalToken = "";

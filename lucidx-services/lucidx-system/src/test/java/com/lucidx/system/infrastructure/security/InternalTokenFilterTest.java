@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("内部接口鉴权过滤器")
 class InternalTokenFilterTest {
 
-    private static final String TOKEN = "s3cr3t-token";
+    private static final String TOKEN = java.util.UUID.randomUUID().toString();
     private final ObjectMapper objectMapper = new ObjectMapper();
     private InternalApiProperties properties;
     private InternalTokenFilter filter;

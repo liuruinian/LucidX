@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("BFF 授权服务客户端")
 class BffAuthClientTest {
 
-    private static final String INTERNAL_TOKEN = "internal-secret";
+    private static final String INTERNAL_TOKEN = java.util.UUID.randomUUID().toString();
 
     private static ClientResponse json(HttpStatus status, String body) {
         return ClientResponse.create(status)

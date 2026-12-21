@@ -32,6 +32,16 @@ public class LxGatewayAuthProperties {
      */
     private long jwtCacheSeconds = 60;
 
+    private String issuer = "http://127.0.0.1:8081";
+
+    public String getIssuer() {
+        return issuer;
+    }
+
+    public void setIssuer(String issuer) {
+        this.issuer = issuer;
+    }
+
     public List<String> getPublicPaths() {
         return publicPaths;
     }

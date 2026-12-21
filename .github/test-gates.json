@@ -30,7 +30,18 @@
     "com.lucidx.auth.audit.AuthAuditServiceTest",
     "com.lucidx.auth.audit.AuditAuthorizationServiceTest",
     "com.lucidx.bff.auth.BffAuditLoggerTest",
-    "com.lucidx.bff.web.BffAuthControllerTest"
+    "com.lucidx.bff.web.BffAuthControllerTest",
+    "com.lucidx.common.core.config.ProductionSettingsTest",
+    "com.lucidx.auth.config.AuthProductionConfigurationValidatorTest",
+    "com.lucidx.auth.config.JwkKeySourceTest",
+    "com.lucidx.bff.config.BffProductionConfigurationValidatorTest",
+    "com.lucidx.gateway.auth.GatewayProductionConfigurationValidatorTest",
+    "com.lucidx.gateway.limit.RouteAdmissionFilterTest",
+    "com.lucidx.gateway.auth.LxGatewayAuthFilterTest",
+    "com.lucidx.gateway.auth.LxLogoutControllerTest",
+    "com.lucidx.common.gateway.filter.LxGatewayFilterTest",
+    "com.lucidx.system.infrastructure.config.SystemProductionConfigurationValidatorTest",
+    "com.lucidx.system.adapter.security.SystemSessionGuardTest"
   ],
   "requiredIntegrationSuites": [
     "com.lucidx.test.support.container.LxPostgresContainerTest",
@@ -63,7 +74,9 @@
     "com.lucidx.system.SystemHealthIntegrationTest",
     "com.lucidx.auth.AuthHealthIntegrationTest",
     "com.lucidx.bff.BffHealthIntegrationTest",
-    "com.lucidx.gateway.GatewayHealthIntegrationTest"
+    "com.lucidx.gateway.GatewayHealthIntegrationTest",
+    "com.lucidx.auth.config.AuthKeyRotationIntegrationTest",
+    "com.lucidx.gateway.limit.RouteAdmissionIntegrationTest"
   ],
   "lineCoverage": {
     "common": 0.7,

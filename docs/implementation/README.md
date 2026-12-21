@@ -1,6 +1,6 @@
 # 分阶段实施记录
 
-起点为 `083e9db`，基线修复分别对应 `41b077d`、`f9cb2f6`。每阶段的完整文件清单可用 `git show --stat <提交>` 查看。这里记录实际执行的验证，CI 配置和待执行项目不作为验收结果。当前商业发布判定为 **No-Go**。
+起点为 `083e9db`，基线修复分别对应 `41b077d`、`f9cb2f6`。已提交部分可用 `git show --stat <提交>` 查看。收到后续工作准则后停止创建提交，后续阶段保留在工作区。各阶段本地证据目录 `.tmp/verification/s<阶段>-workspace/` 保存 `files.txt`、`changes.diff`、源码摘要和本次验证结果，不包含用户新增的工作准则文件。这里记录实际执行的验证，CI 配置和待执行项目不作为验收结果。当前商业发布判定为 **No-Go**。
 
 ## 基线修复
 
@@ -40,3 +40,23 @@
 5 次采样都观测到 10 个数据库客户端连接，Redis 全实例 SET 增量 7,360 次。[原始汇总](benchmarks/pre-optimization.json)包含 p95/p99、线程与内存采样。[低配额探针](benchmarks/rate-before.json)通过 3 项请求，限流 15 项。尚未据此确定生产 SLO。该两分钟记录不代替 30 分钟稳定性验收。
 
 没有迁移或线上配置影响。回退时移除压测脚本并恢复隔离启动器即可。不得在共享库执行造数脚本。
+
+## 阶段 1 · 生产安全
+
+在 `062677f` 基础上实施。工程改动集中在 `lucidx-core` 的配置和代理地址校验、Gateway Starter 与网关服务、Auth 签名与客户端标识、BFF 的 issuer 与 Cookie、System 会话入口、四服务 YAML、Nacos 路由、部署变量模板、验收脚本、前端回归和 CI。完整文件清单见本地 `s1-workspace/files.txt`。
+
+- [生产配置、密钥轮换与回退](security.md)列出各服务所需的独立密钥、启用的环境、三个轮换文件及生效次序。本阶段不修改 Flyway 迁移。旧随机客户端主键对应的刷新会话可能需要重新登录。
+- 四服务统一要求生产环境存在各自的配置标记和内部令牌。Auth 只发布公钥，跨副本共享授权记录。BFF、Gateway、System 校验 issuer。Gateway 使用已认证身份计数，公开请求只接受已验证代理链，Redis 故障与令牌无效分别处理。
+- 会话版本检查扩展到 `/system/**`。角色授权完成后第一次角色列表刷新即返回 1103。已将浏览器检查提前到这次响应，保留重新登录和最终用户权限收窄的断言。控制台写权限与平台全租户只读边界不变。每次业务请求增加一次租户快照读取，计入阶段 5 的复测。
+- 扫描工作树和临时 Git 索引的测试覆盖密钥材料、密码、邮件凭据、云端点、URL 明文与诊断脱敏。扫描属于静态规则，不能证明历史记录和运行日志不存在所有秘密。未重写历史或连接真实端点。原凭据如曾用于真实环境仍须管理员轮换。
+- `docker compose config --quiet` 在隔离配置中验证云端模板、开发模板和空密钥拒绝路径。阶段 6 另做运行验证。`python -u lucidx-deploy/perf/run_load.py rate` 仅调整临时 System 配额，18 个请求中 3 个获准、15 个收到 429。
+
+| 阶段 1 验证命令 | 实测结果 |
+| --- | --- |
+| `python .github/scripts/check_secrets.py`、`python -m unittest discover -s .github/scripts -p 'test_*.py'` | 工作树零违规，55 项检查通过。暂存区由隔离的临时 Git 仓库执行正反例。 |
+| `mvn -B -ntp -T 4 -Punit-tests clean install`、`check_test_reports.py --mode unit` | 530 项通过，0 跳过。 |
+| `mvn -B -ntp -T 4 clean verify "-Dlucidx.testcontainers=true"`、`check_test_reports.py --mode integration --coverage` | 集成模式共 710 项，0 跳过。以 `083e9db` 和 `062677f` 为基点，改动行覆盖率分别为 90.9% 和 92.9%。包含独立 Auth 实例签发、交叉验签、同一 Redis 读取授权、重启与轮换。 |
+| `python .github/scripts/check_build_policy.py --exercise-enforcer`、`python .github/scripts/check_baseline.py`、`git diff --check` | 通过。 |
+| `python -u lucidx-deploy/scripts/verify_production.py` | 真实 Auth JAR 离线签名文件生成与轮换通过，四个独立 JAR 都因缺少内部令牌而拒绝生产启动。 |
+| 在 `lucidx-fe` 执行 `npm.cmd run` 的 `type-check`、`lint`、`test:unit`、`format:check`、`build`、`test:e2e:fixtures` | 157 个单元用例与 14 个浏览器夹具通过，类型、静态、格式和生产构建通过。 |
+| `python -u lucidx-deploy/scripts/run_local_stack.py stack` | 全新 PostgreSQL、单主全槽 Redis Cluster、四服务和浏览器，9 项全部通过。旧会话版本 1103、重复登出 401、Redis 暂停 503 与 Retry-After、恢复后重新通过鉴权均已在这套临时实例上复核。 |

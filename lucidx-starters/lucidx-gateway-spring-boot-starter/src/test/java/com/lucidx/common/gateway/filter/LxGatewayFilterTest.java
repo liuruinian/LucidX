@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LxGatewayFilterTest {
 
     @Test
-    @DisplayName("限流 key 取租户头；缺失时落到 anonymous")
+    @DisplayName("限流桶只取已验签身份，伪造的租户头不能改变限流桶")
     void keyResolverShouldUseTenant() {
         LxTenantKeyResolver resolver = new LxTenantKeyResolver(new LxGatewayProperties());
 
@@ -27,8 +27,27 @@ class LxGatewayFilterTest {
             .header("X-Tenant-ID", "tenant-a"))).block();
         String anonymousKey = resolver.resolve(exchange(MockServerHttpRequest.get("/demo"))).block();
 
-        assertThat(tenantKey).isEqualTo("tenant-a");
+        assertThat(tenantKey).isEqualTo(anonymousKey);
+        var verified = exchange(MockServerHttpRequest.get("/demo").header("X-Tenant-ID", "tenant-b"));
+        LxTenantKeyResolver.authenticated(verified, "123", "45");
+        assertThat(resolver.resolve(verified).block()).isEqualTo("tenant:123:user:45");
         assertThat(anonymousKey).isEqualTo(LxTenantKeyResolver.ANONYMOUS_KEY);
+    }
+
+    @Test
+    void onlyTrustedProxyCanSupplyTheRightmostUntrustedClient() {
+        var props = new LxGatewayProperties();
+        var resolver = new LxTenantKeyResolver(props);
+        var request = MockServerHttpRequest.get("/login")
+            .remoteAddress(new java.net.InetSocketAddress("192.0.2.2", 80))
+            .header("X-Forwarded-For", "198.51.100.7, 192.0.2.4, 192.0.2.3");
+        assertThat(resolver.resolve(exchange(request)).block()).isEqualTo("ip:192.0.2.2");
+        props.setTrustedProxies(java.util.List.of("192.0.2.2", "192.0.2.3"));
+        assertThat(resolver.resolve(exchange(request)).block()).isEqualTo("ip:192.0.2.4");
+        var invalid = MockServerHttpRequest.get("/login")
+            .remoteAddress(new java.net.InetSocketAddress("192.0.2.2", 80))
+            .header("X-Forwarded-For", "198.51.100.1, invalid.example");
+        assertThat(resolver.resolve(exchange(invalid)).block()).isEqualTo("ip:192.0.2.2");
     }
 
     @Test
@@ -58,7 +77,7 @@ class LxGatewayFilterTest {
         properties.getGray().setDefaultTag("v3");
 
         ServerWebExchange seen = runChain(null, new LxGrayFilter(properties),
-            MockServerHttpRequest.get("/demo").header("X-Tenant-ID", "tenant-a"));
+            MockServerHttpRequest.get("/demo").header("X-Tenant-ID", "forged"));
 
         assertThat(seen.getRequest().getHeaders().getFirst("X-Lx-Gray")).isEqualTo("v2");
     }
@@ -69,12 +88,12 @@ class LxGatewayFilterTest {
         LxGatewayProperties properties = new LxGatewayProperties();
 
         ServerWebExchange none = runChain(null, new LxGrayFilter(properties),
-            MockServerHttpRequest.get("/demo").header("X-Tenant-ID", "tenant-a"));
+            MockServerHttpRequest.get("/demo").header("X-Tenant-ID", "forged"));
         assertThat(none.getRequest().getHeaders().containsHeader("X-Lx-Gray")).isFalse();
 
         properties.getGray().setPercentage(100);
         ServerWebExchange all = runChain(null, new LxGrayFilter(properties),
-            MockServerHttpRequest.get("/demo").header("X-Tenant-ID", "tenant-a"));
+            MockServerHttpRequest.get("/demo").header("X-Tenant-ID", "forged"));
         assertThat(all.getRequest().getHeaders().getFirst("X-Lx-Gray")).isEqualTo("gray");
     }
 
@@ -99,6 +118,9 @@ class LxGatewayFilterTest {
     private ServerWebExchange runChain(LxHeaderSanitizeFilter sanitizeFilter, LxGrayFilter grayFilter,
                                        MockServerHttpRequest.BaseBuilder<?> requestBuilder) {
         ServerWebExchange exchange = exchange(requestBuilder);
+        if (grayFilter != null) {
+            LxTenantKeyResolver.authenticated(exchange, "tenant-a", "1");
+        }
         AtomicReference<ServerWebExchange> captured = new AtomicReference<>();
         GatewayFilterChain terminal = current -> {
             captured.set(current);

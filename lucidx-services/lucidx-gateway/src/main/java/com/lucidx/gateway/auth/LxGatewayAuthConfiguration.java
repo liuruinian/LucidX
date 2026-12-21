@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 
 import java.time.Duration;
@@ -20,7 +21,9 @@ public class LxGatewayAuthConfiguration {
     @Bean
     public ReactiveJwtDecoder lxReactiveJwtDecoder(LxGatewayAuthProperties properties) {
         // 用响应式解码器：WebFlux 线程里不能做阻塞式 JWKS 拉取
-        return NimbusReactiveJwtDecoder.withJwkSetUri(properties.getJwksUri()).build();
+        var decoder = NimbusReactiveJwtDecoder.withJwkSetUri(properties.getJwksUri()).build();
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.getIssuer()));
+        return decoder;
     }
 
     @Bean

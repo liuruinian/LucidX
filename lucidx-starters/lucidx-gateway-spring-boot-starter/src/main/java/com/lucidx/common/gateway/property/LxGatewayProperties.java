@@ -1,10 +1,12 @@
 package com.lucidx.common.gateway.property;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
-import com.lucidx.common.core.constant.LxConstants;
+import io.netty.util.NetUtil;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
+import com.lucidx.common.core.constant.LxConstants;
 
 /**
  * 网关 starter 配置，前缀 {@code lucidx.gateway}。
@@ -22,9 +24,27 @@ public class LxGatewayProperties {
      */
     private boolean enabled = true;
     /**
-     * 租户请求头，限流与灰度都基于它
+     * 保留给下游授权校验的代管请求头
      */
     private String tenantHeader = LxConstants.HEADER_TENANT_ID;
+
+    private List<String> trustedProxies = List.of();
+
+    public List<String> getTrustedProxies() {
+        return trustedProxies;
+    }
+
+    public void setTrustedProxies(List<String> addresses) {
+        trustedProxies = addresses == null ? List.of() : addresses.stream()
+            .filter(value -> !value.isBlank())
+            .map(value -> {
+                var address = NetUtil.createInetAddressFromIpAddressString(value.trim());
+                if (address == null) {
+                    throw new IllegalArgumentException("trusted-proxies 只允许具体 IP 地址");
+                }
+                return address.getHostAddress();
+            }).distinct().toList();
+    }
 
     public boolean isEnabled() {
         return enabled;
@@ -51,7 +71,7 @@ public class LxGatewayProperties {
     }
 
     /**
-     * 请求头净化：剥离客户端伪造的 X-Lx-* 与租户头。
+     * 请求头净化，剥离客户端伪造的 X-Lx-*。
      */
     public static class Sanitize {
 

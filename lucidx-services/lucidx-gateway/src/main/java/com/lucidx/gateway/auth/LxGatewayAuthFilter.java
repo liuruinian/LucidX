@@ -1,15 +1,21 @@
 package com.lucidx.gateway.auth;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.regex.Pattern;
 
 import com.github.benmanes.caffeine.cache.Cache;
-import com.lucidx.common.core.ErrorCode;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.server.ServerWebExchange;
@@ -17,8 +23,9 @@ import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
-import java.nio.charset.StandardCharsets;
-import java.util.List;
+import com.lucidx.common.core.ErrorCode;
+import com.lucidx.common.core.constant.LxConstants;
+import com.lucidx.common.gateway.ratelimit.LxTenantKeyResolver;
 
 /**
  * 网关鉴权过滤器：JWT 验签 + 黑名单校验 + 内部路径封禁。
@@ -35,7 +42,7 @@ public class LxGatewayAuthFilter implements WebFilter, Ordered {
      * 越早越好：在路由转发前拒绝非法请求
      */
     public static final int ORDER = -100;
-    private static final Logger log = LoggerFactory.getLogger(LxGatewayAuthFilter.class);
+    private static final Pattern ID = Pattern.compile("[1-9][0-9]{0,18}");
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final List<String> publicPaths;
@@ -56,7 +63,7 @@ public class LxGatewayAuthFilter implements WebFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         String path = exchange.getRequest().getPath().value();
         // 内部接口不对公网暴露：网关不配置 /internal/** 路由，这里再显式拦一层，返回 404 不暴露存在性
-        if (path.startsWith("/internal/")) {
+        if (path.equals("/internal") || path.startsWith("/internal/")) {
             return reject(exchange, HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "资源不存在");
         }
         if (isPublic(path)) {
@@ -71,22 +78,74 @@ public class LxGatewayAuthFilter implements WebFilter, Ordered {
             return reject(exchange, HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED, "未认证或凭证已失效");
         }
 
-        Jwt cached = jwtCache.getIfPresent(token);
-        Mono<Jwt> jwtMono = cached != null
-            ? Mono.just(cached)
-            : jwtDecoder.decode(token).doOnNext(jwt -> jwtCache.put(token, jwt));
+        return verify(token).flatMap(decision -> forwardOrReject(exchange, chain, decision));
+    }
 
-        return jwtMono
-            .flatMap(jwt -> blacklist.isBlacklisted(jwt.getId())
-                .flatMap(blacklisted -> Boolean.TRUE.equals(blacklisted)
-                    ? reject(exchange, HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED,
-                    "凭证已失效，请重新登录")
-                    : chain.filter(exchange)))
-            .onErrorResume(error -> {
-                log.warn("网关 JWT 校验失败: path={}, type={}", path, error.getClass().getSimpleName());
-                return reject(exchange, HttpStatus.UNAUTHORIZED,
-                    ErrorCode.UNAUTHORIZED, "凭证无效或已过期");
-            });
+    private Mono<Decision> verify(String token) {
+        String key = cacheKey(token);
+        Decision invalid = new Decision(null, Status.INVALID);
+        Decision unavailable = new Decision(null, Status.UNAVAILABLE);
+        var decoded = Mono.defer(() -> jwtDecoder.decode(token))
+            .doOnNext(jwt -> jwtCache.put(key, jwt));
+
+        return Mono.defer(() -> Mono.justOrEmpty(jwtCache.getIfPresent(key)))
+            .switchIfEmpty(decoded)
+            .filter(this::validIdentity)
+            .flatMap(this::revocationStatus)
+            .defaultIfEmpty(invalid)
+            .onErrorReturn(JwtException.class, invalid)
+            .onErrorReturn(IllegalArgumentException.class, invalid)
+            .onErrorReturn(unavailable);
+    }
+
+    private Mono<Void> forwardOrReject(ServerWebExchange exchange, WebFilterChain chain, Decision decision) {
+        return switch (decision.status()) {
+            case INVALID -> reject(exchange, HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED, "凭证无效或已过期");
+            case REVOKED -> reject(exchange, HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED, "凭证已失效，请重新登录");
+            case UNAVAILABLE -> {
+                exchange.getResponse().getHeaders().set(HttpHeaders.RETRY_AFTER, "1");
+                yield reject(exchange, HttpStatus.SERVICE_UNAVAILABLE, ErrorCode.REMOTE_CALL_FAILED, "鉴权服务暂不可用");
+            }
+            case ALLOWED -> {
+                Jwt jwt = decision.jwt();
+                String tenant = jwt.getClaimAsString(LxConstants.CLAIM_TENANT_ID);
+                LxTenantKeyResolver.authenticated(exchange, tenant, jwt.getSubject());
+                yield chain.filter(exchange);
+            }
+        };
+    }
+
+    private Mono<Decision> revocationStatus(Jwt jwt) {
+        Decision unavailable = new Decision(jwt, Status.UNAVAILABLE);
+        return Mono.defer(() -> blacklist.isBlacklisted(jwt.getId()))
+            .timeout(Duration.ofSeconds(2))
+            .map(blocked -> new Decision(jwt, blocked ? Status.REVOKED : Status.ALLOWED))
+            .defaultIfEmpty(unavailable)
+            .onErrorReturn(unavailable);
+    }
+
+    private boolean validIdentity(Jwt jwt) {
+        // 命中缓存时仍严格检查 exp。机器令牌没有用户身份，独占一个命名空间。
+        if (jwt.getId() == null || jwt.getId().isBlank() || jwt.getSubject() == null
+            || jwt.getExpiresAt() == null || !jwt.getExpiresAt().isAfter(Instant.now())) {
+            return false;
+        }
+        String tenant = jwt.getClaimAsString(LxConstants.CLAIM_TENANT_ID);
+        if (tenant == null) {
+            return "lucidx-service".equals(jwt.getSubject()) && jwt.getAudience() != null
+                && jwt.getAudience().contains(jwt.getSubject());
+        }
+        return ID.matcher(tenant).matches() && ID.matcher(jwt.getSubject()).matches()
+            && Long.parseLong(tenant) > 0 && Long.parseLong(jwt.getSubject()) > 0;
+    }
+
+    private String cacheKey(String token) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 
     private boolean isPublic(String path) {
@@ -107,5 +166,10 @@ public class LxGatewayAuthFilter implements WebFilter, Ordered {
     @Override
     public int getOrder() {
         return ORDER;
+    }
+
+    private enum Status { ALLOWED, INVALID, REVOKED, UNAVAILABLE }
+
+    private record Decision(Jwt jwt, Status status) {
     }
 }

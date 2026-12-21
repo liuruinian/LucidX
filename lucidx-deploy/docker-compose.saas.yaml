@@ -7,11 +7,19 @@ services:
     image: ${LUCIDX_REGISTRY:-lucidx}/lucidx-auth:${LUCIDX_VERSION:-latest}
     restart: unless-stopped
     env_file:
-      - .env.cloud
+      - ${LUCIDX_ENV_FILE:-.env.cloud}
     environment:
       SERVER_PORT: 8081
       SPRING_PROFILES_ACTIVE: cloud
       SPRING_APPLICATION_NAME: lucidx-auth
+      AUTH_JWK_FILE: /run/secrets/lucidx-auth.jwks
+    volumes:
+      - type: bind
+        source: ${AUTH_JWK_HOST_FILE:?provide a private JWK Set file}
+        target: /run/secrets/lucidx-auth.jwks
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "${LUCIDX_AUTH_PORT:-8081}:8081"
     healthcheck:
@@ -25,7 +33,7 @@ services:
     image: ${LUCIDX_REGISTRY:-lucidx}/lucidx-system:${LUCIDX_VERSION:-latest}
     restart: unless-stopped
     env_file:
-      - .env.cloud
+      - ${LUCIDX_ENV_FILE:-.env.cloud}
     environment:
       SERVER_PORT: 8082
       SPRING_PROFILES_ACTIVE: cloud
@@ -43,7 +51,7 @@ services:
     image: ${LUCIDX_REGISTRY:-lucidx}/lucidx-bff:${LUCIDX_VERSION:-latest}
     restart: unless-stopped
     env_file:
-      - .env.cloud
+      - ${LUCIDX_ENV_FILE:-.env.cloud}
     environment:
       SERVER_PORT: 8083
       SPRING_PROFILES_ACTIVE: cloud
@@ -66,7 +74,7 @@ services:
     image: ${LUCIDX_REGISTRY:-lucidx}/lucidx-gateway:${LUCIDX_VERSION:-latest}
     restart: unless-stopped
     env_file:
-      - .env.cloud
+      - ${LUCIDX_ENV_FILE:-.env.cloud}
     environment:
       SERVER_PORT: 8080
       SPRING_PROFILES_ACTIVE: cloud

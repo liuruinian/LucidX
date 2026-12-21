@@ -92,7 +92,9 @@ let openRequest = 0;
 let initialSelection: string[] = [];
 
 function loadTree() {
-  if (treeResources.value.length > 0) return;
+  if (treeResources.value.length > 0) {
+    return;
+  }
   pendingTree ??= fetchTree().finally(() => {
     pendingTree = undefined;
   });
@@ -137,7 +139,9 @@ async function openCreate() {
   editingTenantCount.value = 0;
   resetForm();
   await loadTree();
-  if (request !== openRequest) return;
+  if (request !== openRequest) {
+    return;
+  }
   applySelection();
   dialogOpen.value = true;
 }
@@ -157,7 +161,9 @@ async function openEdit(row: ProductPackage) {
       return;
     }
   }
-  if (request !== openRequest) return;
+  if (request !== openRequest) {
+    return;
+  }
   initialSelection = resourceIds ?? [];
   Object.assign(form, {
     packageCode: row.packageCode,
@@ -209,7 +215,9 @@ function validateForm(): string {
 }
 
 async function save() {
-  if (saving.value || treeLoading.value || treeError.value) return;
+  if (saving.value || treeLoading.value || treeError.value) {
+    return;
+  }
   const error = validateForm();
   if (error) {
     formError.value = error;

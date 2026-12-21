@@ -75,6 +75,8 @@ python lucidx-deploy/scripts/run_local_stack.py stack
 
 ## 部署、开发和授权
 
+- 投产前按 [生产安全与签名密钥操作](docs/implementation/security.md) 配置共享 JWK Set、独立客户端密钥、可信代理和路由配额。提交前执行 `python .github/scripts/check_secrets.py --staged`。
+
 - `pwsh -File lucidx-deploy/scripts/Build-LxImages.ps1 -Plan` 预览 JAR 与镜像标签。去掉 `-Plan` 运行 Maven 打包并构建镜像。`-Version` 只覆盖镜像标签。通用环境模板见 [cloud.env.example](lucidx-deploy/cloud.env.example)。
 - Maven 私仓仅在 `-Pdeploy-internal` 下配置。用 `docs/settings.xml` 作为模板，从受控环境读取 `LUCIDX_RELEASE_REPOSITORY`、`LUCIDX_SNAPSHOT_REPOSITORY`、`LUCIDX_MAVEN_USERNAME`、`LUCIDX_MAVEN_PASSWORD`。常规构建无需发布凭据。
 - 代码生成入口规划在 `lucidx-tooling/lucidx-codegen`，使用 JSON 清单。落盘前必须审核输出路径、资源范围与迁移编号。

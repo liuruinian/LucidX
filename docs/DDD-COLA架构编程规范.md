@@ -594,7 +594,8 @@ npm run type-check
 npm run format:check
 npm run build
 # E2E（需先启动 gateway/auth/system 与前端）
-$env:E2E_PASSWORD='Passw0rd!'; npm run test:e2e
+# 隔离验收在进程内生成临时密码，不使用开发环境凭据
+python -u lucidx-deploy/scripts/run_local_stack.py stack
 
 # 编码扫描
 powershell -NoProfile -ExecutionPolicy Bypass -File .\lucidx-deploy\scripts\Test-TextEncoding.ps1

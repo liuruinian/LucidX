@@ -2,13 +2,12 @@ package com.lucidx.auth.config;
 
 import com.lucidx.api.system.RemoteTenantService;
 import com.lucidx.api.system.RemoteUserService;
+import com.lucidx.common.core.config.ProductionSettings;
+import org.springframework.core.env.Environment;
 import com.lucidx.auth.password.LxPasswordGrantAuthenticationConverter;
 import com.lucidx.auth.password.LxPasswordGrantAuthenticationProvider;
 import com.lucidx.auth.password.LxPasswordGrantAuthenticationToken;
 import com.lucidx.auth.redis.RedisOAuth2AuthorizationService;
-import com.nimbusds.jose.jwk.JWKSet;
-import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import org.springframework.context.annotation.Bean;
@@ -29,7 +28,6 @@ import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.OAuth2Token;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.authorization.InMemoryOAuth2AuthorizationConsentService;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
@@ -51,15 +49,10 @@ import org.springframework.security.web.authentication.LoginUrlAuthenticationEnt
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
-import java.security.interfaces.RSAPrivateKey;
-import java.security.interfaces.RSAPublicKey;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * 授权服务器装配（Spring Security Authorization Server 7）。
@@ -86,16 +79,6 @@ public class LxAuthorizationServerConfiguration {
             case "password" -> LxPasswordGrantAuthenticationToken.PASSWORD_GRANT_TYPE;
             default -> throw new IllegalStateException("不支持的授权类型: " + raw);
         };
-    }
-
-    private static KeyPair generateRsaKey() {
-        try {
-            KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
-            generator.initialize(2048);
-            return generator.generateKeyPair();
-        } catch (Exception e) {
-            throw new IllegalStateException("生成 RSA 密钥失败", e);
-        }
     }
 
     /**
@@ -135,7 +118,7 @@ public class LxAuthorizationServerConfiguration {
             // 明文密钥在启动时编码，避免配置里出现明文
             secret = passwordEncoder.encode(secret);
         }
-        RegisteredClient.Builder builder = RegisteredClient.withId(UUID.randomUUID().toString())
+        RegisteredClient.Builder builder = RegisteredClient.withId(client.getClientId())
             .clientId(client.getClientId())
             .clientName(client.getClientId())
             .clientSecret(secret)
@@ -157,22 +140,10 @@ public class LxAuthorizationServerConfiguration {
         return builder.build();
     }
 
-    /**
-     * 签名密钥：启动时生成 RSA 2048（v0.1 dev 形态）。
-     *
-     * <p>多实例部署必须共享同一对密钥（否则 A 实例签的令牌在 B 的 JWKS 验不过），
-     * 到那时把这里换成从密钥库/环境变量加载即可，其余代码不动。</p>
-     */
     @Bean
-    public JWKSource<SecurityContext> jwkSource() {
-        KeyPair keyPair = generateRsaKey();
-        RSAPublicKey publicKey = (RSAPublicKey) keyPair.getPublic();
-        RSAPrivateKey privateKey = (RSAPrivateKey) keyPair.getPrivate();
-        RSAKey rsaKey = new RSAKey.Builder(publicKey)
-            .privateKey(privateKey)
-            .keyID(UUID.randomUUID().toString())
-            .build();
-        return new ImmutableJWKSet<>(new JWKSet(rsaKey));
+    public JwkKeySource jwkSource(LxAuthProperties properties, Environment environment) {
+        return JwkKeySource.load(properties.getJwkFile(), properties.getActiveKid(),
+            ProductionSettings.production(environment.getActiveProfiles(), environment.getDefaultProfiles()));
     }
 
     @Bean
@@ -186,8 +157,8 @@ public class LxAuthorizationServerConfiguration {
     }
 
     @Bean
-    public OAuth2TokenGenerator<? extends OAuth2Token> lxTokenGenerator(JWKSource<SecurityContext> jwkSource) {
-        JwtEncoder jwtEncoder = new NimbusJwtEncoder(jwkSource);
+    public OAuth2TokenGenerator<? extends OAuth2Token> lxTokenGenerator(JwkKeySource jwkSource) {
+        JwtEncoder jwtEncoder = jwkSource.encoder();
         JwtGenerator jwtGenerator = new JwtGenerator(jwtEncoder);
         jwtGenerator.setJwtCustomizer(new LxJwtClaimsCustomizer());
         return new DelegatingOAuth2TokenGenerator(jwtGenerator,

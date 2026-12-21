@@ -46,11 +46,13 @@ class BffRequestServiceTest {
         properties.setTrustedProxies(List.of("127.0.0.1"));
         MockServerWebExchange trusted = MockServerWebExchange.from(MockServerHttpRequest.get("/bff/auth/login")
             .remoteAddress(new InetSocketAddress("127.0.0.1", 1234))
-            .header("X-Forwarded-For", "203.0.113.7, 10.0.0.1"));
+            .header("X-Forwarded-For", "203.0.113.7, 198.51.100.16"));
         MockServerWebExchange untrusted = MockServerWebExchange.from(MockServerHttpRequest.get("/bff/auth/login")
             .remoteAddress(new InetSocketAddress("192.0.2.10", 1234))
             .header("X-Forwarded-For", "203.0.113.7"));
 
+        assertThat(service.clientIp(trusted)).isEqualTo("198.51.100.16");
+        properties.setTrustedProxies(List.of("127.0.0.1", "198.51.100.16"));
         assertThat(service.clientIp(trusted)).isEqualTo("203.0.113.7");
         assertThat(service.clientIp(untrusted)).isEqualTo("192.0.2.10");
     }

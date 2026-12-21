@@ -1,4 +1,10 @@
 package com.lucidx.gateway.auth;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -13,13 +19,6 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
-
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -56,6 +55,7 @@ class LxGatewayAuthFilterTest {
             .header("alg", "RS256")
             .claim("jti", jti)
             .subject("10001")
+            .claim("tenant_id", 33L)
             .issuedAt(now)
             .expiresAt(now.plusSeconds(3600))
             .build();
@@ -179,6 +179,69 @@ class LxGatewayAuthFilterTest {
         assertThat(chainInvoked).isFalse();
         assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(exchange.getResponse().getBodyAsString().block()).contains("\"code\":1002");
+    }
+
+    @Test
+    void usesVerifiedJwtOnlyAndDoesNotRelabelApplicationFaults() {
+        var auth = filter(stubDecoder(), blacklist(Set.of()));
+        var resolver = new com.lucidx.common.gateway.ratelimit.LxTenantKeyResolver(
+            new com.lucidx.common.gateway.property.LxGatewayProperties());
+        for (String forged : List.of("1", "999", "untrusted")) {
+            var exchange = authenticatedExchange(forged);
+            auth.filter(exchange, ex -> {
+                assertThat(resolver.resolve(ex).block()).isEqualTo("tenant:33:user:10001");
+                return Mono.empty();
+            }).block();
+            assertThat(exchange.getResponse().getStatusCode()).isNull();
+        }
+        var exchange = authenticatedExchange("1");
+        reactor.test.StepVerifier.create(auth.filter(exchange, ex -> Mono.error(new IllegalArgumentException("business"))))
+            .expectErrorMessage("business").verify();
+    }
+
+    @Test
+    void unavailableDecoderFailsClosedWithoutLeakingDetails() {
+        var unavailable = filter(raw -> Mono.error(new IllegalStateException("upstream")), blacklist(Set.of()));
+        var exchange = authenticatedExchange("99");
+
+        unavailable.filter(exchange, chain).block();
+
+        assertThat(chainInvoked).isFalse();
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(exchange.getResponse().getHeaders().getFirst("Retry-After")).isEqualTo("1");
+        assertThat(exchange.getResponse().getBodyAsString().block()).doesNotContain("upstream");
+    }
+
+    @Test
+    void redisFailureIsUnavailableNotInvalidTokenAndNeverFallsThrough() {
+        var store = org.mockito.Mockito.mock(LxTokenBlacklist.class);
+        org.mockito.Mockito.when(store.isBlacklisted("jti-ok")).thenReturn(Mono.error(new IllegalStateException("down")));
+        var exchange = authenticatedExchange("1");
+        filter(stubDecoder(), store).filter(exchange, chain).block();
+        assertThat(chainInvoked).isFalse();
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(exchange.getResponse().getHeaders().getFirst("Retry-After")).isEqualTo("1");
+        assertThat(exchange.getResponse().getBodyAsString().block()).contains("1005").doesNotContain("down");
+    }
+
+    @Test
+    void missingTenantMissingJtiOrExpiredCachedIdentityIsRejected() {
+        for (String missing : List.of("tenant_id", "jti", "exp", "sub", "expired")) {
+            Instant now = Instant.now();
+            var token = Jwt.withTokenValue("redacted").header("alg", "RS256")
+                .subject("42").claim("tenant_id", "11").claim("jti", "123")
+                .issuedAt(now.minusSeconds(240)).expiresAt(now.plusSeconds(missing.equals("expired") ? -1 : 100))
+                .claims(values -> values.remove(missing)).build();
+            var exchange = authenticatedExchange("24");
+            filter(raw -> Mono.just(token), blacklist(Set.of())).filter(exchange, chain).block();
+            assertThat(chainInvoked).isFalse();
+            assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        }
+    }
+
+    private MockServerWebExchange authenticatedExchange(String forged) {
+        return MockServerWebExchange.from(MockServerHttpRequest.get("/system/user/page")
+            .header("X-Tenant-ID", forged).header(HttpHeaders.AUTHORIZATION, "Bearer good-token"));
     }
 
     private LxGatewayAuthFilter filter(ReactiveJwtDecoder decoder, LxTokenBlacklist blacklist) {

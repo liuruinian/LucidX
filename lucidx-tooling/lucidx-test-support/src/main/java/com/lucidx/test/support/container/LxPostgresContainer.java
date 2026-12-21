@@ -27,7 +27,7 @@ public final class LxPostgresContainer {
 
     private static final String DATABASE = "lucidx_test";
     private static final String USERNAME = "lucidx";
-    private static final String PASSWORD = "lucidx";
+    private static final String PASSWORD = java.util.UUID.randomUUID().toString();
 
     private static volatile PostgreSQLContainer<?> instance;
 

@@ -18,6 +18,7 @@ target/
 .codefree/
 .codebuddy/
 .impeccable/
+.superpowers/
 
 # OS
 .DS_Store
@@ -37,6 +38,11 @@ desktop.ini
 *.jks
 *.p12
 *.keystore
+*.jwk
+*.jwks
+*.pfx
+*.pem
+**/.secrets/
 
 # Log file
 logs/

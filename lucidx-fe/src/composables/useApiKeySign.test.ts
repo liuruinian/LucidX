@@ -11,7 +11,7 @@ describe('createApisixHmacHeaders', () => {
   it('generates an APISIX hmac-sha256 signature header', async () => {
     const date = 'Tue, 15 Dec 2026 10:00:00 GMT';
     const appKey = 'ak_demo';
-    const secret = 'sk_secret_value';
+    const secret = crypto.randomUUID();
     const headers = await createApisixHmacHeaders({
       appKey,
       secret,

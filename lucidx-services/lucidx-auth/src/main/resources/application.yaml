@@ -51,6 +51,9 @@ lucidx:
   auth:
     # 签发者：显式配置，反代/网关下不依赖从请求 Host 推断
     issuer: ${AUTH_ISSUER:http://127.0.0.1:8081}
+    jwk-file: ${AUTH_JWK_FILE:}
+    active-kid: ${AUTH_ACTIVE_KID:}
+    password-grant-enabled: ${AUTH_PASSWORD_GRANT_ENABLED:false}
     # 调用 system 内部契约的共享令牌（与 system 的 lucidx.system.internal.token 同源）
     internal-token: ${INTERNAL_API_TOKEN:}
     # 企业 OIDC：仅当部署显式声明受控租户身份源时生效，默认不启用任何租户。
@@ -69,21 +72,21 @@ lucidx:
       web:
         client-id: lucidx-web
         # 未带 {id} 前缀的密钥会在启动时用 PasswordEncoder 编码
-        client-secret: ${AUTH_WEB_CLIENT_SECRET:lucidx-web-dev-secret}
-        grant-types: authorization_code,refresh_token,password
-        redirect-uris: http://127.0.0.1:3000/callback
-        post-logout-redirect-uris: http://127.0.0.1:3000/
+        client-secret: ${AUTH_WEB_CLIENT_SECRET:}
+        grant-types: ${AUTH_WEB_GRANT_TYPES:authorization_code,refresh_token}
+        redirect-uris: ${AUTH_WEB_REDIRECT_URI:http://127.0.0.1:3000/callback}
+        post-logout-redirect-uris: ${AUTH_WEB_POST_LOGOUT_URI:http://127.0.0.1:3000/}
         scopes: openid,profile,api
       bff:
         client-id: lucidx-bff
-        client-secret: ${BFF_AUTH_CLIENT_SECRET:lucidx-bff-dev-secret}
+        client-secret: ${BFF_AUTH_CLIENT_SECRET:}
         grant-types: authorization_code,refresh_token
         redirect-uris: ${BFF_AUTH_REDIRECT_URI:http://localhost:3001/bff/callback}
         post-logout-redirect-uris: ${BFF_AUTH_REDIRECT_URI:http://localhost:3001/bff/callback}
         scopes: openid,profile,api
       service:
         client-id: lucidx-service
-        client-secret: ${AUTH_SERVICE_CLIENT_SECRET:lucidx-service-dev-secret}
+        client-secret: ${AUTH_SERVICE_CLIENT_SECRET:}
         grant-types: client_credentials
         scopes: api
 

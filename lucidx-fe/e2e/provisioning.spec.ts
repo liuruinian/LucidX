@@ -8,7 +8,7 @@ test('建租户、建角色、分配资源、建用户并切换登录验证可�
   const tenantCode = `e2e${suffix}`;
   const roleCode = `E2E${suffix}`;
   const username = `e2euser${suffix}`;
-  const userPassword = `Passw0rd!${suffix}`;
+  const userPassword = `Aa9!${crypto.randomUUID()}`;
   const admin = adminCredentials();
 
   await login(page, admin);
@@ -26,7 +26,9 @@ test('建租户、建角色、分配资源、建用户并切换登录验证可�
 
   // 平台全租户视图仅能读业务数据，企业角色和用户必须由企业身份维护。
   const businessTenant = process.env.E2E_BUSINESS_TENANT_CODE;
-  if (!businessTenant) throw new Error('缺少企业测试租户 E2E_BUSINESS_TENANT_CODE');
+  if (!businessTenant) {
+    throw new Error('缺少企业测试租户 E2E_BUSINESS_TENANT_CODE');
+  }
   await logout(page);
   const operator = {
     tenantCode: businessTenant,
@@ -58,15 +60,18 @@ test('建租户、建角色、分配资源、建用户并切换登录验证可�
   await dialog.getByRole('checkbox', { name: /用户管理（system:user:list）/ }).check();
   await dialog.getByRole('button', { name: '预览差集', exact: true }).click();
   await expect(dialog).toContainText('新增 25 项');
+  // 保存后角色页会重新查询，旧会话须在这次首次请求失败。
+  const refresh = page.waitForResponse((response) => response.url().includes('/system/role/page'));
   await dialog.getByRole('button', { name: '保存授权' }).click();
   await expect(dialog).toBeHidden();
 
-  // 授权变更必须使旧会话失效，重新登录后回到原页面。
-  const expired = page.waitForResponse((r) => r.url().includes('/system/user/page'));
-  await sidebar(page).getByRole('link', { name: '用户管理' }).click();
-  expect((await (await expired).json()).code).toBe(1103);
+  const expired = await refresh;
+  expect((await expired.json()).code).toBe(1103);
   await expect(page).toHaveURL(/\/login\?.*reason=expired/);
   await submitLogin(page, operator);
+  await expect(page).toHaveURL(/\/system\/role$/);
+
+  await sidebar(page).getByRole('link', { name: '用户管理' }).click();
   await expect(page).toHaveURL(/\/system\/user$/);
   await page.getByRole('button', { name: '新建用户' }).click();
   dialog = page.getByRole('dialog');

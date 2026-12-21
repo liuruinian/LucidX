@@ -4,19 +4,6 @@ on:
   pull_request:
   push:
     branches: [ main, master, 'feat/**', 'codex/**', 'release/**' ]
-    paths:
-      - "**/pom.xml"
-      - "**/src/**"
-      - "lucidx-deploy/sql/**"
-      - "lucidx-deploy/nacos/**"
-      - "lucidx-deploy/scripts/**"
-      - "lucidx-deploy/**"
-      - "lucidx-tooling/**"
-      - "lucidx-fe/e2e/**"
-      - "lucidx-fe/**"
-      - "README.md"
-      - "docs/**"
-      - ".github/**"
   workflow_dispatch:
 
 permissions:
@@ -31,6 +18,18 @@ env:
   TZ: UTC
 
 jobs:
+  secrets:
+    name: 凭据与环境端点
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python .github/scripts/check_secrets.py --staged
+      - run: python -m unittest discover -s .github/scripts -p test_secrets.py
+
   backend_unit:
     name: 后端单测与架构边界
     runs-on: ubuntu-latest
@@ -186,6 +185,7 @@ jobs:
         working-directory: lucidx-fe
       - run: npx playwright install --with-deps chromium
         working-directory: lucidx-fe
+      - run: python -u lucidx-deploy/scripts/verify_production.py
       - run: python -u lucidx-deploy/scripts/run_local_stack.py stack
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -202,18 +202,19 @@ jobs:
   a0_gate:
     name: A0 Gate
     if: always()
-    needs: [ backend_unit, backend_integration, frontend, frontend_fixtures, stack_smoke ]
+    needs: [ secrets, backend_unit, backend_integration, frontend, frontend_fixtures, stack_smoke ]
     runs-on: ubuntu-latest
     steps:
       - name: 确认全部基础门禁成功
         env:
+          SECRET_RESULT: ${{ needs.secrets.result }}
           UNIT_RESULT: ${{ needs.backend_unit.result }}
           INTEGRATION_RESULT: ${{ needs.backend_integration.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
           FIXTURE_RESULT: ${{ needs.frontend_fixtures.result }}
           STACK_RESULT: ${{ needs.stack_smoke.result }}
         run: |
-          for result in "$UNIT_RESULT" "$INTEGRATION_RESULT" "$FRONTEND_RESULT" "$FIXTURE_RESULT" "$STACK_RESULT"; do
+          for result in "$SECRET_RESULT" "$UNIT_RESULT" "$INTEGRATION_RESULT" "$FRONTEND_RESULT" "$FIXTURE_RESULT" "$STACK_RESULT"; do
             if [ "$result" != success ]; then
               echo "A0 基础门禁未全部通过：$result"
               exit 1

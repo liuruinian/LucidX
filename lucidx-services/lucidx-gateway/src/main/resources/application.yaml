@@ -2,6 +2,7 @@
 server:
   port: 8080
   shutdown: graceful
+  forward-headers-strategy: none
 
 spring:
   application:
@@ -28,12 +29,15 @@ spring:
 
 lucidx:
   gateway:
+    trusted-proxies: ${GATEWAY_TRUSTED_PROXIES:}
     # 伪造头净化 + 灰度标记（starter 行为）；限流 key 由 LxTenantKeyResolver 提供
     sanitize:
       enabled: true
     gray:
       enabled: true
   gateway-auth:
+    issuer: ${AUTH_ISSUER:http://127.0.0.1:8081}
+    internal-token: ${INTERNAL_API_TOKEN:}
     # 结构策略：这些路径不需要 JWT（登录/换令牌/健康检查）
     public-paths:
       - /oauth2/**

@@ -137,7 +137,9 @@ async function openRoles(row: User) {
 }
 
 async function saveRoles() {
-  if (!roleUserId.value || roleSaving.value) return;
+  if (!roleUserId.value || roleSaving.value) {
+    return;
+  }
   roleSaving.value = true;
   roleError.value = '';
   try {

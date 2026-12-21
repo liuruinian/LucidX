@@ -20,15 +20,10 @@ public class BffRequestService {
     }
 
     public String clientIp(ServerWebExchange exchange) {
-        String remoteAddress = exchange.getRequest().getRemoteAddress() == null
-            ? "unknown" : exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
-        if (properties.getTrustedProxies().contains(remoteAddress)) {
-            String forwarded = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
-            if (forwarded != null && !forwarded.isBlank()) {
-                return forwarded.split(",", 2)[0].trim();
-            }
-        }
-        return remoteAddress;
+        var request = exchange.getRequest();
+        return com.lucidx.common.core.net.ForwardedClient.address(request.getRemoteAddress(),
+            request.getHeaders().get("X-Forwarded-For"), properties.getTrustedProxies(),
+            io.netty.util.NetUtil::createInetAddressFromIpAddressString, "unknown");
     }
 
     public boolean crossSite(ServerWebExchange exchange) {

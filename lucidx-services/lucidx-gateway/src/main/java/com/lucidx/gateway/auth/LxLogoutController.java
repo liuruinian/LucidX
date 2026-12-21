@@ -1,18 +1,19 @@
 package com.lucidx.gateway.auth;
+import java.time.Duration;
+import java.time.Instant;
 
-import com.lucidx.common.core.ErrorCode;
-import com.lucidx.common.core.R;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
-import java.time.Duration;
-import java.time.Instant;
+import com.lucidx.common.core.ErrorCode;
+import com.lucidx.common.core.R;
 
 /**
  * 登出：把当前令牌的 jti 加入黑名单（TTL 取剩余有效期）。
@@ -33,9 +34,6 @@ public class LxLogoutController {
 
     private static Duration ttlOf(Jwt jwt) {
         Instant expiresAt = jwt.getExpiresAt();
-        if (expiresAt == null) {
-            return Duration.ofHours(2);
-        }
         Duration remaining = Duration.between(Instant.now(), expiresAt);
         return remaining.isNegative() || remaining.isZero() ? Duration.ofSeconds(1) : remaining;
     }
@@ -48,10 +46,21 @@ public class LxLogoutController {
                 .body(R.<Void>fail(ErrorCode.UNAUTHORIZED, "未认证或凭证已失效")));
         }
         String token = authorization.substring("Bearer ".length()).trim();
-        return jwtDecoder.decode(token)
-            .flatMap(jwt -> blacklist.blacklist(jwt.getId(), ttlOf(jwt)))
-            .thenReturn(ResponseEntity.ok(R.<Void>ok()))
-            .onErrorResume(error -> Mono.just(ResponseEntity.status(401)
-                .body(R.<Void>fail(ErrorCode.UNAUTHORIZED, "凭证无效或已过期"))));
+        var invalid = ResponseEntity.status(401)
+            .body(R.<Void>fail(ErrorCode.UNAUTHORIZED, "凭证无效或已过期"));
+        var unavailable = ResponseEntity.status(503)
+            .header(HttpHeaders.RETRY_AFTER, "1")
+            .body(R.<Void>fail(ErrorCode.REMOTE_CALL_FAILED, "撤销服务暂不可用"));
+
+        return Mono.defer(() -> jwtDecoder.decode(token))
+            .filter(jwt -> jwt.getId() != null && !jwt.getId().isBlank()
+                && jwt.getExpiresAt() != null && jwt.getExpiresAt().isAfter(Instant.now()))
+            .flatMap(jwt -> Mono.defer(() -> blacklist.blacklist(jwt.getId(), ttlOf(jwt)))
+                .timeout(Duration.ofSeconds(2))
+                .thenReturn(ResponseEntity.ok(R.<Void>ok()))
+                .onErrorReturn(unavailable))
+            .defaultIfEmpty(invalid)
+            .onErrorReturn(JwtException.class, invalid)
+            .onErrorReturn(unavailable);
     }
 }

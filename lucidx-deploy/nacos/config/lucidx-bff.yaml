@@ -8,6 +8,6 @@ lucidx:
     cookie-secure: ${BFF_COOKIE_SECURE:false}
     session-cookie-name: ${BFF_SESSION_COOKIE_NAME:lx_session}
     allowed-origins: ${BFF_ALLOWED_ORIGINS:http://localhost:3001,http://127.0.0.1:3001,http://localhost:3000,http://127.0.0.1:3000}
-    trusted-proxies: ${BFF_TRUSTED_PROXIES:127.0.0.1,::1}
+    trusted-proxies: ${BFF_TRUSTED_PROXIES:}
   smoke:
     marker: lucidx-bff.yaml@${NACOS_GROUP:LUCIDX}

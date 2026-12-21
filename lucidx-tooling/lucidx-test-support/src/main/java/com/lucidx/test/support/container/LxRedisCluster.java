@@ -1,11 +1,10 @@
 package com.lucidx.test.support.container;
+import java.net.InetAddress;
+import java.time.Duration;
 
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
-
-import java.net.InetAddress;
-import java.time.Duration;
 
 /** One real cluster master serving all slots, including Redis' CROSSSLOT checks. */
 public final class LxRedisCluster {
@@ -37,7 +36,9 @@ public final class LxRedisCluster {
                 Runtime.getRuntime().addShutdownHook(new Thread(container::stop, "lx-redis-cluster-stop"));
             } catch (Exception ex) {
                 container.stop();
-                if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
+                if (ex instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
                 throw new IllegalStateException("Cannot prepare Redis cluster", ex);
             }
         }
@@ -50,7 +51,9 @@ public final class LxRedisCluster {
         command[1] = "-e";
         System.arraycopy(args, 0, command, 2, args.length);
         var result = container.execInContainer(command);
-        if (result.getExitCode() != 0) throw new IllegalStateException(result.getStderr());
+        if (result.getExitCode() != 0) {
+            throw new IllegalStateException(result.getStderr());
+        }
         return result.getStdout();
     }
 }

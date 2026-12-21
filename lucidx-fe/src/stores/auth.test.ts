@@ -29,6 +29,8 @@ function sessionResponse(csrfToken = 'csrf-token'): SessionResponse {
   };
 }
 
+const samplePassword = 'Aa9!' + crypto.randomUUID().slice(0, 10);
+
 describe('auth store', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -42,11 +44,11 @@ describe('auth store', () => {
   it('stores only the BFF profile and CSRF token in memory', async () => {
     const auth = useAuthStore();
 
-    await auth.login({ tenantCode: 'platform', username: 'admin', password: 'secret' });
+    await auth.login({ tenantCode: 'platform', username: 'admin', password: samplePassword });
 
     expect(getCsrf).toHaveBeenCalledTimes(1);
     expect(login).toHaveBeenCalledWith(
-      { tenantCode: 'platform', username: 'admin', password: 'secret' },
+      { tenantCode: 'platform', username: 'admin', password: samplePassword },
       'pre-auth-csrf',
     );
     expect(auth.isAuthenticated).toBe(true);
@@ -78,7 +80,7 @@ describe('auth store', () => {
     await auth.login({
       tenantCode: ' platform ',
       username: ' admin ',
-      password: 'secret',
+      password: samplePassword,
       rememberIdentity: true,
     });
 
@@ -86,7 +88,7 @@ describe('auth store', () => {
       tenantCode: 'platform',
       username: 'admin',
     });
-    expect(window.localStorage.getItem('lucidx-login-identity')).not.toContain('secret');
+    expect(window.localStorage.getItem('lucidx-login-identity')).not.toContain(samplePassword);
   });
 
   it('restores the session from the BFF cookie on a hard refresh', async () => {

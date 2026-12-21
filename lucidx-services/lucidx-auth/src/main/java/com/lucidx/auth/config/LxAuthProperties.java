@@ -22,6 +22,33 @@ public class LxAuthProperties {
      * 调用 system 内部契约的共享令牌（X-Lx-Internal-Token）
      */
     private String internalToken;
+    private String jwkFile;
+    private String activeKid;
+    private boolean passwordGrantEnabled;
+
+    public String getJwkFile() {
+        return jwkFile;
+    }
+
+    public void setJwkFile(String value) {
+        jwkFile = value;
+    }
+
+    public String getActiveKid() {
+        return activeKid;
+    }
+
+    public void setActiveKid(String value) {
+        activeKid = value;
+    }
+
+    public boolean isPasswordGrantEnabled() {
+        return passwordGrantEnabled;
+    }
+
+    public void setPasswordGrantEnabled(boolean value) {
+        passwordGrantEnabled = value;
+    }
 
     /**
      * 注册客户端（v0.1 用配置装配内存仓库；后续可换 JDBC 仓库而保持同一构建方式）。

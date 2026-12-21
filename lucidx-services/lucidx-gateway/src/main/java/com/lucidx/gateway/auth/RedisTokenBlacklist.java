@@ -23,7 +23,8 @@ public class RedisTokenBlacklist implements LxTokenBlacklist {
         if (jti == null || jti.isBlank()) {
             return Mono.just(false);
         }
-        return redis.hasKey(keyPrefix + jti).defaultIfEmpty(false);
+        return redis.hasKey(keyPrefix + jti)
+            .switchIfEmpty(Mono.error(new IllegalStateException("黑名单查询无结果")));
     }
 
     @Override
@@ -32,6 +33,8 @@ public class RedisTokenBlacklist implements LxTokenBlacklist {
             return Mono.empty();
         }
         Duration effective = ttl == null || ttl.isNegative() || ttl.isZero() ? Duration.ofSeconds(1) : ttl;
-        return redis.opsForValue().set(keyPrefix + jti, "1", effective).then();
+        return redis.opsForValue().set(keyPrefix + jti, "1", effective)
+            .filter(Boolean.TRUE::equals)
+            .switchIfEmpty(Mono.error(new IllegalStateException("黑名单写入未确认"))).then();
     }
 }

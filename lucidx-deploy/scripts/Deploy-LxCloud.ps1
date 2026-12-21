@@ -17,6 +17,7 @@ if ($Build) {
 }
 
 $compose = Join-Path $deployRoot 'docker-compose.saas.yaml'
+$env:LUCIDX_ENV_FILE = (Resolve-Path -LiteralPath $EnvFile).Path
 $env:LUCIDX_VERSION = $Version
 $env:LUCIDX_REGISTRY = $Registry
 & docker compose --env-file $EnvFile -f $compose up -d

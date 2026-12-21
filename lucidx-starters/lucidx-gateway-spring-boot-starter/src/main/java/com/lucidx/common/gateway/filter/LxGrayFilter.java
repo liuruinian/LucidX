@@ -1,6 +1,7 @@
 package com.lucidx.common.gateway.filter;
 
 import com.lucidx.common.gateway.property.LxGatewayProperties;
+import com.lucidx.common.gateway.ratelimit.LxTenantKeyResolver;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -33,7 +34,7 @@ public class LxGrayFilter implements GlobalFilter, Ordered {
         if (!gray.isEnabled()) {
             return chain.filter(exchange);
         }
-        String tenant = exchange.getRequest().getHeaders().getFirst(properties.getTenantHeader());
+        String tenant = LxTenantKeyResolver.verifiedTenant(exchange);
         String tag = resolveTag(gray, tenant);
         if (tag == null) {
             return chain.filter(exchange);

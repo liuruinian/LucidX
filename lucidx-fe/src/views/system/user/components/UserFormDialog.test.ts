@@ -65,6 +65,8 @@ function save() {
     .click();
 }
 
+const samplePassword = 'Aa9!' + crypto.randomUUID().slice(0, 10);
+
 describe('用户字段保护表单', () => {
   it('脱敏只读字段不回传，不可见字段没有输入框', async () => {
     await render();
@@ -105,12 +107,12 @@ describe('用户字段保护表单', () => {
     await flushPromises();
     expect(input('邮箱')).toBeUndefined();
     edit(input('用户名')!, 'fixture-new');
-    edit(input('密码')!, 'OnlyTest_38!');
+    edit(input('密码')!, samplePassword);
     save();
     await flushPromises();
     expect(api.createUser).toHaveBeenCalledWith({
       username: 'fixture-new',
-      password: 'OnlyTest_38!',
+      password: samplePassword,
       nickname: '',
     });
     expect(api.getUserFieldPolicy).toHaveBeenCalledWith('system:user:create');

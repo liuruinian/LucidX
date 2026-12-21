@@ -12,7 +12,8 @@ public class AuthRedisConfiguration {
     @Bean
     LettuceConnectionFactory authRedisConnectionFactory(DataRedisProperties properties) {
         RedisClusterConfiguration cluster = new RedisClusterConfiguration(properties.getCluster().getNodes());
-        cluster.setMaxRedirects(properties.getCluster().getMaxRedirects());
+        Integer redirects = properties.getCluster().getMaxRedirects();
+        cluster.setMaxRedirects(redirects == null ? 3 : redirects);
         if (properties.getUsername() != null) cluster.setUsername(properties.getUsername());
         if (properties.getPassword() != null) cluster.setPassword(properties.getPassword());
         return new LettuceConnectionFactory(cluster);

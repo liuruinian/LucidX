@@ -7,6 +7,8 @@ No .env files, shared database, pre-existing containers or private registry cred
 import argparse
 import base64
 from contextlib import contextmanager, ExitStack
+from http.client import HTTPConnection
+from http.cookies import SimpleCookie
 import json
 import os
 from pathlib import Path
@@ -128,6 +130,9 @@ def service_environment(name, ports, pg_port, redis_port, pg_password, internal,
                    DB_NAME="lucidx", LUCIDX_APIKEY_MASTER_KEY=base64.b64encode(secrets.token_bytes(32)).decode())
     else:
         env["REDIS_NODES"] = f"{LOOPBACK}:{redis_port}"
+    if name == "auth":
+        env.update(AUTH_WEB_CLIENT_SECRET=secrets.token_urlsafe(32),
+                   AUTH_SERVICE_CLIENT_SECRET=secrets.token_urlsafe(32))
     if name in ("auth", "bff"):
         env.update(BFF_AUTH_CLIENT_SECRET=client_secret, BFF_ALLOWED_ORIGINS=urls["frontend"],
                    BFF_AUTH_REDIRECT_URI=urls["frontend"] + "/bff/callback",
@@ -178,7 +183,7 @@ COMMIT;
 
 
 @contextmanager
-def local_stack(*, service_overrides=None, started=None):
+def local_stack(*, service_overrides=None, started=None, service_client=None):
     for name in SERVICES:
         jar_path(name)
     log_dir = ROOT / ".tmp/local-stack" / secrets.token_hex(5)
@@ -192,6 +197,8 @@ def local_stack(*, service_overrides=None, started=None):
         processes = {}
         for name in SERVICES:
             env = service_environment(name, ports, pg_port, redis_port, pg_password, internal, client_secret)
+            if name == "auth" and service_client:
+                env["AUTH_SERVICE_CLIENT_SECRET"] = service_client
             if service_overrides and name in service_overrides:
                 config = json.loads(env["SPRING_APPLICATION_JSON"])
                 config.update(service_overrides[name])
@@ -206,17 +213,80 @@ def local_stack(*, service_overrides=None, started=None):
         yield ports, admin, pg, redis, log_dir
 
 
+def security_probes(ports, admin, pg, redis, service_client):
+    """Probe only this stack, after browser tests. No tokens, cookies or bodies in diagnostics."""
+    jar = SimpleCookie()
+
+    def request(name, method, path, *, headers=None, body=None, expected=200, code=None, retry=False):
+        connection = HTTPConnection(LOOPBACK, ports[name], timeout=12)
+        try:
+            fields = dict(headers or {})
+            if name == "bff" and jar:
+                fields["Cookie"] = "; ".join(coded.OutputString(attrs=[]) for coded in jar.values())
+            connection.request(method, path, headers=fields, body=body)
+            response = connection.getresponse()
+            raw = response.read()
+            if name == "bff":
+                for key, item in response.getheaders():
+                    if key.lower() == "set-cookie":
+                        jar.load(item)
+            if response.status != expected or (retry and response.getheader("Retry-After") != "1"):
+                raise RuntimeError(f"{name} {path} expected {expected}, received {response.status}, retry={retry}")
+            if code is not None:
+                payload = json.loads(raw)
+                if payload.get("code") != code:
+                    raise RuntimeError(f"{name} {path} expected business code {code}, received {payload.get('code')}")
+                return payload.get("data")
+            return json.loads(raw) if expected == 200 and raw else None
+        finally:
+            connection.close()
+
+    def token():
+        basic = base64.b64encode(("lucidx-service:" + service_client).encode()).decode()
+        return request("auth", "POST", "/oauth2/token", headers={
+            "Content-Type": "application/x-www-form-urlencoded", "Authorization": "Basic " + basic
+        }, body="grant_type=client_credentials")["access_token"]
+
+    csrf = request("bff", "GET", "/bff/auth/csrf", code=0)
+    request("bff", "POST", "/bff/auth/login",
+            headers={"Content-Type": "application/json", "X-CSRF-Token": csrf["csrfToken"]},
+            body=json.dumps({"tenantCode": "fixture", "username": "admin", "password": admin}), code=0)
+    roles = "/bff/api/system/role/page?pageNum=1&pageSize=1"
+    request("bff", "GET", roles, code=0, headers={"X-Tenant-ID": "1"})
+    run("docker", "exec", pg, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "lucidx",
+        "-c", "update lx_sys_tenant set session_version=session_version+1 where id=2")
+    request("bff", "GET", roles, code=1103)
+    print("Session probe passed: unchanged token rejected after tenant version increment.", flush=True)
+
+    request("gateway", "GET", "/internal/tenant", expected=404)
+    blocked = {"Authorization": "Bearer " + token()}
+    request("gateway", "POST", "/api/auth/logout", headers=blocked, code=0)
+    request("gateway", "POST", "/api/auth/logout", headers=blocked, expected=401, code=401)
+    valid = {"Authorization": "Bearer " + token()}
+    # No proxy route exists at this path. The authenticated request reaches routing only if revocation allows it.
+    request("gateway", "GET", "/probe/no-route", headers=valid, expected=404)
+    run("docker", "exec", redis, "redis-cli", "-e", "CLIENT", "PAUSE", "4500", "ALL")
+    request("gateway", "GET", "/probe/no-route", headers=valid, expected=503, code=1005, retry=True)
+    wait_for("redis resume", lambda: run("docker", "exec", redis, "redis-cli", "PING") == "PONG", 10)
+    request("gateway", "GET", "/probe/no-route", headers=valid, expected=404)
+    print("Revocation probe passed: logout 200/401, Redis pause 503 + Retry-After, recovery confirmed.", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["smoke", "stack"], default="smoke", nargs="?")
     args = parser.parse_args()
-    with local_stack() as (ports, admin, _, _, _):
+    service_client = secrets.token_urlsafe(32)
+    with local_stack(service_client=service_client) as (ports, admin, pg, redis, _):
         env = {**os.environ, "CI": "1", "LUCIDX_E2E": "1", "E2E_SKIP_WEBSERVER": "0",
                "LUCIDX_BFF_PORT": str(ports["bff"]), "E2E_BASE_URL": f"http://{LOOPBACK}:{ports['frontend']}",
                "E2E_TENANT_CODE": "platform", "E2E_BUSINESS_TENANT_CODE": "fixture", "E2E_USERNAME": "admin", "E2E_PASSWORD": admin,
                "VITE_BFF_BASE_URL": "/bff", "VITE_API_BASE_URL": "/bff/api", "VITE_USE_DEMO_NAVIGATION": "false"}
-        return subprocess.run([shutil.which("npm.cmd" if os.name == "nt" else "npm"),
+        status = subprocess.run([shutil.which("npm.cmd" if os.name == "nt" else "npm"),
                                "run", "test:e2e:" + args.mode], env=env, cwd=FRONTEND, timeout=900).returncode
+        if status == 0 and args.mode == "stack":
+            security_probes(ports, admin, pg, redis, service_client)
+        return status
 
 
 if __name__ == "__main__":

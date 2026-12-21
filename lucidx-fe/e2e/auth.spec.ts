@@ -64,7 +64,7 @@ test('跨站 Origin 的登录请求被拒绝', async ({ page }) => {
     data: {
       tenantCode: 'platform',
       username: 'admin',
-      password: 'wrong-password',
+      password: crypto.randomUUID(),
       rememberIdentity: false,
     },
     headers: {

@@ -54,6 +54,8 @@ function setupPinia() {
   return pinia;
 }
 
+const sampleApiKey = 'Aa9!' + crypto.randomUUID().slice(0, 10);
+
 describe('ApiKeyView', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
@@ -82,7 +84,7 @@ describe('ApiKeyView', () => {
     vi.mocked(createApiKey).mockResolvedValue({
       id: '101',
       appKey: 'ak_new_key',
-      secret: 'sk_test_secret',
+      secret: sampleApiKey,
       message: 'Secret 仅展示一次',
     });
     vi.mocked(getOpenApiRoutePage).mockResolvedValue({
@@ -154,7 +156,7 @@ describe('ApiKeyView', () => {
       expect.objectContaining({ customerCode: 'C002', customerName: '客户 B' }),
     );
     expect(document.body.textContent).toContain('ak_new_key');
-    expect(document.body.textContent).toContain('sk_test_secret');
+    expect(document.body.textContent).toContain(sampleApiKey);
     wrapper.unmount();
   });
 

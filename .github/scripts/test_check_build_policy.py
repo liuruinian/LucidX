@@ -22,6 +22,9 @@ class BuildPolicyTest(unittest.TestCase):
             ("lucidx-services/system", "system"),
             ("lucidx-services/bff", "bff"),
             ("lucidx-tooling/codegen", "codegen"),
+            ("lucidx-extensions/lucidx-workflow", "lucidx-workflow"),
+            ("lucidx-extensions/lucidx-report", "lucidx-report"),
+            ("lucidx-extensions/lucidx-extension-support", "lucidx-extension-support"),
         ]
         children = "".join(f"<module>{path}</module>" for path, _ in self.modules)
         self.write_pom("", "root", f"<packaging>pom</packaging><modules>{children}</modules>")
@@ -78,6 +81,30 @@ class BuildPolicyTest(unittest.TestCase):
                        "<groupId>org.example</groupId><artifactId>new-client</artifactId>"
                        "</dependency></dependencies></profile></profiles>")
         self.assertTrue(any("R3" in error for error in check_policy(self.root)))
+
+    def test_core_cannot_link_extensions_even_in_an_optional_profile(self):
+        for source in ("lucidx-services/system", "lucidx-common/core", "lucidx-api/system", "lucidx-starters/orm"):
+            with self.subTest(source=source):
+                self.write_pom(source, dict(self.modules)[source], """
+                    <profiles><profile><id>extra</id><dependencies><dependency>
+                        <groupId>com.lucidx</groupId>
+                        <artifactId>lucidx-workflow</artifactId>
+                        <optional>true</optional>
+                    </dependency></dependencies></profile></profiles>
+                """)
+                self.assertTrue(any(source in error and "R7" in error for error in check_policy(self.root)))
+
+    def test_extensions_link_only_contracts_and_shared_implementation_support(self):
+        source = "lucidx-extensions/lucidx-workflow"
+        for dependency in ("api", "web", "core", "lucidx-extension-support"):
+            with self.subTest(dependency=dependency):
+                self.dependency(source, "com.lucidx", dependency)
+                self.assertEqual([], check_policy(self.root))
+
+        for dependency in ("system", "lucidx-report"):
+            with self.subTest(dependency=dependency):
+                self.dependency(source, "com.lucidx", dependency)
+                self.assertTrue(any("R7" in error for error in check_policy(self.root)))
 
     def test_service_cannot_depend_on_bff(self):
         self.dependency("lucidx-services/system", "com.lucidx", "bff")

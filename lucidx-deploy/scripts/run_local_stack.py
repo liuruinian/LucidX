@@ -141,13 +141,22 @@ def service_environment(name, ports, pg_port, redis_port, pg_password, internal,
     return env
 
 
-def start_service(stack, name, log_dir, env):
+def launch_args(name, jar, extensions):
+    if extensions is None:
+        return ["-jar", str(jar)]
+    if name != "system" or not extensions.is_absolute() or "," in str(extensions):
+        raise ValueError("Only System may load a single absolute extension directory")
+    return [f"-Dloader.path={extensions}", "-cp", str(jar),
+            "org.springframework.boot.loader.launch.PropertiesLauncher"]
+
+
+def start_service(stack, name, log_dir, env, extensions=None):
     log = stack.enter_context((log_dir / f"{name}.log").open("wb"))
     # The smoke stack keeps its own build snapshot. Windows locks opened JARs.
     jar = Path(shutil.copy2(jar_path(name), log_dir / f"{name}.jar"))
     stack.callback(jar.unlink, missing_ok=True)
     process = subprocess.Popen(["java", "-XX:ActiveProcessorCount=2", "-Xmx512m", "-Dfile.encoding=UTF-8",
-                                "-jar", str(jar)], env=env, cwd=log_dir,
+                                *launch_args(name, jar, extensions)], env=env, cwd=log_dir,
                                stdout=log, stderr=subprocess.STDOUT)
     stack.callback(stop_process, process)
     return process
@@ -183,7 +192,7 @@ COMMIT;
 
 
 @contextmanager
-def local_stack(*, service_overrides=None, started=None, service_client=None):
+def local_stack(*, service_overrides=None, started=None, service_client=None, extensions=None):
     for name in SERVICES:
         jar_path(name)
     log_dir = ROOT / ".tmp/local-stack" / secrets.token_hex(5)
@@ -203,7 +212,8 @@ def local_stack(*, service_overrides=None, started=None, service_client=None):
                 config = json.loads(env["SPRING_APPLICATION_JSON"])
                 config.update(service_overrides[name])
                 env["SPRING_APPLICATION_JSON"] = json.dumps(config)
-            processes[name] = start_service(stack, name, log_dir, env)
+            loaded = extensions if name == "system" else None
+            processes[name] = start_service(stack, name, log_dir, env, loaded)
         for name, process in processes.items():
             wait_for(name, lambda: check_service(process, ports[name], log_dir / f"{name}.log"), 150)
             print(f"{name} UP on {ports[name]}", flush=True)
@@ -299,6 +309,30 @@ def seed_saas_fixture(pg):
         "-U", "postgres", "-d", "lucidx", input=sql)
 
 
+def browser_tests(mode, ports, admin, extra=None):
+    environment = {
+        **os.environ,
+        "CI": "1",
+        "LUCIDX_E2E": "1",
+        "E2E_SKIP_WEBSERVER": "0",
+        "LUCIDX_BFF_PORT": str(ports["bff"]),
+        "E2E_BASE_URL": f"http://{LOOPBACK}:{ports['frontend']}",
+        "E2E_TENANT_CODE": "platform",
+        "E2E_BUSINESS_TENANT_CODE": "fixture",
+        "E2E_USERNAME": "admin",
+        "E2E_PASSWORD": admin,
+        "VITE_BFF_BASE_URL": "/bff",
+        "VITE_API_BASE_URL": "/bff/api",
+        "VITE_USE_DEMO_NAVIGATION": "false",
+        **(extra or {}),
+    }
+    if mode in {"stack", "saas"}:
+        environment["E2E_PROVISION_OPERATOR"] = "provisioner"
+    npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
+    command = [npm, "run", "test:e2e:" + mode]
+    return subprocess.run(command, env=environment, cwd=FRONTEND, timeout=900).returncode
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["smoke", "stack", "saas"], default="smoke", nargs="?")
@@ -317,14 +351,7 @@ def main():
     with local_stack(service_client=service_client, service_overrides=overrides) as (ports, admin, pg, redis, _):
         if include_saas:
             seed_saas_fixture(pg)
-        env = {**os.environ, "CI": "1", "LUCIDX_E2E": "1", "E2E_SKIP_WEBSERVER": "0",
-               "LUCIDX_BFF_PORT": str(ports["bff"]), "E2E_BASE_URL": f"http://{LOOPBACK}:{ports['frontend']}",
-               "E2E_TENANT_CODE": "platform", "E2E_BUSINESS_TENANT_CODE": "fixture", "E2E_USERNAME": "admin", "E2E_PASSWORD": admin,
-               "VITE_BFF_BASE_URL": "/bff", "VITE_API_BASE_URL": "/bff/api", "VITE_USE_DEMO_NAVIGATION": "false"}
-        if include_saas:
-            env["E2E_PROVISION_OPERATOR"] = "provisioner"
-        status = subprocess.run([shutil.which("npm.cmd" if os.name == "nt" else "npm"),
-                               "run", "test:e2e:" + args.mode], env=env, cwd=FRONTEND, timeout=900).returncode
+        status = browser_tests(args.mode, ports, admin)
         if status == 0 and args.mode == "stack":
             security_probes(ports, admin, pg, redis, service_client)
         return status

@@ -13,6 +13,26 @@ CLUSTER = DEFAULT_ROOT / "lucidx-deploy/apisix-cluster"
 
 
 class ApisixTest(unittest.TestCase):
+    def test_optional_status_is_tls_only_and_separate_from_user_controlled_routes(self):
+        path = CLUSTER / "extensions" / "status.yaml"
+        route = yaml.safe_load(path.read_text(encoding="utf-8"))
+        self.assertEqual("lx_ext_key_status_v1", route["id"])
+        self.assertEqual("/open/lucidx/v1/status", route["uri"])
+        self.assertEqual(["GET"], route["methods"])
+        self.assertIn(["scheme", "==", "https"], route["vars"])
+        self.assertNotIn("lucidx-managed", route.get("labels", {}))
+        self.assertTrue(route["upstream"]["tls"]["verify"])
+        self.assertEqual("https", route["upstream"]["scheme"])
+        self.assertEqual({"lucidx-system.lucidx.svc.cluster.local:8443": 1}, route["upstream"]["nodes"])
+
+        plugins = route["plugins"]
+        self.assertTrue(plugins["hmac-auth"]["hide_credentials"])
+        self.assertEqual(["hmac-sha256"], plugins["hmac-auth"]["allowed_algorithms"])
+        self.assertEqual(["@request-target", "date"], plugins["hmac-auth"]["signed_headers"])
+        self.assertEqual({"lucidx-managed": ["true"]}, plugins["acl"]["allow_labels"])
+        headers = plugins["proxy-rewrite"]["headers"]["set"]
+        self.assertEqual({"X-Lx-Edge-Token": "$ENV://LUCIDX_EDGE_TOKEN"}, headers)
+
     def setUp(self):
         spec = importlib.util.spec_from_file_location("inject", CLUSTER / "inject_secrets.py")
         self.inject = importlib.util.module_from_spec(spec)

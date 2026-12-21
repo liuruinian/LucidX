@@ -1,4 +1,11 @@
 package com.lucidx.system.app.service.impl;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.lucidx.api.system.dto.PermissionSnapshotDTO;
 import com.lucidx.common.core.ErrorCode;
@@ -7,6 +14,7 @@ import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
 import com.lucidx.system.app.service.PermissionQueryService;
+import com.lucidx.system.app.service.support.InstalledResources;
 import com.lucidx.system.domain.gateway.RoleGateway;
 import com.lucidx.system.domain.gateway.TenantGateway;
 import com.lucidx.system.domain.gateway.TenantResourceGateway;
@@ -14,13 +22,6 @@ import com.lucidx.system.domain.gateway.UserGateway;
 import com.lucidx.system.domain.model.entity.Resource;
 import com.lucidx.system.domain.model.entity.Role;
 import com.lucidx.system.domain.model.entity.Tenant;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Comparator;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
 
 /**
  * 权限快照用例实现。
@@ -32,23 +33,28 @@ import java.util.Set;
 @Service
 @Transactional(readOnly = true)
 public class PermissionQueryServiceImpl implements PermissionQueryService {
-
     private final TenantGateway tenantGateway;
-    private final TenantResourceGateway tenantResourceGateway;
-    private final UserGateway userGateway;
-    private final RoleGateway roleGateway;
-    private final com.lucidx.system.domain.gateway.ResourceGateway resourceGateway;
 
-    public PermissionQueryServiceImpl(TenantGateway tenantGateway,
-                                      TenantResourceGateway tenantResourceGateway,
-                                      UserGateway userGateway,
-                                      RoleGateway roleGateway,
-                                      com.lucidx.system.domain.gateway.ResourceGateway resourceGateway) {
+    private final TenantResourceGateway tenantResourceGateway;
+
+    private final UserGateway userGateway;
+
+    private final RoleGateway roleGateway;
+
+    private final InstalledResources installations;
+
+    public PermissionQueryServiceImpl(
+        TenantGateway tenantGateway,
+        TenantResourceGateway tenantResourceGateway,
+        UserGateway userGateway,
+        RoleGateway roleGateway,
+        InstalledResources installations
+    ) {
         this.tenantGateway = tenantGateway;
         this.tenantResourceGateway = tenantResourceGateway;
         this.userGateway = userGateway;
         this.roleGateway = roleGateway;
-        this.resourceGateway = resourceGateway;
+        this.installations = installations;
     }
 
     @Override
@@ -80,7 +86,7 @@ public class PermissionQueryServiceImpl implements PermissionQueryService {
         // 平台租户是资源管理者，不受权限池限制；企业租户必须与池子求交集
         Set<Long> pool = tenant.platform() ? null : tenantResourceGateway.findResourceIds(tenant.getId());
 
-        List<String> permissions = resourceGateway.findAllNodes().stream()
+        List<String> permissions = installations.activeModules().stream()
             .filter(Resource::active)
             .filter(resource -> authorized.contains(resource.getId()))
             .filter(resource -> pool == null || pool.contains(resource.getId()))

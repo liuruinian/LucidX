@@ -56,6 +56,9 @@ class SensitiveLogbookFilterTest {
             request.setContentType("application/json");
             request.addHeader("Idempotency-Key", "provisioning-request-id");
             request.addHeader("X-CSRF-Token", "private-csrf");
+            request.addHeader("X-Lx-Edge-Token", "isolated-edge-proof");
+            request.addHeader("X-Consumer-Username", "private-consumer");
+            request.addHeader("X-Credential-Identifier", "private-key-id");
             request.setContent("{\"email\":\"private@example.org\",\"password\":\"only-test-password\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
             var response = new MockHttpServletResponse();
             filter.doFilter(request, response, (req, res) -> {
@@ -64,14 +67,17 @@ class SensitiveLogbookFilterTest {
                 httpResponse.setHeader("Content-Disposition", "attachment; filename=private-attachment.txt");
                 res.getWriter().write("""
                     {"email":"private@example.org","mobile":"13800001234","fileName":"private-title.txt",
-                     "body":"private-content","subject":"private-subject","sha256":"private-hash"}
+                     "body":"private-content","subject":"private-subject","sha256":"private-hash",
+                     "source":"business-rule-text","inputs":{"score":70219},"rows":[["private-ledger-cell"]]}
                     """);
             });
             String logs = appender.list.stream().map(ILoggingEvent::getFormattedMessage).collect(java.util.stream.Collectors.joining("\n"));
             assertThat(logs).contains("已隐藏").doesNotContain("private@example.org", "13800001234", "only-test-password");
             assertThat(logs).doesNotContain(
                 "provisioning-request-id", "private-csrf", "private-content", "private-subject",
-                "private-title.txt", "private-attachment.txt", "private-hash"
+                "private-title.txt", "private-attachment.txt", "private-hash",
+                "isolated-edge-proof", "private-consumer", "private-key-id",
+                "business-rule-text", "70219", "private-ledger-cell"
             );
             assertThat(response.getContentAsString()).contains("private@example.org", "private-content", "private-title.txt");
         } finally {

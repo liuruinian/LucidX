@@ -1,23 +1,28 @@
 package com.lucidx.system.app.service.impl;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
-import com.lucidx.common.tenant.LxTenant;
-import com.lucidx.common.tenant.TenantContextHolder;
-import com.lucidx.system.app.assembler.ResourceAssembler;
-import com.lucidx.system.app.service.ResourceQueryService;
-import com.lucidx.system.app.vo.ResourceVO;
-import com.lucidx.system.domain.gateway.ResourceGateway;
-import com.lucidx.system.domain.gateway.TenantGateway;
-import com.lucidx.system.domain.gateway.TenantResourceGateway;
-import com.lucidx.system.domain.model.entity.Resource;
-import com.lucidx.system.domain.model.entity.Tenant;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
-import java.util.stream.Collectors;
+import com.lucidx.common.tenant.LxTenant;
+import com.lucidx.common.tenant.TenantContextHolder;
+import com.lucidx.system.app.assembler.ResourceAssembler;
+import com.lucidx.system.app.service.ResourceQueryService;
+import com.lucidx.system.app.service.support.InstalledResources;
+import com.lucidx.system.app.vo.ResourceVO;
+import com.lucidx.system.domain.gateway.ResourceGateway;
+import com.lucidx.system.domain.gateway.TenantGateway;
+import com.lucidx.system.domain.gateway.TenantResourceGateway;
+import com.lucidx.system.domain.model.entity.Resource;
+import com.lucidx.system.domain.model.entity.Tenant;
 
 /**
  * 资源树读用例实现。
@@ -25,14 +30,22 @@ import java.util.stream.Collectors;
 @Service
 @Transactional(readOnly = true)
 public class ResourceQueryServiceImpl implements ResourceQueryService {
-
     private final ResourceGateway resourceGateway;
+
+    private final InstalledResources installations;
+
     private final TenantGateway tenantGateway;
+
     private final TenantResourceGateway tenantResourceGateway;
 
-    public ResourceQueryServiceImpl(ResourceGateway resourceGateway, TenantGateway tenantGateway,
-                                    TenantResourceGateway tenantResourceGateway) {
+    public ResourceQueryServiceImpl(
+        ResourceGateway resourceGateway,
+        InstalledResources installations,
+        TenantGateway tenantGateway,
+        TenantResourceGateway tenantResourceGateway
+    ) {
         this.resourceGateway = resourceGateway;
+        this.installations = installations;
         this.tenantGateway = tenantGateway;
         this.tenantResourceGateway = tenantResourceGateway;
     }
@@ -51,7 +64,7 @@ public class ResourceQueryServiceImpl implements ResourceQueryService {
         // 平台租户是资源的管理者，不受权限池限制；企业租户必须同时落在池子里
         Set<Long> pool = platform ? Set.of() : tenantResourceGateway.findResourceIds(tenant.tenantId());
 
-        List<Resource> all = resourceGateway.findAllNodes();
+        List<Resource> all = installations.activeModules();
         Map<Long, Resource> byId = new LinkedHashMap<>();
         for (Resource node : all) {
             byId.put(node.getId(), node);

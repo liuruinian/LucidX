@@ -7,18 +7,9 @@ import type {
   StoredFile,
 } from '@/types/saas';
 import type { LxTableQuery } from '@/types/table';
+import { attachment, requireId, spreadsheetMime, transferTimeout } from './attachment';
 import { http } from './http';
 import { getPage } from './system';
-
-const transferTimeout = 90_000;
-const spreadsheetMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-
-function requireId(id: string) {
-  if (!/^[1-9]\d{0,18}$/.test(id)) {
-    throw new Error('主键无效');
-  }
-  return id;
-}
 
 function formData(file: File) {
   if (!file.size || file.size > 4 * 1024 * 1024) {
@@ -28,18 +19,6 @@ function formData(file: File) {
   const body = new FormData();
   body.append('file', file);
   return body;
-}
-
-async function attachment(url: string, mime: string, params?: { format: SheetFormat }) {
-  const blob = await http.get<unknown, Blob>(url, {
-    params,
-    responseType: 'blob',
-    timeout: transferTimeout,
-  });
-  if (!(blob instanceof Blob) || !blob.size || blob.type.split(';')[0] !== mime) {
-    throw new Error('下载响应无效');
-  }
-  return blob;
 }
 
 export function provisionTenant(command: ProvisionTenantInput, key: string) {

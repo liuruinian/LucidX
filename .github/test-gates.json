@@ -59,7 +59,22 @@
     "com.lucidx.system.adapter.web.AssetAuthorizationTest",
     "com.lucidx.system.adapter.web.AssetExchangeWebTest",
     "com.lucidx.bff.web.BffProxyControllerTest",
-    "com.lucidx.bff.web.BffStreamingTest"
+    "com.lucidx.bff.web.BffStreamingTest",
+    "com.lucidx.extension.ExtensionAccessTest",
+    "com.lucidx.extension.ExtensionSecurityTest",
+    "com.lucidx.integration.infrastructure.ConnectorTransportsTest",
+    "com.lucidx.integration.IntegrationArchitectureTest",
+    "com.lucidx.integration.IntegrationConfigurationTest",
+    "com.lucidx.report.domain.ReportLayoutTest",
+    "com.lucidx.report.infrastructure.ReportDocumentsTest",
+    "com.lucidx.report.ReportArchitectureTest",
+    "com.lucidx.report.ReportConfigurationTest",
+    "com.lucidx.rule.domain.RuleProgramTest",
+    "com.lucidx.rule.RuleArchitectureTest",
+    "com.lucidx.rule.RuleConfigurationTest",
+    "com.lucidx.workflow.domain.ApprovalPlanTest",
+    "com.lucidx.workflow.WorkflowArchitectureTest",
+    "com.lucidx.workflow.WorkflowConfigurationTest"
   ],
   "requiredIntegrationSuites": [
     "com.lucidx.test.support.container.LxPostgresContainerTest",
@@ -78,6 +93,7 @@
     "com.lucidx.system.app.UserTenantIsolationTest",
     "com.lucidx.system.app.RoleServiceIntegrationTest",
     "com.lucidx.system.app.PermissionSnapshotIntegrationTest",
+    "com.lucidx.system.app.ExtensionLifecycleIntegrationTest",
     "com.lucidx.system.app.ResourceServiceIntegrationTest",
     "com.lucidx.system.app.DictServiceIntegrationTest",
     "com.lucidx.system.app.ProductPackageServiceIntegrationTest",
@@ -99,7 +115,13 @@
     "com.lucidx.system.app.AssetIntegrationTest",
     "com.lucidx.system.app.AssetExchangeIntegrationTest",
     "com.lucidx.system.app.FileAndInboxIntegrationTest",
-    "com.lucidx.system.app.TenantProvisioningIntegrationTest"
+    "com.lucidx.system.app.TenantProvisioningIntegrationTest",
+    "com.lucidx.extension.ExtensionMigrationTest",
+    "com.lucidx.integration.IntegrationModuleIntegrationTest",
+    "com.lucidx.report.ReportIntegrationTest",
+    "com.lucidx.rule.RuleIntegrationTest",
+    "com.lucidx.workflow.infrastructure.ApprovalEngineIntegrationTest",
+    "com.lucidx.workflow.WorkflowIntegrationTest"
   ],
   "lineCoverage": {
     "common": 0.7,

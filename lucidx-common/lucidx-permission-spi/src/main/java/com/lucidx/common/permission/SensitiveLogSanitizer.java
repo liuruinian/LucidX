@@ -12,7 +12,8 @@ public final class SensitiveLogSanitizer {
     private static final Set<String> KEYS = Set.of("email", "mobile", "phone", "contactphone", "password",
         "passwordhash", "secret", "clientsecret", "access_token", "refresh_token", "accesstoken", "refreshtoken",
         "authorization", "cookie", "set-cookie", "internalapitoken", "csrftoken", "idempotencykey",
-        "body", "subject", "filename", "objectkey", "sha256");
+        "body", "subject", "filename", "objectkey", "sha256",
+        "source", "inputs", "rows", "appkey", "contactemail");
     private static final Pattern EMAIL = Pattern.compile("[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
     private static final Pattern PHONE = Pattern.compile("(?<![0-9])(?:\\+?86)?1[3-9][0-9]{9}(?![0-9])");
 

@@ -40,6 +40,11 @@
         <module>lucidx-starters/lucidx-redis-spring-boot-starter</module>
         <module>lucidx-starters/lucidx-logging-spring-boot-starter</module>
         <module>lucidx-starters/lucidx-gateway-spring-boot-starter</module>
+        <module>lucidx-extensions/lucidx-extension-support</module>
+        <module>lucidx-extensions/lucidx-workflow</module>
+        <module>lucidx-extensions/lucidx-report</module>
+        <module>lucidx-extensions/lucidx-rule</module>
+        <module>lucidx-extensions/lucidx-integration</module>
         <module>lucidx-services/lucidx-system</module>
         <module>lucidx-services/lucidx-auth</module>
         <module>lucidx-services/lucidx-bff</module>

@@ -21,7 +21,8 @@
     "test:e2e:fixtures": "playwright test \".*-ui.spec.ts$\" --workers=1",
     "test:e2e:smoke": "playwright test e2e/auth.spec.ts --workers=1",
     "test:e2e:stack": "playwright test e2e/auth.spec.ts e2e/dict.spec.ts e2e/menu.spec.ts e2e/package.spec.ts e2e/provisioning.spec.ts e2e/saas.spec.ts --workers=1",
-    "test:e2e:saas": "playwright test e2e/saas.spec.ts --workers=1"
+    "test:e2e:saas": "playwright test e2e/saas.spec.ts --workers=1",
+    "test:e2e:extensions": "playwright test e2e/extensions.spec.ts --workers=1"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.2",

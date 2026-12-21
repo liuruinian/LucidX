@@ -10,6 +10,25 @@ import check_secrets as scan
 
 
 class SecretPolicyTest(unittest.TestCase):
+    def test_apisix_environment_reference_requires_only_an_environment_variable_name(self):
+        prefix = "X-Lx-Edge-Token: "
+        path = Path("route.yaml")
+        self.assertEqual([], scan.findings(path, prefix + '"$ENV://LUCIDX_EDGE_TOKEN"'))
+        for value in ("$ENV://", "$ENV://A:value", "token", "$ENV://A?fallback", "$ENV://TOKEN/path"):
+            self.assertTrue(scan.findings(path, prefix + value))
+
+    def test_flowable_schema_metadata_is_not_an_endpoint_but_real_addresses_still_fail(self):
+        migration = Path("lucidx-deploy/sql/migration/workflow/V110000_1__flowable_8_postgresql.sql")
+        release = "8." + "0.0.0"
+        line = f"values ('schema.version', '{release}', 1);"
+
+        self.assertEqual([], scan.findings(migration, line))
+        self.assertEqual([], scan.findings(migration, f"values ('schema.history', 'create({release})', 1);"))
+        self.assertTrue(scan.findings(migration, line + " -- host=" + release))
+        self.assertTrue(scan.findings(migration, line.replace("schema.version", "host")))
+        self.assertTrue(scan.findings(migration, line.replace(release, "10." + "20.30.40")))
+        self.assertTrue(scan.findings(Path("application.yml"), line))
+
     def test_sensitive_assignments_dsn_tokens_and_key_material_are_blocked(self):
         value = "not" + "For" + "Checkin29!"
         for line in [

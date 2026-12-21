@@ -6,6 +6,11 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
+FLOWABLE_DDL = Path("lucidx-deploy/sql/migration/workflow/V110000_1__flowable_8_postgresql.sql")
+# The PostgreSQL schema stamp has four components, just like a dotted IPv4 literal.
+FLOWABLE_STAMP = re.compile(
+    r"values \('(?:(?:common\.)?schema\.version', '8\.0\.0\.0|schema\.history', 'create\(8\.0\.0\.0\))', 1\);"
+)
 CREDENTIAL = (r"(?:password|passwd|pwd|secret|(?:access|auth|refresh|admin|internal|api|bot)[_.-]?token|"
               r"token|(?:api|master|admin|access|secret|signing)[_.-]?key|smtp[_.-]?(?:username|user)|"
               r"nacos[_.-]?(?:auth[_.-]?)?identity[_.-]?(?:key|value))")
@@ -58,6 +63,8 @@ def literal(match, config):
             key.startswith("PARAM_") and value == key[6:].lower() or
             key == "--initial-cluster-token"):
         return False
+    if value.startswith("$ENV:"):
+        return not re.fullmatch(r"\$ENV://[A-Z_][A-Z0-9_]*", value)
     if value.startswith("${"):
         return not re.fullmatch(r"\$\{[\w.-]+(?::(?:\?[^}]*)?)?\}", value)
     if quoted:
@@ -83,7 +90,8 @@ def findings(path, content):
             violations.append((number, "private-jwk"))
         if any(literal(match, config) for match in ASSIGN.finditer(line)):
             violations.append((number, "credential"))
-        if any(safe_address(match[1] or match[0]) is False for match in IP.finditer(line)):
+        schema_stamp = path == FLOWABLE_DDL and FLOWABLE_STAMP.fullmatch(line)
+        if not schema_stamp and any(safe_address(match[1] or match[0]) is False for match in IP.finditer(line)):
             violations.append((number, "network-address"))
         if config:
             for host in ENDPOINT.findall(line):

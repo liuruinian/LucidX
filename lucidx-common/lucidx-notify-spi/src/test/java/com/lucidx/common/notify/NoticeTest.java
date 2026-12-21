@@ -22,6 +22,20 @@ class NoticeTest {
     }
 
     @Test
+    void smsRequiresOneInternationalNumberAndArchivesRejectUserObjectKeys() {
+        var sms = new Notice(DELIVERY, 7, 8, Channel.SMS, "+12025550108", "通知", "已开通");
+        assertThat(sms.toString()).doesNotContain("202555", "已开通");
+        for (String invalid : new String[]{"12025550108", "+0441234", "+1\n02", "+1234567890123456"}) {
+            assertThatIllegalArgumentException().isThrownBy(
+                () -> new Notice(DELIVERY, 7, 8, Channel.SMS, invalid, "通知", "已开通")
+            );
+        }
+        assertThatIllegalArgumentException().isThrownBy(
+            () -> new Notice(DELIVERY, 7, 8, Channel.ARCHIVE, "7/key", "通知", "已开通")
+        );
+    }
+
+    @Test
     void rejectsHeaderInjectionArbitraryWebhookUrlsAndInvalidRecipients() {
         assertThatIllegalArgumentException().isThrownBy(() -> Notice.inbox(null, 1, 2, "标题", "消息"));
         assertThatIllegalArgumentException().isThrownBy(() -> Notice.inbox(DELIVERY, 0, 2, "标题", "消息"));

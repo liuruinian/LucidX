@@ -112,3 +112,22 @@
 | `lucidx-fe` 下 `npm.cmd run` 的 `type-check`、`lint`、`test:unit`、`format:check`、`build`、`test:e2e:fixtures` | 类型、静态、格式、生产构建通过，170 个单测，14 个浏览器夹具。 |
 | `python -u lucidx-deploy/scripts/run_local_stack.py saas` 和 `stack` | SaaS 两项、整栈 11 项首轮通过，含真实提交后丢弃首次响应、欢迎消息、4 MiB 文件往返、跨租户拒绝、示例资产全流程与审计。方法鉴权、旧令牌、Redis 故障恢复探针通过。 |
 | 本地 `python -u .tmp/verification/s3-workspace/providers.py <System 可执行 JAR>` | 通过本机临时 CA 和 TLS 1.3 对接 SMTP 测试端，确收一封。临时 MinIO 完成建桶、4 MiB 写读逐字节比对、删除、确认不存在、清桶。未使用真实外部账号或客户数据。 |
+
+## 阶段 4 · 可选业务模块
+
+沿用阶段 3 完整绿色构建并复核 Python、构建边界、覆盖率和工作树。开发阶段发现宿主重启后曾向已卸载模块签发权限，新增真实库回归复现后通过 `InstalledResources` 过滤令牌快照和旧令牌导航，数据库授权原样保留。Maven 聚合构建曾复制多余的 Spring 核心依赖，已限制复制范围并用离线装配检查拒绝重复版本与宿主覆盖。日志过滤和秘密扫描新增扩展头、报表字段、APISIX 环境引用与 Flowable 版本戳回归。
+
+- 改动包括根、父与依赖 POM，`lucidx-extensions/lucidx-{extension-support,workflow,report,rule,integration}`，System 权限与导航查询，通知 SPI、分发器及日志过滤，生成器 SQL 预留检测，`lucidx-fe/src/api/{attachment,extensions,saas}.ts`、类型、四个页面和 Playwright，部署脚本、APISIX 固定路由、CI 和测试。精确文件列表见 `.tmp/verification/s4-workspace/files.txt`。
+- 应用仍是四个核心服务。扩展默认关闭，使用同一个 System JAR 加载独立运行目录。按开关分别管理 V110000、V120000、V130000、V140000 系列，未修改核心历史脚本。授权与工作流表、渠道约束、配置、部署和回退详见 [扩展运维与审查清单](../ops/EXTENSIONS.md)。
+- 能力边界为受控串行审批设计、台账列编排、无环数值规则与专用只读开放接口。特殊字体、供应商认证和生产 TLS 入口由部署环境提供。短信适配器使用回环模拟端验证，未向任何号码发送真实短信。未发布制品，也未改动任何在用数据库。
+
+| 本阶段本机执行的检查 | 实测结果 |
+| --- | --- |
+| `python .github/scripts/check_secrets.py`、`python -m unittest discover -s .github/scripts -p 'test_*.py'`、`check_baseline.py`、`check_build_policy.py`、镜像 `-Plan`、`git diff --check` | 1300 个文件零命中，75 项脚本测试通过。 |
+| `mvn -B -ntp -T 4 -Punit-tests clean install`、`check_test_reports.py --mode unit` | 680 项，零跳过。 |
+| `mvn -B -ntp -T 4 clean verify "-Dlucidx.testcontainers=true"`、`check_test_reports.py --mode integration --coverage`、`check_build_policy.py --exercise-enforcer` | 900 项，零跳过，改动行覆盖率相对 `083e9db` 为 92.5%，相对 `062677f` 为 92.8%。报表测试排版修正后重跑该模块 15 项及两组覆盖率检查通过。 |
+| `python -u .github/scripts/check_generated_artifacts.py --require-installed --standalone`、`python -u lucidx-deploy/scripts/verify_production.py` | 独立副本 System 290、库存 12、契约 1。28 个生成文件的幂等、漂移、所有权、密钥轮换和四服务缺少内部凭据拒启通过。 |
+| 在 `lucidx-fe` 执行 `npm.cmd run` 的 `type-check`、`lint`、`test:unit`、`format:check`、`build`、`test:e2e:fixtures` | 186 项单测、14 条夹具，全部通过。 |
+| `python -u lucidx-deploy/scripts/run_local_stack.py stack` | 默认核心链路 11 条全部通过，方法权限、版本撤权、Redis 不可用与恢复探针通过。 |
+| `python -u lucidx-deploy/scripts/verify_extensions.py matrix`、`e2e` | 同库 9 次启动，首次不装表、四次单独开启、全部开启、关闭、移除、单独重新开启。两个字体环境各 4 条浏览器用例通过，含双人审批、XML 下载、敏感字段掩码和三种文档下载。 |
+| `python -u lucidx-deploy/scripts/verify_extension_edge.py` | 隔离网络使用真实 APISIX 3.21、PostgreSQL 和打包 System，入口及上游均验证 TLS。缺签名 401，标签与绑定异常 403，正确请求 200，Cookie 401，换版后 403。测试凭据未命中两端日志。 |

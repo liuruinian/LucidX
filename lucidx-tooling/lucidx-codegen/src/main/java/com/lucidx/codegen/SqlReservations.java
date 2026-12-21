@@ -2,6 +2,8 @@ package com.lucidx.codegen;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -71,12 +73,21 @@ final class SqlReservations {
         Pattern version = Pattern.compile("(?i)^V0*" + spec.migrationVersion() + "(?:[._]0+)*__.+\\.sql$");
         Pattern table = Pattern.compile("(?i)\\bcreate\\s+table\\s+(?:if\\s+not\\s+exists\\s+)?"
             + "(?:\\w+\\.)?\"?" + Pattern.quote(spec.table()) + "\\b");
-        for (String directory : new String[]{"migration", "seed"}) {
-            String parent = SQL + directory;
+        var directories = new ArrayDeque<>(List.of(SQL + "migration", SQL + "seed"));
+        while (!directories.isEmpty()) {
+            String parent = directories.removeFirst();
             Path folder = repository.resolve(parent);
             try (var files = Files.list(folder)) {
-                for (Path file : files.filter(path -> path.toString().endsWith(".sql")).sorted().toList()) {
+                for (Path file : files.sorted().toList()) {
                     String relative = parent + "/" + file.getFileName();
+                    // 先校验每一层真实路径，再进入扩展目录，避免跟随联接逃出仓库。
+                    if (Files.isDirectory(repository.resolve(relative))) {
+                        directories.addLast(relative);
+                        continue;
+                    }
+                    if (!relative.endsWith(".sql")) {
+                        continue;
+                    }
                     String sql = repository.content(relative);
                     if (relative.equals(spec.migration()) || relative.equals(spec.seed())) {
                         validateOwner(spec, relative, sql);

@@ -152,6 +152,26 @@ class CodegenCliTest {
     }
 
     @Test
+    void reservationsIncludeOptionalExtensionDirectoriesBeforeAnythingIsWritten() throws Exception {
+        Path sql = root.resolve("lucidx-deploy/sql");
+        Path tables = Files.createDirectories(sql.resolve("migration/workflow"));
+        Path resources = Files.createDirectories(sql.resolve("seed/workflow"));
+        Path migration = tables.resolve("V110000__workflow.sql");
+        Path seed = resources.resolve("R__workflow_resource_seed.sql");
+
+        Files.writeString(migration, "CREATE TABLE lx_demo_asset (id BIGINT);");
+        assertThat(run("validate")).isNotZero();
+
+        Files.writeString(migration, "CREATE TABLE lx_workflow_design (id BIGINT);");
+        Files.writeString(seed, "-- lucidx-resources 100090 110000\n");
+        assertThat(run("validate")).isNotZero();
+
+        Files.writeString(seed, "-- lucidx-resources 110000 110099\n");
+        assertThat(run("validate")).isZero();
+        assertThat(root.resolve("lucidx-fe")).doesNotExist();
+    }
+
+    @Test
     void rejectsSqlAndResourceCollisionsBeforeGeneration() throws Exception {
         Path version = root.resolve("lucidx-deploy/sql/migration/V10__other.sql");
         Files.writeString(version, "select 1;");

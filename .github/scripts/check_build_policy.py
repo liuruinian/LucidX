@@ -49,6 +49,7 @@ def read_modules(root: Path) -> list[MavenModule]:
             "lucidx-starters": "starter",
             "lucidx-services": "service",
             "lucidx-api": "api",
+            "lucidx-extensions": "extension",
         }.get(prefix, "other")
         modules.append(MavenModule(
             relative, pom,
@@ -128,6 +129,11 @@ def check_policy(root: Path) -> list[str]:
                 problems.append(f"R4：{label}")
             if module.kind == "api" and target and target.kind == "starter":
                 problems.append(f"R4：契约不得依赖 Starter，{label}")
+            if target and target.kind == "extension":
+                if module.kind != "extension" or artifact != "lucidx-extension-support":
+                    problems.append(f"R7：可选扩展须独立加载，{label}")
+            if module.kind == "extension" and target and target.kind == "service":
+                problems.append(f"R7：扩展不得依赖服务实现，{label}")
             if module.kind == "common" and framework_dependency(group, artifact):
                 problems.append(f"R6：{label}")
 

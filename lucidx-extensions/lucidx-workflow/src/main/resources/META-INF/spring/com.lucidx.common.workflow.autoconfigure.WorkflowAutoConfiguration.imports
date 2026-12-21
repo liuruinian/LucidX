@@ -1,0 +1,2 @@
+com.lucidx.workflow.adapter.web.WorkflowEndpoints
+com.lucidx.workflow.infrastructure.WorkflowInfrastructure

@@ -4,7 +4,7 @@
 
 ## 模块与请求路径
 
-默认 Maven 聚合 26 个模块，含 10 个 Starter、4 个服务。父 POM 独立管理编译参数和插件，依赖版本由 `lucidx-dependencies` 统一管理。
+默认 Maven 聚合 31 个模块，含 10 个 Starter、4 个服务。父 POM 独立管理编译参数和插件，依赖版本由 `lucidx-dependencies` 统一管理。
 
 ```text
 浏览器 → 同源 /bff → lucidx-bff:8083 → lucidx-gateway:8080 → lucidx-system:8082 → PostgreSQL

@@ -139,6 +139,20 @@ class NotificationOutboxIntegrationTest {
     }
 
     @Test
+    void aWorkerWithoutTheConfiguredChannelDoesNotQuarantineAnotherWorkersJob() {
+        publisher.enqueue(webhook());
+
+        assertThat(worker(List.of()).dispatch(10)).isZero();
+        assertThat(sql.queryForObject(
+            "select attempts from lx_notify_outbox where delivery_id = ?", Integer.class, id
+        )).isZero();
+
+        var capable = worker(List.of(transport(() -> DeliveryResult.ACCEPTED)));
+        assertThat(capable.dispatch(10)).isOne();
+        assertThat(capable.dispatch(10)).isZero();
+    }
+
+    @Test
     void neverResendsAfterLosingTheLeaseToAnExternalChannel() {
         publisher.enqueue(webhook());
         sql.update("""

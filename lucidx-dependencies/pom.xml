@@ -36,6 +36,8 @@
         <minio.version>9.0.4</minio.version>
         <poi.version>6.0.1</poi.version>
         <commons-csv.version>1.14.1</commons-csv.version>
+        <flowable.version>8.0.0</flowable.version>
+        <pdfbox.version>3.0.8</pdfbox.version>
     </properties>
 
     <dependencyManagement>
@@ -329,6 +331,54 @@
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-csv</artifactId>
                 <version>${commons-csv.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-extension-support</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-workflow</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.flowable</groupId>
+                <artifactId>flowable-spring</artifactId>
+                <version>${flowable.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-extension-support</artifactId>
+                <type>test-jar</type>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-report</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.apache.pdfbox</groupId>
+                <artifactId>pdfbox</artifactId>
+                <version>${pdfbox.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-rule</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-integration</artifactId>
+                <version>${project.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

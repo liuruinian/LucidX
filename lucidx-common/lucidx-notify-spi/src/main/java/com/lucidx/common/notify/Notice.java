@@ -30,6 +30,10 @@ public record Notice(
         }
         if (channel == Channel.SMTP) {
             requireMailbox(address);
+        } else if (channel == Channel.SMS) {
+            if (address == null || !address.matches("[+][1-9][0-9]{6,14}") || body.length() > 320) {
+                throw new IllegalArgumentException("短信需要单个国际格式号码且不超过 320 字");
+            }
         } else if (address != null) {
             throw new IllegalArgumentException("此渠道不接受外部地址");
         }

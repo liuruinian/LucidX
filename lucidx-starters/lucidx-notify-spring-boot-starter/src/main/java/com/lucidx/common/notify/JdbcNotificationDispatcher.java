@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -26,6 +27,10 @@ public final class JdbcNotificationDispatcher implements NotificationDispatcher 
 
     private final Map<Channel, NotificationTransport> transports = new EnumMap<>(Channel.class);
 
+    private final NamedParameterJdbcTemplate claims;
+
+    private final List<String> channels;
+
     private final int maxAttempts;
 
     public JdbcNotificationDispatcher(
@@ -35,6 +40,7 @@ public final class JdbcNotificationDispatcher implements NotificationDispatcher 
         int maxAttempts
     ) {
         this.sql = sql;
+        this.claims = new NamedParameterJdbcTemplate(sql);
         this.isolated = new TransactionTemplate(transactions);
         this.isolated.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         if (maxAttempts < 1 || maxAttempts > 10) {
@@ -47,6 +53,13 @@ public final class JdbcNotificationDispatcher implements NotificationDispatcher 
                 throw new IllegalArgumentException("通知渠道重复或占用了站内信");
             }
         }
+
+        // 滚动启用扩展时，不支持该渠道的副本不能抢走任务并误判为永久拒绝。
+        var enabled = java.util.EnumSet.of(Channel.IN_APP);
+        enabled.addAll(transports.keySet());
+        this.channels = enabled.stream()
+            .map(Channel::name)
+            .toList();
     }
 
     @Override
@@ -68,12 +81,12 @@ public final class JdbcNotificationDispatcher implements NotificationDispatcher 
     }
 
     private Claim claim() {
-        var jobs = sql.query("""
+        var jobs = claims.query("""
             select * from lx_notify_outbox
-            where state in ('READY', 'SENDING') and available_at <= clock_timestamp()
+            where channel in (:channels) and state in ('READY', 'SENDING') and available_at <= clock_timestamp()
             order by available_at, tenant_id, delivery_id
             limit 1 for update skip locked
-            """, (row, index) -> new Claim(
+            """, Map.of("channels", channels), (row, index) -> new Claim(
             JdbcNoticePublisher.read(row),
             row.getInt("attempts") + 1,
             UUID.randomUUID(),

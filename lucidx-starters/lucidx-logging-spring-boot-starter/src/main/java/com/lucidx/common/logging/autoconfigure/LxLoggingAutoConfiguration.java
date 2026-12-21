@@ -47,6 +47,9 @@ public class LxLoggingAutoConfiguration {
                 "Cookie",
                 "Set-Cookie",
                 "X-Lx-Internal-Token",
+                "X-Lx-Edge-Token",
+                "X-Consumer-Username",
+                "X-Credential-Identifier",
                 "X-CSRF-Token",
                 "Idempotency-Key",
                 "Content-Disposition"

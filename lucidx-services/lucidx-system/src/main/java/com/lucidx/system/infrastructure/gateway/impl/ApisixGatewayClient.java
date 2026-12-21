@@ -1,96 +1,104 @@
 package com.lucidx.system.infrastructure.gateway.impl;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.system.domain.gateway.ApisixGatewayPort;
 import com.lucidx.system.domain.model.value.GatewayDebugResponse;
 import com.lucidx.system.infrastructure.config.ApiKeyProperties;
+import org.jspecify.annotations.Nullable;
+
+import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-
-/**
- * APISIX 数据面调试客户端：只允许相对 path，目标固定为配置的 APISIX Gateway。
- */
+/** 调试只能到配置的数据面，保留签名所需的原始路径和查询串。 */
 @Component
 public class ApisixGatewayClient implements ApisixGatewayPort {
 
-    private static final Set<String> BLOCKED_HEADERS = Set.of(
-        "host", "connection", "content-length", "transfer-encoding", "upgrade", "te", "trailer");
-    private static final int MAX_BODY_CHARS = 64 * 1024;
+	private static final Set<String> METHODS = Set.of("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD");
 
-    private final ApiKeyProperties properties;
-    private final HttpClient httpClient;
+	private static final int MAX_BYTES = 64 * 1024;
 
-    public ApisixGatewayClient(ApiKeyProperties properties) {
-        this.properties = properties;
-        this.httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
-    }
+	private final URI gateway;
 
-    @Override
-    public GatewayDebugResponse send(String method, String path, Map<String, String> headers, String body) {
-        String base = properties.getApisixGatewayUrl() == null ? "" : properties.getApisixGatewayUrl().trim();
-        while (base.endsWith("/")) {
-            base = base.substring(0, base.length() - 1);
-        }
-        String normalizedPath = path == null ? "" : path.trim();
-        if (!normalizedPath.startsWith("/") || normalizedPath.startsWith("//") || normalizedPath.contains("://")) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "调试 path 必须是以 / 开头的相对路径");
-        }
-        String normalizedMethod = method == null ? "" : method.trim().toUpperCase(Locale.ROOT);
-        if (!Set.of("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD").contains(normalizedMethod)) {
-            throw new ServiceException(ErrorCode.PARAM_INVALID, "不支持的调试 HTTP 方法");
-        }
-        try {
-            HttpRequest.Builder builder = HttpRequest.newBuilder()
-                .uri(URI.create(base + normalizedPath))
-                .timeout(Duration.ofSeconds(15));
-            if (headers != null) {
-                headers.forEach((name, value) -> {
-                    if (name == null || value == null || BLOCKED_HEADERS.contains(name.toLowerCase(Locale.ROOT))) {
-                        return;
-                    }
-                    builder.header(name, value);
-                });
-            }
-            HttpRequest.BodyPublisher publisher = (body == null || body.isEmpty())
-                ? HttpRequest.BodyPublishers.noBody()
-                : HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8);
-            builder.method(normalizedMethod, publisher);
+	private final ApisixHttpTransport transport;
 
-            long started = System.nanoTime();
-            HttpResponse<String> response = httpClient.send(builder.build(),
-                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            long elapsedMs = (System.nanoTime() - started) / 1_000_000;
-            String responseBody = response.body() == null ? "" : response.body();
-            if (responseBody.length() > MAX_BODY_CHARS) {
-                responseBody = responseBody.substring(0, MAX_BODY_CHARS) + "\n...[truncated]";
-            }
-            return new GatewayDebugResponse(response.statusCode(), elapsedMs, response.headers().map(), responseBody);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new ServiceException(ErrorCode.REMOTE_CALL_FAILED, "请求调试被中断");
-        } catch (Exception e) {
-            throw new ServiceException(ErrorCode.REMOTE_CALL_FAILED, "请求 APISIX 网关失败: " + safeMessage(e));
-        }
-    }
+	public ApisixGatewayClient(ApiKeyProperties properties, ApisixHttpTransport transport) {
+		this.gateway = properties.gatewayEndpoint();
+		this.transport = transport;
+	}
 
-    private String safeMessage(Exception e) {
-        String message = e.getMessage();
-        if (message == null || message.isBlank()) {
-            return e.getClass().getSimpleName();
-        }
-        return message.length() > 200 ? message.substring(0, 200) : message;
-    }
+	@Override
+	public GatewayDebugResponse send(String method, String path,
+			@Nullable Map<String, String> headers, @Nullable String body) {
+		String verb = method == null ? "" : method.toUpperCase(Locale.ROOT);
+		if (!METHODS.contains(verb)) {
+			throw ServiceException.paramInvalid("不支持的调试 HTTP 方法");
+		}
+		URI uri = target(path);
+		if (body != null && body.length() > MAX_BYTES) {
+			throw ServiceException.paramInvalid("调试请求体过大");
+		}
+		byte[] bytes = body == null ? new byte[0] : body.getBytes(StandardCharsets.UTF_8);
+		if (bytes.length > MAX_BYTES) {
+			throw ServiceException.paramInvalid("调试请求体过大");
+		}
+		long started = System.nanoTime();
+		ApisixHttpTransport.Reply response = this.transport.exchange(
+			HttpMethod.valueOf(verb), uri, signedHeaders(headers), bytes, false);
+		long duration = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+		return new GatewayDebugResponse(response.status(), duration, response.headers(), response.body());
+	}
+
+	private URI target(String path) {
+		if (path == null || path.length() > 512 || !path.startsWith("/") || path.startsWith("//")) {
+			throw ServiceException.paramInvalid("调试路径无效");
+		}
+		try {
+			URI relative = new URI(path);
+			String raw = relative.getRawPath().toLowerCase(Locale.ROOT);
+			if (relative.isAbsolute() || relative.getRawAuthority() != null || relative.getRawFragment() != null
+					|| !relative.normalize().equals(relative) || raw.contains("%2e") || raw.contains("%5c")
+					|| raw.startsWith("/../") || raw.equals("/..")
+					|| raw.contains("%2f") || raw.contains("%25") || raw.contains("://")
+					|| relative.getPath().chars().anyMatch(Character::isISOControl)) {
+				throw ServiceException.paramInvalid("调试路径无效");
+			}
+			return ApiKeyProperties.target(this.gateway, path);
+		}
+		catch (URISyntaxException invalid) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "调试路径无效",
+				ApisixHttpTransport.safeCause(invalid));
+		}
+	}
+
+	private static Map<String, String> signedHeaders(@Nullable Map<String, String> headers) {
+		if (headers == null || headers.isEmpty()) {
+			return Map.of();
+		}
+		if (headers.size() > 16) {
+			throw ServiceException.paramInvalid("调试请求头过多");
+		}
+		Map<String, String> result = new HashMap<>();
+		headers.forEach((key, value) -> {
+			boolean date = "Date".equalsIgnoreCase(key);
+			boolean authorization = "Authorization".equalsIgnoreCase(key);
+			if (date || authorization) {
+				if (value == null || value.length() > 2048 || value.chars().anyMatch(Character::isISOControl)
+						|| (authorization && !value.startsWith("Signature "))
+						|| result.putIfAbsent(date ? "Date" : "Authorization", value) != null) {
+					throw ServiceException.paramInvalid("调试请求头无效");
+				}
+			}
+		});
+		return Map.copyOf(result);
+	}
 }

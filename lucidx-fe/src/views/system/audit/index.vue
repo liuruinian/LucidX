@@ -1,17 +1,15 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { exportAudits, getAuditPage } from '@/api/audit';
 import { LxDataTable, type LxColumn } from '@/components/data';
 import LxFilterBar from '@/components/data/LxFilterBar.vue';
-import LxPagination from '@/components/data/LxPagination.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxStatusTag from '@/components/ui/LxStatusTag.vue';
-import { useTable } from '@/composables/useTable';
-import type { AuditPageParams, AuditRecord } from '@/types/audit';
+import type { AuditRecord } from '@/types/audit';
 import {
   EMPTY_AUDIT_FILTERS,
   buildAuditFilterParams,
@@ -52,15 +50,16 @@ const exporting = ref(false);
 const detailOpen = ref(false);
 const selected = ref<AuditRecord | null>(null);
 
-function toPageParams(filters: Record<string, unknown>, pageNum: number, pageSize: number) {
-  return { ...(filters as AuditFilterParams), pageNum, pageSize } as AuditPageParams;
-}
-
-const { rows, total, loading, error, pageNum, pageSize, filters, load, applyFilters, changeSort } =
-  useTable<AuditRecord>({
-    filters: {},
-    fetchData: (query) => getAuditPage(toPageParams(query.filters, query.pageNum, query.pageSize)),
-  });
+const pageSizes = [10, 20, 50, 100];
+const sizeOptions = pageSizes.map((size) => ({ value: String(size), label: `每页 ${size} 条` }));
+const pageSize = ref(10);
+const history = ref<string[]>([]);
+const pageNum = computed(() => history.value.length + 1);
+const rows = ref<AuditRecord[]>([]);
+const nextCursor = ref<string | null>(null);
+const filters = ref<AuditFilterParams>({});
+const loading = ref(false);
+const error = ref('');
 
 const columns: LxColumn<AuditRecord>[] = [
   {
@@ -94,8 +93,12 @@ const columns: LxColumn<AuditRecord>[] = [
 ];
 
 function actorLabel(record: AuditRecord) {
-  if (record.actorKind === 'USER') return `用户 #${record.actorId ?? '未知'}`;
-  if (record.actorKind === 'SERVICE') return record.actorId ?? '服务';
+  if (record.actorKind === 'USER') {
+    return `用户 #${record.actorId ?? '未知'}`;
+  }
+  if (record.actorKind === 'SERVICE') {
+    return record.actorId ?? '服务';
+  }
   return '未知主体';
 }
 
@@ -103,11 +106,40 @@ function targetLabel(record: AuditRecord) {
   return record.targetId ? `${record.targetType} #${record.targetId}` : record.targetType;
 }
 
+async function load(params: AuditFilterParams, cursors: string[], size = pageSize.value) {
+  if (loading.value) {
+    return;
+  }
+
+  loading.value = true;
+  error.value = '';
+  try {
+    const cursor = cursors.at(-1);
+    const result = await getAuditPage({
+      ...params,
+      pageNum: cursors.length + 1,
+      pageSize: size,
+      ...(cursor ? { cursor } : {}),
+    });
+
+    filters.value = params;
+    pageSize.value = size;
+    history.value = cursors;
+    rows.value = result.records;
+    nextCursor.value = result.nextCursor;
+  } catch (cause) {
+    error.value =
+      cause instanceof Error ? cause.message : '审计记录加载失败，请检查查询权限或稍后重试。';
+  } finally {
+    loading.value = false;
+  }
+}
+
 async function search() {
   try {
     const params = buildAuditFilterParams(form);
     filterError.value = '';
-    await applyFilters({ ...params } as Record<string, unknown>);
+    await load(params, []);
   } catch (cause) {
     filterError.value = cause instanceof Error ? cause.message : '筛选条件无效';
   }
@@ -116,15 +148,30 @@ async function search() {
 async function resetSearch() {
   Object.assign(form, EMPTY_AUDIT_FILTERS);
   filterError.value = '';
-  try {
-    await applyFilters({});
-  } catch {
-    // 表格错误由 error 状态展示。
-  }
+  await load({}, []);
 }
 
 function reload() {
-  void load().catch(() => undefined);
+  return load(filters.value, []);
+}
+
+function changeSize(value: string) {
+  const size = Number(value);
+  if (pageSizes.includes(size)) {
+    void load(filters.value, [], size);
+  }
+}
+
+function forward() {
+  if (nextCursor.value) {
+    void load(filters.value, [...history.value, nextCursor.value]);
+  }
+}
+
+function back() {
+  if (history.value.length) {
+    void load(filters.value, history.value.slice(0, -1));
+  }
 }
 
 function openDetail(row: AuditRecord) {
@@ -139,11 +186,13 @@ function metadataEntries(record: AuditRecord | null) {
 }
 
 async function exportVisibleAudits() {
-  if (exporting.value) return;
+  if (exporting.value) {
+    return;
+  }
   exporting.value = true;
   exportError.value = '';
   try {
-    const applied = filters.value as AuditFilterParams;
+    const applied = filters.value;
     const blob = await exportAudits({ ...applied, pageNum: 1, pageSize: 200 });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -202,7 +251,7 @@ onMounted(reload);
     </LxFilterBar>
 
     <div v-if="error" class="page-error" role="alert">
-      <span>审计记录加载失败，请检查查询权限或稍后重试。</span>
+      <span>{{ error }}</span>
       <LxButton size="sm" variant="secondary" @click="reload">重新加载</LxButton>
     </div>
 
@@ -213,7 +262,6 @@ onMounted(reload);
       :rows="rows"
       density="compact"
       label="审计记录列表"
-      @sort-change="changeSort"
     >
       <template #outcome="{ row }">
         <LxStatusTag :status="row.outcome" />
@@ -223,7 +271,35 @@ onMounted(reload);
       </template>
     </LxDataTable>
 
-    <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load" />
+    <nav class="audit-pagination" aria-label="审计记录翻页">
+      <LxSelect
+        label="每页条数"
+        :model-value="String(pageSize)"
+        :options="sizeOptions"
+        :disabled="loading"
+        @update:model-value="changeSize"
+      />
+      <span aria-live="polite">第 {{ pageNum }} 页 · 本页 {{ rows.length }} 条</span>
+      <LxButton size="sm" variant="ghost" :disabled="loading || pageNum === 1" @click="reload"
+        >首页</LxButton
+      >
+      <LxButton
+        size="sm"
+        variant="secondary"
+        aria-label="上一页"
+        :disabled="loading || pageNum === 1"
+        @click="back"
+        >上一页</LxButton
+      >
+      <LxButton
+        size="sm"
+        variant="secondary"
+        aria-label="下一页"
+        :disabled="loading || !nextCursor"
+        @click="forward"
+        >下一页</LxButton
+      >
+    </nav>
 
     <LxDialog
       v-model:open="detailOpen"
@@ -300,6 +376,16 @@ onMounted(reload);
 .audit-page {
   display: grid;
   gap: var(--c-s4);
+}
+
+.audit-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--c-s2);
+  color: var(--c-ink-500);
+  font-size: var(--c-text-sm);
 }
 
 .page-error {

@@ -29,6 +29,7 @@ const authStore = useAuthStore(pinia);
 configureHttp(
   {
     getCsrfToken: () => authStore.csrfToken,
+    reloadSession: () => authStore.reloadSession(),
     refresh: () => authStore.refresh(),
     clearSession: () => authStore.clearSession(),
   },

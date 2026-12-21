@@ -1,6 +1,6 @@
 # 分阶段实施记录
 
-起点为 `083e9db`，基线修复分别对应 `41b077d`、`f9cb2f6`。已提交部分可用 `git show --stat <提交>` 查看。收到后续工作准则后停止创建提交，后续阶段保留在工作区。各阶段本地证据目录 `.tmp/verification/s<阶段>-workspace/` 保存 `files.txt`、`changes.diff`、源码摘要和本次验证结果，不包含用户新增的工作准则文件。这里记录实际执行的验证，CI 配置和待执行项目不作为验收结果。当前商业发布判定为 **No-Go**。
+起点为 `083e9db`，基线修复分别对应 `41b077d`、`f9cb2f6`。已提交部分可用 `git show --stat <提交>` 查看。经用户授权，按验证时保存的源码快照分别提交安全加固 `7889546`、生成器 `b2890e8`、SaaS 公共能力 `1df87b5` 和可选扩展 `b28927c`。阶段 5 单独保存进度，性能验收尚未完成。各阶段本地证据目录 `.tmp/verification/s<阶段>-workspace/` 保存 `files.txt`、`changes.diff`、源码摘要和本次验证结果，不包含用户新增的工作准则文件。这里记录实际执行的验证，CI 配置和待执行项目不作为验收结果。当前商业发布判定为 **No-Go**。
 
 ## 基线修复
 
@@ -131,3 +131,12 @@
 | `python -u lucidx-deploy/scripts/run_local_stack.py stack` | 默认核心链路 11 条全部通过，方法权限、版本撤权、Redis 不可用与恢复探针通过。 |
 | `python -u lucidx-deploy/scripts/verify_extensions.py matrix`、`e2e` | 同库 9 次启动，首次不装表、四次单独开启、全部开启、关闭、移除、单独重新开启。两个字体环境各 4 条浏览器用例通过，含双人审批、XML 下载、敏感字段掩码和三种文档下载。 |
 | `python -u lucidx-deploy/scripts/verify_extension_edge.py` | 隔离网络使用真实 APISIX 3.21、PostgreSQL 和打包 System，入口及上游均验证 TLS。缺签名 401，标签与绑定异常 403，正确请求 200，Cookie 401，换版后 403。测试凭据未命中两端日志。 |
+
+## 阶段 5 · 本地进度，性能门禁待复验
+
+- 本阶段以阶段 4 全量验证结果和[优化前复测](benchmarks/pre-stage5.json)为起点。改动覆盖 ORM、Redis、审计、日志和 HTTP Starter，四服务，权限快照与 SQL 解析，OAuth2 和 BFF 会话，前端刷新与审计游标，部署配置、性能脚本、Maven Wrapper、CI 及[项目门禁](../../AGENTS.PROJECT.md)。用 `git show --stat` 查看对应提交的完整清单。
+- [迁移说明](../../lucidx-deploy/sql/README.md)列出追加的 V11～V15。升级时先排空旧写入端，检查 API-Key 对账租约、审计死信和配置。按[安全切换说明](security.md)保留旧凭据失效窗口，V2 会话要求重新登录。应用回退须使用兼容版本，保留已应用的迁移和待投递记录，不回写旧会话，不清空 Redis。
+- [配置、运行命令和指标](../../lucidx-deploy/perf/README.md)包含 Hikari 总预算、Redis 拓扑、HTTP 超时、独立监控口和压测方法。实际权限查询在 1 角色与 100 角色时均为 7、14、7 条 SQL，快照命中时分别为 2、2、2。Redis 单机、单哨兵和单主全槽 Cluster 验证了客户端兼容性，多节点故障切换仍待验证。
+- 本轮执行 `.\mvnw.cmd -B -ntp -T 4 -Punit-tests clean install` 及 `.\mvnw.cmd -B -ntp -T 4 clean verify "-Dlucidx.testcontainers=true"`，单测模式 776 项、集成模式 1059 项，均零跳过。通过 88 项 Python 测试、Enforcer 负向场景、PMD 和分阶段 Checkstyle 门禁。独立代码生成验证 28 个文件，独立副本 System 335 项、库存服务 12 项、契约 1 项。生产配置拒启、签名密钥轮换、真实栈 11 条浏览器用例和权限、会话、追踪与故障恢复探针通过。前端类型、Lint、192 项单测、格式、构建、14 条夹具通过。
+- [三轮 120 秒中间压测](benchmarks/stage5-interim.json)业务错误率均为零，列表尾延迟均未达标，部分轮次登录或会话也超限。沿用[原始基线](benchmarks/pre-optimization.json)，保留 10% 限制。发现 System 发件箱增长后，改为仅在满批时追加处理，每轮最多 3 批，每批 50 条独立提交。两个回归用例先失败，修复后审计相关 22 项和静态门禁通过。随后用 `.\mvnw.cmd -B -ntp -pl lucidx-services/lucidx-system clean verify "-Dlucidx.testcontainers=true"` 重跑 System 337 项。汇总各模块最新报告有 1061 项、零跳过，相对 `083e9db` 和 `062677f` 的改动行覆盖率均为 90.5%。以上浏览器和压测记录早于这次调度修复。
+- 下次先复核慢外部调用与审计共享调度线程的影响，再依次执行同数据集混合压测、限流、会话 JFR、慢读与断连、1800 秒持续负载。短测、长测和发布验收分别记账。后续仅做本地隔离演练。真实客户试点仍为发布阻塞项，尚未进入生产或发布阶段。

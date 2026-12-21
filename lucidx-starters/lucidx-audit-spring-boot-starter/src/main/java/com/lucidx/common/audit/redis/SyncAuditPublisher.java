@@ -23,7 +23,13 @@ public class SyncAuditPublisher {
         AuditRedisScripts.validate(properties, event);
         String result;
         try {
-            result = redis.execute(AuditRedisScripts.APPEND, List.of(AuditRedisScripts.key(properties.getSource())), AuditJson.encode(event), String.valueOf(properties.getMaxPending()));
+            String stream = AuditRedisScripts.key(properties.getSource());
+            result = redis.execute(
+                AuditRedisScripts.APPEND,
+                List.of(stream, stream + ":dead"),
+                AuditJson.encode(event),
+                String.valueOf(properties.getMaxPending())
+            );
         } catch (org.springframework.dao.DataAccessException error) {
             throw AuditRedisScripts.unavailable();
         }

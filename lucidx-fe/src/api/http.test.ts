@@ -15,6 +15,7 @@ function unauthorized(config: unknown, sessionExpired = false) {
 function adapter(overrides: Partial<Parameters<typeof configureHttp>[0]> = {}) {
   return {
     getCsrfToken: () => 'csrf-token',
+    reloadSession: vi.fn(async () => undefined),
     refresh: vi.fn(async () => undefined),
     clearSession: vi.fn(),
     ...overrides,
@@ -51,6 +52,27 @@ describe('http interceptors', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(clearSession).not.toHaveBeenCalled();
     expect(results).toEqual(['/one', '/two', '/three']);
+  });
+
+  it('reloads the new session once after concurrent automatic rotations without replaying requests', async () => {
+    const reloadSession = vi.fn(async () => undefined);
+    const calls: string[] = [];
+    configureHttp(adapter({ reloadSession }));
+    http.defaults.adapter = async (config) => {
+      calls.push(config.url ?? '');
+      return {
+        data: { code: 0, msg: '成功', data: true },
+        status: 200,
+        statusText: 'OK',
+        headers: { 'x-lx-session-rotated': 'true' },
+        config,
+      };
+    };
+
+    await Promise.all([http.get('/one'), http.post('/two')]);
+
+    expect(reloadSession).toHaveBeenCalledTimes(1);
+    expect(calls).toEqual(['/one', '/two']);
   });
 
   it('adds the in-memory CSRF token only to state-changing requests', async () => {

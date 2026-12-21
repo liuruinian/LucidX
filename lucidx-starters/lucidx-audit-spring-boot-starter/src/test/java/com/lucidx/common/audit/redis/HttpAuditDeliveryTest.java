@@ -12,6 +12,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -66,6 +67,30 @@ class HttpAuditDeliveryTest {
         assertThat(captured.get().method().name()).isEqualTo("POST");
         assertThat(captured.get().url().getPath()).isEqualTo("/internal/system/audit/BFF");
         assertThat(captured.get().headers().getFirst("X-Lx-Internal-Token")).isEqualTo("internal-secret");
+    }
+
+    @Test
+    void httpDeliveryUsesOneRequestAndRejectsUnrelatedOrDuplicateReceipts() {
+        var second = new AuditEvent("9f4b5e8e-2c6d-4ad4-9f4c-5b1f0d2a8c11", AuditEvent.Source.BFF, 8L,
+            AuditEvent.Kind.USER, "1001", null, "bff:logout", "USER", "1001", AuditEvent.Outcome.SUCCESS,
+            Instant.parse("2026-12-18T09:35:00Z"), null, Map.of());
+        var batch = List.of(event(), second);
+        var requests = new AtomicInteger();
+        var ack = new AtomicReference<>(EVENT_ID + "\",\"" + second.eventId());
+        var delivery = new HttpAuditDelivery(builder(request -> {
+            requests.incrementAndGet();
+            var response = "{\"code\":0,\"data\":[\"" + ack.get() + "\"]}";
+            return Mono.just(json(HttpStatus.OK, response));
+        }), properties());
+
+        assertThat(delivery.confirmBatch(batch).block()).containsExactly(EVENT_ID, second.eventId());
+        assertThat(requests).hasValue(1);
+        ack.set(EVENT_ID + "\",\"other");
+        assertThatThrownBy(() -> delivery.confirmBatch(batch).block()).hasMessageContaining("有效确认");
+        ack.set(EVENT_ID + "\",\"" + EVENT_ID);
+        assertThatThrownBy(() -> delivery.confirmBatch(batch).block()).hasMessageContaining("有效确认");
+        assertThatThrownBy(() -> delivery.confirmBatch(List.of()).block()).isInstanceOf(IllegalArgumentException.class);
+        assertThat(requests).hasValue(3);
     }
 
     @Test

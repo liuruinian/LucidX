@@ -6,14 +6,27 @@ import com.lucidx.system.domain.model.entity.AuditRecord;
 import com.lucidx.system.domain.model.entity.AuditSearch;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 public interface AuditGateway {
+    int RETENTION_BATCH = 1000;
+
     void appendOutbox(AuditEvent event);
 
     int collect(int limit);
 
+    Backlog backlog();
+
+    record Backlog(long pending, long dead) {
+    }
+
     boolean aggregate(AuditEvent event);
+
+    int aggregateBatch(List<AuditEvent> events);
+
+    /** 按时间和事件 ID 降序，额外返回一条用于判断是否仍有后续记录。 */
+    List<AuditRecord> window(AuditSearch search, String cursor);
 
     PageResult<AuditRecord> page(AuditSearch search);
 

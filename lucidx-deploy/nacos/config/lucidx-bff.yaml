@@ -5,6 +5,7 @@
 lucidx:
   bff:
     enabled: ${BFF_ENABLED:true}
+    renewal-interval: ${BFF_RENEWAL_INTERVAL:30s}
     cookie-secure: ${BFF_COOKIE_SECURE:false}
     session-cookie-name: ${BFF_SESSION_COOKIE_NAME:lx_session}
     allowed-origins: ${BFF_ALLOWED_ORIGINS:http://localhost:3001,http://127.0.0.1:3001,http://localhost:3000,http://127.0.0.1:3000}

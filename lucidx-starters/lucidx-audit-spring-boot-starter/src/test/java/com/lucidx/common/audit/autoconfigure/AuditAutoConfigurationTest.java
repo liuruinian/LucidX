@@ -8,6 +8,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisReactiveAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
@@ -66,6 +68,25 @@ class AuditAutoConfigurationTest {
     }
 
     @Test
+    void createsAuditPublishersAfterBootHasCreatedBothRedisTemplates() {
+        var application = new ApplicationContextRunner()
+            .withPropertyValues("lucidx.audit.source=AUTH")
+            .withConfiguration(AutoConfigurations.of(
+                DataRedisAutoConfiguration.class,
+                DataRedisReactiveAutoConfiguration.class,
+                AuditTransportAutoConfiguration.class
+            ));
+
+        application.run(context -> {
+            assertThat(context).hasSingleBean(StringRedisTemplate.class);
+            assertThat(context).hasSingleBean(ReactiveStringRedisTemplate.class);
+            assertThat(context).hasSingleBean(SyncAuditPublisher.class);
+            assertThat(context).hasSingleBean(ReactiveAuditQueue.class);
+            assertThat(context).hasSingleBean(AuditRelay.class);
+        });
+    }
+
+    @Test
     void assemblesAuditAspectAfterSpringBootJdbcTransactionManagement() {
         var application = new ApplicationContextRunner()
             .withBean(DataSource.class, () -> mock(DataSource.class))
@@ -114,6 +135,20 @@ class AuditAutoConfigurationTest {
                 assertThat(context).hasSingleBean(AuditActorProvider.class);
                 assertThat(context.getBean(AuditEventSink.class)).isSameAs(sink);
                 assertThat(context.getBean(AuditActorProvider.class)).isSameAs(actor);
+            });
+    }
+
+    @Test
+    void prefersDedicatedAuditTransportWhenMultipleBuilderBeansExist() {
+        var dedicated = mock(WebClient.class);
+        org.mockito.Mockito.when(dedicated.mutate()).thenReturn(WebClient.builder());
+
+        transport("BFF")
+            .withBean("ordinary", WebClient.Builder.class, WebClient::builder)
+            .withBean("lxAuditWebClient", WebClient.class, () -> dedicated)
+            .run(context -> {
+                assertThat(context).hasSingleBean(AuditDelivery.class);
+                org.mockito.Mockito.verify(dedicated).mutate();
             });
     }
 

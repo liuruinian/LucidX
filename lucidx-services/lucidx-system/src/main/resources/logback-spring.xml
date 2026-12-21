@@ -8,14 +8,15 @@
 -->
 <configuration>
     <!-- 容器/K8s：-Dspring.profiles.active=json 输出单行 JSON，便于采集 -->
-    <springProfile name="json">
+    <springProfile name="json | prod | production | cloud">
+        <springProperty name="APP_NAME" source="spring.application.name" defaultValue="lucidx-system"/>
         <include resource="lucidx-logback-json.xml"/>
         <root level="INFO">
             <appender-ref ref="LX_JSON"/>
         </root>
     </springProfile>
 
-    <springProfile name="!json">
+    <springProfile name="!(json | prod | production | cloud)">
         <include resource="lucidx-logback-include.xml"/>
         <root level="INFO">
             <appender-ref ref="LX_CONSOLE"/>

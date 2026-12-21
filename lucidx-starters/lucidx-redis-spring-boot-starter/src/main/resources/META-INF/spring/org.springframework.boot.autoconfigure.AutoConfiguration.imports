@@ -1,1 +1,2 @@
+com.lucidx.common.redis.autoconfigure.LxLettuceAutoConfiguration
 com.lucidx.common.redis.autoconfigure.LxRedisAutoConfiguration

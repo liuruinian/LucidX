@@ -1,0 +1,214 @@
+{
+  "status": "failed-before-final-audit-drain-change",
+  "mixed": [
+    {
+      "utc": "2026-12-21T10:10:42.459775+00:00",
+      "commit": "062677fb7e304e1f3cb9fc52ab7f08200ef51ea8",
+      "dirty": true,
+      "jars": {
+        "system": "205ecab64b5bcd6b695a46be5a005af2fd143a461f4bb3dbc2b2b5525d35c716",
+        "auth": "e6dd5a38ae066e525647716fc022c5d5e1ebb3f55b2a3efdae23cb7a74e8fd3a",
+        "gateway": "62497ff65ca00062ddec04879aa1f92c34b3f6be06f71f7e539f9d68a43c568c",
+        "bff": "ae14f7dc4831a19d53202347f007f73d93bd51565e8ab10b202d0aca2b4bd677"
+      },
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "failureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 583.1071,
+          "p(99)": 1439.8335,
+          "count": 96
+        },
+        "session": {
+          "p(95)": 7.257,
+          "p(99)": 15.367715999999984,
+          "count": 2347
+        },
+        "list": {
+          "p(95)": 29.563889999999994,
+          "p(99)": 58.65663,
+          "count": 2347
+        },
+        "permission": {
+          "p(95)": 44.99445999999994,
+          "p(99)": 63.21253599999998,
+          "count": 2347
+        },
+        "audit": {
+          "p(95)": 33.254239999999996,
+          "p(99)": 45.86663599999999,
+          "count": 2347
+        },
+        "audit_burst": {
+          "p(95)": 49.43364999999997,
+          "p(99)": 91.53329799999996,
+          "count": 1767
+        },
+        "export": {
+          "p(95)": 90.66126,
+          "p(99)": 107.983,
+          "count": 589
+        }
+      },
+      "failures": [
+        "session p(95) 7.26ms exceeds baseline 5.77ms by >10%",
+        "session p(99) 15.37ms exceeds baseline 9.95ms by >10%",
+        "list p(95) 29.56ms exceeds baseline 20.75ms by >10%",
+        "list p(99) 58.66ms exceeds baseline 28.24ms by >10%"
+      ],
+      "systemPending": [
+        0.0,
+        60.0,
+        164.0,
+        288.0,
+        402.0
+      ]
+    },
+    {
+      "utc": "2026-12-21T10:17:44.848939+00:00",
+      "commit": "062677fb7e304e1f3cb9fc52ab7f08200ef51ea8",
+      "dirty": true,
+      "jars": {
+        "system": "205ecab64b5bcd6b695a46be5a005af2fd143a461f4bb3dbc2b2b5525d35c716",
+        "auth": "e6dd5a38ae066e525647716fc022c5d5e1ebb3f55b2a3efdae23cb7a74e8fd3a",
+        "gateway": "62497ff65ca00062ddec04879aa1f92c34b3f6be06f71f7e539f9d68a43c568c",
+        "bff": "ae14f7dc4831a19d53202347f007f73d93bd51565e8ab10b202d0aca2b4bd677"
+      },
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "failureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 578.0428999999999,
+          "p(99)": 1421.710055,
+          "count": 96
+        },
+        "session": {
+          "p(95)": 6.17875,
+          "p(99)": 10.8715,
+          "count": 2351
+        },
+        "list": {
+          "p(95)": 26.908450000000002,
+          "p(99)": 40.21875,
+          "count": 2351
+        },
+        "permission": {
+          "p(95)": 46.447649999999996,
+          "p(99)": 60.95935,
+          "count": 2351
+        },
+        "audit": {
+          "p(95)": 35.8808,
+          "p(99)": 46.52355,
+          "count": 2351
+        },
+        "audit_burst": {
+          "p(95)": 39.3623,
+          "p(99)": 58.8807,
+          "count": 1767
+        },
+        "export": {
+          "p(95)": 61.75860000000001,
+          "p(99)": 91.00624800000007,
+          "count": 589
+        }
+      },
+      "failures": [
+        "list p(95) 26.91ms exceeds baseline 20.75ms by >10%",
+        "list p(99) 40.22ms exceeds baseline 28.24ms by >10%"
+      ],
+      "systemPending": [
+        0.0,
+        64.0,
+        178.0,
+        301.0,
+        396.0
+      ]
+    },
+    {
+      "utc": "2026-12-21T10:48:12.382386+00:00",
+      "commit": "062677fb7e304e1f3cb9fc52ab7f08200ef51ea8",
+      "dirty": true,
+      "jars": {
+        "system": "1c13f7d0cd2c9c9ebe9c10457d6d6933e72966978cac108031bb75dbafc583bd",
+        "auth": "02f7f1673e3ed3a74918db0e7bd2ed0b833796ecf19e2fcda33e4731f2f6bacf",
+        "gateway": "57a1552630f2ff6c957f40dafe9ec2864a52b815caace3d9487307b63a67d731",
+        "bff": "88fcd6ad15a73e194a0a2f2ae75d4a54d280442f172c35e1f8af34ed895f733e"
+      },
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "failureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 1327.4721249999955,
+          "p(99)": 2050.925425,
+          "count": 90
+        },
+        "session": {
+          "p(95)": 8.057119999999998,
+          "p(99)": 19.837400000000034,
+          "count": 2169
+        },
+        "list": {
+          "p(95)": 34.39171999999999,
+          "p(99)": 56.94324000000054,
+          "count": 2169
+        },
+        "permission": {
+          "p(95)": 78.8118,
+          "p(99)": 117.38050000000001,
+          "count": 2169
+        },
+        "audit": {
+          "p(95)": 44.091539999999995,
+          "p(99)": 62.25483600000009,
+          "count": 2169
+        },
+        "audit_burst": {
+          "p(95)": 76.49934999999991,
+          "p(99)": 133.65991300000002,
+          "count": 1632
+        },
+        "export": {
+          "p(95)": 109.8246,
+          "p(99)": 182.64669700000036,
+          "count": 544
+        }
+      },
+      "failures": [
+        "login p(99) 2050.93ms exceeds baseline 1419.22ms by >10%",
+        "session p(95) 8.06ms exceeds baseline 5.77ms by >10%",
+        "session p(99) 19.84ms exceeds baseline 9.95ms by >10%",
+        "list p(95) 34.39ms exceeds baseline 20.75ms by >10%",
+        "list p(99) 56.94ms exceeds baseline 28.24ms by >10%"
+      ],
+      "systemPending": [
+        0.0,
+        9.0,
+        71.0,
+        194.0,
+        292.0
+      ]
+    }
+  ]
+}

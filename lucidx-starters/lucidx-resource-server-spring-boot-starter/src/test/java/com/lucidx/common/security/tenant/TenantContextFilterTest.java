@@ -1,8 +1,8 @@
 package com.lucidx.common.security.tenant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
-import com.lucidx.common.security.property.LxSecurityProperties;
-import com.lucidx.common.tenant.LxTenant;
-import com.lucidx.common.tenant.TenantContextHolder;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -14,15 +14,14 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
+import com.lucidx.common.security.property.LxSecurityProperties;
+import com.lucidx.common.tenant.LxTenant;
+import com.lucidx.common.tenant.TenantContextHolder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("租户上下文过滤器")
 class TenantContextFilterTest {
-
     private final TenantContextFilter filter = new TenantContextFilter(
         new ClaimBasedTenantResolver(new LxSecurityProperties()), new LxSecurityProperties());
 
@@ -41,8 +40,11 @@ class TenantContextFilterTest {
             "roles", List.of("USER")));
 
         AtomicReference<String> seenInChain = new AtomicReference<>();
-        filter.doFilter(new MockHttpServletRequest("GET", "/demo"), new MockHttpServletResponse(),
-            chainCapturing(seenInChain));
+        var request = new MockHttpServletRequest("GET", "/demo");
+
+        filter.doFilter(request, new MockHttpServletResponse(), chainCapturing(seenInChain));
+
+        assertThat(request.getAttribute("lucidx.verifiedTenantCode")).isEqualTo("tenant-a");
 
         assertThat(seenInChain.get()).isEqualTo("tenant-a");
         assertThat(TenantContextHolder.getOrNull())

@@ -5,6 +5,7 @@ import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.app.dto.AuditPageQuery;
 import com.lucidx.system.app.service.AuditService;
 import com.lucidx.system.app.vo.AuditVO;
+import com.lucidx.system.app.vo.AuditWindowVO;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,10 +23,16 @@ public class AuditController {
         this.service = service;
     }
 
-    @GetMapping("/page")
+    @GetMapping(value = "/page", params = "!mode")
     @PreAuthorize("hasAuthority('system:audit:list')")
     public R<PageResult<AuditVO>> page(@Valid AuditPageQuery query) {
         return R.ok(service.page(query));
+    }
+
+    @GetMapping(value = "/page", params = "mode=cursor")
+    @PreAuthorize("hasAuthority('system:audit:list')")
+    public R<AuditWindowVO> window(@Valid AuditPageQuery query) {
+        return R.ok(service.window(query));
     }
 
     @GetMapping("/{id}")

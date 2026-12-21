@@ -6,6 +6,7 @@ import com.lucidx.system.domain.model.entity.RoleResourceCleanup;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -13,7 +14,7 @@ import java.util.Set;
  * 角色持久化端口。
  *
  * <p>普通 CRUD 由租户拦截器限定在当前租户；{@code lx_sys_role_resource} 没有租户列，
- * 因此所有授权读写前都必须先用 {@code findById} 确认角色归属。</p>
+ * 因此授权读写须先验证角色归属，批量查询在同一条 SQL 中约束角色所属租户。</p>
  */
 public interface RoleGateway {
 
@@ -48,6 +49,9 @@ public interface RoleGateway {
      * 多个角色已授权资源的并集（权限快照用）
      */
     Set<Long> findResourceIdsByRoleIds(Collection<Long> roleIds);
+
+    /** 按可见角色分组，禁止把不同角色的字段权限和操作权限做笛卡尔组合。 */
+    Map<Long, Set<Long>> grantsByRole(Collection<Long> roleIds);
 
     /**
      * 覆盖式替换授权：调用方必须已确认角色属于当前租户

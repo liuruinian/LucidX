@@ -82,9 +82,7 @@ describe('AuditView', () => {
     vi.clearAllMocks();
     vi.mocked(getAuditPage).mockResolvedValue({
       records: [record()],
-      total: '1',
-      pageNum: 1,
-      pageSize: 10,
+      nextCursor: null,
     });
     vi.mocked(exportAudits).mockResolvedValue(new Blob(['eventId\n'], { type: 'text/csv' }));
   });
@@ -140,6 +138,59 @@ describe('AuditView', () => {
       pageSize: 200,
     });
     expect(URL.createObjectURL).toHaveBeenCalled();
+  });
+
+  it('moves by cursor and clears history when filters change', async () => {
+    const next = record().eventId;
+    vi.mocked(getAuditPage).mockResolvedValueOnce({ records: [record()], nextCursor: next });
+    const wrapper = mountView();
+    await flushPromises();
+    const forward = wrapper.get('button[aria-label="下一页"]');
+
+    await forward.trigger('click');
+    await flushPromises();
+
+    expect(getAuditPage).toHaveBeenLastCalledWith({ pageNum: 2, pageSize: 10, cursor: next });
+    expect(wrapper.text()).toContain('第 2 页');
+    expect(forward.attributes('disabled')).toBeDefined();
+    await wrapper.get('button[aria-label="上一页"]').trigger('click');
+    await flushPromises();
+    expect(getAuditPage).toHaveBeenLastCalledWith({ pageNum: 1, pageSize: 10 });
+
+    await setInput(wrapper, '操作标识', 'bff:logout');
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === '查询')
+      ?.trigger('click');
+    await flushPromises();
+    expect(getAuditPage).toHaveBeenLastCalledWith({
+      pageNum: 1,
+      pageSize: 10,
+      operation: 'bff:logout',
+    });
+    expect(wrapper.get('button[aria-label="上一页"]').attributes('disabled')).toBeDefined();
+  });
+
+  it('keeps the last successful page after a failed navigation', async () => {
+    const cursor = record().eventId;
+    vi.mocked(getAuditPage)
+      .mockResolvedValueOnce({ records: [record()], nextCursor: cursor })
+      .mockRejectedValueOnce(new Error('游标已过期'));
+    const wrapper = mountView();
+    await flushPromises();
+
+    await wrapper.get('button[aria-label="下一页"]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('游标已过期');
+    expect(wrapper.text()).toContain('第 1 页');
+    expect(wrapper.text()).toContain('system:user:create');
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === '重新加载')
+      ?.trigger('click');
+    await flushPromises();
+    expect(getAuditPage).toHaveBeenLastCalledWith({ pageNum: 1, pageSize: 10 });
   });
 
   it('rejects invalid filter values before requesting the audit page', async () => {

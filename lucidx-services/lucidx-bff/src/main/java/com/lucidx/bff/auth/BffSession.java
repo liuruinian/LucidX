@@ -1,67 +1,68 @@
 package com.lucidx.bff.auth;
 
-import lombok.Getter;
-import lombok.Setter;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+
+import lombok.Getter;
+import lombok.Setter;
+import org.jspecify.annotations.Nullable;
 
 @Getter
 @Setter
 public class BffSession {
 
-    private String sessionId;
-    private String userId;
-    private String username;
-    private String tenantId;
-    private String tenantCode;
-    private String isolation;
-    private List<String> permissions;
-    private List<String> roles;
-    private long sessionVersion;
-    private String accessToken;
-    private String refreshToken;
-    private Instant accessExpiresAt;
-    private Instant refreshExpiresAt;
-    private Instant createdAt;
-    private Instant lastSeenAt;
-    private Instant absoluteExpiresAt;
-    private String csrfToken;
+	private String sessionId;
+	private String userId;
+	private String username;
+	private String tenantId;
+	private String tenantCode;
+	private String isolation;
+	private List<String> permissions = List.of();
+	private List<String> roles = List.of();
+	private long sessionVersion;
+	private String accessToken;
+	private String refreshToken;
+	private Instant accessExpiresAt;
+	private Instant refreshExpiresAt;
+	private Instant createdAt;
+	private Instant lastSeenAt;
+	private Instant absoluteExpiresAt;
+	private String csrfToken;
 
-    public BffDtos.Profile profile() {
-        return new BffDtos.Profile(
-            userId,
-            username,
-            tenantId,
-            tenantCode,
-            isolation,
-            List.copyOf(permissions == null ? List.of() : permissions),
-            List.copyOf(roles == null ? List.of() : roles),
-            sessionVersion);
-    }
+	private transient boolean renewed;
 
-    // expiresIn 的计算由调用方传入 idleTimeout，避免会话对象反向依赖配置。
-    public long expiresIn(Instant now, Duration idleTimeout) {
-        Instant idleDeadline = lastSeenAt.plus(idleTimeout);
-        Instant deadline = idleDeadline.isBefore(absoluteExpiresAt) ? idleDeadline : absoluteExpiresAt;
-        return Math.max(0, Duration.between(now, deadline).toSeconds());
-    }
+	public void setPermissions(@Nullable List<String> permissions) {
+		this.permissions = permissions == null ? List.of() : List.copyOf(permissions);
+	}
 
-    public boolean expired(Instant now, Duration idleTimeout) {
-        return expiresIn(now, idleTimeout) <= 0;
-    }
+	public void setRoles(@Nullable List<String> roles) {
+		this.roles = roles == null ? List.of() : List.copyOf(roles);
+	}
 
-    public boolean accessExpiring(Instant now, Duration skew) {
-        return accessExpiresAt == null || !accessExpiresAt.isAfter(now.plus(skew));
-    }
+	public BffDtos.Profile profile() {
+		return new BffDtos.Profile(this.userId, this.username, this.tenantId, this.tenantCode,
+			this.isolation, this.permissions, this.roles, this.sessionVersion);
+	}
 
-    @Override
-    public String toString() {
-        return "BffSession{sessionId=" + BffTokens.sha256(sessionId)
-            + ", userId=" + userId
-            + ", tenantCode=" + tenantCode
-            + ", accessExpiresAt=" + accessExpiresAt
-            + ", refreshExpiresAt=" + refreshExpiresAt + "}";
-    }
+	// expiresIn 的计算由调用方传入 idleTimeout，避免会话对象反向依赖配置。
+	public long expiresIn(Instant now, Duration idleTimeout) {
+		Instant idleDeadline = this.lastSeenAt.plus(idleTimeout);
+		Instant deadline = idleDeadline.isBefore(this.absoluteExpiresAt) ?
+			idleDeadline : this.absoluteExpiresAt;
+		return Math.max(0, Duration.between(now, deadline).toSeconds());
+	}
+
+	public boolean expired(Instant now, Duration idleTimeout) {
+		return expiresIn(now, idleTimeout) <= 0;
+	}
+
+	public boolean accessExpiring(Instant now, Duration skew) {
+		return this.accessExpiresAt == null || !this.accessExpiresAt.isAfter(now.plus(skew));
+	}
+
+	@Override
+	public String toString() {
+		return "BffSession[redacted]";
+	}
 }

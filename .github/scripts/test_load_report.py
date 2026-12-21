@@ -6,7 +6,7 @@ from check_build_policy import DEFAULT_ROOT
 
 sys.path.insert(0, str(DEFAULT_ROOT / "lucidx-deploy/perf"))
 from run_load import (measurements, compare, point_stats, command_counts, validate_target,
-                      verify_soak)
+                      verify_soak, scrape_values, verify_resources)
 
 
 class LoadEvidenceTest(unittest.TestCase):
@@ -27,6 +27,26 @@ class LoadEvidenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             measurements(missing)
 
+    def test_rejects_invalid_baseline_percentiles_and_damaged_sample_windows(self):
+        baseline = measurements(self.summary())
+        for invalid in (None, float("nan"), float("inf"), 0, -1, True):
+            suspect = measurements(self.summary())
+            suspect["scenarios"]["session"]["p(95)"] = invalid
+
+            with self.assertRaises(ValueError):
+                compare(suspect, baseline)
+
+        for invalid in (float("nan"), False, -1):
+            with self.assertRaises(ValueError):
+                measurements(self.summary(failures=invalid))
+
+        points = [{"connections": 8, "elapsed": i * 30,
+                   "services": {n: {"threads": 50, "heapMiB": 160}
+                                for n in ("system", "auth", "gateway", "bff")}} for i in range(61)]
+        points[20]["elapsed"] = points[19]["elapsed"]
+
+        self.assertTrue(verify_soak(points))
+
     def test_never_use_user_supplied_external_hosts(self):
         self.assertEqual("http://127.0.0.1:12345", validate_target(12345))
         for invalid in ("localhost", "example.invalid", 0, -1, 65536):
@@ -40,6 +60,52 @@ class LoadEvidenceTest(unittest.TestCase):
         self.assertEqual(26, sample["heapMiB"])
         self.assertEqual(2, sample["threads"])
         self.assertNotIn("worker", str(sample))
+
+    def test_scraper_only_retains_selected_numeric_metrics(self):
+        raw = (
+            '# TYPE hikaricp_connections gauge\n'
+            'hikaricp_connections{pool="untrusted"} 6.0\n'
+            'hikaricp_connections_active{pool="untrusted"} 3\n'
+            'hikaricp_connections_pending{pool="untrusted"} 0\n'
+            'hikaricp_connections_max{pool="untrusted"} 10\n'
+            'lucidx_audit_dead 0\nlucidx_audit_pending 1.0\n'
+            'lucidx_audit_confirmed_total 40.0\nlucidx_audit_errors_total 0.0\n'
+            'jvm_threads_live_threads 49.0\n'
+            'jvm_buffer_memory_used_bytes{id="direct"} 1024.0\n'
+            'jvm_buffer_memory_used_bytes{id="mapped"} 4096.0\n'
+            'unsafe_label{user="untrusted"} 1.0\n'
+        )
+
+        values = scrape_values("system", raw)
+
+        self.assertEqual(6, values["hikaricp_connections"])
+        self.assertEqual(1, values["lucidx_audit_pending"])
+        self.assertEqual(1024, values["directBytes"])
+        self.assertNotIn("untrusted", str(values))
+        for broken in (raw.replace('6.0', 'NaN'), raw.replace(' 49.0', ' -1'), raw + raw, ''):
+            with self.assertRaises(ValueError):
+                scrape_values("system", broken)
+
+    def test_missing_metrics_growth_saturation_and_dead_letters_fail_soak(self):
+        values = {
+            "hikaricp_connections": 8, "hikaricp_connections_max": 10, "hikaricp_connections_pending": 0,
+            "hikaricp_connections_active": 3, "lucidx_audit_dead": 0, "lucidx_audit_pending": 1,
+            "lucidx_audit_errors_total": 0, "lucidx_audit_confirmed_total": 2, "directBytes": 2048,
+            "jvm_threads_live_threads": 99,
+        }
+        services = {name: {**values} for name in ("system", "auth", "bff", "gateway")}
+        points = [{"metrics": services, "redisClients": 14} for _ in range(61)]
+        self.assertFalse(verify_resources(points))
+
+        for key, value in (("hikaricp_connections_pending", 1), ("hikaricp_connections", 11),
+                           ("lucidx_audit_dead", 1), ("lucidx_audit_pending", 800),
+                           ("directBytes", 160 * 1024**2), ("jvm_threads_live_threads", 180)):
+            changed = {**services, "system": {**values, key: value}}
+            growth = points[:40] + [{"metrics": changed, "redisClients": 14} for _ in range(21)]
+
+            self.assertTrue(verify_resources(growth), key)
+        self.assertTrue(verify_resources([{**value, "redisClients": 8 + i} for i, value in enumerate(points)]))
+        self.assertTrue(verify_resources([{}]))
 
     def test_soak_requires_duration_and_non_growing_resources(self):
         sample = {"connections": 12, "services": {name: {"heapMiB": 120, "threads": 42}

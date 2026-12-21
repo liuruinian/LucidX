@@ -9,6 +9,23 @@ spring:
     problemdetails:
       enabled: false
 
+# 进程启动时创建并校验，每个下游使用独立的连接池和并发预算。变更需滚动重启。
+lucidx:
+  http:
+    connect-timeout-ms: ${LX_HTTP_CONNECT_TIMEOUT_MS:3000}
+    response-timeout-ms: ${LX_HTTP_RESPONSE_TIMEOUT_MS:5000}
+    stream-timeout-ms: ${LX_HTTP_STREAM_TIMEOUT_MS:30000}
+    total-timeout-ms: ${LX_HTTP_TOTAL_TIMEOUT_MS:15000}
+    stream-total-timeout-ms: ${LX_HTTP_STREAM_TOTAL_TIMEOUT_MS:120000}
+    acquire-timeout-ms: ${LX_HTTP_ACQUIRE_TIMEOUT_MS:500}
+    max-connections: ${LX_HTTP_MAX_CONNECTIONS:64}
+    max-pending: ${LX_HTTP_MAX_PENDING:32}
+    max-concurrent: ${LX_HTTP_MAX_CONCURRENT:48}
+    window-size: ${LX_HTTP_WINDOW_SIZE:40}
+    minimum-calls: ${LX_HTTP_MINIMUM_CALLS:20}
+    failure-rate: ${LX_HTTP_FAILURE_RATE:50}
+    open-seconds: ${LX_HTTP_OPEN_SECONDS:15}
+
 management:
   endpoints:
     web:

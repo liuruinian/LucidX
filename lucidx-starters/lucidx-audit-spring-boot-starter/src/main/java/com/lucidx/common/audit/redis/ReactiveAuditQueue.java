@@ -1,56 +1,132 @@
 package com.lucidx.common.audit.redis;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
 import com.lucidx.common.audit.AuditEvent;
 import com.lucidx.common.audit.AuditJson;
 import com.lucidx.common.audit.property.AuditProperties;
-import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.util.ArrayList;
-import java.util.List;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 
-/**
- * BFF 全程响应式入队，待确认条目留存至收到中心 ACK，应用重启可重新读取。
- */
+/** 发送源始终保留原消息。租约只控制当前一轮读取和结算，不作为事件去重凭证。 */
 public class ReactiveAuditQueue {
-    private final ReactiveStringRedisTemplate redis;
-    private final AuditProperties properties;
+	private static final Duration LEASE_TIME = Duration.ofSeconds(15);
 
-    public ReactiveAuditQueue(ReactiveStringRedisTemplate redis, AuditProperties properties) {
-        this.redis = redis;
-        this.properties = properties;
-    }
+	private final ReactiveStringRedisTemplate redis;
 
-    public Mono<Void> append(AuditEvent event) {
-        return Mono.defer(() -> {
-            AuditRedisScripts.validate(properties, event);
-            return redis.execute(AuditRedisScripts.APPEND, List.of(key()), List.of(AuditJson.encode(event), String.valueOf(properties.getMaxPending())))
-                .singleOrEmpty().switchIfEmpty(Mono.error(AuditRedisScripts.unavailable())).then();
-        });
-    }
+	private final AuditProperties properties;
 
-    public Flux<Pending> pending() {
-        return redis.execute(AuditRedisScripts.PENDING, List.of(key()), List.of()).next().flatMapMany(values -> {
-            List<Pending> result = new ArrayList<>();
-            for (int i = 0; i + 1 < values.size(); i += 2)
-                result.add(new Pending(text(values.get(i)), AuditJson.decode(text(values.get(i + 1)))));
-            return Flux.fromIterable(result);
-        });
-    }
+	public ReactiveAuditQueue(ReactiveStringRedisTemplate redis, AuditProperties properties) {
+		this.redis = redis;
+		this.properties = properties;
+	}
 
-    public Mono<Void> remove(String id) {
-        return redis.execute(AuditRedisScripts.REMOVE, List.of(key()), List.of(id)).then();
-    }
+	public Mono<Void> append(AuditEvent event) {
+		return Mono.defer(() -> {
+			AuditRedisScripts.validate(properties, event);
+			List<String> keys = List.of(key(), key() + ":dead");
+			List<String> arguments = List.of(AuditJson.encode(event), String.valueOf(properties.getMaxPending()));
+			return redis.execute(AuditRedisScripts.APPEND, keys, arguments)
+				.singleOrEmpty()
+				.switchIfEmpty(Mono.error(AuditRedisScripts.unavailable()))
+				.then();
+		});
+	}
 
-    public String key() {
-        return AuditRedisScripts.key(properties.getSource());
-    }
+	public Flux<Pending> pending() {
+		return read("")
+			.map(record -> new Pending(record.id(), AuditJson.decode(record.payload())));
+	}
 
-    private String text(Object value) {
-        return value instanceof byte[] bytes ? new String(bytes, java.nio.charset.StandardCharsets.UTF_8) : String.valueOf(value);
-    }
+	Mono<Depth> depth() {
+		Mono<Long> pending = redis.opsForStream().size(key());
+		Mono<Long> dead = redis.opsForStream().size(key() + ":dead");
+		return Mono.zip(pending, dead, Depth::new);
+	}
 
-    public record Pending(String id, AuditEvent event) {
-    }
+	record Depth(long pending, long dead) {
+	}
+
+	Mono<String> acquire() {
+		List<String> keys = List.of(key() + ":lease", key() + ":epoch");
+		List<String> arguments = List.of(UUID.randomUUID().toString(), String.valueOf(LEASE_TIME.toMillis()));
+		return redis.execute(AuditRedisScripts.ACQUIRE, keys, arguments)
+			.singleOrEmpty();
+	}
+
+	Mono<Void> release(String lease) {
+		return redis.execute(AuditRedisScripts.RELEASE, List.of(key() + ":lease"), List.of(lease))
+			.then();
+	}
+
+	Flux<Entry> read(String lease) {
+		List<String> keys = List.of(key(), key() + ":lease");
+		List<String> arguments = List.of(lease, String.valueOf(properties.getBatchSize()));
+		return redis.execute(AuditRedisScripts.PENDING, keys, arguments)
+			.next()
+			.flatMapMany(values -> {
+				List<Entry> result = new ArrayList<>();
+				for (int index = 0; index < values.size(); index += 2) {
+					result.add(new Entry(text(values.get(index)), text(values.get(index + 1))));
+				}
+				return Flux.fromIterable(result);
+			});
+	}
+
+	Mono<Long> settle(String lease, Map<String, Result> decisions) {
+		List<String> keys = List.of(key(), key() + ":lease", key() + ":attempts", key() + ":dead");
+		List<String> arguments = new ArrayList<>(List.of(lease, String.valueOf(properties.getMaxAttempts())));
+		decisions.forEach((id, decision) -> {
+			arguments.add(id);
+			arguments.add(decision.name());
+		});
+		return redis.execute(AuditRedisScripts.SETTLE, keys, arguments)
+			.single()
+			.map(moved -> {
+				if (moved < 0) {
+					throw new IllegalStateException("审计租约已过期，禁止确认或删除消息");
+				}
+				return moved;
+			});
+	}
+
+	public Mono<Boolean> replayDead(String streamId) {
+		if (streamId == null || !streamId.matches("[0-9]{1,20}-[0-9]{1,20}")) {
+			throw new IllegalArgumentException("无效的审计死信流 ID");
+		}
+		return redis.execute(AuditRedisScripts.REPLAY, List.of(key(), key() + ":dead"), List.of(streamId))
+			.single()
+			.map(count -> count == 1);
+	}
+
+	public String key() {
+		return AuditRedisScripts.key(source());
+	}
+
+	AuditEvent.Source source() {
+		return properties.getSource();
+	}
+
+	private String text(Object value) {
+		return value instanceof byte[] bytes ? new String(bytes, StandardCharsets.UTF_8) : String.valueOf(value);
+	}
+
+	enum Result {
+		ACK,
+		RETRY,
+		INVALID
+	}
+
+	record Entry(String id, String payload) {
+	}
+
+	public record Pending(String id, AuditEvent event) {
+	}
 }

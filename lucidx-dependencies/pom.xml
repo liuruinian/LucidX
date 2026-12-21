@@ -380,6 +380,12 @@
                 <artifactId>lucidx-integration</artifactId>
                 <version>${project.version}</version>
             </dependency>
+
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-resilience-spring-boot-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 </project>

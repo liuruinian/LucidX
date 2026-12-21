@@ -76,6 +76,7 @@ public class UserCommandServiceImpl implements UserCommandService {
         }
         userGateway.update(user);
         if (cmd.getStatus() != null && !cmd.getStatus().equalsIgnoreCase(previousStatus)) {
+            tenantGateway.bumpSessionVersion(TenantContextHolder.require().tenantId());
             eventPublisher.publishEvent(new UserAccessChangedEvent(user.getId()));
         }
     }
@@ -106,9 +107,8 @@ public class UserCommandServiceImpl implements UserCommandService {
         if (!memberships.lockUser(userId)) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "用户已删除或不属于当前租户");
         }
-        boolean hadMembership = !memberships.find(userId).departmentIds().isEmpty();
         userGateway.deleteById(userId);
-        if (hadMembership) tenantGateway.bumpSessionVersion(TenantContextHolder.require().tenantId());
+        tenantGateway.bumpSessionVersion(TenantContextHolder.require().tenantId());
         eventPublisher.publishEvent(new UserAccessChangedEvent(userId));
     }
 

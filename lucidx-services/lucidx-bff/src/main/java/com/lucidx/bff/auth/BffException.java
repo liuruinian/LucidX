@@ -1,41 +1,60 @@
 package com.lucidx.bff.auth;
 
-import org.springframework.http.HttpStatus;
-
+import java.io.Serial;
 import java.time.Duration;
+
+import org.jspecify.annotations.Nullable;
+
+import org.springframework.http.HttpStatus;
 
 public class BffException extends RuntimeException {
 
-    private final HttpStatus status;
-    private final int code;
-    private final Duration retryAfter;
-    private final boolean sessionExpired;
+	@Serial
+	private static final long serialVersionUID = 1L;
 
-    public BffException(HttpStatus status, int code, String message) {
-        this(status, code, message, null, false);
-    }
+	private final HttpStatus status;
 
-    public BffException(HttpStatus status, int code, String message, Duration retryAfter, boolean sessionExpired) {
-        super(message);
-        this.status = status;
-        this.code = code;
-        this.retryAfter = retryAfter;
-        this.sessionExpired = sessionExpired;
-    }
+	private final int code;
 
-    public HttpStatus getStatus() {
-        return status;
-    }
+	private final @Nullable Duration retryAfter;
 
-    public int getCode() {
-        return code;
-    }
+	private final boolean sessionExpired;
 
-    public Duration getRetryAfter() {
-        return retryAfter;
-    }
+	public BffException(HttpStatus status, int code, String message) {
+		this(status, code, message, null, false, null);
+	}
 
-    public boolean isSessionExpired() {
-        return sessionExpired;
-    }
+	public BffException(HttpStatus status, int code, String message, @Nullable Throwable cause) {
+		this(status, code, message, null, false, cause);
+	}
+
+	public BffException(HttpStatus status, int code, String message, @Nullable Duration retryAfter,
+			boolean sessionExpired) {
+		this(status, code, message, retryAfter, sessionExpired, null);
+	}
+
+	BffException(HttpStatus status, int code, String message, @Nullable Duration retryAfter,
+			boolean sessionExpired, @Nullable Throwable cause) {
+		super(message, cause);
+		this.status = status;
+		this.code = code;
+		this.retryAfter = retryAfter;
+		this.sessionExpired = sessionExpired;
+	}
+
+	public HttpStatus getStatus() {
+		return this.status;
+	}
+
+	public int getCode() {
+		return this.code;
+	}
+
+	public @Nullable Duration getRetryAfter() {
+		return this.retryAfter;
+	}
+
+	public boolean isSessionExpired() {
+		return this.sessionExpired;
+	}
 }

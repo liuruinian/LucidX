@@ -6,7 +6,9 @@ import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.core.constant.LxConstants;
 import com.lucidx.common.dto.PageResult;
+import com.lucidx.system.domain.event.PolicyChanged;
 import com.lucidx.system.domain.gateway.TenantGateway;
+import org.springframework.context.ApplicationEventPublisher;
 import com.lucidx.system.domain.model.entity.Tenant;
 import com.lucidx.system.infrastructure.dataobject.TenantDO;
 import com.lucidx.system.infrastructure.mapper.TenantMapper;
@@ -36,10 +38,28 @@ public class TenantGatewayImpl implements TenantGateway {
     private final TenantMapper tenantMapper;
     private final TenantResourceMapper tenantResourceMapper;
 
-    public TenantGatewayImpl(TenantMapper tenantMapper, TenantResourceMapper tenantResourceMapper) {
+    private final ApplicationEventPublisher events;
+
+    public TenantGatewayImpl(
+        TenantMapper tenantMapper,
+        TenantResourceMapper tenantResourceMapper,
+        ApplicationEventPublisher events
+    ) {
         this.tenantMapper = tenantMapper;
         this.tenantResourceMapper = tenantResourceMapper;
+        this.events = events;
     }
+
+    @Override
+    public Optional<PolicyTenant> findForPolicy(long tenantId) {
+        return Optional.ofNullable(tenantMapper.selectById(tenantId))
+            .map(row -> new PolicyTenant(TenantConverter.toDomain(row), row.getPolicyRevision()));
+    }
+
+	@Override
+	public Optional<AccessSnapshot> findAccess(long tenantId) {
+		return Optional.ofNullable(this.tenantMapper.selectAccess(tenantId));
+	}
 
     @Override
     public Optional<Tenant> findById(long tenantId) {
@@ -89,12 +109,13 @@ public class TenantGatewayImpl implements TenantGateway {
     }
 
     @Override
-    public void update(Tenant tenant) {
+    public void update(Tenant tenant, long expectedVersion) {
         // 传一个只带审计字段的实体，让 MetaObjectHandler 负责 updated_by / updated_at；
         // 业务列一律用显式 SET，避免 null 被忽略
         TenantDO patch = new TenantDO();
         int rows = tenantMapper.update(patch, Wrappers.<TenantDO>lambdaUpdate()
             .eq(TenantDO::getId, tenant.getId())
+            .eq(TenantDO::getSessionVersion, expectedVersion)
             .set(TenantDO::getTenantName, tenant.getTenantName())
             .set(TenantDO::getStatus, tenant.getStatus())
             .set(TenantDO::getExpireAt, tenant.getExpireAt())
@@ -105,7 +126,13 @@ public class TenantGatewayImpl implements TenantGateway {
             .set(TenantDO::getPackageId, tenant.getPackageId())
             .set(TenantDO::getSessionVersion, tenant.getSessionVersion()));
         if (rows == 0) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在或已删除: " + tenant.getId());
+            if (findById(tenant.getId()).isEmpty()) {
+                throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在或已删除: " + tenant.getId());
+            }
+            throw new ServiceException(ErrorCode.CONFLICT, "租户权限已变更，请重新加载");
+        }
+        if (expectedVersion != tenant.getSessionVersion()) {
+            events.publishEvent(new PolicyChanged(tenant.getId()));
         }
     }
 
@@ -167,6 +194,7 @@ public class TenantGatewayImpl implements TenantGateway {
         if (rows == 0) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantId);
         }
+        events.publishEvent(new PolicyChanged(tenantId));
     }
 }
 

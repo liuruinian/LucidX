@@ -1,108 +1,201 @@
 package com.lucidx.bff.auth;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.LongAdder;
+
+import com.lucidx.bff.auth.BffSessionHash.Projection;
 import com.lucidx.bff.config.LxBffProperties;
-import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
+import io.micrometer.core.instrument.FunctionCounter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.binder.MeterBinder;
+import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Mono;
 
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
 
 @Service
-public class BffSessionService {
+public class BffSessionService implements MeterBinder {
+	private static final RedisScript<?> READ = RedisScript.of(
+		new ClassPathResource("redis/session-read.lua"), List.class);
 
-    private static final String KEY_PREFIX = "lucidx:bff:session:";
-    private static final String ALIAS_PREFIX = "lucidx:bff:session-alias:";
-    private static final String LOCK_PREFIX = "lucidx:bff:lock:";
-    private static final DefaultRedisScript<Long> UNLOCK_SCRIPT = new DefaultRedisScript<>(
-        "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
-        Long.class);
+	private static final RedisScript<Long> WRITE = RedisScript.of(
+		new ClassPathResource("redis/session-write.lua"), Long.class);
 
-    private final ReactiveStringRedisTemplate redis;
-    private final ObjectMapper objectMapper;
-    private final LxBffProperties properties;
+	private static final RedisScript<Long> DELETE = RedisScript.of(
+		new ClassPathResource("redis/session-delete.lua"), Long.class);
 
-    public BffSessionService(ReactiveStringRedisTemplate redis, ObjectMapper objectMapper, LxBffProperties properties) {
-        this.redis = redis;
-        this.objectMapper = objectMapper;
-        this.properties = properties;
-    }
+	private static final RedisScript<Long> UNLOCK = RedisScript.of("""
+		if redis.call('get', KEYS[1]) == ARGV[1] then
+			return redis.call('del', KEYS[1])
+		end
+		return 0
+		""", Long.class);
 
-    public Mono<BffSession> load(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return Mono.empty();
-        return redis.opsForValue().get(KEY_PREFIX + sessionId)
-            .switchIfEmpty(redis.opsForValue().get(ALIAS_PREFIX + sessionId)
-                .flatMap(newId -> redis.opsForValue().get(KEY_PREFIX + newId)))
-            .flatMap(json -> Mono.fromCallable(() -> objectMapper.readValue(json, BffSession.class)))
-            .onErrorMap(error -> storageError(error));
-    }
+	private static final Duration LOCK_TTL = Duration.ofSeconds(10);
 
-    public Mono<BffSession> touch(String sessionId) {
-        Instant now = Instant.now();
-        return load(sessionId)
-            .flatMap(session -> {
-                if (session.expired(now, properties.getIdleTimeout())) {
-                    return delete(sessionId).thenReturn(session);
-                }
-                session.setLastSeenAt(now);
-                return save(session).thenReturn(session);
-            });
-    }
+	private final ReactiveStringRedisTemplate redis;
 
-    public Mono<Boolean> exists(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return Mono.just(false);
-        return redis.hasKey(KEY_PREFIX + sessionId).onErrorMap(error -> storageError(error));
-    }
+	private final String idleMillis;
 
-    public Mono<Void> save(BffSession session) {
-        Instant now = Instant.now();
-        long ttlSeconds = session.expiresIn(now, properties.getIdleTimeout());
-        if (ttlSeconds <= 0) {
-            return delete(session.getSessionId());
-        }
-        try {
-            String json = objectMapper.writeValueAsString(session);
-            return redis.opsForValue().set(KEY_PREFIX + session.getSessionId(), json,
-                    Duration.ofSeconds(Math.max(1, ttlSeconds)))
-                .onErrorMap(error -> storageError(error))
-                .then();
-        } catch (JsonProcessingException error) {
-            return Mono.error(storageError(error));
-        }
-    }
+	private final String renewalMillis;
 
-    public Mono<Void> saveAlias(String oldSessionId, String newSessionId) {
-        return redis.opsForValue().set(ALIAS_PREFIX + oldSessionId, newSessionId, Duration.ofSeconds(30))
-            .onErrorMap(error -> storageError(error))
-            .then();
-    }
+	private final LongAdder reads = new LongAdder();
 
-    public Mono<Void> delete(String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return Mono.empty();
-        return redis.delete(KEY_PREFIX + sessionId)
-            .onErrorMap(error -> storageError(error))
-            .then();
-    }
+	private final LongAdder renewals = new LongAdder();
 
-    public Mono<Boolean> tryLock(String sessionId, String lockToken) {
-        return redis.opsForValue().setIfAbsent(LOCK_PREFIX + sessionId, lockToken, Duration.ofSeconds(10))
-            .onErrorMap(error -> storageError(error));
-    }
+	private final LongAdder writes = new LongAdder();
 
-    public Mono<Boolean> unlock(String sessionId, String lockToken) {
-        return redis.execute(UNLOCK_SCRIPT, List.of(LOCK_PREFIX + sessionId), lockToken)
-            .next()
-            .map(result -> result != null && result == 1L)
-            .onErrorMap(error -> storageError(error));
-    }
+	private final LongAdder failures = new LongAdder();
 
-    private BffException storageError(Throwable error) {
-        if (error instanceof BffException bffException) return bffException;
-        return new BffException(HttpStatus.SERVICE_UNAVAILABLE, 1005, "会话存储暂不可用，请稍后重试");
-    }
+	public BffSessionService(ReactiveStringRedisTemplate redis, LxBffProperties properties) {
+		this.redis = redis;
+		long idle = properties.getIdleTimeout().toMillis();
+		long interval = properties.getRenewalInterval().toMillis();
+		if (idle < 1000 || interval < 1 || properties.getAbsoluteTimeout().toMillis() < 1000) {
+			throw new IllegalArgumentException("会话期限或续期间隔无效");
+		}
+		this.idleMillis = Long.toString(idle);
+		this.renewalMillis = Long.toString(Math.min(interval, idle / 10));
+	}
+
+	@Override
+	public void bindTo(MeterRegistry registry) {
+		Map<String, LongAdder> counts = Map.of("read", this.reads, "renew", this.renewals,
+			"write", this.writes, "error", this.failures);
+		counts.forEach((operation, count) -> FunctionCounter.builder("lucidx.bff.session.operations",
+				count, LongAdder::sum)
+			.tag("operation", operation)
+			.register(registry));
+	}
+
+	public Mono<BffSession> load(@Nullable String sessionId) {
+		return read(sessionId, "0", Projection.FULL);
+	}
+
+	public Mono<BffSession> touch(@Nullable String sessionId) {
+		return read(sessionId, this.renewalMillis, Projection.PROXY);
+	}
+
+	public Mono<Boolean> exists(@Nullable String sessionId) {
+		return read(sessionId, "0", Projection.PROFILE).hasElement();
+	}
+
+	Mono<BffSession> profile(@Nullable String sessionId) {
+		return read(sessionId, this.renewalMillis, Projection.PROFILE);
+	}
+
+	private Mono<BffSession> read(@Nullable String sessionId, String interval,
+			Projection projection) {
+		if (!BffSessionId.valid(sessionId)) {
+			return Mono.empty();
+		}
+		String key = BffSessionId.key(sessionId);
+		return this.redis.execute(READ, List.of(key),
+				List.of(sessionId, this.idleMillis, interval, projection.name()))
+			.single()
+			.doOnNext(values -> this.reads.increment())
+			.map(BffSessionService::fields)
+			.filter(values -> !values.isEmpty())
+			.map(values -> BffSessionHash.read(values, projection))
+			.map(session -> {
+				if (!key.equals(BffSessionId.key(session.getSessionId()))) {
+					throw new IllegalStateException("会话分片不一致");
+				}
+				if (session.isRenewed()) {
+					this.renewals.increment();
+				}
+				return session;
+			})
+			.onErrorMap(this::storageError);
+	}
+
+	private static List<?> fields(Object result) {
+		if (result instanceof List<?> values) {
+			return values;
+		}
+		throw new IllegalStateException("Redis 会话响应格式异常");
+	}
+
+	public Mono<Void> save(BffSession session) {
+		return write("", "", session)
+			.flatMap(result -> {
+				if (result == 1) {
+					return Mono.empty();
+				}
+				String reason = result < 0 ? "会话编号已存在" : "会话已过期";
+				return Mono.error(storageError(new IllegalStateException(reason)));
+			});
+	}
+
+	public Mono<Boolean> rotate(String oldId, String lockToken, BffSession session) {
+		String nextId = session.getSessionId();
+		if (oldId.equals(nextId) || !BffSessionId.key(oldId).equals(BffSessionId.key(nextId))) {
+			return Mono.error(new IllegalArgumentException("会话轮换必须保留原有分片并生成新编号"));
+		}
+		return write(oldId, lockToken, session).map(result -> result == 1);
+	}
+
+	private Mono<Long> write(String oldId, String lockToken, BffSession session) {
+		return Mono.defer(() -> {
+			List<String> arguments = new ArrayList<>();
+			arguments.add(oldId);
+			arguments.add(lockToken);
+			arguments.add(this.idleMillis);
+			arguments.add(Long.toString(session.getLastSeenAt().toEpochMilli()));
+			arguments.add(Long.toString(session.getAbsoluteExpiresAt().toEpochMilli()));
+			arguments.addAll(BffSessionHash.fields(session));
+
+			return this.redis.execute(WRITE, keys(session.getSessionId()), arguments)
+				.single()
+				.doOnNext(result -> {
+					if (result == 1) {
+						this.writes.increment();
+					}
+				});
+		}).onErrorMap(this::storageError);
+	}
+
+	public Mono<Void> delete(@Nullable String sessionId) {
+		return delete(sessionId, "");
+	}
+
+	Mono<Void> delete(@Nullable String sessionId, String lockToken) {
+		if (!BffSessionId.valid(sessionId)) {
+			return Mono.empty();
+		}
+		return this.redis.execute(DELETE, keys(sessionId), List.of(sessionId, lockToken))
+			.then()
+			.onErrorMap(this::storageError);
+	}
+
+	public Mono<Boolean> tryLock(String sessionId, String lockToken) {
+		return this.redis.opsForValue()
+			.setIfAbsent(BffSessionId.key(sessionId) + ":lock", lockToken, LOCK_TTL)
+			.onErrorMap(this::storageError);
+	}
+
+	public Mono<Boolean> unlock(String sessionId, String lockToken) {
+		return this.redis.execute(UNLOCK, List.of(BffSessionId.key(sessionId) + ":lock"), lockToken)
+			.single()
+			.map(result -> result == 1L)
+			.onErrorMap(this::storageError);
+	}
+
+	private static List<String> keys(String sessionId) {
+		String key = BffSessionId.key(sessionId);
+		return List.of(key, key + ":lock");
+	}
+
+	private BffException storageError(Throwable error) {
+		this.failures.increment();
+		return new BffException(HttpStatus.SERVICE_UNAVAILABLE, 1005,
+			"会话存储暂不可用，请稍后重试", error);
+	}
 }

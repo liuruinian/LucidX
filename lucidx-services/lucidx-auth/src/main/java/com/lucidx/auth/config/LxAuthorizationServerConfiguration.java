@@ -130,6 +130,7 @@ public class LxAuthorizationServerConfiguration {
             .tokenSettings(TokenSettings.builder()
                 .accessTokenTimeToLive(Duration.ofHours(2))
                 .refreshTokenTimeToLive(Duration.ofDays(7))
+                .reuseRefreshTokens(false)
                 .build());
         for (String grantType : client.getGrantTypes()) {
             builder.authorizationGrantType(toGrantType(grantType));

@@ -49,6 +49,7 @@ def main():
             props = json.loads(env["SPRING_APPLICATION_JSON"])
             props["spring.profiles.active"] = "prod"
             env.update(SPRING_APPLICATION_JSON=json.dumps(props), AUTH_JWK_FILE=str(key_path),
+                       APISIX_ADMIN_URL="https://localhost:9180", APISIX_GATEWAY_URL="https://localhost:9443",
                        APISIX_ADMIN_KEY=secrets.token_urlsafe(32), BFF_COOKIE_SECURE="true",
                        BFF_SESSION_COOKIE_NAME="__Host-lx_session", BFF_ALLOWED_ORIGINS="https://localhost",
                        AUTH_WEB_REDIRECT_URI="https://localhost/callback", AUTH_WEB_POST_LOGOUT_URI="https://localhost/",

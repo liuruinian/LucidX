@@ -25,6 +25,7 @@ import reactor.core.publisher.Mono;
 
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.constant.LxConstants;
+import com.lucidx.common.core.context.TraceContext;
 import com.lucidx.common.gateway.ratelimit.LxTenantKeyResolver;
 
 /**
@@ -110,6 +111,10 @@ public class LxGatewayAuthFilter implements WebFilter, Ordered {
                 Jwt jwt = decision.jwt();
                 String tenant = jwt.getClaimAsString(LxConstants.CLAIM_TENANT_ID);
                 LxTenantKeyResolver.authenticated(exchange, tenant, jwt.getSubject());
+                String code = jwt.getClaimAsString(LxConstants.CLAIM_TENANT_CODE);
+                if (TraceContext.isSafe(code)) {
+                    exchange.getAttributes().put(TraceContext.VERIFIED_TENANT_ATTRIBUTE, code);
+                }
                 yield chain.filter(exchange);
             }
         };

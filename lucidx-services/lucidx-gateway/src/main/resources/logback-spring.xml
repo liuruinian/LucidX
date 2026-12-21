@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 按 profile 选择日志格式：include 必须放在对应 profile 内，否则未被引用的 appender 会告警 -->
+<configuration>
+    <springProfile name="json | prod | production | cloud">
+        <springProperty name="APP_NAME" source="spring.application.name" defaultValue="lucidx-gateway"/>
+        <include resource="lucidx-logback-json.xml"/>
+        <root level="INFO">
+            <appender-ref ref="LX_JSON"/>
+        </root>
+    </springProfile>
+
+    <springProfile name="!(json | prod | production | cloud)">
+        <include resource="lucidx-logback-include.xml"/>
+        <root level="INFO">
+            <appender-ref ref="LX_CONSOLE"/>
+        </root>
+    </springProfile>
+</configuration>

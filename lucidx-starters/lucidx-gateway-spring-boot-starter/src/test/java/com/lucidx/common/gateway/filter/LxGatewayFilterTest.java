@@ -1,7 +1,6 @@
 package com.lucidx.common.gateway.filter;
+import java.util.concurrent.atomic.AtomicReference;
 
-import com.lucidx.common.gateway.property.LxGatewayProperties;
-import com.lucidx.common.gateway.ratelimit.LxTenantKeyResolver;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -11,12 +10,30 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.util.concurrent.atomic.AtomicReference;
+import com.lucidx.common.gateway.property.LxGatewayProperties;
+import com.lucidx.common.gateway.ratelimit.LxTenantKeyResolver;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("网关过滤器与限流 key")
 class LxGatewayFilterTest {
+    @Test
+    void sanitizerRebuildsTraceHeaderFromServerAttributeOnly() {
+        var target = exchange(MockServerHttpRequest.get("/demo")
+            .header("X-Lx-Trace-Id", "forged")
+            .header("X-Lx-Internal-Token", "forged"));
+        String verified = "4bf92f3577b34da6a3ce929d0e0e4736";
+        target.getAttributes().put("lucidx.traceId", verified);
+        var filter = new LxHeaderSanitizeFilter(new LxGatewayProperties());
+
+        filter.filter(target, outgoing -> {
+            var headers = outgoing.getRequest().getHeaders();
+
+            assertThat(headers.get("X-Lx-Trace-Id")).containsExactly(verified);
+            assertThat(headers.get("X-Lx-Internal-Token")).isNull();
+            return Mono.empty();
+        }).block();
+    }
 
     @Test
     @DisplayName("限流桶只取已验签身份，伪造的租户头不能改变限流桶")

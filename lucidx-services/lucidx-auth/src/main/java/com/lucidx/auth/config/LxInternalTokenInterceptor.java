@@ -1,8 +1,9 @@
 package com.lucidx.auth.config;
-
-import com.lucidx.common.core.constant.LxConstants;
 import feign.RequestInterceptor;
 import feign.RequestTemplate;
+
+import com.lucidx.common.core.constant.LxConstants;
+import com.lucidx.common.core.context.TraceContext;
 
 /**
  * Feign 请求拦截器：给所有发往 system 内部契约的请求带上共享令牌头。
@@ -11,7 +12,6 @@ import feign.RequestTemplate;
  * 而 401 在认证链路里会被包装成 invalid_grant，排查时很难一眼看到是内部令牌没带。</p>
  */
 public class LxInternalTokenInterceptor implements RequestInterceptor {
-
     private final String token;
 
     public LxInternalTokenInterceptor(String token) {
@@ -20,6 +20,12 @@ public class LxInternalTokenInterceptor implements RequestInterceptor {
 
     @Override
     public void apply(RequestTemplate template) {
+        template.removeHeader(LxConstants.HEADER_TRACE_ID);
+        String trace = TraceContext.get();
+        if (TraceContext.isSafe(trace)) {
+            template.header(LxConstants.HEADER_TRACE_ID, trace);
+        }
+
         if (token != null && !token.isBlank()) {
             template.header(LxConstants.HEADER_INTERNAL_TOKEN, token);
         }

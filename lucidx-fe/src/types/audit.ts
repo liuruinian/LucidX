@@ -7,7 +7,7 @@ export type AuditOutcome = 'SUCCESS' | 'FAILURE';
 export interface AuditRecord {
   eventId: string;
   source: AuditSource;
-  tenantId: number | null;
+  tenantId: string | number | null;
   actorKind: AuditActorKind;
   actorId: string | null;
   actingBy: string | null;
@@ -22,7 +22,7 @@ export interface AuditRecord {
 }
 
 export interface AuditFilterParams {
-  tenantId?: number;
+  tenantId?: number | string;
   operation?: string;
   source?: AuditSource;
   outcome?: AuditOutcome;
@@ -33,4 +33,10 @@ export interface AuditFilterParams {
 export interface AuditPageParams extends AuditFilterParams {
   pageNum: number;
   pageSize: number;
+  cursor?: string;
+}
+
+export interface AuditWindow {
+  records: AuditRecord[];
+  nextCursor: string | null;
 }

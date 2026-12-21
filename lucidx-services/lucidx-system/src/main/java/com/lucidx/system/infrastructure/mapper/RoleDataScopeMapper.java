@@ -2,6 +2,7 @@ package com.lucidx.system.infrastructure.mapper;
 
 import org.apache.ibatis.annotations.*;
 
+import java.util.Collection;
 import java.util.List;
 
 @Mapper
@@ -14,6 +15,31 @@ public interface RoleDataScopeMapper {
 
     @Select("select department_id from lx_sys_role_scope_department where role_id = #{roleId} order by department_id")
     List<Long> departments(@Param("roleId") long roleId);
+
+    @Select("""
+        <script>
+          select role_id, organization_id as target_id
+          from lx_sys_role_scope_organization where role_id in
+          <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+          </foreach>
+        </script>
+        """)
+    List<Scope> organizationsByRole(@Param("ids") Collection<Long> ids);
+
+    @Select("""
+        <script>
+          select role_id, department_id as target_id
+          from lx_sys_role_scope_department where role_id in
+          <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+          </foreach>
+        </script>
+        """)
+    List<Scope> departmentsByRole(@Param("ids") Collection<Long> ids);
+
+    record Scope(long roleId, long targetId) {
+    }
 
     @Delete("delete from lx_sys_role_scope_organization where role_id = #{roleId}")
     void deleteOrganizations(@Param("roleId") long roleId);

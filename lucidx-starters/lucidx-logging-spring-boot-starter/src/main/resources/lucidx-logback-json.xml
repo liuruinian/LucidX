@@ -8,11 +8,19 @@
   自动带会把无关键（例如临时调试键）也塞进日志。
 -->
 <included>
-    <appender name="LX_JSON" class="ch.qos.logback.core.ConsoleAppender">
+    <appender name="LX_JSON_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder class="net.logstash.logback.encoder.LogstashEncoder">
             <includeMdcKeyName>traceId</includeMdcKeyName>
             <includeMdcKeyName>tenantCode</includeMdcKeyName>
             <customFields>{"app":"${APP_NAME:-lucidx}"}</customFields>
         </encoder>
+    </appender>
+    <!-- 队列满时向生产线程施加背压，正常停机等待排空，不以丢弃低级别事件腾出空间。 -->
+    <appender name="LX_JSON" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>2048</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>false</neverBlock>
+        <maxFlushTime>0</maxFlushTime>
+        <appender-ref ref="LX_JSON_CONSOLE"/>
     </appender>
 </included>

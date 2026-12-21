@@ -16,6 +16,7 @@ describe('SaaS API', () => {
   beforeEach(() => {
     configureHttp({
       getCsrfToken: () => 'session-csrf',
+      reloadSession: vi.fn(async () => undefined),
       refresh: vi.fn(),
       clearSession: vi.fn(),
     });

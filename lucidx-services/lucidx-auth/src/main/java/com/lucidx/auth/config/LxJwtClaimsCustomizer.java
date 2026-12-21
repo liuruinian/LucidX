@@ -1,13 +1,16 @@
 package com.lucidx.auth.config;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import com.lucidx.auth.password.LxPasswordGrantAuthenticationToken;
+import org.jspecify.annotations.Nullable;
+
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
-
-import java.util.Map;
 
 /**
  * 把 LucidX 的业务 claims 写进 access_token。
@@ -22,36 +25,45 @@ import java.util.Map;
  */
 public class LxJwtClaimsCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext> {
 
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> asMap(Object value) {
-        return value instanceof Map<?, ?> map ? (Map<String, Object>) map : null;
-    }
+	@Override
+	public void customize(JwtEncodingContext context) {
+		if (!OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) {
+			return;
+		}
+		extractClaims(context).forEach((name, value) -> context.getClaims().claim(name, value));
+	}
 
-    @Override
-    public void customize(JwtEncodingContext context) {
-        if (!OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) {
-            return;
-        }
-        Map<String, Object> claims = extractClaims(context);
-        if (claims == null) {
-            return;
-        }
-        claims.forEach((name, value) -> context.getClaims().claim(name, value));
-    }
+	private Map<String, Object> extractClaims(JwtEncodingContext context) {
+		Authentication grant = context.getAuthorizationGrant();
+		if (grant instanceof LxPasswordGrantAuthenticationToken passwordGrant) {
+			Object current = passwordGrant.getAdditionalParameters()
+				.get(LxPasswordGrantAuthenticationToken.PARAM_CLAIMS);
+			if (current != null) {
+				return asMap(current);
+			}
+		}
+		OAuth2Authorization authorization = context.getAuthorization();
+		if (authorization == null) {
+			return Map.of();
+		}
+		return asMap(authorization.getAttribute(LxPasswordGrantAuthenticationToken.PARAM_CLAIMS));
+	}
 
-    private Map<String, Object> extractClaims(JwtEncodingContext context) {
-        Authentication grant = context.getAuthorizationGrant();
-        if (grant instanceof LxPasswordGrantAuthenticationToken passwordGrant) {
-            Map<String, Object> claims = asMap(passwordGrant.getAdditionalParameters()
-                .get(LxPasswordGrantAuthenticationToken.PARAM_CLAIMS));
-            if (claims != null) {
-                return claims;
-            }
-        }
-        OAuth2Authorization authorization = context.getAuthorization();
-        if (authorization != null) {
-            return asMap(authorization.getAttribute(LxPasswordGrantAuthenticationToken.PARAM_CLAIMS));
-        }
-        return null;
-    }
+	private static Map<String, Object> asMap(@Nullable Object value) {
+		if (value == null) {
+			return Map.of();
+		}
+		if (!(value instanceof Map<?, ?> claims)) {
+			throw new IllegalArgumentException("令牌声明格式无效");
+		}
+		Map<String, Object> validated = new HashMap<>();
+		claims.forEach((key, claim) -> {
+			if (!(key instanceof String name) || name.isBlank() || claim == null) {
+				throw new IllegalArgumentException("令牌声明格式无效");
+			}
+			validated.put(name, claim);
+		});
+		return Map.copyOf(validated);
+	}
+
 }

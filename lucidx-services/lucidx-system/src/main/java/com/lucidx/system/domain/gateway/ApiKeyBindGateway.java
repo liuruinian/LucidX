@@ -1,50 +1,64 @@
 package com.lucidx.system.domain.gateway;
 
+import java.util.List;
+import java.util.Optional;
+
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.domain.model.entity.ApiKeyBind;
 import com.lucidx.system.domain.model.value.ApiKeyBindRef;
-
-import java.time.OffsetDateTime;
-import java.util.List;
-import java.util.Optional;
+import com.lucidx.system.domain.model.value.ApiKeySummary;
+import com.lucidx.system.domain.model.value.ApiKeySyncLease;
+import org.jspecify.annotations.Nullable;
 
 /**
  * API-Key 绑定与授权关系持久化端口。
  */
 public interface ApiKeyBindGateway {
 
-    Optional<ApiKeyBind> findById(long id);
+	Optional<ApiKeyBind> findById(long id);
 
-    /**
-     * AppKey 全局唯一（含已删除记录），需要跨租户查询
-     */
-    boolean existsByAppKey(String appKey);
+	/**
+	 * AppKey 全局唯一（含已删除记录），需要跨租户查询
+	 */
+	boolean existsByAppKey(String appKey);
 
-    boolean existsByCustomerCode(String customerCode);
+	boolean existsByCustomerCode(String customerCode);
 
-    PageResult<ApiKeyBind> page(String keyword, Integer status, Integer bindStatus, int pageNum, int pageSize);
+	PageResult<ApiKeySummary> page(@Nullable String keyword, @Nullable Integer status,
+		@Nullable Integer bindStatus, int pageNum, int pageSize);
 
-    void insert(ApiKeyBind bind);
+	Optional<ApiKeySummary> summary(long id);
 
-    /**
-     * 乐观锁更新：版本不匹配抛 CONFLICT
-     */
-    void update(ApiKeyBind bind);
+	void insert(ApiKeyBind bind);
 
-    /**
-     * 按 id + version 物理删除 API-Key 绑定记录
-     */
-    void delete(ApiKeyBind bind);
+	/**
+	 * 乐观锁更新：版本不匹配抛 CONFLICT
+	 */
+	void update(ApiKeyBind bind);
 
-    void updateSyncStatus(long id, String syncStatus, String message, OffsetDateTime at);
+	/**
+	 * 按 id + version 物理删除 API-Key 绑定记录
+	 */
+	void delete(ApiKeyBind bind);
 
-    List<Long> findAuthorizedRouteIds(long bindId);
+	/** 不指定新操作时恢复尚未完成的操作。 */
+	Optional<ApiKeySyncLease> claim(long id, ApiKeySyncLease.@Nullable Action action);
 
-    void replaceAuthorizedRoutes(long bindId, List<Long> routeIds);
+	boolean owns(ApiKeySyncLease lease);
 
-    void deleteAuthorizedRoutes(long bindId);
+	void settle(ApiKeySyncLease lease, boolean delivered);
 
-    List<ApiKeyBindRef> listRefsByUser(long userId);
+	void invalidate(long id);
 
-    List<ApiKeyBindRef> listAllRefs();
+	List<Long> findAuthorizedRouteIds(long bindId);
+
+	void replaceAuthorizedRoutes(long bindId, List<Long> routeIds);
+
+	void deleteAuthorizedRoutes(long bindId);
+
+	/** 内部联动分页扫描。用户、租户筛选值为 0 表示未限定该项。 */
+	List<ApiKeyBindRef> references(long userId, long tenantId, long afterId);
+
+	Optional<ApiKeyBindRef> lockDue(long intervalMillis);
+
 }

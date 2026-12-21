@@ -1,7 +1,11 @@
 package com.lucidx.system.infrastructure.gateway.impl;
 
+import java.util.List;
+import java.util.Map;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lucidx.common.core.ServiceException;
 import com.lucidx.system.domain.model.value.ApisixRouteSpec;
 import com.lucidx.system.domain.model.value.UpstreamNode;
 import com.lucidx.system.infrastructure.config.ApiKeyProperties;
@@ -11,111 +15,202 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-import java.util.Map;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("APISIX Admin 客户端协议")
 class ApisixAdminClientTest {
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
-    private ApisixAdminStub stub;
-    private ApisixAdminClient client;
+	private final ObjectMapper objectMapper = new ObjectMapper();
+	private ApisixAdminStub stub;
+	private final ApisixHttpTransport transport = new ApisixHttpTransport();
+	private ApisixAdminClient client;
 
-    @BeforeEach
-    void setUp() {
-        stub = ApisixAdminStub.start();
-        ApiKeyProperties properties = new ApiKeyProperties();
-        properties.setApisixAdminUrl(stub.url());
-        properties.setApisixAdminKey("test-admin-key");
-        client = new ApisixAdminClient(properties);
-    }
+	@BeforeEach
+	void setUp() {
+		this.stub = ApisixAdminStub.start();
+		ApiKeyProperties properties = new ApiKeyProperties();
+		properties.setApisixAdminUrl(this.stub.url());
+		properties.setApisixAdminKey("test-admin-key");
+		this.client = new ApisixAdminClient(properties,
+			tools.jackson.databind.json.JsonMapper.builder().build(), this.transport);
+	}
 
-    @AfterEach
-    void tearDown() {
-        stub.close();
-    }
+	@AfterEach
+	void tearDown() {
+		this.transport.close();
+		this.stub.close();
+	}
 
-    @Test
-    @DisplayName("预检携带 X-API-KEY 请求 Admin API")
-    void preflightShouldCallAdminApi() {
-        client.preflight();
+	@Test
+	@DisplayName("预检携带 X-API-KEY 请求 Admin API")
+	void preflightShouldCallAdminApi() {
+		this.client.preflight();
 
-        ApisixAdminStub.RecordedRequest request = stub.last("GET", "/apisix/admin/routes");
-        assertThat(request).isNotNull();
-        assertThat(request.apiKey()).isEqualTo("test-admin-key");
-        assertThat(request.path()).contains("page=1");
-    }
+		ApisixAdminStub.RecordedRequest request = this.stub.last("GET", "/apisix/admin/routes");
+		assertThat(request).isNotNull();
+		assertThat(request.apiKey()).isEqualTo("test-admin-key");
+		assertThat(request.path()).contains("page=1");
+	}
 
-    @Test
-    @DisplayName("写入 Consumer 与 HMAC 凭证的路径和 body 符合 APISIX 3.21")
-    void consumerAndCredentialWireFormat() throws Exception {
-        client.upsertConsumer("ak_demo", Map.of("ak_routes", "user_list", "lucidx-managed", "true"));
-        ApisixAdminStub.RecordedRequest consumer = stub.last("PUT", "/apisix/admin/consumers");
-        client.upsertCredential("ak_demo", "sk_secret");
+	@Test
+	@DisplayName("写入 Consumer 与 HMAC 凭证的路径和 body 符合 APISIX 3.21")
+	void consumerAndCredentialWireFormat() throws Exception {
+		this.client.upsertConsumer("ak_demo", Map.of("ak_routes", "user_list", "lucidx-managed", "true"));
+		ApisixAdminStub.RecordedRequest consumer = this.stub.last("PUT", "/apisix/admin/consumers");
+		this.client.upsertCredential("ak_demo", "sk_secret");
 
-        assertThat(consumer.path()).isEqualTo("/apisix/admin/consumers");
-        JsonNode consumerBody = objectMapper.readTree(consumer.body());
-        assertThat(consumerBody.path("username").asText()).isEqualTo("ak_demo");
-        assertThat(consumerBody.path("labels").path("ak_routes").asText()).isEqualTo("user_list");
+		assertThat(consumer.path()).isEqualTo("/apisix/admin/consumers");
+		JsonNode consumerBody = this.objectMapper.readTree(consumer.body());
+		assertThat(consumerBody.path("username").asText()).isEqualTo("ak_demo");
+		assertThat(consumerBody.path("labels").path("ak_routes").asText()).isEqualTo("user_list");
 
-        ApisixAdminStub.RecordedRequest credential = stub.last("PUT",
-            "/apisix/admin/consumers/ak_demo/credentials/lucidx-hmac-ak_demo");
-        assertThat(credential).isNotNull();
-        JsonNode credentialBody = objectMapper.readTree(credential.body());
-        assertThat(credentialBody.path("plugins").path("hmac-auth").path("key_id").asText())
-            .isEqualTo("ak_demo");
-        assertThat(credentialBody.path("plugins").path("hmac-auth").path("secret_key").asText())
-            .isEqualTo("sk_secret");
-    }
+		ApisixAdminStub.RecordedRequest credential = this.stub.last("PUT",
+			"/apisix/admin/consumers/ak_demo/credentials/lucidx-hmac-ak_demo");
+		assertThat(credential).isNotNull();
+		JsonNode credentialBody = this.objectMapper.readTree(credential.body());
+		assertThat(credentialBody.path("plugins").path("hmac-auth").path("key_id").asText())
+			.isEqualTo("ak_demo");
+		assertThat(credentialBody.path("plugins").path("hmac-auth").path("secret_key").asText())
+			.isEqualTo("sk_secret");
+	}
 
-    @Test
-    @DisplayName("同步路由写入 hmac-auth + acl + 上游 + managed 标签")
-    void routeWireFormat() throws Exception {
-        ApisixRouteSpec spec = new ApisixRouteSpec("lucidx_user_list", "user_list", "用户列表", "GET",
-            "/system/user/page", List.of("api.local"),
-            List.of(new UpstreamNode("demo-app", 5678, 1)), "upstream.local", true);
+	@Test
+	@DisplayName("同步路由写入 hmac-auth + acl + 上游 + managed 标签")
+	void routeWireFormat() throws Exception {
+		ApisixRouteSpec spec = new ApisixRouteSpec("lucidx_user_list", "user_list", "用户列表", "GET",
+			"/system/user/page", List.of("api.local"),
+			List.of(new UpstreamNode("demo-app", 5678, 1)), "upstream.local", true);
 
-        client.upsertRoute(spec);
+		this.client.upsertRoute(spec);
 
-        ApisixAdminStub.RecordedRequest request = stub.last("PUT",
-            "/apisix/admin/routes/lucidx_user_list");
-        assertThat(request).isNotNull();
-        JsonNode body = objectMapper.readTree(request.body());
-        assertThat(body.path("uri").asText()).isEqualTo("/system/user/page");
-        assertThat(body.path("methods").get(0).asText()).isEqualTo("GET");
-        assertThat(body.path("status").asInt()).isEqualTo(1);
-        assertThat(body.path("plugins").has("hmac-auth")).isTrue();
-        assertThat(body.path("plugins").path("acl").path("allow_labels").path("ak_routes").get(0).asText())
-            .isEqualTo("user_list");
-        assertThat(body.path("plugins").path("acl").path("rejected_code").asInt()).isEqualTo(403);
-        assertThat(body.path("upstream").path("nodes").path("demo-app:5678").asInt()).isEqualTo(1);
-        assertThat(body.path("upstream").path("upstream_host").asText()).isEqualTo("upstream.local");
-        assertThat(body.path("labels").path("lucidx-managed").asText()).isEqualTo("true");
-        assertThat(body.path("labels").path("lucidx-route-key").asText()).isEqualTo("user_list");
-    }
+		ApisixAdminStub.RecordedRequest request = this.stub.last("PUT",
+			"/apisix/admin/routes/lucidx_user_list");
+		assertThat(request).isNotNull();
+		JsonNode body = this.objectMapper.readTree(request.body());
+		assertThat(body.path("uri").asText()).isEqualTo("/system/user/page");
+		assertThat(body.path("methods").get(0).asText()).isEqualTo("GET");
+		assertThat(body.path("status").asInt()).isEqualTo(1);
+		assertThat(body.path("plugins").has("hmac-auth")).isTrue();
+		assertThat(body.path("plugins").path("acl").path("allow_labels").path("ak_routes").get(0).asText())
+			.isEqualTo("user_list");
+		assertThat(body.path("plugins").path("acl").path("rejected_code").asInt()).isEqualTo(403);
+		assertThat(body.path("upstream").path("nodes").path("demo-app:5678").asInt()).isEqualTo(1);
+		assertThat(body.path("upstream").path("upstream_host").asText()).isEqualTo("upstream.local");
+		assertThat(body.path("labels").path("lucidx-managed").asText()).isEqualTo("true");
+		assertThat(body.path("labels").path("lucidx-route-key").asText()).isEqualTo("user_list");
+	}
 
-    @Test
-    @DisplayName("ACL 未启用时路由同步为停用，避免无 ACL 裸奔")
-    void aclDisabledShouldSyncAsDisabled() throws Exception {
-        ApisixRouteSpec spec = new ApisixRouteSpec("lucidx_open", "open", "开放", "GET", "/open",
-            List.of(), List.of(new UpstreamNode("demo-app", 5678, 1)), "", false);
+	@Test
+	@DisplayName("ACL 未启用时路由同步为停用，避免无 ACL 裸奔")
+	void aclDisabledShouldSyncAsDisabled() throws Exception {
+		ApisixRouteSpec spec = new ApisixRouteSpec("lucidx_open", "open", "开放", "GET", "/open",
+			List.of(), List.of(new UpstreamNode("demo-app", 5678, 1)), "", false);
 
-        client.upsertRoute(spec);
+		this.client.upsertRoute(spec);
 
-        JsonNode body = objectMapper.readTree(stub.last("PUT", "/apisix/admin/routes/lucidx_open").body());
-        assertThat(body.path("status").asInt()).isZero();
-    }
+		JsonNode body = this.objectMapper.readTree(this.stub.last("PUT", "/apisix/admin/routes/lucidx_open").body());
+		assertThat(body.path("status").asInt()).isZero();
+	}
 
-    @Test
-    @DisplayName("删除凭证与 Consumer 使用对应 DELETE 路径")
-    void deletePaths() {
-        client.deleteCredential("ak_demo");
-        client.deleteConsumer("ak_demo");
+	@Test
+	void adminRejectsUntrustedErrorMessagesAndMalformedResponses() {
+		this.stub.respond(500, "private-detail");
+		assertThatThrownBy(() -> this.client.upsertCredential("ak_demo", "opaque"))
+			.isInstanceOf(ServiceException.class).hasMessageNotContaining("private-detail")
+			.hasMessageContaining("500").hasCauseInstanceOf(Exception.class);
+		this.stub.respond(200, "{\"private-detail\":bad");
+		assertThatThrownBy(this.client::listManagedRoutes)
+			.isInstanceOf(ServiceException.class).hasMessageNotContaining("private-detail")
+			.hasCauseInstanceOf(Exception.class);
+	}
 
-        assertThat(stub.last("DELETE", "/apisix/admin/consumers/ak_demo/credentials/lucidx-hmac-ak_demo"))
-            .isNotNull();
-        assertThat(stub.last("DELETE", "/apisix/admin/consumers/ak_demo")).isNotNull();
-    }
+	@Test
+	void listRejectsExcessiveTotalsAndIncompleteResultsBeforeCleanup() {
+		for (String payload : List.of("{\"total\":50001,\"list\":[]}", "{\"list\":{}}",
+				"{\"total\":1,\"list\":[]}", "{\"list\":[],\"padding\":\"" + "x".repeat(4_194_304) + "\"}")) {
+			this.stub.respond(200, payload);
+			assertThatThrownBy(this.client::listManagedRoutes).isInstanceOf(ServiceException.class);
+		}
+	}
+
+	@Test
+	void listIncludesOnlyManagedRoutesWithSafeUniqueIds() {
+		this.stub.respond(200, """
+			{"total":2,"list":[{"value":{"id":"other"}},{"value":{"id":"lucidx_demo",
+			"labels":{"lucidx-managed":"true","lucidx-route-key":"demo"}}}]}
+			""");
+		assertThat(this.client.listManagedRoutes()).hasSize(1).first()
+			.satisfies(route -> assertThat(route.id()).isEqualTo("lucidx_demo"));
+
+		for (String id : List.of("", "../outside", "a/b", "unsafe?x")) {
+			this.stub.respond(200, """
+				{"total":1,"list":[{"value":{"id":"%s","labels":{"lucidx-managed":"true"}}}]}
+				""".formatted(id));
+			assertThatThrownBy(this.client::listManagedRoutes).isInstanceOf(ServiceException.class);
+		}
+	}
+
+	@Test
+	void rejectsUrisThatCouldLeakAdminCredentials() {
+		for (String url : List.of("//host", "http://user@host", "http://host?q", "file:///tmp",
+				"http://host#part", "https://host:70000")) {
+			var properties = new ApiKeyProperties();
+			properties.setApisixAdminUrl(url);
+			assertThatThrownBy(() -> new ApisixAdminClient(properties,
+				tools.jackson.databind.json.JsonMapper.builder().build(), this.transport))
+				.isInstanceOf(IllegalArgumentException.class);
+		}
+	}
+
+	@Test
+	void debugOnlyForwardsSignatureAndDateToTheConfiguredGateway() {
+		var properties = new ApiKeyProperties();
+		properties.setApisixGatewayUrl(this.stub.url());
+		var gateway = new ApisixGatewayClient(properties, this.transport);
+		this.stub.respond(200, "x".repeat(1024 * 128));
+		var response = gateway.send("GET", "/apisix/admin/debug?key=value",
+			Map.of("Date", "Mon, 01 Jan 2024 12:00:00 GMT", "Authorization", "Signature opaque",
+				"X-API-KEY", "not-for-gateway", "Cookie", "not-for-gateway"), "");
+		assertThat(this.stub.last("GET", "/apisix/admin/debug").apiKey()).isNull();
+		assertThat(response.body()).hasSizeLessThan(66_000).endsWith("[truncated]");
+		assertThat(response.toString()).doesNotContain("xxxxxxxxxxxx");
+		for (String path : List.of("//second.host", "/secret#private-part", "/invalid path",
+				"/bad%format", "/../outside", "/bad\\path")) {
+			assertThatThrownBy(() -> gateway.send("GET", path, Map.of(), ""))
+				.isInstanceOf(ServiceException.class).hasMessageNotContaining(path);
+		}
+		assertThat(this.stub.requests()).hasSize(1);
+	}
+
+	@Test
+	void failedWritesAreNotRetriedByTheHttpLibrary() {
+		this.stub.respond(503, "unavailable");
+		assertThatThrownBy(() -> this.client.upsertCredential("ak_demo", "opaque"))
+			.isInstanceOf(ServiceException.class);
+		assertThat(this.stub.requests()).hasSize(1);
+	}
+
+	@Test
+	void deleteIgnoresOnlyMissingResourcesAndRejectsRedirects() {
+		this.stub.respond(404, "{}");
+		this.client.deleteCredential("ak_demo");
+		this.client.deleteConsumer("ak_demo");
+		this.client.deleteRoute("managed");
+		this.stub.respond(302, "{}");
+		assertThatThrownBy(() -> this.client.deleteRoute("managed"))
+			.isInstanceOf(ServiceException.class);
+		assertThat(this.stub.requests()).hasSize(4);
+	}
+
+	@Test
+	@DisplayName("删除凭证与 Consumer 使用对应 DELETE 路径")
+	void deletePaths() {
+		this.client.deleteCredential("ak_demo");
+		this.client.deleteConsumer("ak_demo");
+
+		assertThat(this.stub.last("DELETE", "/apisix/admin/consumers/ak_demo/credentials/lucidx-hmac-ak_demo"))
+			.isNotNull();
+		assertThat(this.stub.last("DELETE", "/apisix/admin/consumers/ak_demo")).isNotNull();
+	}
 }

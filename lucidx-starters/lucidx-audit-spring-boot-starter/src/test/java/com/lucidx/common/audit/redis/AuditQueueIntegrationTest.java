@@ -1,9 +1,13 @@
 package com.lucidx.common.audit.redis;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
-import com.lucidx.common.audit.AuditEvent;
-import com.lucidx.common.audit.property.AuditProperties;
-import com.lucidx.common.core.ServiceException;
-import com.lucidx.test.support.container.LxRedisContainer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -13,15 +17,13 @@ import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
 import reactor.test.StepVerifier;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
+import com.lucidx.common.audit.AuditEvent;
+import com.lucidx.common.audit.property.AuditProperties;
+import com.lucidx.common.core.ServiceException;
+import com.lucidx.test.support.container.LxRedisContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -54,7 +56,7 @@ class AuditQueueIntegrationTest {
         reactive = new ReactiveStringRedisTemplate(factory);
         blocking = new StringRedisTemplate(factory);
         blocking.afterPropertiesSet();
-        blocking.delete(List.of(AuditRedisScripts.key(AuditEvent.Source.BFF), AuditRedisScripts.key(AuditEvent.Source.AUTH)));
+        clearStreams();
         properties = new AuditProperties();
         properties.setSource(AuditEvent.Source.BFF);
         properties.setDurabilityConfirmed(true);
@@ -63,9 +65,12 @@ class AuditQueueIntegrationTest {
 
     @AfterEach
     void tearDown() {
-        if (blocking != null)
-            blocking.delete(List.of(AuditRedisScripts.key(AuditEvent.Source.BFF), AuditRedisScripts.key(AuditEvent.Source.AUTH)));
-        if (factory != null) factory.destroy();
+        if (blocking != null) {
+            clearStreams();
+        }
+        if (factory != null) {
+            factory.destroy();
+        }
     }
 
     @Test
@@ -192,6 +197,147 @@ class AuditQueueIntegrationTest {
         assertThatThrownBy(() -> publisher.append(event(AuditEvent.Source.AUTH, "auth:credential")))
             .isInstanceOf(ServiceException.class)
             .hasMessageContaining("Redis 审计持久化未确认");
+    }
+
+    @Test
+    void concurrentReplicasCannotSendTheSameBatchAndCancellationReleasesOwnership() {
+        var first = new ReactiveAuditQueue(reactive, properties);
+        var other = new ReactiveAuditQueue(reactive, properties);
+        var pending = event(AuditEvent.Source.BFF, "bff:login");
+        first.append(pending).block();
+        var entered = Sinks.<Boolean>one();
+        var holding = new AuditRelay(first, item -> {
+            entered.tryEmitValue(true);
+            return Mono.never();
+        });
+        var deliveries = new CopyOnWriteArrayList<String>();
+        var contender = new AuditRelay(other, item -> {
+            deliveries.add(item.eventId());
+            return Mono.empty();
+        });
+
+        var running = holding.drain().subscribe();
+        try {
+            assertThat(entered.asMono().block(Duration.ofSeconds(3))).isTrue();
+            assertThat(contender.drain().block()).isZero();
+            assertThat(deliveries).isEmpty();
+            assertThat(streamSize(AuditEvent.Source.BFF)).isOne();
+        } finally {
+            running.dispose();
+        }
+
+        org.awaitility.Awaitility.await()
+            .atMost(Duration.ofSeconds(3))
+            .untilAsserted(() -> assertThat(contender.drain().block()).isOne());
+        assertThat(deliveries).containsExactly(pending.eventId());
+    }
+
+    @Test
+    void malformedPayloadIsQuarantinedWithoutBlockingOtherEvents() {
+        var queue = new ReactiveAuditQueue(reactive, properties);
+        blocking.opsForStream().add(queue.key(), Map.of("event", "malformed"));
+        var valid = event(AuditEvent.Source.BFF, "bff:login");
+        queue.append(valid).block();
+        var received = new CopyOnWriteArrayList<String>();
+        var relay = new AuditRelay(queue, item -> {
+            received.add(item.eventId());
+            return Mono.empty();
+        });
+
+        assertThat(relay.drain().block()).isOne();
+
+        assertThat(received).containsExactly(valid.eventId());
+        assertThat(streamSize(AuditEvent.Source.BFF)).isZero();
+        assertThat(blocking.opsForStream().size(queue.key() + ":dead")).isOne();
+    }
+
+    @Test
+    void staleAcknowledgmentAndReleaseCannotRemoveAnotherReplicasWork() {
+        var queue = new ReactiveAuditQueue(reactive, properties);
+        queue.append(event(AuditEvent.Source.BFF, "bff:login")).block();
+        var relay = new AuditRelay(queue, item -> reactive.opsForValue()
+            .set(queue.key() + ":lease", "successor", Duration.ofSeconds(10))
+            .then());
+
+        assertThatThrownBy(() -> relay.drain().block()).hasMessageContaining("租约");
+
+        assertThat(streamSize(AuditEvent.Source.BFF)).isOne();
+        assertThat(blocking.opsForValue().get(queue.key() + ":lease")).isEqualTo("successor");
+    }
+
+    @Test
+    void exhaustedEventRemainsDurableAndReplayIsAtomicAndIdempotent() {
+        properties.setMaxPending(1);
+        properties.setMaxAttempts(2);
+        var queue = new ReactiveAuditQueue(reactive, properties);
+        var failed = event(AuditEvent.Source.BFF, "bff:logout");
+        queue.append(failed).block();
+        var relay = new AuditRelay(queue, item -> Mono.error(new IllegalStateException("lost ack")));
+
+        assertThat(relay.drain().block()).isZero();
+        assertThat(streamSize(AuditEvent.Source.BFF)).isOne();
+        assertThat(relay.drain().block()).isZero();
+
+        var dead = queue.key() + ":dead";
+        assertThat(streamSize(AuditEvent.Source.BFF)).isZero();
+        var entries = blocking.opsForStream().range(dead, org.springframework.data.domain.Range.unbounded());
+        assertThat(entries).hasSize(1);
+        assertThat(entries.getFirst().getValue()).containsEntry("reason", "RETRY_EXHAUSTED");
+        assertThat(relay.drain().block()).isZero();
+        assertThat(relay.pending()).isZero();
+        assertThat(relay.dead()).isOne();
+        assertThat(blocking.opsForHash().size(queue.key() + ":attempts")).isZero();
+        assertThatThrownBy(() -> queue.append(failed).block()).isInstanceOf(ServiceException.class);
+
+        String id = entries.getFirst().getId().getValue();
+        assertThat(queue.replayDead(id).block()).isTrue();
+        assertThat(queue.replayDead(id).block()).isFalse();
+        assertThat(blocking.opsForStream().size(dead)).isZero();
+        assertThat(queue.pending().single().block().event()).isEqualTo(failed);
+        assertThat(relay.errorCount()).isEqualTo(2);
+        assertThat(relay.confirmedCount()).isZero();
+        assertThat(new AuditRelay(queue, item -> Mono.empty()).drain().block()).isOne();
+    }
+
+    @Test
+    void deliveryBatchIsBoundedAndExternalPartialAcknowledgmentsRetainMissingEntries() {
+        properties.setBatchSize(2);
+        var queue = new ReactiveAuditQueue(reactive, properties);
+        var first = event(AuditEvent.Source.BFF, "bff:login");
+        var second = event(AuditEvent.Source.BFF, "bff:logout");
+        var third = event(AuditEvent.Source.BFF, "bff:refresh");
+        for (var current : List.of(first, second, third)) {
+            queue.append(current).block();
+        }
+        var batches = new CopyOnWriteArrayList<List<AuditEvent>>();
+        var relay = new AuditRelay(queue, new AuditDelivery() {
+            @Override
+            public Mono<Void> confirm(AuditEvent item) {
+                throw new AssertionError("应合并发送");
+            }
+
+            @Override
+            public Mono<List<String>> confirmBatch(List<AuditEvent> events) {
+                batches.add(events);
+                return Mono.just(List.of(first.eventId()));
+            }
+        });
+
+        assertThat(relay.drain().block()).isOne();
+
+        assertThat(batches).containsExactly(List.of(first, second));
+        assertThat(queue.pending().map(ReactiveAuditQueue.Pending::event).collectList().block())
+            .containsExactly(second, third);
+        assertThatThrownBy(() -> properties.setBatchSize(51)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> properties.setMaxAttempts(0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> queue.replayDead("1; invalid")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private void clearStreams() {
+        for (var source : List.of(AuditEvent.Source.AUTH, AuditEvent.Source.BFF)) {
+            String key = AuditRedisScripts.key(source);
+            blocking.delete(List.of(key, key + ":lease", key + ":attempts", key + ":dead", key + ":epoch"));
+        }
     }
 
     private long streamSize(AuditEvent.Source source) {

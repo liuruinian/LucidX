@@ -1,10 +1,12 @@
 package com.lucidx.system.domain.gateway;
 
-import com.lucidx.common.dto.PageResult;
-import com.lucidx.system.domain.model.entity.Tenant;
-
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+
+import com.lucidx.common.dto.PageResult;
+import com.lucidx.system.domain.model.entity.Tenant;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 租户持久化端口。
@@ -14,54 +16,71 @@ import java.util.Optional;
  */
 public interface TenantGateway {
 
-    Optional<Tenant> findById(long tenantId);
+	Optional<Tenant> findById(long tenantId);
 
-    Optional<Tenant> findByCode(String tenantCode);
+	Optional<PolicyTenant> findForPolicy(long tenantId);
 
-    boolean existsByCode(String tenantCode);
+	Optional<AccessSnapshot> findAccess(long tenantId);
 
-    PageResult<Tenant> page(String keyword, String status, int pageNum, int pageSize);
+	/** 每次鉴权从当前事务读取，不缓存联系人、绑定域名等管理信息。 */
+	record AccessSnapshot(Long tenantId, String tenantCode, String tenantName,
+			String tenantType, String isolationMode, @Nullable String schemaName, @Nullable String dsKey,
+			String status, @Nullable OffsetDateTime expireAt, Long sessionVersion) {
+	}
 
-    /**
-     * 新建：编码唯一性由数据库部分唯一索引兜底，冲突时抛 {@code ErrorCode.CONFLICT}
-     */
-    void insert(Tenant tenant);
+	record PolicyTenant(Tenant tenant, String revision) {
+	}
 
-    /**
-     * 全字段更新（名称/状态/有效期/人数上限/联系人/绑定域名/会话版本）
-     */
-    void update(Tenant tenant);
+	Optional<Tenant> findByCode(String tenantCode);
 
-    /**
-     * 仅更新租户绑定的产品包主键（允许置空）
-     */
-    void updatePackageId(long tenantId, Long packageId);
+	boolean existsByCode(String tenantCode);
 
-    /**
-     * 物理删除租户记录，并清理其权限池关系
-     */
-    void deleteById(long tenantId);
+	PageResult<Tenant> page(String keyword, String status, int pageNum, int pageSize);
 
-    /**
-     * 绑定到该产品包的租户数量（全局表查询）
-     */
-    long countByPackageId(long packageId);
+	/**
+	 * 新建：编码唯一性由数据库部分唯一索引兜底，冲突时抛 {@code ErrorCode.CONFLICT}
+	 */
+	void insert(Tenant tenant);
 
-    /**
-     * 绑定到该产品包的租户主键（产品包修改后同步权限池用）
-     */
-    List<Long> findIdsByPackageId(long packageId);
+	/**
+	 * 全字段更新（名称/状态/有效期/人数上限/联系人/绑定域名/会话版本）
+	 */
+	default void update(Tenant tenant) {
+		update(tenant, tenant.getSessionVersion());
+	}
 
-    /**
-     * 用户名初始化等场景需要一次性拿全量启用租户
-     */
-    List<Tenant> listActive();
+	void update(Tenant tenant, long expectedVersion);
 
-    /**
-     * 递增会话版本（权限变更时调用）：不改变状态，只让旧令牌失效。
-     *
-     * <p>为什么单独一个方法：角色/资源授权变更与启停是两件事，
-     * 但两者对令牌的影响一样——用户必须重新登录才能拿到新权限。</p>
-     */
-    void bumpSessionVersion(long tenantId);
+	/**
+	 * 仅更新租户绑定的产品包主键（允许置空）
+	 */
+	void updatePackageId(long tenantId, Long packageId);
+
+	/**
+	 * 物理删除租户记录，并清理其权限池关系
+	 */
+	void deleteById(long tenantId);
+
+	/**
+	 * 绑定到该产品包的租户数量（全局表查询）
+	 */
+	long countByPackageId(long packageId);
+
+	/**
+	 * 绑定到该产品包的租户主键（产品包修改后同步权限池用）
+	 */
+	List<Long> findIdsByPackageId(long packageId);
+
+	/**
+	 * 用户名初始化等场景需要一次性拿全量启用租户
+	 */
+	List<Tenant> listActive();
+
+	/**
+	 * 递增会话版本（权限变更时调用）：不改变状态，只让旧令牌失效。
+	 *
+	 * <p>为什么单独一个方法：角色/资源授权变更与启停是两件事，
+	 * 但两者对令牌的影响一样——用户必须重新登录才能拿到新权限。</p>
+	 */
+	void bumpSessionVersion(long tenantId);
 }

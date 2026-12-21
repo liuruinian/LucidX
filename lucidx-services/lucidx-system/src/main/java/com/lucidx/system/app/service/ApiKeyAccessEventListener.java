@@ -2,7 +2,10 @@ package com.lucidx.system.app.service;
 
 import com.lucidx.system.app.event.TenantAccessChangedEvent;
 import com.lucidx.system.app.event.UserAccessChangedEvent;
+
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -12,19 +15,21 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 public class ApiKeyAccessEventListener {
 
-    private final ApiKeySyncService syncService;
+	private final ApiKeySyncService syncService;
 
-    public ApiKeyAccessEventListener(ApiKeySyncService syncService) {
-        this.syncService = syncService;
-    }
+	public ApiKeyAccessEventListener(ApiKeySyncService syncService) {
+		this.syncService = syncService;
+	}
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onUserAccessChanged(UserAccessChangedEvent event) {
-        syncService.resyncByUser(event.userId());
-    }
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+	public void onUserAccessChanged(UserAccessChangedEvent event) {
+		this.syncService.resyncByUser(event.userId());
+	}
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onTenantAccessChanged(TenantAccessChangedEvent event) {
-        syncService.resyncByTenant(event.tenantId());
-    }
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+	public void onTenantAccessChanged(TenantAccessChangedEvent event) {
+		this.syncService.resyncByTenant(event.tenantId());
+	}
 }

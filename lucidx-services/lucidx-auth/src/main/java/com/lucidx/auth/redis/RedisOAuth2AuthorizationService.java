@@ -1,277 +1,245 @@
 package com.lucidx.auth.redis;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.security.jackson2.SecurityJackson2Modules;
-import org.springframework.security.oauth2.core.AuthorizationGrantType;
-import org.springframework.security.oauth2.core.OAuth2AccessToken;
-import org.springframework.security.oauth2.core.OAuth2RefreshToken;
-import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
-import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationCode;
-import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
-import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
-import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
-import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
-import org.springframework.security.oauth2.server.authorization.jackson2.OAuth2AuthorizationServerJackson2Module;
-import org.springframework.security.oauth2.server.authorization.settings.OAuth2TokenFormat;
-
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+
+import com.lucidx.auth.audit.ConditionalAuthorizationStore;
+
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
+import org.springframework.security.oauth2.core.OAuth2RefreshToken;
+import org.springframework.security.oauth2.core.OAuth2Token;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationCode;
+import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import org.springframework.util.StringUtils;
 
 /**
- * 基于 Redis 的授权记录存储。
- *
- * <p>为什么不用「直接 {@code ObjectMapper.writeValueAsString(OAuth2Authorization)}」：
- * SAS 的 Jackson 模块没有为 {@code OAuth2Authorization} 提供反序列化 mixin（官方 JDBC 实现也是逐列读写后重建），
- * 直接反序列化会落到类型白名单校验失败。这里把授权记录拆成「元数据 + 属性 JSON + 令牌三元组」显式存取，
- * 重建时通过 {@link RegisteredClientRepository} 取回客户端。</p>
- *
- * <p>token → id 二级索引：刷新/撤销/内省都按令牌值查；索引与授权记录同 TTL。</p>
+ * SAS 按原始令牌反查授权时没有授权 ID。索引与记录固定在同一 Redis Cluster 槽以保证原子更新。
+ * 读取时携带版本，后续换码、刷新、撤销及审计补偿均检查该版本，拒绝过期写入。
  */
-public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationService {
+public class RedisOAuth2AuthorizationService implements ConditionalAuthorizationStore {
+	static final String REVISION = RedisOAuth2AuthorizationService.class.getName() + ".revision";
 
-    private static final String KEY_PREFIX = "lucidx:oauth2:authorization:";
-    private static final String TOKEN_INDEX_PREFIX = "lucidx:oauth2:token:";
+	private static final String PREFIX = "lucidx:oauth2:{authorization:v2}:";
 
-    /**
-     * 与密码模式令牌中的常量一致：存放 JWT 自定义 claims 的属性名
-     */
-    private static final String CLAIMS_ATTRIBUTE = "lx_claims";
+	private static final int UUID_LENGTH = 36;
 
-    private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
-    };
+	private static final RedisScript<Long> WRITE = RedisScript.of(
+		new ClassPathResource("redis/authorization-write.lua"),
+		Long.class
+	);
 
-    private final StringRedisTemplate redis;
-    private final RegisteredClientRepository registeredClientRepository;
-    /**
-     * 授权属性序列化：带 Spring Security 模块（principal 等安全类型需要）
-     */
-    private final ObjectMapper objectMapper;
-    /**
-     * 外层文档的序列化：纯 Jackson。安全模块启用了类型包装，
-     * 读写普通 Map（时间戳、scope 列表）会被它的白名单校验拦下
-     */
-    private final ObjectMapper envelopeMapper = new ObjectMapper();
+	private final StringRedisTemplate redis;
 
-    public RedisOAuth2AuthorizationService(StringRedisTemplate redis,
-                                           RegisteredClientRepository registeredClientRepository) {
-        this.redis = redis;
-        this.registeredClientRepository = registeredClientRepository;
-        this.objectMapper = createObjectMapper();
-    }
+	private final AuthorizationCodec codec;
 
-    private static ObjectMapper createObjectMapper() {
-        ObjectMapper mapper = new ObjectMapper();
-        ClassLoader classLoader = RedisOAuth2AuthorizationService.class.getClassLoader();
-        mapper.registerModules(SecurityJackson2Modules.getModules(classLoader));
-        mapper.registerModule(new OAuth2AuthorizationServerJackson2Module());
-        return mapper;
-    }
+	public RedisOAuth2AuthorizationService(StringRedisTemplate redis, RegisteredClientRepository clients) {
+		this.redis = redis;
+		this.codec = new AuthorizationCodec(clients);
+	}
 
-    private static Map<String, Object> tokenMap(String value, Instant issuedAt, Instant expiresAt) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put("value", value);
-        map.put("issuedAt", epochMilli(issuedAt));
-        map.put("expiresAt", epochMilli(expiresAt));
-        return map;
-    }
+	@Override
+	public void save(OAuth2Authorization authorization) {
+		write(authorization, revision(authorization));
+	}
 
-    private static Long epochMilli(Instant instant) {
-        return instant == null ? null : instant.toEpochMilli();
-    }
+	@Override
+	public Runnable saveWithCompensation(OAuth2Authorization next, OAuth2Authorization previous) {
+		Version saved = write(next, revision(next));
+		return () -> {
+			if (previous == null) {
+				delete(next.getId(), saved);
+			}
+			else {
+				write(previous, saved);
+			}
+		};
+	}
 
-    private static Instant instant(Object epochMilli) {
-        if (epochMilli instanceof Number number) {
-            return Instant.ofEpochMilli(number.longValue());
-        }
-        return null;
-    }
+	@Override
+	public void remove(OAuth2Authorization authorization) {
+		Version expected = revision(authorization);
+		if (expected == null) {
+			OAuth2Authorization persisted = findById(authorization.getId());
+			if (persisted == null) {
+				return;
+			}
+			expected = revision(persisted);
+			if (!expected.indexes().equals(indexes(tokens(authorization)))) {
+				throw invalidGrant();
+			}
+		}
+		delete(authorization.getId(), expected);
+	}
 
-    private static List<String> tokenValuesOf(OAuth2Authorization authorization) {
-        List<String> values = new ArrayList<>(3);
-        OAuth2Authorization.Token<OAuth2AuthorizationCode> code =
-            authorization.getToken(OAuth2AuthorizationCode.class);
-        if (code != null) {
-            values.add(code.getToken().getTokenValue());
-        }
-        OAuth2Authorization.Token<OAuth2AccessToken> accessToken =
-            authorization.getToken(OAuth2AccessToken.class);
-        if (accessToken != null) {
-            values.add(accessToken.getToken().getTokenValue());
-        }
-        OAuth2Authorization.Token<OAuth2RefreshToken> refreshToken =
-            authorization.getToken(OAuth2RefreshToken.class);
-        if (refreshToken != null) {
-            values.add(refreshToken.getToken().getTokenValue());
-        }
-        return values;
-    }
+	@Override
+	public OAuth2Authorization findById(String id) {
+		if (!StringUtils.hasText(id)) {
+			return null;
+		}
+		String stored = redis.opsForValue().get(recordKey(id));
+		if (stored == null) {
+			return null;
+		}
+		if (stored.length() <= UUID_LENGTH || stored.charAt(UUID_LENGTH) != ':') {
+			throw new IllegalStateException("授权记录缺少版本");
+		}
+		OAuth2Authorization authorization = codec.decode(stored.substring(UUID_LENGTH + 1));
+		if (authorization == null) {
+			return null;
+		}
+		if (!id.equals(authorization.getId())) {
+			throw new IllegalStateException("授权记录标识不一致");
+		}
+		Version revision = new Version(id, stored.substring(0, UUID_LENGTH), indexes(tokens(authorization)));
+		return OAuth2Authorization.from(authorization)
+			.attribute(REVISION, revision)
+			.build();
+	}
 
-    /**
-     * 授权记录至少活到最长有效期的那个令牌过期，再加 1 小时容错
-     */
-    private static Duration ttlOf(OAuth2Authorization authorization) {
-        Instant latest = null;
-        OAuth2Authorization.Token<OAuth2AccessToken> accessToken =
-            authorization.getToken(OAuth2AccessToken.class);
-        if (accessToken != null && accessToken.getToken().getExpiresAt() != null) {
-            latest = accessToken.getToken().getExpiresAt();
-        }
-        OAuth2Authorization.Token<OAuth2RefreshToken> refreshToken =
-            authorization.getToken(OAuth2RefreshToken.class);
-        if (refreshToken != null && refreshToken.getToken().getExpiresAt() != null
-            && (latest == null || refreshToken.getToken().getExpiresAt().isAfter(latest))) {
-            latest = refreshToken.getToken().getExpiresAt();
-        }
-        if (latest == null) {
-            return Duration.ofHours(24);
-        }
-        Duration remaining = Duration.between(Instant.now(), latest);
-        return remaining.isNegative() ? Duration.ofMinutes(5) : remaining.plusHours(1);
-    }
+	@Override
+	public OAuth2Authorization findByToken(String token, OAuth2TokenType type) {
+		if (!StringUtils.hasText(token)) {
+			return null;
+		}
+		String id = redis.opsForValue().get(indexKey(token));
+		OAuth2Authorization authorization = findById(id);
+		if (authorization == null) {
+			return null;
+		}
+		// 两次读取之间可能发生轮换。旧索引不能指向新令牌，也不能用其他类型的令牌完成兑换。
+		OAuth2Authorization.Token<?> match = authorization.getToken(token);
+		if (match == null || type != null && !type.getValue().equals(AuthorizationCodec.kind(match.getToken()))) {
+			return null;
+		}
+		return authorization;
+	}
 
-    @Override
-    public void save(OAuth2Authorization authorization) {
-        Duration ttl = ttlOf(authorization);
-        redis.opsForValue().set(KEY_PREFIX + authorization.getId(), encode(authorization), ttl);
-        for (String token : tokenValuesOf(authorization)) {
-            redis.opsForValue().set(TOKEN_INDEX_PREFIX + token, authorization.getId(), ttl);
-        }
-    }
+	private Version write(OAuth2Authorization authorization, Version expected) {
+		String id = authorization.getId();
+		List<OAuth2Authorization.Token<?>> tokens = tokens(authorization);
+		Version next = new Version(id, UUID.randomUUID().toString(), indexes(tokens));
+		List<String> keys = keys(id, expected);
+		keys.addAll(next.indexes());
+		List<String> args = arguments(id, expected);
+		args.add(next.revision() + ":" + codec.encode(authorization, tokens));
 
-    @Override
-    public void remove(OAuth2Authorization authorization) {
-        redis.delete(KEY_PREFIX + authorization.getId());
-        tokenValuesOf(authorization).forEach(token -> redis.delete(TOKEN_INDEX_PREFIX + token));
-    }
+		List<Long> expirations = tokens.stream()
+			.map(token -> expiresAt(token.getToken()))
+			.toList();
+		long deadline = expirations.stream().mapToLong(Long::longValue).max().orElseThrow();
+		args.add(Long.toString(deadline));
+		expirations.forEach(expiry -> args.add(expiry.toString()));
+		execute(keys, args);
+		return next;
+	}
 
-    @Override
-    public OAuth2Authorization findById(String id) {
-        if (id == null || id.isBlank()) {
-            return null;
-        }
-        String json = redis.opsForValue().get(KEY_PREFIX + id);
-        return json == null ? null : decode(json);
-    }
+	private void delete(String id, Version expected) {
+		List<String> args = arguments(id, expected);
+		args.add("");
+		args.add("0");
+		execute(keys(id, expected), args);
+	}
 
-    @Override
-    public OAuth2Authorization findByToken(String token, OAuth2TokenType tokenType) {
-        if (token == null || token.isBlank()) {
-            return null;
-        }
-        String authorizationId = redis.opsForValue().get(TOKEN_INDEX_PREFIX + token);
-        if (authorizationId == null) {
-            return null;
-        }
-        OAuth2Authorization authorization = findById(authorizationId);
-        // 索引可能因并发保存/删除残留：回查确认令牌确实还在这份授权里
-        if (authorization == null || !tokenValuesOf(authorization).contains(token)) {
-            return null;
-        }
-        return authorization;
-    }
+	private void execute(List<String> keys, List<String> arguments) {
+		Long applied = redis.execute(WRITE, keys, arguments.toArray());
+		if (!Long.valueOf(1).equals(applied)) {
+			throw invalidGrant();
+		}
+	}
 
-    private String encode(OAuth2Authorization authorization) {
-        Map<String, Object> doc = new LinkedHashMap<>();
-        doc.put("id", authorization.getId());
-        doc.put("registeredClientId", authorization.getRegisteredClientId());
-        doc.put("principalName", authorization.getPrincipalName());
-        doc.put("grantType", authorization.getAuthorizationGrantType().getValue());
-        doc.put("authorizedScopes", new ArrayList<>(authorization.getAuthorizedScopes()));
-        // lx_claims 单独用普通 Jackson 存：安全模块的白名单不包含 Long，
-        // 而我们 claims 里 tenant_id / tsv 都是数值，混在属性里会反序列化失败
-        Map<String, Object> attributes = new LinkedHashMap<>(authorization.getAttributes());
-        Object lxClaims = attributes.remove(CLAIMS_ATTRIBUTE);
-        if (lxClaims != null) {
-            doc.put("lxClaims", lxClaims);
-        }
-        try {
-            doc.put("attributes", objectMapper.writeValueAsString(attributes));
-        } catch (Exception e) {
-            throw new IllegalStateException("序列化授权属性失败", e);
-        }
-        OAuth2Authorization.Token<OAuth2AccessToken> accessToken =
-            authorization.getToken(OAuth2AccessToken.class);
-        if (accessToken != null) {
-            OAuth2AccessToken token = accessToken.getToken();
-            Map<String, Object> map = new LinkedHashMap<>();
-            map.put("value", token.getTokenValue());
-            map.put("issuedAt", epochMilli(token.getIssuedAt()));
-            map.put("expiresAt", epochMilli(token.getExpiresAt()));
-            map.put("scopes", new ArrayList<>(token.getScopes()));
-            map.put("tokenFormat", token.getTokenType() == null ? null
-                : OAuth2TokenFormat.SELF_CONTAINED.getValue());
-            doc.put("accessToken", map);
-        }
-        OAuth2Authorization.Token<OAuth2RefreshToken> refreshToken =
-            authorization.getToken(OAuth2RefreshToken.class);
-        if (refreshToken != null) {
-            doc.put("refreshToken", tokenMap(refreshToken.getToken().getTokenValue(),
-                refreshToken.getToken().getIssuedAt(), refreshToken.getToken().getExpiresAt()));
-        }
-        OAuth2Authorization.Token<OAuth2AuthorizationCode> code =
-            authorization.getToken(OAuth2AuthorizationCode.class);
-        if (code != null) {
-            doc.put("authorizationCode", tokenMap(code.getToken().getTokenValue(),
-                code.getToken().getIssuedAt(), code.getToken().getExpiresAt()));
-        }
-        try {
-            return envelopeMapper.writeValueAsString(doc);
-        } catch (Exception e) {
-            throw new IllegalStateException("序列化授权记录失败", e);
-        }
-    }
+	private static List<String> keys(String id, Version expected) {
+		List<String> keys = new ArrayList<String>();
+		keys.add(recordKey(id));
+		if (expected != null) {
+			if (!id.equals(expected.id())) {
+				throw invalidGrant();
+			}
+			keys.addAll(expected.indexes());
+		}
+		return keys;
+	}
 
-    @SuppressWarnings("unchecked")
-    private OAuth2Authorization decode(String json) {
-        try {
-            Map<String, Object> doc = envelopeMapper.readValue(json, MAP_TYPE);
-            String registeredClientId = (String) doc.get("registeredClientId");
-            RegisteredClient registeredClient = registeredClientRepository.findById(registeredClientId);
-            if (registeredClient == null) {
-                // 客户端被删后旧授权记录直接作废，而不是抛异常让 token 端点 500
-                return null;
-            }
-            OAuth2Authorization.Builder builder = OAuth2Authorization.withRegisteredClient(registeredClient)
-                .id((String) doc.get("id"))
-                .principalName((String) doc.get("principalName"))
-                .authorizationGrantType(new AuthorizationGrantType((String) doc.get("grantType")))
-                .authorizedScopes(new java.util.LinkedHashSet<>((List<String>) doc.getOrDefault(
-                    "authorizedScopes", List.of())));
-            String attributesJson = (String) doc.get("attributes");
-            if (attributesJson != null) {
-                Map<String, Object> attributes = objectMapper.readValue(attributesJson, MAP_TYPE);
-                attributes.forEach(builder::attribute);
-            }
-            Object lxClaims = doc.get("lxClaims");
-            if (lxClaims instanceof Map<?, ?> claims) {
-                builder.attribute(CLAIMS_ATTRIBUTE, claims);
-            }
-            Map<String, Object> access = (Map<String, Object>) doc.get("accessToken");
-            if (access != null) {
-                OAuth2AccessToken token = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER,
-                    (String) access.get("value"), instant(access.get("issuedAt")), instant(access.get("expiresAt")),
-                    new java.util.LinkedHashSet<>((List<String>) access.getOrDefault("scopes", List.of())));
-                builder.token(token);
-            }
-            Map<String, Object> refresh = (Map<String, Object>) doc.get("refreshToken");
-            if (refresh != null) {
-                builder.refreshToken(new OAuth2RefreshToken((String) refresh.get("value"),
-                    instant(refresh.get("issuedAt")), instant(refresh.get("expiresAt"))));
-            }
-            Map<String, Object> code = (Map<String, Object>) doc.get("authorizationCode");
-            if (code != null) {
-                builder.token(new OAuth2AuthorizationCode((String) code.get("value"),
-                    instant(code.get("issuedAt")), instant(code.get("expiresAt"))));
-            }
-            return builder.build();
-        } catch (Exception e) {
-            throw new IllegalStateException("反序列化授权记录失败", e);
-        }
-    }
+	private static List<String> arguments(String id, Version expected) {
+		List<String> args = new ArrayList<String>();
+		args.add(id);
+		args.add(expected == null ? "" : expected.revision());
+		args.add(expected == null ? "0" : Integer.toString(expected.indexes().size()));
+		return args;
+	}
+
+	private static Version revision(OAuth2Authorization authorization) {
+		return authorization.getAttribute(REVISION);
+	}
+
+	private static List<OAuth2Authorization.Token<?>> tokens(OAuth2Authorization authorization) {
+		List<OAuth2Authorization.Token<?>> tokens = new ArrayList<>();
+		tokens.add(authorization.getToken(OAuth2AuthorizationCode.class));
+		tokens.add(authorization.getAccessToken());
+		tokens.add(authorization.getRefreshToken());
+		tokens.add(authorization.getToken(OidcIdToken.class));
+		tokens.removeIf(Objects::isNull);
+		if (tokens.isEmpty()) {
+			throw invalidGrant();
+		}
+		return tokens;
+	}
+
+	private static List<String> indexes(List<OAuth2Authorization.Token<?>> tokens) {
+		return tokens.stream()
+			.map(token -> indexKey(token.getToken().getTokenValue()))
+			.toList();
+	}
+
+	private static long expiresAt(OAuth2Token token) {
+		Instant expiry = token.getExpiresAt();
+		if (expiry == null) {
+			// 没有截止时间的外部刷新凭证也不得形成永久索引。
+			if (token.getIssuedAt() == null) {
+				throw invalidGrant();
+			}
+			expiry = token.getIssuedAt().plus(Duration.ofDays(7));
+		}
+		return expiry.toEpochMilli();
+	}
+
+	private static String recordKey(String id) {
+		return PREFIX + "record:" + digest(id);
+	}
+
+	private static String indexKey(String token) {
+		return PREFIX + "index:" + digest(token);
+	}
+
+	private static String digest(String value) {
+		try {
+			byte[] hash = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+			return HexFormat.of().formatHex(hash);
+		}
+		catch (NoSuchAlgorithmException failure) {
+			throw new IllegalStateException("SHA-256 不可用", failure);
+		}
+	}
+
+	private static OAuth2AuthenticationException invalidGrant() {
+		return new OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_GRANT);
+	}
+
+	private record Version(String id, String revision, List<String> indexes) {
+	}
 }

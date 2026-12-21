@@ -37,6 +37,7 @@
         <module>lucidx-starters/lucidx-storage-spring-boot-starter</module>
         <module>lucidx-starters/lucidx-notify-spring-boot-starter</module>
         <module>lucidx-starters/lucidx-resource-server-spring-boot-starter</module>
+        <module>lucidx-starters/lucidx-resilience-spring-boot-starter</module>
         <module>lucidx-starters/lucidx-redis-spring-boot-starter</module>
         <module>lucidx-starters/lucidx-logging-spring-boot-starter</module>
         <module>lucidx-starters/lucidx-gateway-spring-boot-starter</module>

@@ -13,7 +13,17 @@ sql/
 │   ├── V3__organization.sql    # 组织、部门、岗位及用户归属五表；存量用户保持未归属
 │   ├── V4__role_data_scope.sql # DEPT_TREE 与 CUSTOM 组织/部门集合；同租户复合外键
 │   ├── V5__audit.sql           # 审计 outbox、去重凭证与事件表
-│   └── V6__oidc_binding.sql    # 按租户绑定企业 OIDC 身份
+│   ├── V6__oidc_binding.sql    # 按租户绑定企业 OIDC 身份
+│   ├── V7__tenant_provisioning.sql
+│   ├── V8__file_object.sql
+│   ├── V9__notification.sql
+│   ├── V10__demo_asset.sql
+│   ├── V11__policy_revision.sql
+│   ├── V12__audit_delivery.sql
+│   ├── V13__audit_monthly_maintenance.sql
+│   ├── V14__api_key_reconciliation.sql
+│   ├── V15__api_key_delivery.sql
+│   └── workflow/、report/、rule/、integration/  # 可选模块的独立版本段
 ├── seed/                       # Flyway 可重复种子（校验和变化时重跑，必须幂等）
 │   ├── R__tenant_seed.sql      # 平台租户（id=1, platform, PLATFORM）
 │   ├── R__dict_seed.sql
@@ -21,7 +31,10 @@ sql/
 │   ├── R__organization_resource_seed.sql # A1 菜单/按钮/API；平台管理员补权幂等
 │   ├── R__data_scope_resource_seed.sql # A2 角色目录 API；只显式补权平台管理员
 │   ├── R__field_permission_resource_seed.sql # A3 字段能力与用户导出；企业显式授权
-│   └── R__audit_resource_seed.sql # A4 审计菜单/按钮/API；仅平台管理员显式补权
+│   ├── R__audit_resource_seed.sql # A4 审计菜单/按钮/API，仅平台管理员显式补权
+│   ├── R__saas_resource_seed.sql
+│   ├── R__demo_asset_resource_seed.sql
+│   └── workflow/、report/、rule/、integration/
 └── dev/                        # 开发/演示环境手工脚本，不打包进 Flyway
     └── seed-platform-admin.sql
 ```
@@ -68,3 +81,24 @@ psql -h <host> -U postgres -d lucidx -f lucidx-deploy/sql/dev/seed-platform-admi
 - `lucidx-deploy/sql/seed/R__*.sql` → `db/migration/`
 
 Flyway 执行顺序：`V*` 版本迁移按版本号升序执行，随后执行 `R__*` 可重复种子。
+
+System 只打包上述两级目录中的直属脚本。扩展目录独立打包，启用方式、迁移历史表和回退条件见 [可选模块操作说明](../../docs/ops/EXTENSIONS.md)。V11 的 PostgreSQL 语句级触发器维护权限修订号，导入和恢复不得在业务流量中绕过触发器。V12、V14 分别补齐审计隔离、游标与 API-Key 对账索引。
+
+## 审计大表月度维护
+
+V13 仅安装过程。由表所有者先在恢复副本上检查耗时、额外磁盘、授权、数据库复制、长事务及依赖，再预约写入暂停窗口。默认阈值 1,000 万行，预建未来 3 个 UTC 自然月，可选 1 至 12 个月。低于阈值时保留普通表。先确认备份可恢复并让应用队列有足够余量。
+
+```sql
+CALL lx_prepare_audit_partitions(10000000, 3);
+
+SELECT relid, parentrelid, isleaf
+FROM pg_partition_tree('lx_sys_audit_event'::regclass)
+ORDER BY relid;
+```
+
+- 过程需要独占锁，锁等待上限 5 秒。该上限不包括建索引、分区校验与数据扫描耗时。自定义视图、触发器、权限或分区冲突可能使操作中止。排查原因后重新评审，不可删除安全约束以绕过检查。
+- 原表作为默认分区接收历史、当前月和迟到事件。每月在维护窗口续建未来月份，漏建时先检查默认分区是否已有将来事件。按 UTC 边界核对分区归属，验证总行数、首尾时间、租户过滤、游标、收据关联与重复投递。旧数据未自动拆分。
+- 按 [PostgreSQL 分区约束](https://www.postgresql.org/docs/16/ddl-partitioning.html)，父表唯一约束含 `occurred_at`。全局事件 ID 的去重依赖 `lx_sys_audit_receipt` 主键及同一事务内的批量写入。禁止绕开收据直接插入或删除正文。应用回退时保留分区和收据。已写入新事件后不能仅将默认分区改回原表。
+
+V15 在现有 API-Key 绑定上追加操作、租约和联动标记，默认只同步标签。旧版对账器无法识别待删除和待写凭证的记录。
+升级、回退和故障补偿先按[同步操作说明](../../docs/implementation/security.md)排空旧写入并检查待办。

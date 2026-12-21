@@ -61,3 +61,41 @@ if ($LASTEXITCODE) { throw 'rotation bundle failed' }
 2. 部署 Auth 和三个验签方，逐个验证健康、登录、权限变更、撤销和拒绝路径。Auth 客户端记录主键改用稳定 `client_id`，旧随机 UUID 记录的授权码或刷新会话可能失效，升级窗口通知用户重新登录。
 3. 本阶段不修改 Flyway 迁移。回滚时成组恢复应用、Nacos 配置和兼容密钥，必要时使旧授权失效并强制重新登录。禁止回退到已泄露凭据或在生产禁用校验。
 4. 每次提交运行 `python .github/scripts/check_secrets.py` 和 `python .github/scripts/check_secrets.py --staged`。扫描器只报告规则、路径与行号，覆盖工作树及暂存内容，不能替代历史审计或人工检查。既有 Git 历史可能包含早期 Maven/APISIX 示例凭据。管理员须核查使用情况，轮换所有实际使用过的值，检查访问记录并按组织流程处理历史副本。
+
+## 阶段 5 的会话及授权切换
+
+Auth、BFF 和管理端须在同一切换窗口上线。首次启用 V2 会使旧 Cookie 和刷新凭据失效。发布公告应提示用户保存表单并重新登录。后续同版本滚动更新继续共享同一组 Redis 数据与签名公钥。
+
+1. 保存旧配置和制品的摘要，核对 Redis AOF、恢复时间点、主机时钟、ACL、TLS 和访问日志。限制对键名、快照及慢日志的读取，旧版 `lucidx:oauth2:token:` 索引的键名可能含原始令牌。禁止打印键名或复制完整生产数据到测试环境。
+2. 暂停签发与刷新，排空旧实例。为旧版与新版使用隔离的授权与会话命名空间。旧版 `lucidx:bff:session:` 前缀包含新版前缀，切勿按前缀批量删除，禁止 `FLUSHDB`。已签发的 JWT 可能在到期前有效。若要立即撤销，执行受支持的撤销与会话版本失效流程，保留共享黑名单，并核查各验签方的行为。
+3. 先切换 Auth 和 BFF，再切换管理端。按 [RFC 9700 刷新令牌保护](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14)，刷新令牌轮换后拒绝旧凭据。授权记录和摘要索引在 `{authorization:v2}` 槽内用 Lua 和修订号更新。每项索引按令牌到期时间失效。单槽会集中负载，扩容前须按槽观察请求耗时和内存。摘要只能降低索引泄露风险，记录值与会话本身仍含敏感信息。
+4. BFF 用 Redis 时间检查空闲期与绝对期限。默认每 30 秒最多更新一次访问时间，间隔同时受空闲期十分之一限制，因此实际空闲期可能提前一个续期间隔结束。轮换后仅容许上一标识在 30 秒内定位新会话，旧 CSRF 不能写入。登出删除新旧标识。反向代理须保留 `Set-Cookie`、`X-Lx-Session-Rotated` 和 `X-Lx-Session-Expired`，禁止缓存会话及业务响应。管理端收到轮换信号后合并并发的会话读取。
+5. 切换后检查授权码重放、刷新令牌重放、CSRF、跨租户拒绝、登出、审计和故障恢复。异常时排空新版并恢复整组旧应用与配置，隔离仍可被旧版识别的过期授权快照，重新登录。禁止让用户重新获得已撤销会话。数据库仅前向迁移，应用回退不撤销 V11 至 V14。
+
+公网 BFF 重启追踪，删除外来的 `traceparent`、`tracestate` 和 `baggage`。网关继续丢弃传入的内部标记头，只从服务器请求属性重建追踪头。仅在入口代理清除外部追踪头且网关仅接受可信应用流量时，才可设 `GATEWAY_ACCEPT_TRACEPARENT=true` 延续 [W3C 00 版追踪上下文](https://www.w3.org/TR/trace-context/)。链路 ID 仅供排障，不能标识用户。租户码只取已验证 JWT 或受保护会话。异步日志只在写日志的同步区间设置 MDC，跨线程请求关联通过 [Reactor Context](https://projectreactor.io/docs/core/release/reference/advancedFeatures/context.html) 传递。浏览器提供的租户头不构成可信身份。
+
+### 登录回调与网络预算
+
+- 登录事务按 `lucidx:bff:login:v2:form:` 和 `lucidx:bff:login:v2:oidc:` 分开保存，只把浏览器凭据或 state 的 SHA-256 摘要放入键名。切换前暂停新登录，按旧配置的事务 TTL 排空回调。未完成的登录从入口重试，禁止把旧凭据或数据库快照打印到验收记录中。
+- 会话续期与凭据轮换使用同一组 Redis hash tag。受保护的非安全方法仍检查 CSRF。收到 `X-Lx-Session-Rotated: true` 后前端合并并发会话刷新，旧别名只用于过渡。变更期间不得让代理缓存会话、覆盖旋转头、合并 Set-Cookie 或重试带副作用的请求。
+- `LX_HTTP_TOTAL_TIMEOUT_MS` 默认 15000，流式链路 `LX_HTTP_STREAM_TOTAL_TIMEOUT_MS` 默认 120000。到达总时限时取消整个下游请求，包括已收到响应头但正文停滞的情况。返回头已经提交时中断流，调用方须按下载结果判断完整性。入口代理空闲时限应覆盖允许的分块间隔。
+
+## API-Key 同步与故障恢复
+
+仅配置固定的管理面和数据面端点。生产环境的 `APISIX_ADMIN_URL`、`APISIX_GATEWAY_URL` 均要求 HTTPS。信任库需包含正确 CA。管理面只允许 System 的受控出口，禁止把密钥写入 URL。数据面调试只能使用相对路径，向目标传递 Date 和 Signature 认证头，返回最多 64 KiB 内容和少量公开响应头。保持调试权限单独授权。
+
+1. 在停止 API-Key 写入、旧对账实例停止后追加 V15。核对旧绑定的密文与主密钥版本，避免在投递期间更换主密钥。用户提交的变更、审计发件箱与待执行操作先在本地事务提交，提交后投递。审计中的变更成功表示本地意图已持久化，须另看 `sync_status` 确认远端结果。
+2. 管理写入有 8 个并发名额，调试有 4 个。连接超时 3 秒，单次 HTTP 调用限时 10 秒，拒绝重定向。只有幂等删除和停用可接受资源不存在。管理面清理前要求每页数量、总数和 ID 完整且唯一，托管标签和 `lucidx_` 前缀对应。每页最多 500 条，单页 4 MiB，总量上限 50,000 条。协议参考 [APISIX Admin API](https://apisix.apache.org/docs/apisix/admin-api/)、[HMAC 认证](https://apisix.apache.org/docs/apisix/plugins/hmac-auth/) 与 [ACL](https://apisix.apache.org/docs/apisix/plugins/acl/)。
+3. 新建预检失败不写入绑定。已提交的凭证意图以加密副本重放。为防止旧密钥继承权限，远程轮换先清空路由授权，写入凭证后再发布有效标签。只有同步确认后才返回一次明文。若响应丢失或写入失败，先查现有记录和同步状态，成功对账后再次轮换获取新密钥。禁止从日志、备份或数据库解密导出凭据给用户。
+4. 删除先停用本地绑定，再删除远端凭证与消费者，成功后才清理本地关系。远端不可用时，旧的 APISIX 配置可能继续生效。紧急撤权时由管理员先在上游禁用对应路由或阻断数据面访问，验证旧凭证被拒后才能解除。扩展接口还会实时检查绑定、用户、租户、版本和同步状态。
+5. 关注 `lucidx_apisix_admin_permits`、`lucidx_apisix_debug_permits`、`lucidx_apisix_workers` 和 `lucidx_apisix_queue`。默认每 60 秒尝试领取到期记录，每批最多 100 条，连接故障和积压会延长实际恢复时间。90 秒的租约使用 PostgreSQL 时间，接管时沿用原操作。每个远程步骤前检查所有权，过期任务无法覆盖数据库结果。APISIX 无数据库级栅栏，超长暂停或网络分区后必须再次核对远端实际值。
+6. 正常降级前先清空失败、未确认和活动租约。旧版不能解释待删除或待写凭证的状态，禁止混跑旧对账器。保留新增列及迁移历史。若有遗留操作，先隔离流量，使用同版修复程序完成对账。只记录汇总数据。
+
+```sql
+SELECT sync_action, sync_status, count(*) AS bindings,
+       count(*) FILTER (WHERE sync_until > statement_timestamp()) AS leased,
+       count(*) FILTER (WHERE sync_dirty) AS changed_during_delivery
+FROM apisix_ak_custom_binds
+GROUP BY sync_action, sync_status
+ORDER BY sync_action, sync_status;
+```

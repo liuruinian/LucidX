@@ -1,9 +1,6 @@
 package com.lucidx.common.security.tenant;
+import java.io.IOException;
 
-import com.lucidx.common.core.constant.LxConstants;
-import com.lucidx.common.security.property.LxSecurityProperties;
-import com.lucidx.common.tenant.LxTenant;
-import com.lucidx.common.tenant.TenantContextHolder;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,7 +12,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import java.io.IOException;
+import com.lucidx.common.core.constant.LxConstants;
+import com.lucidx.common.core.context.TraceContext;
+import com.lucidx.common.security.property.LxSecurityProperties;
+import com.lucidx.common.tenant.LxTenant;
+import com.lucidx.common.tenant.TenantContextHolder;
 
 /**
  * 租户上下文过滤器：从<b>已验签</b>的 {@link Authentication} 构建 {@link LxTenant}。
@@ -27,7 +28,6 @@ import java.io.IOException;
  * <p>结束时必须清理 ThreadLocal 与 MDC，否则线程池复用会把租户身份带给下一个请求。</p>
  */
 public class TenantContextFilter extends OncePerRequestFilter implements Ordered {
-
     /**
      * 设计 2.2 的过滤器顺序
      */
@@ -51,7 +51,10 @@ public class TenantContextFilter extends OncePerRequestFilter implements Ordered
                 LxTenant tenant = tenantResolver.resolve(jwtAuthentication, request.getHeader(properties.getTenantHeader()));
                 if (tenant != null) {
                     TenantContextHolder.set(tenant);
-                    MDC.put(LxConstants.MDC_TENANT_CODE, tenant.tenantCode());
+                    if (TraceContext.isSafe(tenant.tenantCode())) {
+                        request.setAttribute(TraceContext.VERIFIED_TENANT_ATTRIBUTE, tenant.tenantCode());
+                        MDC.put(LxConstants.MDC_TENANT_CODE, tenant.tenantCode());
+                    }
                 }
             }
             filterChain.doFilter(request, response);

@@ -1,1 +1,2 @@
 com.lucidx.common.orm.autoconfigure.LxOrmAutoConfiguration
+com.lucidx.common.orm.autoconfigure.ConnectionBudgetAutoConfiguration

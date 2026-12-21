@@ -52,9 +52,9 @@ jobs:
       - name: 校验模板并执行真实 PostgreSQL 集成测试
         run: |
           docker info
-          mvn -B -ntp -N install -f lucidx-parent/pom.xml
-          mvn -B -ntp -N install -f lucidx-dependencies/pom.xml
-          mvn -B -ntp -pl lucidx-tooling/lucidx-codegen -am package
+          sh ./mvnw -B -ntp -N install -f lucidx-parent/pom.xml
+          sh ./mvnw -B -ntp -N install -f lucidx-dependencies/pom.xml
+          sh ./mvnw -B -ntp -pl lucidx-tooling/lucidx-codegen -am package
           python .github/scripts/check_generated_artifacts.py --require-installed --standalone
       - name: 验证生成的页面与浏览器夹具
         working-directory: lucidx-fe
@@ -88,12 +88,14 @@ jobs:
           python .github/scripts/check_baseline.py
           python -m unittest discover -s .github/scripts -p 'test_*.py'
           python .github/scripts/check_build_policy.py
+      - name: PMD 静态分析和 Checkstyle 规范检查
+        run: sh ./mvnw -B -ntp -f .github/quality/pom.xml validate
       - name: 安装构建元数据
         run: |
-          mvn -B -ntp -N install -f lucidx-parent/pom.xml
-          mvn -B -ntp -N install -f lucidx-dependencies/pom.xml
+          sh ./mvnw -B -ntp -N install -f lucidx-parent/pom.xml
+          sh ./mvnw -B -ntp -N install -f lucidx-dependencies/pom.xml
       - name: 构建并执行不依赖容器的测试
-        run: mvn -B -ntp -Punit-tests clean install
+        run: sh ./mvnw -B -ntp -Punit-tests clean install
       - name: 校验真实用例与 Enforcer 负向场景
         run: |
           python .github/scripts/check_test_reports.py --mode unit
@@ -126,10 +128,10 @@ jobs:
         run: docker info
       - name: 安装构建元数据
         run: |
-          mvn -B -ntp -N install -f lucidx-parent/pom.xml
-          mvn -B -ntp -N install -f lucidx-dependencies/pom.xml
+          sh ./mvnw -B -ntp -N install -f lucidx-parent/pom.xml
+          sh ./mvnw -B -ntp -N install -f lucidx-dependencies/pom.xml
       - name: 执行完整真实数据库与 Redis 测试
-        run: mvn -B -ntp clean verify -Dlucidx.testcontainers=true
+        run: sh ./mvnw -B -ntp clean verify -Dlucidx.testcontainers=true
       - name: 禁止跳过测试并检查覆盖率
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}

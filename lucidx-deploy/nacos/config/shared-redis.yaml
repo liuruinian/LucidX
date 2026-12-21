@@ -1,22 +1,32 @@
 # Nacos Data ID: shared-redis.yaml
 # namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP (LUCIDX)
-#
-# Redis Cluster：集群节点与凭据全部来自环境变量，配置仓不留明文。
-
+# 默认采用 Cluster。单机和哨兵部署替换整个 cluster 段，三种拓扑不混用。
 spring:
   data:
     redis:
       cluster:
         nodes: ${REDIS_NODES:127.0.0.1:6371,127.0.0.1:6372,127.0.0.1:6373}
-        max-redirects: 3
+        max-redirects: ${REDIS_MAX_REDIRECTS:3}
       username: ${REDIS_USERNAME:}
       password: ${REDIS_PASSWORD:}
-      timeout: 3000ms
-      connect-timeout: 3000ms
+      ssl:
+        enabled: ${REDIS_SSL:false}
+      timeout: ${REDIS_TIMEOUT:3s}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:3s}
       lettuce:
         pool:
-          max-active: 16
-          max-idle: 8
-          min-idle: 4
-          max-wait: 3000ms
+          enabled: true
+          max-active: ${REDIS_POOL_MAX:16}
+          max-idle: ${REDIS_POOL_MAX_IDLE:8}
+          min-idle: ${REDIS_POOL_MIN_IDLE:1}
+          max-wait: ${REDIS_POOL_WAIT:3s}
         shutdown-timeout: 200ms
+
+lucidx:
+  redis:
+    client:
+      io-threads: ${REDIS_IO_THREADS:4}
+      computation-threads: ${REDIS_COMPUTATION_THREADS:4}
+      queue-capacity: ${REDIS_QUEUE_CAPACITY:1024}
+      reconnect-min: ${REDIS_RECONNECT_MIN:100ms}
+      reconnect-max: ${REDIS_RECONNECT_MAX:5s}

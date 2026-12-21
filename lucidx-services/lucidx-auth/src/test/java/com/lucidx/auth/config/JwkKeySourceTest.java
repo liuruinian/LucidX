@@ -112,6 +112,22 @@ class JwkKeySourceTest {
     }
 
     @Test
+    void authorizationCodeClientsRotateRefreshTokens() {
+        var client = new LxAuthProperties.Client();
+        client.setClientId("browser");
+        client.setClientSecret(java.util.UUID.randomUUID().toString());
+        client.setGrantTypes(List.of("authorization_code", "refresh_token"));
+        client.setRedirectUris(List.of("https://app.example.org/bff/callback"));
+        var properties = new LxAuthProperties();
+        properties.getClients().put("browser", client);
+        var config = new LxAuthorizationServerConfiguration();
+
+        var repository = config.registeredClientRepository(properties, config.passwordEncoder());
+
+        assertThat(repository.findByClientId("browser").getTokenSettings().isReuseRefreshTokens()).isFalse();
+    }
+
+    @Test
     void clientInternalIdsAreStableAcrossServerRestarts() {
         var client = new LxAuthProperties.Client();
         client.setClientId("service");

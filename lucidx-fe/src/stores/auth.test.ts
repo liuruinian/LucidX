@@ -63,6 +63,24 @@ describe('auth store', () => {
     expect(window.localStorage.getItem('lucidx-auth-session')).toBeNull();
   });
 
+  it('reloads CSRF after automatic rotation and ignores completions after logout', async () => {
+    const auth = useAuthStore();
+    await auth.restoreSession();
+    vi.mocked(getSession).mockResolvedValue(sessionResponse('rotated'));
+
+    await auth.reloadSession();
+
+    expect(auth.csrfToken).toBe('rotated');
+    expect(refresh).not.toHaveBeenCalled();
+
+    const pending = auth.reloadSession();
+    auth.clearSession();
+    await pending;
+
+    expect(auth.profile).toBeNull();
+    expect(auth.csrfToken).toBe('');
+  });
+
   it('preserves the exact session version beyond JavaScript integer precision', async () => {
     const session = sessionResponse();
     session.profile.sessionVersion = '9223372036854775807';

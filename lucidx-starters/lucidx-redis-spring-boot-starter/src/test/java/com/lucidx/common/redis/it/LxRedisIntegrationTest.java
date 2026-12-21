@@ -56,7 +56,34 @@ class LxRedisIntegrationTest {
     static void redisProperties(DynamicPropertyRegistry registry) {
         GenericContainer<?> redis = LxRedisContainer.get();
         registry.add("spring.data.redis.host", redis::getHost);
+        registry.add("spring.data.redis.lettuce.pool.max-active", () -> 11);
+        registry.add("spring.data.redis.lettuce.pool.min-idle", () -> 1);
+        registry.add("lucidx.redis.client.io-threads", () -> 3);
+        registry.add("lucidx.redis.client.computation-threads", () -> 5);
         registry.add("spring.data.redis.port", () -> redis.getMappedPort(LxRedisContainer.REDIS_PORT));
+    }
+
+    @Test
+    void redissonHonorsTheSameConnectionLimitsAndDoesNotReplayWrites() {
+        var config = redissonClient.getConfig();
+        var single = config.useSingleServer();
+
+        assertThat(config.getThreads()).isEqualTo(5);
+        assertThat(config.getNettyThreads()).isEqualTo(3);
+        assertThat(single.getConnectionPoolSize()).isEqualTo(11);
+        assertThat(single.getConnectionMinimumIdleSize()).isEqualTo(1);
+        assertThat(single.getRetryAttempts()).isZero();
+        assertThat(single.getTimeout()).isEqualTo(3000);
+        assertThat(single.getConnectTimeout()).isEqualTo(3000);
+    }
+
+    @Test
+    void typedCacheRejectsForeignClassNames() {
+        TenantContextHolder.set(TENANT_A);
+        template.opsForValue().set("foreign", new java.io.File("value-only"));
+
+        assertThatThrownBy(() -> template.opsForValue().get("foreign"))
+            .hasRootCauseInstanceOf(com.fasterxml.jackson.databind.exc.InvalidTypeIdException.class);
     }
 
     @BeforeEach

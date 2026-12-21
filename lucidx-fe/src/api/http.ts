@@ -14,6 +14,7 @@ interface RetryRequestConfig extends InternalAxiosRequestConfig {
 
 export interface HttpAuthAdapter {
   getCsrfToken: () => string;
+  reloadSession: () => Promise<void>;
   refresh: () => Promise<void>;
   clearSession: () => void;
 }
@@ -36,6 +37,7 @@ export class ApiError extends Error {
 }
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/bff/api';
+let reloadPromise: Promise<void> | null = null;
 let refreshPromise: Promise<void> | null = null;
 let authAdapter: HttpAuthAdapter | null = null;
 let handlers: HttpHandlers = {};
@@ -52,6 +54,7 @@ export function configureHttp(auth: HttpAuthAdapter, callbacks: HttpHandlers = {
 }
 
 export function resetHttpStateForTests() {
+  reloadPromise = null;
   refreshPromise = null;
   authAdapter = null;
   handlers = {};
@@ -145,8 +148,22 @@ http.interceptors.request.use((config) => {
   return config;
 });
 
+async function synchronizeRotation(response?: AxiosResponse) {
+  if (!authAdapter || response?.headers['x-lx-session-rotated'] !== 'true') {
+    return;
+  }
+
+  if (!reloadPromise) {
+    reloadPromise = authAdapter.reloadSession().finally(() => {
+      reloadPromise = null;
+    });
+  }
+  await reloadPromise;
+}
+
 http.interceptors.response.use(
   async (response: AxiosResponse) => {
+    await synchronizeRotation(response);
     if (response.config.responseType === 'blob') {
       response.data = await decodeDownloadError(response);
     }
@@ -162,6 +179,7 @@ http.interceptors.response.use(
     return response.data;
   },
   async (error: AxiosError) => {
+    await synchronizeRotation(error.response);
     if (error.response?.status === 401) {
       const sessionExpired =
         String(error.response.headers['x-lx-session-expired'] ?? '').toLowerCase() === 'true';

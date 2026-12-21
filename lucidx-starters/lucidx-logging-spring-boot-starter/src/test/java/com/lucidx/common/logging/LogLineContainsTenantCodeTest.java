@@ -57,6 +57,19 @@ class LogLineContainsTenantCodeTest {
             .contains("LogstashEncoder");
     }
 
+    @Test
+    void productionQueueIsBoundedAndNeverSilentlyDiscardsAuditWarnings() throws Exception {
+        String json = readResource("lucidx-logback-json.xml");
+
+        assertThat(json).contains(
+            "ch.qos.logback.classic.AsyncAppender",
+            "<queueSize>2048</queueSize>",
+            "<discardingThreshold>0</discardingThreshold>",
+            "<neverBlock>false</neverBlock>",
+            "<maxFlushTime>0</maxFlushTime>"
+        );
+    }
+
     private String renderOneLine(String pattern) {
         LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
         ch.qos.logback.classic.Logger logger = context.getLogger("lx.logging.contract");

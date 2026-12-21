@@ -100,6 +100,18 @@ export const useAuthStore = defineStore('auth', () => {
     return restorePromise;
   }
 
+  async function reloadSession() {
+    const previous = csrfToken.value;
+    if (!previous) {
+      return;
+    }
+
+    const current = await getSession();
+    if (csrfToken.value === previous) {
+      applySession(current);
+    }
+  }
+
   async function refresh() {
     if (!csrfToken.value) throw new Error('缺少 CSRF Token');
     const session = await refreshApi(csrfToken.value);
@@ -145,6 +157,7 @@ export const useAuthStore = defineStore('auth', () => {
     isAuthenticated,
     login,
     restoreSession,
+    reloadSession,
     refresh,
     logout,
     clearSession,

@@ -6,10 +6,11 @@ import argparse
 from dataclasses import dataclass
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
+
+from project_maven import maven_command
 
 NS = {"m": "http://maven.apache.org/POM/4.0.0"}
 ET.register_namespace("", NS["m"])
@@ -149,15 +150,13 @@ def check_policy(root: Path) -> list[str]:
     return problems
 
 
-def run_enforcer(executable: str, pom: Path, root: Path) -> subprocess.CompletedProcess:
-    command = [executable, "-B", "-ntp", "-f", str(pom), "validate"]
-    if Path(executable).suffix.lower() in {".cmd", ".bat"}:
-        command = ["cmd", "/d", "/c", *command]
+def run_enforcer(executable: list[str], pom: Path, root: Path) -> subprocess.CompletedProcess:
+    command = [*executable, "-B", "-ntp", "-f", str(pom.relative_to(root)), "validate"]
     return subprocess.run(command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, encoding="utf-8", errors="replace", timeout=180, check=False)
 
 
-def exercise_optional_dependency(executable: str, root: Path, scratch: Path) -> None:
+def exercise_optional_dependency(executable: list[str], root: Path, scratch: Path) -> None:
     # bannedDependencies 看不到 optional 标记。从消费者侧验证真实 Maven 依赖图：
     # 同一 Starter 的 Redis 能力 optional 时不可见，改成非 optional 后 Enforcer 必须拦截。
     from xml.sax.saxutils import escape
@@ -204,9 +203,7 @@ def exercise_optional_dependency(executable: str, root: Path, scratch: Path) -> 
 
 
 def exercise_enforcer(root: Path) -> None:
-    executable = shutil.which("mvn")
-    if executable is None:
-        raise ValueError("找不到 Maven，不能验证 Enforcer")
+    executable = maven_command()
     cases = [
         ("lucidx-common/lucidx-core", "org.springframework", "spring-web", "R6"),
         ("lucidx-starters/lucidx-web-spring-boot-starter", "com.lucidx", "lucidx-orm-spring-boot-starter", "R2"),

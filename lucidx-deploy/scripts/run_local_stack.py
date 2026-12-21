@@ -7,11 +7,13 @@ No .env files, shared database, pre-existing containers or private registry cred
 import argparse
 import base64
 from contextlib import contextmanager, ExitStack
+from hashlib import sha256
 from http.client import HTTPConnection
 from http.cookies import SimpleCookie
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import socket
@@ -19,8 +21,11 @@ import subprocess
 import sys
 import time
 from urllib.error import URLError
+from urllib.parse import urlencode
 from urllib.request import urlopen
 import xml.etree.ElementTree as ET
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 DEPLOY = ROOT / "lucidx-deploy"
@@ -65,26 +70,95 @@ def stop_process(process):
             process.wait(10)
 
 
+def mapped_port(cid, internal):
+    mapped = None
+
+    def published():
+        nonlocal mapped
+        endpoint = run("docker", "port", cid, str(internal), timeout=5)
+        if not endpoint:
+            return False
+        match = re.fullmatch(r"127\.0\.0\.1:([0-9]{1,5})", endpoint)
+        if not match or not 1 <= int(match.group(1)) <= 65535:
+            raise RuntimeError("Expected one Docker mapping restricted to IPv4 loopback")
+        mapped = match.group(1)
+        return True
+
+    wait_for(f"Docker port {internal} on loopback", published, 20)
+    return mapped
+
+
 def container(stack, port, image, args=(), env=None):
     extra_env = [item for key in env or {} for item in ("--env", key)]
     cid = run("docker", "run", "--rm", "-d", "-p", f"{LOOPBACK}::{port}", *extra_env,
               image, *args, env={**os.environ, **(env or {})}, timeout=240)
     stack.callback(subprocess.run, ["docker", "rm", "-f", cid], capture_output=True, timeout=30)
-    return cid, run("docker", "port", cid, str(port)).splitlines()[0].rsplit(":", 1)[1]
+    return cid, mapped_port(cid, port)
 
 
-def start_infrastructure(stack, password):
+def redis_settings(topology, port):
+    if topology not in {"single", "sentinel"} or not 1 <= int(port) <= 65535:
+        raise ValueError("Expected a Single or Sentinel listener on loopback")
+    config = yaml.safe_load((CONFIG / "shared-redis.yaml").read_text(encoding="utf-8"))
+    redis = config["spring"]["data"]["redis"]
+    del redis["cluster"]
+    if topology == "single":
+        redis.update(host=LOOPBACK, port=int(port))
+    else:
+        redis["sentinel"] = {
+            "master": "lucidx",
+            "nodes": [f"{LOOPBACK}:{int(port)}"],
+            "password": "${REDIS_SENTINEL_PASSWORD}",
+        }
+    return config
+
+
+def start_sentinel(stack, image, secret):
+    # Sentinel has to advertise the same address to itself and to the application on the host.
+    port = str(free_ports(("redis",))["redis"])
+    cid = run("docker", "run", "--rm", "-d", "-p", f"{LOOPBACK}:{port}:{port}",
+              "-p", f"{LOOPBACK}::26379", image, "redis-server", "--port", port,
+              "--appendonly", "yes", timeout=240)
+    stack.callback(subprocess.run, ["docker", "rm", "-f", cid], capture_output=True, timeout=30)
+    config = (
+        "port 26379\n"
+        f"requirepass {secret}\n"
+        f"sentinel monitor lucidx {LOOPBACK} {port} 1\n"
+    )
+    run("docker", "exec", "-i", cid, "sh", "-c", "umask 077 && cat > /tmp/sentinel.conf", input=config)
+    run("docker", "exec", "-d", cid, "redis-server", "/tmp/sentinel.conf", "--sentinel")
+
+    def discovered():
+        reply = run("docker", "exec", "--env", "REDISCLI_AUTH", cid, "redis-cli", "-e", "-p", "26379",
+                    "SENTINEL", "get-master-addr-by-name", "lucidx", env={**os.environ, "REDISCLI_AUTH": secret})
+        return reply.splitlines() == [LOOPBACK, port]
+
+    wait_for("Sentinel discovery", discovered, 20)
+    return cid, port
+
+
+def start_infrastructure(stack, password, topology="cluster", sentinel_secret=None):
     pg, pg_port = container(stack, 5432, os.getenv("LUCIDX_PG_IMAGE", "postgres:16-alpine"),
                             env={"POSTGRES_PASSWORD": password, "POSTGRES_DB": "lucidx"})
-    redis, redis_port = container(stack, 6379, os.getenv("LUCIDX_REDIS_IMAGE", "redis:7.4-alpine"),
-                                  ("redis-server", "--cluster-enabled", "yes", "--appendonly", "yes"))
+    image = os.getenv("LUCIDX_REDIS_IMAGE", "redis:7.4-alpine")
+    if topology == "sentinel" and sentinel_secret:
+        redis, redis_port = start_sentinel(stack, image, sentinel_secret)
+    elif topology in {"single", "cluster"}:
+        enabled = "yes" if topology == "cluster" else "no"
+        redis, redis_port = container(stack, 6379, image, (
+            "redis-server", "--cluster-enabled", enabled, "--appendonly", "yes"))
+    else:
+        raise ValueError("Unknown Redis topology or missing Sentinel credentials")
 
     def cli(*args):
-        return run("docker", "exec", redis, "redis-cli", "-e", *args)
+        port = redis_port if topology == "sentinel" else "6379"
+        return run("docker", "exec", redis, "redis-cli", "-e", "-p", port, *args)
 
     wait_for("PostgreSQL", lambda: "accepting connections" in run(
         "docker", "exec", pg, "pg_isready", "-h", LOOPBACK, "-U", "postgres", "-d", "lucidx"))
     wait_for("Redis", lambda: cli("PING") == "PONG")
+    if topology != "cluster":
+        return pg, pg_port, redis, redis_port
     cli("CONFIG", "SET", "cluster-announce-ip", LOOPBACK, "cluster-announce-port", redis_port)
     cli("CLUSTER", "ADDSLOTSRANGE", "0", "16383")
     wait_for("Redis Cluster", lambda: "cluster_state:ok" in cli("CLUSTER", "INFO"))
@@ -130,6 +204,8 @@ def service_environment(name, ports, pg_port, redis_port, pg_password, internal,
                    DB_NAME="lucidx", LUCIDX_APIKEY_MASTER_KEY=base64.b64encode(secrets.token_bytes(32)).decode())
     else:
         env["REDIS_NODES"] = f"{LOOPBACK}:{redis_port}"
+    if name == "gateway":
+        env["GATEWAY_ACCEPT_TRACEPARENT"] = "true"
     if name == "auth":
         env.update(AUTH_WEB_CLIENT_SECRET=secrets.token_urlsafe(32),
                    AUTH_SERVICE_CLIENT_SECRET=secrets.token_urlsafe(32))
@@ -192,20 +268,46 @@ COMMIT;
 
 
 @contextmanager
-def local_stack(*, service_overrides=None, started=None, service_client=None, extensions=None):
+def local_stack(*, service_overrides=None, started=None, service_client=None, extensions=None,
+                bff_client=None, internal_token=None, metrics=None, structured_logs=False,
+                redis_topology="cluster"):
     for name in SERVICES:
         jar_path(name)
     log_dir = ROOT / ".tmp/local-stack" / secrets.token_hex(5)
     log_dir.mkdir(parents=True)
     print(f"Local logs: {log_dir}", flush=True)
-    pg_password, internal, client_secret = (secrets.token_urlsafe(32) for _ in range(3))
+    pg_password = secrets.token_urlsafe(32)
+    internal = internal_token or secrets.token_urlsafe(32)
+    client_secret = bff_client or secrets.token_urlsafe(32)
     admin = secrets.token_urlsafe(24)
     with ExitStack() as stack:
-        pg, pg_port, redis, redis_port = start_infrastructure(stack, pg_password)
-        ports = free_ports((*SERVICES, "frontend"))
+        sentinel_secret = secrets.token_urlsafe(32) if redis_topology == "sentinel" else None
+        pg, pg_port, redis, redis_port = start_infrastructure(stack, pg_password, redis_topology, sentinel_secret)
+        local_redis = log_dir / "shared-redis.yaml"
+        if redis_topology != "cluster":
+            port = redis_port
+            if redis_topology == "sentinel":
+                port = mapped_port(redis, 26379)
+            settings = redis_settings(redis_topology, port)
+            local_redis.write_text(yaml.safe_dump(settings), encoding="utf-8")
+        listeners = [f"{name}-metrics" for name in SERVICES] if metrics is not None else []
+        ports = free_ports((*SERVICES, "frontend", *listeners))
         processes = {}
         for name in SERVICES:
             env = service_environment(name, ports, pg_port, redis_port, pg_password, internal, client_secret)
+            if name != "system" and redis_topology != "cluster":
+                original = (CONFIG / "shared-redis.yaml").as_uri()
+                env["SPRING_APPLICATION_JSON"] = env["SPRING_APPLICATION_JSON"].replace(original, local_redis.as_uri())
+                del env["REDIS_NODES"]
+                if sentinel_secret:
+                    env["REDIS_SENTINEL_PASSWORD"] = sentinel_secret
+            if metrics is not None:
+                token = secrets.token_urlsafe(32)
+                port = ports[f"{name}-metrics"]
+                env.update(LUCIDX_METRICS_ENABLED="true", LUCIDX_METRICS_TOKEN=token, LUCIDX_METRICS_PORT=str(port))
+                metrics[name] = (port, token)
+            if structured_logs:
+                env["SPRING_PROFILES_INCLUDE"] = "json"
             if name == "auth" and service_client:
                 env["AUTH_SERVICE_CLIENT_SECRET"] = service_client
             if service_overrides and name in service_overrides:
@@ -220,26 +322,127 @@ def local_stack(*, service_overrides=None, started=None, service_client=None, ex
         seed_admin(pg, admin)
         if started is not None:
             started(processes)
+        if redis_topology == "sentinel":
+            ports["redis-cli"] = int(redis_port)
         yield ports, admin, pg, redis, log_dir
 
 
-def security_probes(ports, admin, pg, redis, service_client):
+def authorization_probes(request, admin, ports, bff_client, internal_token):
+    redirect = f"http://{LOOPBACK}:{ports['frontend']}/bff/callback"
+    basic = base64.b64encode(("lucidx-bff:" + bff_client).encode()).decode()
+    headers = {"Content-Type": "application/x-www-form-urlencoded", "Authorization": "Basic " + basic}
+
+    def issue():
+        verifier = secrets.token_urlsafe(32)
+        challenge = base64.urlsafe_b64encode(sha256(verifier.encode()).digest()).decode().rstrip("=")
+        authorization = request(
+            "auth", "POST", "/internal/bff/authorize", code=0,
+            headers={"Content-Type": "application/json", "X-Lx-Internal-Token": internal_token},
+            body=json.dumps({
+                "tenantCode": "fixture", "username": "observer", "password": admin,
+                "clientId": "lucidx-bff", "clientSecret": bff_client, "redirectUri": redirect,
+                "scope": "openid profile api", "state": secrets.token_urlsafe(32),
+                "nonce": secrets.token_urlsafe(32), "codeChallenge": challenge, "codeChallengeMethod": "S256",
+            }),
+        )
+        return urlencode({
+            "grant_type": "authorization_code", "code": authorization["code"],
+            "redirect_uri": redirect, "code_verifier": verifier,
+        })
+
+    def exchange(form, expected=200):
+        return request("auth", "POST", "/oauth2/token", headers=headers, body=form, expected=expected)
+
+    def refresh(token, expected=200):
+        return exchange(urlencode({"grant_type": "refresh_token", "refresh_token": token}), expected)
+
+    once = issue()
+    exchange(once)
+    exchange(once, 400)
+    active = exchange(issue())
+    rotated = refresh(active["refresh_token"])
+    if not rotated.get("id_token") or active["refresh_token"] == rotated.get("refresh_token"):
+        raise RuntimeError("OIDC token response did not rotate the refresh credential")
+    refresh(active["refresh_token"], 400)
+    request("auth", "POST", "/oauth2/revoke", headers=headers,
+            body=urlencode({"token": rotated["refresh_token"], "token_type_hint": "refresh_token"}))
+    refresh(rotated["refresh_token"], 400)
+    print("Authorization probe passed: code single use, OIDC refresh, replaced and revoked credentials rejected.", flush=True)
+
+
+def require_trace(value):
+    if not value or not re.fullmatch("[0-9a-f]{32}", value) or value in {"0" * 32, "a" * 32, "b" * 32}:
+        raise RuntimeError("Expected one new trace identifier at the public edge")
+    return value
+
+
+def has_trace(path, value, tenant=None):
+    with path.open(encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            if value not in line or not line.startswith("{"):
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                # Async appenders may still be writing the last line. The caller retries until timeout.
+                continue
+            if record.get("traceId") != value or not record.get("message", "").startswith("HTTP_REQUEST status="):
+                continue
+            if tenant is None or record.get("tenantCode") == tenant:
+                return True
+    return False
+
+
+def verify_trace_flow(pg, logs, login, listing):
+    if login == listing:
+        raise RuntimeError("Different requests unexpectedly shared a trace")
+    if logs is not None:
+        for name in ("auth", "system", "bff"):
+            wait_for(f"{name} login trace", lambda: has_trace(logs / f"{name}.log", login), 12)
+        for name in ("bff", "gateway", "system"):
+            wait_for(f"{name} tenant trace", lambda: has_trace(logs / f"{name}.log", listing, "fixture"), 12)
+
+    def delivered():
+        count = run("docker", "exec", "-i", pg, "psql", "-X", "-At", "-v", "ON_ERROR_STOP=1",
+                    "-U", "postgres", "-d", "lucidx", "-v", f"trace={login}", input="""
+SELECT count(DISTINCT source) FROM lx_sys_audit_event
+WHERE tenant_id = 2 AND source IN ('BFF', 'AUTH') AND outcome = 'SUCCESS'
+  AND event_json ->> 'traceId' = :'trace';
+""")
+        return count == "2"
+
+    wait_for("Both Auth and BFF audit deliveries", delivered, 30)
+    print("Trace probe passed. Login and business traces are distinct. Auth and BFF audit receipts agreed.", flush=True)
+
+
+def security_probes(ports, admin, pg, redis, service_client, bff_client, internal_token, logs=None):
     """Probe only this stack, after browser tests. No tokens, cookies or bodies in diagnostics."""
     jar = SimpleCookie()
+    traces = []
+    redis_cli = ("docker", "exec", redis, "redis-cli", "-e", "-p", str(ports.get("redis-cli", 6379)))
 
-    def request(name, method, path, *, headers=None, body=None, expected=200, code=None, retry=False):
+    def request(name, method, path, *, headers=None, body=None, expected=200, code=None, retry=False, rotated=False):
         connection = HTTPConnection(LOOPBACK, ports[name], timeout=12)
         try:
             fields = dict(headers or {})
+            if name == "bff":
+                fields["X-Lx-Trace-Id"] = "a" * 32
+                fields["traceparent"] = "00-" + "b" * 32 + "-00f067aa0ba902b7-01"
+                fields["baggage"] = "tenantCode=forged"
             if name == "bff" and jar:
                 fields["Cookie"] = "; ".join(coded.OutputString(attrs=[]) for coded in jar.values())
             connection.request(method, path, headers=fields, body=body)
             response = connection.getresponse()
             raw = response.read()
             if name == "bff":
+                traces.append(require_trace(response.getheader("X-Lx-Trace-Id")))
                 for key, item in response.getheaders():
                     if key.lower() == "set-cookie":
                         jar.load(item)
+            if expected == 400 and path == "/oauth2/token" and json.loads(raw).get("error") != "invalid_grant":
+                raise RuntimeError("OAuth2 rejection was not invalid_grant")
+            if rotated and response.getheader("X-Lx-Session-Rotated") != "true":
+                raise RuntimeError(f"Automatic session rotation did not notify the browser (HTTP {response.status})")
             if response.status != expected or (retry and response.getheader("Retry-After") != "1"):
                 raise RuntimeError(f"{name} {path} expected {expected}, received {response.status}, retry={retry}")
             if code is not None:
@@ -269,14 +472,33 @@ INSERT INTO lx_sys_user_role VALUES (10003, 20003);
 INSERT INTO lx_sys_role_resource VALUES (20003, 1300);
 COMMIT;
 """)
+    authorization_probes(request, admin, ports, bff_client, internal_token)
     roles = "/bff/api/system/role/page?pageNum=1&pageSize=1"
     csrf = request("bff", "GET", "/bff/auth/csrf", code=0)
     request("bff", "POST", "/bff/auth/login",
             headers={"Content-Type": "application/json", "X-CSRF-Token": csrf["csrfToken"]},
             body=json.dumps({"tenantCode": "fixture", "username": "observer", "password": admin}), code=0)
     request("bff", "GET", roles, code=0)
+    verify_trace_flow(pg, logs, traces[-2], traces[-1])
     request("bff", "GET", "/bff/api/system/organization/page?pageNum=1&pageSize=1", expected=403, code=403)
     print("Method security probe passed: granted list 200, ungranted list 403.", flush=True)
+
+    # Only the disposable cache is modified. Both real tokens still have to pass Auth validation.
+    old_cookie = jar["lx_session"].value
+    old_csrf = request("bff", "GET", "/bff/auth/session", code=0)["csrfToken"]
+    key = "lucidx:bff:session:v2:{" + sha256(old_cookie.encode()).hexdigest() + "}"
+    updated = run(*redis_cli, "HSET", key, "accessAt", "1")
+    if updated != "0":
+        raise RuntimeError("Expected existing V2 session hash")
+    request("bff", "GET", roles, code=0, rotated=True)
+    current = request("bff", "GET", "/bff/auth/session", code=0)
+    if jar["lx_session"].value == old_cookie or current["csrfToken"] == old_csrf:
+        raise RuntimeError("Rotation retained an old cookie or CSRF value")
+    request("bff", "POST", "/bff/auth/logout", headers={"X-CSRF-Token": old_csrf}, expected=403, code=403)
+    request("bff", "POST", "/bff/auth/logout", headers={"X-CSRF-Token": current["csrfToken"]}, code=0)
+    jar["lx_session"] = old_cookie
+    request("bff", "GET", "/bff/auth/session", expected=401, code=401)
+    print("Session rotation probe passed: fresh cookie and CSRF, old CSRF 403, revoked alias 401.", flush=True)
     jar.clear()
 
     csrf = request("bff", "GET", "/bff/auth/csrf", code=0)
@@ -296,9 +518,9 @@ COMMIT;
     valid = {"Authorization": "Bearer " + token()}
     # No proxy route exists at this path. The authenticated request reaches routing only if revocation allows it.
     request("gateway", "GET", "/probe/no-route", headers=valid, expected=404)
-    run("docker", "exec", redis, "redis-cli", "-e", "CLIENT", "PAUSE", "4500", "ALL")
+    run(*redis_cli, "CLIENT", "PAUSE", "4500", "ALL")
     request("gateway", "GET", "/probe/no-route", headers=valid, expected=503, code=1005, retry=True)
-    wait_for("redis resume", lambda: run("docker", "exec", redis, "redis-cli", "PING") == "PONG", 10)
+    wait_for("redis resume", lambda: run(*redis_cli, "PING") == "PONG", 10)
     request("gateway", "GET", "/probe/no-route", headers=valid, expected=404)
     print("Revocation probe passed: logout 200/401, Redis pause 503 + Retry-After, recovery confirmed.", flush=True)
 
@@ -335,9 +557,10 @@ def browser_tests(mode, ports, admin, extra=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["smoke", "stack", "saas"], default="smoke", nargs="?")
+    parser.add_argument("--redis", choices=["single", "sentinel", "cluster"], default="cluster")
+    parser.add_argument("mode", choices=["smoke", "stack", "saas", "probes"], default="smoke", nargs="?")
     args = parser.parse_args()
-    service_client = secrets.token_urlsafe(32)
+    service_client, bff_client, internal_token = (secrets.token_urlsafe(32) for _ in range(3))
     include_saas = args.mode in {"stack", "saas"}
     overrides = {}
     if include_saas:
@@ -348,12 +571,16 @@ def main():
             "lucidx.notify.enabled": True,
         }
 
-    with local_stack(service_client=service_client, service_overrides=overrides) as (ports, admin, pg, redis, _):
+    with local_stack(
+        service_client=service_client, service_overrides=overrides,
+        bff_client=bff_client, internal_token=internal_token, structured_logs=True,
+        redis_topology=args.redis,
+    ) as (ports, admin, pg, redis, logs):
         if include_saas:
             seed_saas_fixture(pg)
-        status = browser_tests(args.mode, ports, admin)
-        if status == 0 and args.mode == "stack":
-            security_probes(ports, admin, pg, redis, service_client)
+        status = 0 if args.mode == "probes" else browser_tests(args.mode, ports, admin)
+        if status == 0 and args.mode in {"stack", "probes"}:
+            security_probes(ports, admin, pg, redis, service_client, bff_client, internal_token, logs)
         return status
 
 

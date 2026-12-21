@@ -392,6 +392,168 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
         assertThat(count("lx_sys_audit_receipt")).isEqualTo(1L);
     }
 
+    @Test
+    void malformedAndConflictingLocalRowsAreIsolatedWithoutLosingTheBatch() {
+        var valid = systemEvent(TENANT_A, "system:user:update", AuditEvent.Outcome.SUCCESS, "55", Map.of());
+        var conflict = systemEvent(TENANT_A, "system:user:update", AuditEvent.Outcome.SUCCESS, "66", Map.of());
+        var malformed = UUID.randomUUID();
+        jdbcTemplate.update("""
+            insert into lx_sys_audit_outbox(event_id, tenant_id, event_json, occurred_at)
+            values (?, ?, '{"source":"SYSTEM"}'::jsonb, now())
+            """, malformed, TENANT_A);
+        jdbcTemplate.update("""
+            insert into lx_sys_audit_receipt(event_id, tenant_id, source, digest)
+            values (?, ?, 'SYSTEM', ?)
+            """, UUID.fromString(conflict.eventId()), TENANT_A, AuditJson.hash("different"));
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            auditGateway.appendOutbox(conflict);
+            auditGateway.appendOutbox(valid);
+        });
+
+        assertThat(auditService.collect()).isOne();
+
+        assertThat(auditService.collect()).isZero();
+        assertThat(count("lx_sys_audit_receipt")).isEqualTo(2);
+        assertThat(count("lx_sys_audit_event")).isOne();
+        assertThat(inTenant(A, () -> auditService.detail(valid.eventId())).eventId()).isEqualTo(valid.eventId());
+        assertThat(auditService.backlog()).isEqualTo(new AuditGateway.Backlog(0, 2));
+        assertThat(jdbcTemplate.queryForList("""
+            select failure_code from lx_sys_audit_outbox where dead_at is not null
+            """, String.class)).containsExactlyInAnyOrder("INVALID", "CONFLICT");
+    }
+
+    @Test
+    void concurrentRedeliveryAndCollectorsProduceOneReceiptAndBodyPerEvent() throws Exception {
+        var inbound = java.util.stream.IntStream.range(0, 50)
+            .mapToObj(index -> authEvent(TENANT_A, "auth:login", "SUCCESS"))
+            .toList();
+        var local = java.util.stream.IntStream.range(0, 75)
+            .mapToObj(index -> systemEvent(TENANT_B, "system:user:update", AuditEvent.Outcome.SUCCESS, "5", Map.of()))
+            .toList();
+        new TransactionTemplate(transactions).executeWithoutResult(status -> local.forEach(auditGateway::appendOutbox));
+
+        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+            var first = executor.submit(() -> auditService.ingest(AuditEvent.Source.AUTH, inbound));
+            var other = executor.submit(() -> auditService.ingest(AuditEvent.Source.AUTH, inbound.reversed()));
+            var collector = executor.submit(auditService::collect);
+            var replica = executor.submit(auditService::collect);
+
+            assertThat(first.get()).hasSize(50);
+            assertThat(other.get()).hasSize(50);
+            assertThat(collector.get() + replica.get()).isEqualTo(75);
+        }
+        assertThat(count("lx_sys_audit_outbox")).isZero();
+        assertThat(count("lx_sys_audit_receipt")).isEqualTo(125);
+        assertThat(count("lx_sys_audit_event")).isEqualTo(125);
+    }
+
+    @Test
+    void failedBodyWriteLeavesReceiptsAndOutboxRetryable() {
+        var local = systemEvent(TENANT_A, "system:user:create", AuditEvent.Outcome.SUCCESS, "98", Map.of());
+        var inbound = authEvent(TENANT_A, "auth:login", "SUCCESS");
+        new TransactionTemplate(transactions).executeWithoutResult(status -> auditGateway.appendOutbox(local));
+        jdbcTemplate.execute("""
+            alter table lx_sys_audit_event add constraint check_simulated_failure check (tenant_id <> 9201)
+            """);
+        try {
+            assertThatThrownBy(auditService::collect).isInstanceOf(org.springframework.dao.DataAccessException.class);
+            assertThatThrownBy(() -> auditService.ingest(AuditEvent.Source.AUTH, List.of(inbound)))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+
+            assertThat(count("lx_sys_audit_receipt")).isZero();
+            assertThat(count("lx_sys_audit_event")).isZero();
+            assertThat(count("lx_sys_audit_outbox")).isOne();
+        } finally {
+            jdbcTemplate.execute("alter table lx_sys_audit_event drop constraint check_simulated_failure");
+        }
+
+        assertThat(auditService.collect()).isOne();
+        auditService.ingest(AuditEvent.Source.AUTH, List.of(inbound));
+        assertThat(count("lx_sys_audit_event")).isEqualTo(2);
+    }
+
+    @Test
+    void cursorOrdersTiesAndDoesNotRepeatRowsAfterNewerArrivals() {
+        var events = java.util.stream.IntStream.range(0, 5)
+            .mapToObj(index -> bffEvent(TENANT_A, "bff:login"))
+            .toList();
+        var outside = bffEvent(TENANT_B, "bff:login");
+        auditService.ingest(AuditEvent.Source.BFF, events);
+        auditService.ingest(AuditEvent.Source.BFF, List.of(outside));
+        jdbcTemplate.update("update lx_sys_audit_event set occurred_at = now() - interval '1 hour'");
+        var expected = events.stream()
+            .map(AuditEvent::eventId)
+            .sorted(java.util.Comparator.reverseOrder())
+            .toList();
+
+        var query = new AuditPageQuery();
+        query.setPageSize(2);
+        var first = inTenant(A, () -> auditService.window(query));
+        assertThat(first.records()).extracting("eventId").containsExactlyElementsOf(expected.subList(0, 2));
+        assertThat(first.nextCursor()).isEqualTo(expected.get(1));
+        auditService.ingest(AuditEvent.Source.BFF, List.of(bffEvent(TENANT_A, "bff:refresh")));
+
+        query.setCursor(first.nextCursor());
+        var next = inTenant(A, () -> auditService.window(query));
+        assertThat(next.records()).extracting("eventId").containsExactlyElementsOf(expected.subList(2, 4));
+        query.setCursor(next.nextCursor());
+        var last = inTenant(A, () -> auditService.window(query));
+        assertThat(last.records()).extracting("eventId").containsExactly(expected.getLast());
+        assertThat(last.nextCursor()).isNull();
+
+        query.setCursor(first.nextCursor());
+        query.setOperation("bff:refresh");
+        assertThatThrownBy(() -> inTenant(A, () -> auditService.window(query))).hasMessageContaining("游标");
+        query.setOperation(null);
+        for (String invalid : List.of("bad", "1-2-3-4-5", outside.eventId(), UUID.randomUUID().toString())) {
+            query.setCursor(invalid);
+            assertThatThrownBy(() -> inTenant(A, () -> auditService.window(query))).hasMessageContaining("游标");
+        }
+        query.setTenantId(TENANT_B);
+        assertThatThrownBy(() -> inTenant(A, () -> auditService.window(query)))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("越过");
+    }
+
+    @Test
+    void sameEventTwiceInOneBatchIsIdempotentAndCsvSpansMoreThanOneWindow() {
+        var event = authEvent(TENANT_A, "auth:login", "SUCCESS");
+        var ids = auditService.ingest(AuditEvent.Source.AUTH, List.of(event, event));
+        assertThat(ids).containsExactly(event.eventId(), event.eventId());
+        assertThat(count("lx_sys_audit_event")).isOne();
+
+        insertEventsDirectly(999);
+        var result = inTenant(PLATFORM, () -> auditService.export(new AuditPageQuery()));
+
+        var lines = new String(result, StandardCharsets.UTF_8).lines().toList();
+        assertThat(lines).hasSize(1001).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void concurrentRetentionSkipsLockedRowsAndLeavesReceipts() {
+        var one = bffEvent(TENANT_A, "bff:login");
+        var two = bffEvent(TENANT_B, "bff:logout");
+        auditService.ingest(AuditEvent.Source.BFF, List.of(one, two));
+        jdbcTemplate.update("update lx_sys_audit_event set received_at = now() - interval '100 days'");
+        var replica = new TransactionTemplate(transactions);
+        replica.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            jdbcTemplate.queryForObject("""
+                select event_id from lx_sys_audit_event where event_id = ? for update
+                """, UUID.class, UUID.fromString(one.eventId()));
+            Integer removed = replica.execute(other -> {
+                jdbcTemplate.execute("set local lock_timeout = '1s'");
+                return auditService.purgeExpired();
+            });
+            assertThat(removed).isOne();
+        });
+
+        assertThat(auditService.purgeExpired()).isOne();
+        assertThat(count("lx_sys_audit_event")).isZero();
+        assertThat(count("lx_sys_audit_receipt")).isEqualTo(2);
+    }
+
     private void insertEventsDirectly(int count) {
         List<Object[]> rows = new ArrayList<>();
         Instant now = Instant.now();

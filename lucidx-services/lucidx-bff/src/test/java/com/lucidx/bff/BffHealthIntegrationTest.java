@@ -1,16 +1,67 @@
 package com.lucidx.bff;
 
+import java.time.Duration;
+
+import com.lucidx.common.logging.metrics.MetricsEndpoint;
 import com.lucidx.test.support.health.ServiceHealthContract;
+import io.lettuce.core.ClientOptions;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.connection.lettuce.LettucePoolingClientConfiguration;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-@SpringBootTest(classes = LxBffApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"spring.cloud.nacos.config.enabled=false", "spring.cloud.nacos.discovery.enabled=false"})
-class BffHealthIntegrationTest extends ServiceHealthContract {
+import static org.assertj.core.api.Assertions.assertThat;
 
-    @DynamicPropertySource
-    static void configure(DynamicPropertyRegistry registry) {
-        redis(registry);
-    }
+@SpringBootTest(classes = LxBffApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+	properties = {"spring.cloud.nacos.config.enabled=false", "spring.cloud.nacos.discovery.enabled=false"})
+class BffHealthIntegrationTest extends ServiceHealthContract {
+	@DynamicPropertySource
+	static void configure(DynamicPropertyRegistry registry) {
+		redis(registry);
+		registry.add("spring.data.redis.timeout", () -> "2450ms");
+		registry.add("spring.data.redis.connect-timeout", () -> "1800ms");
+		registry.add("lucidx.redis.client.io-threads", () -> 3);
+		registry.add("lucidx.redis.client.queue-capacity", () -> 600);
+	}
+
+	@Test
+	void prometheusIsAuthenticatedAndSeparateFromBusinessTraffic(@Autowired MetricsEndpoint endpoint) throws Exception {
+		assertPrivateMetrics(endpoint.port(), "lucidx_audit_pending", "lucidx_http_permits",
+			"lucidx_bff_session_operations");
+	}
+
+	@Test
+	void transportGuardsAreAttachedToTheApplicationClients(@Autowired ApplicationContext context) {
+		var webClient = org.springframework.web.reactive.function.client.WebClient.class;
+		for (String bean : java.util.List.of("gatewayWebClient", "authWebClient", "lxAuditWebClient")) {
+			var client = context.getBean(bean, webClient);
+			client.mutate().filters(filters -> assertThat(filters)
+				.anyMatch(filter -> filter.getClass().getSimpleName().equals("ResponseGuard")));
+		}
+	}
+
+	@Test
+	void usesSharedLettuceLimitsWithoutStartingRedisson(
+		@Autowired LettuceConnectionFactory factory,
+		@Autowired ApplicationContext context
+	) {
+		var client = factory.getClientConfiguration();
+		var options = client.getClientOptions().orElseThrow();
+
+		assertThat(client.getCommandTimeout()).isEqualTo(Duration.ofMillis(2450));
+		assertThat(options.getSocketOptions().getConnectTimeout()).isEqualTo(Duration.ofMillis(1800));
+		assertThat(client).isInstanceOf(LettucePoolingClientConfiguration.class);
+		assertThat(client.getClientResources().orElseThrow().ioThreadPoolSize()).isEqualTo(3);
+		assertThat(options.getRequestQueueSize()).isEqualTo(600);
+		assertThat(options.getDisconnectedBehavior()).isEqualTo(ClientOptions.DisconnectedBehavior.REJECT_COMMANDS);
+		assertThat(factory.getClusterConfiguration().getMaxRedirects()).isEqualTo(3);
+		assertThat(context.containsBean("lxRedissonClient")).isFalse();
+		assertThat(context.containsBean("lxAuditRelay")).isTrue();
+		assertThat(context.containsBean("auditDeliveryTask")).isTrue();
+	}
 }

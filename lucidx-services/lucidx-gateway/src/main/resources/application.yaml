@@ -8,6 +8,21 @@ spring:
   application:
     name: lucidx-gateway
   cloud:
+    loadbalancer:
+      retry:
+        enabled: false
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: ${lucidx.http.connect-timeout-ms:3000}
+            response-timeout: ${lucidx.http.stream-timeout-ms:30000}ms
+            pool:
+              type: fixed
+              max-connections: ${lucidx.http.max-connections:64}
+              acquire-timeout: ${lucidx.http.acquire-timeout-ms:500}
+              max-idle-time: 20s
+              max-life-time: 5m
     nacos:
       server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
       username: ${NACOS_USERNAME:}
@@ -28,6 +43,10 @@ spring:
       - optional:nacos:lucidx-gateway.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
 
 lucidx:
+  logging:
+    trace:
+      # 仅允许内网 BFF 入站。公开网关时须在入口清除外部追踪头或关闭此项。
+      accept-traceparent: ${GATEWAY_ACCEPT_TRACEPARENT:false}
   gateway:
     trusted-proxies: ${GATEWAY_TRUSTED_PROXIES:}
     # 伪造头净化 + 灰度标记（starter 行为）；限流 key 由 LxTenantKeyResolver 提供

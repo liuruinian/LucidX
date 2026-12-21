@@ -8,6 +8,9 @@ spring:
   application:
     name: lucidx-bff
   cloud:
+    loadbalancer:
+      retry:
+        enabled: false
     nacos:
       server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
       username: ${NACOS_USERNAME:}

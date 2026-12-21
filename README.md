@@ -4,7 +4,7 @@
 
 ## 模块与请求路径
 
-默认 Maven 聚合 31 个模块，含 10 个 Starter、4 个服务。父 POM 独立管理编译参数和插件，依赖版本由 `lucidx-dependencies` 统一管理。
+默认 Maven 聚合 32 个模块，含 11 个 Starter、4 个服务。父 POM 独立管理编译参数和插件，依赖版本由 `lucidx-dependencies` 统一管理。
 
 ```text
 浏览器 → 同源 /bff → lucidx-bff:8083 → lucidx-gateway:8080 → lucidx-system:8082 → PostgreSQL
@@ -16,7 +16,7 @@
 | 目录 | 职责 |
 | --- | --- |
 | `lucidx-common`、`lucidx-api` | 基础类型，租户、权限、审计 SPI，服务间 Feign 契约 |
-| `lucidx-starters` | Web、ORM、数据范围、审计、资源服务器、Redis、日志和网关 |
+| `lucidx-starters` | Web、ORM、数据范围、审计、资源服务器、Redis、日志、网关、存储、通知和 HTTP 弹性 |
 | `lucidx-services` | System、Auth、BFF 和 Gateway。仅通过契约通信 |
 | `lucidx-fe` | Vue 管理台。浏览器使用 HttpOnly Cookie，写入需要 CSRF |
 | `lucidx-tooling` | 测试支撑与开发工具 |
@@ -31,6 +31,7 @@
 ## 从干净克隆验证登录
 
 ```sh
+python -m pip install -r .github/requirements.txt
 mvn -B -ntp -N install -f lucidx-parent/pom.xml
 mvn -B -ntp -N install -f lucidx-dependencies/pom.xml
 mvn -B -ntp -Punit-tests clean install
@@ -75,6 +76,7 @@ python lucidx-deploy/scripts/run_local_stack.py stack
 
 ## 部署、开发和授权
 
+- [负载与资源门禁](lucidx-deploy/perf/README.md)覆盖 k6、30 分钟持续负载、会话 CPU 采样、流式传输、Redis 拓扑和受保护的监控入口。
 - 投产前按 [生产安全与签名密钥操作](docs/implementation/security.md) 配置共享 JWK Set、独立客户端密钥、可信代理和路由配额。提交前执行 `python .github/scripts/check_secrets.py --staged`。
 
 - `pwsh -File lucidx-deploy/scripts/Build-LxImages.ps1 -Plan` 预览 JAR 与镜像标签。去掉 `-Plan` 运行 Maven 打包并构建镜像。`-Version` 只覆盖镜像标签。通用环境模板见 [cloud.env.example](lucidx-deploy/cloud.env.example)。

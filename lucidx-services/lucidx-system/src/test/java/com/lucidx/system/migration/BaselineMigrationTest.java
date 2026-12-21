@@ -67,6 +67,8 @@ class BaselineMigrationTest {
             .sorted()
             .map(String::valueOf)
             .forEach(expected::add);
+        expected.addAll(List.of("11", "12", "13", "14", "15"));
+        expected.sort(java.util.Comparator.comparingLong(Long::parseLong));
 
         assertThat(jdbcTemplate.queryForObject(
             "select count(*) from flyway_schema_history where version is not null", Long.class
@@ -171,6 +173,33 @@ class BaselineMigrationTest {
         assertThat(rendered).isEqualTo("2026-12-14 08:30");
     }
 
+	@Test
+	void upgradesExistingBindingsWithoutSchedulingCredentialReplacement() {
+		this.flyway.clean();
+		Flyway previous = Flyway.configure()
+			.dataSource(Objects.requireNonNull(this.jdbcTemplate.getDataSource()))
+			.locations("classpath:db/migration")
+			.target("14")
+			.load();
+		previous.migrate();
+		insertTenant(603L, "prior-delivery");
+		this.jdbcTemplate.update("""
+			insert into apisix_ak_custom_binds
+				(id, tenant_id, customer_code, customer_name, app_key, secret_key, sync_status)
+			values (604, 603, 'cust', 'customer', 'prior', concat('AK:', 604), 'SYNCED')
+			""");
+
+		this.flyway.migrate();
+		this.flyway.validate();
+
+		assertThat(this.jdbcTemplate.queryForObject("""
+			select count(*) from apisix_ak_custom_binds
+			where id = 604 and tenant_id = 603 and sync_action = 'LABELS' and not sync_dirty
+			  and sync_owner is null and sync_until is null and sync_status = 'SYNCED'
+			  and secret_key = concat('AK:', 604)
+			""", Long.class)).isOne();
+	}
+
     @Test
     void upgradesVersionSixWithoutLosingRowsOrSharingTenantData() {
         flyway.clean();
@@ -193,6 +222,16 @@ class BaselineMigrationTest {
             select script from flyway_schema_history where version in ('7','8','9','10') order by installed_rank
             """, String.class))
             .containsExactly("V7__tenant_provisioning.sql", "V8__file_object.sql", "V9__notification.sql", "V10__demo_asset.sql");
+        assertThat(jdbcTemplate.queryForList("""
+            select script from flyway_schema_history where version in ('11','12','13','14','15')
+            order by installed_rank
+            """, String.class)).containsExactly(
+                "V11__policy_revision.sql",
+                "V12__audit_delivery.sql",
+                "V13__audit_monthly_maintenance.sql",
+                "V14__api_key_reconciliation.sql",
+                "V15__api_key_delivery.sql"
+            );
 
         for (String table : List.of("lx_tenant_provisioning", "lx_file_object", "lx_file_cleanup", "lx_notify_outbox",
             "lx_notify_receipt", "lx_notify_inbox", "lx_demo_asset")) {

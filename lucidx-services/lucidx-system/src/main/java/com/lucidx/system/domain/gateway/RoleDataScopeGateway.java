@@ -1,4 +1,6 @@
 package com.lucidx.system.domain.gateway;
+import java.util.Collection;
+import java.util.Map;
 
 import com.lucidx.system.domain.model.entity.RoleDataScope;
 
@@ -9,6 +11,8 @@ public interface RoleDataScopeGateway {
     void lockRole(long roleId);
 
     RoleDataScope find(long roleId);
+
+    Map<Long, RoleDataScope> findByRoles(Collection<Long> roleIds);
 
     void replace(long roleId, RoleDataScope scope);
 }

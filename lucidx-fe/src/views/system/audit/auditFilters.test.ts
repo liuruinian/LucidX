@@ -23,6 +23,14 @@ describe('auditFilters', () => {
     });
   });
 
+  it('preserves a 64-bit tenant id without truncation', () => {
+    const tenantId = '260689603802062849';
+    expect(buildAuditFilterParams({ ...EMPTY_AUDIT_FILTERS, tenantId })).toEqual({ tenantId });
+    expect(() =>
+      buildAuditFilterParams({ ...EMPTY_AUDIT_FILTERS, tenantId: '9223372036854775808' }),
+    ).toThrow('租户 ID');
+  });
+
   it('omits empty filters', () => {
     expect(buildAuditFilterParams(EMPTY_AUDIT_FILTERS)).toEqual({});
   });

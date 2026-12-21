@@ -85,7 +85,7 @@ public class TenantCommandServiceImpl implements TenantCommandService {
             // 幂等：目标状态与当前一致，不递增版本，避免把在线用户无故踢下线
             return;
         }
-        tenantGateway.update(changed);
+        tenantGateway.update(changed, tenant.getSessionVersion());
         eventPublisher.publishEvent(new TenantAccessChangedEvent(changed.getId()));
     }
 

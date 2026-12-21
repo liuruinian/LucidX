@@ -9,6 +9,10 @@ public class AuditProperties {
     private AuditEvent.Source source = AuditEvent.Source.SYSTEM;
     private boolean durabilityConfirmed;
     private int maxPending = 50_000;
+    private int batchSize = 50;
+
+    private int maxAttempts = 10;
+
     private int retentionDays = 90;
     private String baseUrl = "http://127.0.0.1:8082";
     private String internalToken = "";
@@ -44,6 +48,28 @@ public class AuditProperties {
     public void setMaxPending(int value) {
         if (value < 1 || value > 1_000_000) throw new IllegalArgumentException("审计队列上限无效");
         maxPending = value;
+    }
+
+    public int getBatchSize() {
+        return batchSize;
+    }
+
+    public void setBatchSize(int value) {
+        if (value < 1 || value > 50) {
+            throw new IllegalArgumentException("审计投递批次必须为 1 至 50");
+        }
+        batchSize = value;
+    }
+
+    public int getMaxAttempts() {
+        return maxAttempts;
+    }
+
+    public void setMaxAttempts(int value) {
+        if (value < 1 || value > 1000) {
+            throw new IllegalArgumentException("审计最大投递次数必须为 1 至 1000");
+        }
+        maxAttempts = value;
     }
 
     public int getRetentionDays() {

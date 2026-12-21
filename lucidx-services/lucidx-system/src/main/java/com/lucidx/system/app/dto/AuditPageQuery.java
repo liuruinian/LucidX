@@ -15,4 +15,6 @@ public class AuditPageQuery extends PageQuery {
     private String outcome;
     private Instant from;
     private Instant to;
+
+    private String cursor;
 }

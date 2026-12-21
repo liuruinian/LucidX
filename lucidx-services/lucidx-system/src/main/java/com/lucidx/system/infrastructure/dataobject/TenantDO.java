@@ -40,6 +40,9 @@ public class TenantDO {
 
     private Long sessionVersion;
 
+    @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
+    private String policyRevision;
+
     private Long packageId;
 
     private String contactPerson;

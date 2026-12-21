@@ -2,7 +2,15 @@ package com.lucidx.common.audit.autoconfigure;
 
 import com.lucidx.common.audit.property.AuditProperties;
 import com.lucidx.common.audit.redis.*;
+import com.lucidx.common.audit.redis.AuditRelay;
+import io.micrometer.core.instrument.FunctionCounter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import reactor.core.publisher.Mono;
+
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.*;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -14,66 +22,109 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.reactive.function.client.WebClient;
-import reactor.core.publisher.Mono;
 
-@AutoConfiguration(afterName = {"org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration", "org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration", "org.springframework.boot.autoconfigure.web.reactive.function.client.WebClientAutoConfiguration"})
+@AutoConfiguration(afterName = {
+	"org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
+	"org.springframework.boot.data.redis.autoconfigure.DataRedisReactiveAutoConfiguration"
+})
 @ConditionalOnClass({ReactiveStringRedisTemplate.class, WebClient.class})
 @ConditionalOnProperty(prefix = "lucidx.audit", name = "enabled", matchIfMissing = true)
 @Conditional(AuditRemoteSourceCondition.class)
 @EnableConfigurationProperties(AuditProperties.class)
 public class AuditTransportAutoConfiguration {
-    @Bean
-    @ConditionalOnMissingBean
-    @ConditionalOnBean(StringRedisTemplate.class)
-    @ConditionalOnProperty(prefix = "lucidx.audit", name = "source", havingValue = "AUTH")
-    public SyncAuditPublisher lxSyncAuditPublisher(StringRedisTemplate redis, AuditProperties properties) {
-        return new SyncAuditPublisher(redis, properties);
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	@ConditionalOnBean(StringRedisTemplate.class)
+	@ConditionalOnProperty(prefix = "lucidx.audit", name = "source", havingValue = "AUTH")
+	public SyncAuditPublisher lxSyncAuditPublisher(StringRedisTemplate redis, AuditProperties properties) {
+		return new SyncAuditPublisher(redis, properties);
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    @ConditionalOnBean(ReactiveStringRedisTemplate.class)
-    public ReactiveAuditQueue lxReactiveAuditQueue(ReactiveStringRedisTemplate redis, AuditProperties properties) {
-        return new ReactiveAuditQueue(redis, properties);
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	@ConditionalOnBean(ReactiveStringRedisTemplate.class)
+	public ReactiveAuditQueue lxReactiveAuditQueue(ReactiveStringRedisTemplate redis, AuditProperties properties) {
+		return new ReactiveAuditQueue(redis, properties);
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    @ConditionalOnBean(WebClient.Builder.class)
-    public AuditDelivery lxAuditDelivery(ObjectProvider<WebClient.Builder> builders, AuditProperties properties) {
-        // 服务可能同时声明普通与负载均衡 Builder；无法唯一确定时回退普通 Builder，避免启动注入歧义。
-        return new HttpAuditDelivery(builders.getIfUnique(WebClient::builder), properties);
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	public AuditDelivery lxAuditDelivery(
+		@Qualifier("lxAuditWebClient") ObjectProvider<WebClient> dedicated,
+		ObjectProvider<WebClient.Builder> builders,
+		AuditProperties properties
+	) {
+		WebClient client = dedicated.getIfAvailable();
+		WebClient.Builder builder = client == null ? builders.getIfUnique(WebClient::builder) : client.mutate();
+		return new HttpAuditDelivery(builder, properties);
+	}
 
-    @Bean
-    @ConditionalOnMissingBean
-    @ConditionalOnBean({ReactiveAuditQueue.class, AuditDelivery.class})
-    public AuditRelay lxAuditRelay(ReactiveAuditQueue queue, AuditDelivery delivery) {
-        return new AuditRelay(queue, delivery);
-    }
+	@Bean
+	@ConditionalOnMissingBean
+	@ConditionalOnBean({ReactiveAuditQueue.class, AuditDelivery.class})
+	public AuditRelay lxAuditRelay(ReactiveAuditQueue queue, AuditDelivery delivery) {
+		return new AuditRelay(queue, delivery);
+	}
 
-    @Configuration(proxyBeanMethods = false)
-    @ConditionalOnWebApplication
-    @ConditionalOnProperty(prefix = "lucidx.audit.delivery", name = "enabled", matchIfMissing = true)
-    @EnableScheduling
-    static class Jobs {
-        @Bean
-        @ConditionalOnBean(AuditRelay.class)
-        public Task auditDeliveryTask(AuditRelay relay) {
-            return new Task(relay);
-        }
-    }
+	@Configuration(proxyBeanMethods = false)
+	@ConditionalOnWebApplication
+	@ConditionalOnProperty(prefix = "lucidx.audit.delivery", name = "enabled", matchIfMissing = true)
+	@EnableScheduling
+	static class Jobs {
+	}
 
-    public static class Task {
-        private final AuditRelay relay;
+	@Bean
+	@ConditionalOnMissingBean
+	@ConditionalOnBean(AuditRelay.class)
+	@ConditionalOnWebApplication
+	@ConditionalOnProperty(prefix = "lucidx.audit.delivery", name = "enabled", matchIfMissing = true)
+	Task auditDeliveryTask(AuditRelay relay) {
+		return new Task(relay);
+	}
 
-        public Task(AuditRelay relay) {
-            this.relay = relay;
-        }
+	@Configuration(proxyBeanMethods = false)
+	@ConditionalOnClass(MeterRegistry.class)
+	static class Metrics {
+		@Bean
+		@ConditionalOnMissingBean(name = "lxAuditMetrics")
+		SmartInitializingSingleton lxAuditMetrics(
+			ObjectProvider<MeterRegistry> meters,
+			ObjectProvider<AuditRelay> relays,
+			AuditProperties properties
+		) {
+			return () -> {
+				MeterRegistry registry = meters.getIfAvailable();
+				AuditRelay relay = relays.getIfAvailable();
+				if (registry == null || relay == null) {
+					return;
+				}
+				String source = properties.getSource().name();
+				Gauge.builder("lucidx.audit.pending", relay, AuditRelay::pending)
+					.tag("source", source)
+					.register(registry);
+				Gauge.builder("lucidx.audit.dead", relay, AuditRelay::dead)
+					.tag("source", source)
+					.register(registry);
+				FunctionCounter.builder("lucidx.audit.confirmed", relay, AuditRelay::confirmedCount)
+					.tag("source", source)
+					.register(registry);
+				FunctionCounter.builder("lucidx.audit.errors", relay, AuditRelay::errorCount)
+					.tag("source", source)
+					.register(registry);
+			};
+		}
+	}
 
-        @Scheduled(fixedDelayString = "${lucidx.audit.delivery.delay-ms:3000}")
-        public Mono<Integer> deliver() {
-            return Mono.defer(relay::drain).onErrorReturn(0);
-        }
-    }
+	public static class Task {
+		private final AuditRelay relay;
+
+		public Task(AuditRelay relay) {
+			this.relay = relay;
+		}
+
+		@Scheduled(fixedDelayString = "${lucidx.audit.delivery.delay-ms:3000}")
+		public Mono<Integer> deliver() {
+			return Mono.defer(relay::drain);
+		}
+	}
 }

@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import shutil
@@ -13,6 +12,7 @@ import subprocess
 import tempfile
 
 from check_test_reports import parse_junit
+from project_maven import maven_command
 
 ROOT = Path(__file__).resolve().parents[2]
 JAR = ROOT / "lucidx-tooling/lucidx-codegen/target/lucidx-codegen.jar"
@@ -191,11 +191,8 @@ def verify_standalone(root: Path):
     invoke(root, "generate", "--write", spec=manifest)
     invoke(root, "check", spec=manifest)
     register_scaffold(root)
-    maven = shutil.which("mvn.cmd" if os.name == "nt" else "mvn")
-    if not maven:
-        raise RuntimeError("Maven 不可用")
     subprocess.run([
-        maven, "-B", "-ntp", "-pl", "lucidx-services/lucidx-stock,lucidx-services/lucidx-system",
+        *maven_command(), "-B", "-ntp", "-pl", "lucidx-services/lucidx-stock,lucidx-services/lucidx-system",
         "-am", "clean", "verify", "-Dlucidx.testcontainers=true",
     ], cwd=root, check=True)
     for module in ("lucidx-api/lucidx-api-stock", "lucidx-services/lucidx-stock", "lucidx-services/lucidx-system"):

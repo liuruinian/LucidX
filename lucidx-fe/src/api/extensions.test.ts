@@ -23,6 +23,7 @@ describe('optional modules over the authenticated BFF', () => {
     calls.length = 0;
     configureHttp({
       getCsrfToken: () => 'extension-csrf',
+      reloadSession: vi.fn(async () => undefined),
       refresh: vi.fn(),
       clearSession: vi.fn(),
     });

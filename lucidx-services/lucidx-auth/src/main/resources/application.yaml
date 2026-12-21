@@ -7,6 +7,9 @@ spring:
   application:
     name: lucidx-auth
   cloud:
+    loadbalancer:
+      retry:
+        enabled: false
     nacos:
       server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
       username: ${NACOS_USERNAME:}
@@ -24,23 +27,26 @@ spring:
       # fallbackFactory 只有在熔断开启时才生效（关闭时 Feign 直接把异常抛给调用方）
       circuitbreaker:
         enabled: true
-      client:
-        config:
-          default:
-            connect-timeout: 3000
-            read-timeout: 5000
+      httpclient:
+        connection-timeout: ${lucidx.http.connect-timeout-ms:3000}
+        max-connections: ${lucidx.http.max-connections:64}
+        max-connections-per-route: ${lucidx.http.max-connections:64}
+        follow-redirects: false
+        hc5:
+          enabled: true
+          pool-concurrency-policy: strict
+          connection-request-timeout: ${lucidx.http.acquire-timeout-ms:500}
+          connection-request-timeout-unit: milliseconds
+          socket-timeout: ${lucidx.http.response-timeout-ms:5000}
+          socket-timeout-unit: milliseconds
+    circuitbreaker:
+      resilience4j:
+        enable-semaphore-default-bulkhead: true
   config:
     import:
       - optional:nacos:application-common.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
       - optional:nacos:shared-redis.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
       - optional:nacos:lucidx-auth.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
-
-# Feign 熔断默认超时为 1s，对跨服务首次调用偏短，这里放宽到 5s
-resilience4j:
-  timelimiter:
-    configs:
-      default:
-        timeout-duration: 5s
 
 lucidx:
   audit:

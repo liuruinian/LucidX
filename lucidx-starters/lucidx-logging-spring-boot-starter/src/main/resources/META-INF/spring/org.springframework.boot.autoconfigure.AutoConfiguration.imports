@@ -1,1 +1,3 @@
 com.lucidx.common.logging.autoconfigure.LxLoggingAutoConfiguration
+com.lucidx.common.logging.autoconfigure.LxMetricsAutoConfiguration
+com.lucidx.common.logging.autoconfigure.LxReactiveTraceAutoConfiguration

@@ -8,7 +8,7 @@
 
 ## 1. 文档定位与架构原则
 
-LucidX 是**企业级 SaaS 多租户微服务快速开发平台**。默认聚合 31 个模块，包含 10 个 Starter 和 4 个服务。已具备组织、用户、角色、资源、字典、产品包、API-Key、OIDC、数据与字段权限、审计、BFF 及 A0 CI 门禁。首版支持 PostgreSQL + ROW。
+LucidX 是**企业级 SaaS 多租户微服务快速开发平台**。默认聚合 32 个模块，包含 11 个 Starter 和 4 个服务。已具备组织、用户、角色、资源、字典、产品包、API-Key、OIDC、数据与字段权限、审计、BFF 及 A0 CI 门禁。首版支持 PostgreSQL + ROW。
 
 所有代码变更遵循以下原则：
 
@@ -52,6 +52,7 @@ LucidX/
 │   ├── lucidx-orm-spring-boot-starter/               租户行级拦截 / @TenantIgnore / 审计填充 / 分页
 │   ├── lucidx-resource-server-spring-boot-starter/   JWT 权限映射 / 租户上下文 / 401·403 JSON
 │   ├── lucidx-redis-spring-boot-starter/             租户 Key 前缀 / JSON 序列化 / 分布式锁
+│   ├── lucidx-resilience-spring-boot-starter/        下游连接池、超时、并发隔离与熔断
 │   ├── lucidx-logging-spring-boot-starter/           MDC traceId·tenantCode / 结构化日志 / Logbook
 │   └── lucidx-gateway-spring-boot-starter/           按租户限流 / 伪造头剥离 / 灰度标记
 ├── lucidx-services/
@@ -425,8 +426,8 @@ public record LxTenant(
 ### 7.3 认证服务 `lucidx-auth`
 
 - 基于 Spring Authorization Server 7.1.3，支持密码模式（自定义 Converter/Provider）、授权码 + PKCE、客户端凭证、刷新令牌；JWT 由 `JwtGenerator` 签发并写入 `LxJwtClaimsCustomizer` 的 claims。
-- 授权记录存 Redis（`RedisOAuth2AuthorizationService`），拆为元数据/安全类型属性/令牌三元组并维护 token→id 索引；自定义 claims 首次签发取 grant 参数、刷新时取授权记录属性。
-- `lucidx-auth` 不引 `lucidx-resource-server-spring-boot-starter`（避免全局 JWT 安全链与 SAS 两条链冲突）；只使用 `spring-boot-starter-data-redis` 的 `StringRedisTemplate`，不依赖会启动即连集群的 Redisson starter。
+- 授权记录存 Redis（`RedisOAuth2AuthorizationService`），通过同槽 Lua 按版本更新记录和 SHA-256 摘要索引，令牌索引独立过期。刷新令牌单次使用，授权码交换与刷新均禁止自动重试。
+- `lucidx-auth` 不引 `lucidx-resource-server-spring-boot-starter`（避免全局 JWT 安全链与 SAS 两条链冲突）；与 BFF、Gateway 共用 Redis Starter 的 Lettuce 连接配置，三个服务均排除 Redisson 客户端。
 - 登录/用户/租户快照通过 `lucidx-api-system` 的 Feign 契约调用 `lucidx-system` 内部接口。
 
 ### 7.4 网关服务 `lucidx-gateway`
@@ -482,10 +483,15 @@ public record LxTenant(
 | Starter         | 自动装配类                         | 提供的能力                                                                                                                                                             | 配置前缀                           |
 |-----------------|-------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------|
 | web             | `LxWebAutoConfiguration`      | `GlobalExceptionHandler`、`TraceIdFilter`、`XssFilter`、`LxJacksonCustomizer`（Long→String、时间 ISO、忽略未知字段）、校验分组                                                        | `lucidx.web`                   |
-| orm             | `LxOrmAutoConfiguration`      | `TenantLineHandler`、`RowIsolationStrategy`、`MetaObjectHandler`、三段拦截器链（`LxTenantIgnoreInnerInterceptor → TenantLineInnerInterceptor → PaginationInnerInterceptor`） | `lucidx.orm` / `lucidx.tenant` |
+| orm             | `LxOrmAutoConfiguration`      | `TenantLineHandler`、`RowIsolationStrategy`、`MetaObjectHandler`、连接预算与拦截器链（租户忽略 → 租户 → 数据范围 → 分页） | `lucidx.orm` / `lucidx.tenant` |
 | resource-server | `LxSecurityAutoConfiguration` | `SecurityFilterChain`、JWT 权限映射、`ClaimBasedTenantResolver`、`TenantContextFilter`、401/403 JSON                                                                      | `lucidx.security`              |
-| redis           | `LxRedisAutoConfiguration`    | 带租户段 `lucidx:{tenantCode}:{key}` 的 Key 序列化（`TenantAwareKeySerializer`）、JSON 序列化、`LxLock` 分布式锁                                                                     | `lucidx.redis`                 |
-| logging         | `LxLoggingAutoConfiguration`  | `LxMdcContext`（traceId/tenantCode）、Logbook 条件过滤、LogbookFilter order `-80`                                                                                         | `lucidx.logging`               |
+| redis           | `LxRedisAutoConfiguration`、`LxLettuceAutoConfiguration` | 带租户段 `lucidx:{tenantCode}:{key}` 的 Key 序列化（`TenantAwareKeySerializer`）、JSON 序列化、`LxLock` 分布式锁                                                                     | `lucidx.redis`                 |
+| logging         | `LxLoggingAutoConfiguration`、`LxReactiveTraceAutoConfiguration`、`LxMetricsAutoConfiguration` | `LxMdcContext`（traceId/tenantCode）、Logbook 条件过滤、LogbookFilter order `-80`                                                                                         | `lucidx.logging`               |
+| datascope | `LxDataScopeAutoConfiguration`、`LxFieldPermissionAutoConfiguration` | 行级过滤、SQL 结构缓存和字段保护 | `lucidx.datascope` |
+| audit | `AuditAutoConfiguration`、`AuditTransportAutoConfiguration` | 审计切面与带租约的批量传递 | `lucidx.audit` |
+| storage | `StorageAutoConfiguration` | 本地和 S3 兼容的私有对象存储 | `lucidx.storage` |
+| notify | `NotifyAutoConfiguration` | 站内信、SMTP 和 Webhook 通道 | `lucidx.notify` |
+| resilience | `HttpResilienceAutoConfiguration` | WebClient 分目标隔离、超时、熔断与 Feign 共用预算参数 | `lucidx.http` |
 | gateway         | `LxGatewayAutoConfiguration`  | `LxTenantKeyResolver`、`LxHeaderSanitizeFilter`、`LxGrayFilter`；排在 `GatewayAutoConfiguration` 之前                                                                    | `lucidx.gateway`               |
 
 ### 8.2 Starter 自动装配铁律
@@ -546,7 +552,7 @@ public record LxTenant(
 
 - 业务异常默认 HTTP 200：前端拦截器按 `R.code` 处理，避免“角色编码已存在”这类正常分支在浏览器控制台刷 4xx 红色报错。
 - `HttpMessageNotReadableException` 返回固定“请求体格式错误”，不暴露 Jackson 类名与字段结构。
-- 500 异常只在服务端 `log.error("未捕获异常 traceId={}", TraceContext.get(), e)` 记录堆栈；响应体通过 `withTraceId(TraceContext.get())` 回填 traceId。401/403 由 `LxJsonAuthenticationEntryPoint` / `LxJsonAccessDeniedHandler` 输出 JSON `R`，不返回空 body。
+- 500 异常只在服务端记录脱敏后的类型、定位信息和 traceId，禁止携带原始 URL、头、正文或异常中的凭据。响应体通过 `withTraceId(TraceContext.get())` 回填 traceId。401/403 由 `LxJsonAuthenticationEntryPoint` / `LxJsonAccessDeniedHandler` 输出 JSON `R`，不返回空 body。
 
 ### 9.3 日志写法
 

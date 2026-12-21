@@ -1,13 +1,16 @@
 package com.lucidx.common.redis.serializer;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Optional;
+
 import com.lucidx.common.redis.property.LxRedisProperties;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
+import org.jspecify.annotations.Nullable;
+
 import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.data.redis.serializer.SerializationException;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
-
-import java.nio.charset.StandardCharsets;
 
 /**
  * 带租户段的 key 序列化器：{@code lucidx:{tenantCode}:{businessKey}}。
@@ -24,64 +27,61 @@ import java.nio.charset.StandardCharsets;
  */
 public class TenantAwareKeySerializer implements RedisSerializer<String> {
 
-    /**
-     * 无租户上下文时使用的 key 段
-     */
-    public static final String PLATFORM_SEGMENT = "platform";
+	/**
+	 * 无租户上下文时使用的 key 段
+	 */
+	public static final String PLATFORM_SEGMENT = "platform";
 
-    private final StringRedisSerializer delegate = StringRedisSerializer.UTF_8;
+	private final StringRedisSerializer delegate = StringRedisSerializer.UTF_8;
 
-    private final LxRedisProperties properties;
+	private final LxRedisProperties properties;
 
-    public TenantAwareKeySerializer(LxRedisProperties properties) {
-        this.properties = properties;
-    }
+	public TenantAwareKeySerializer(LxRedisProperties properties) {
+		this.properties = properties;
+	}
 
-    @Override
-    public byte[] serialize(String key) throws SerializationException {
-        if (key == null) {
-            return null;
-        }
-        return delegate.serialize(prefixed(key));
-    }
+	@Override
+	public byte @Nullable [] serialize(@Nullable String key) throws SerializationException {
+		return Optional.ofNullable(key).map(this::prefixed).map(this.delegate::serialize).orElse(null);
+	}
 
-    @Override
-    public String deserialize(byte[] bytes) throws SerializationException {
-        return delegate.deserialize(bytes);
-    }
+	@Override
+	public @Nullable String deserialize(byte @Nullable [] bytes) throws SerializationException {
+		return this.delegate.deserialize(bytes);
+	}
 
-    /**
-     * 计算实际写入 Redis 的 key，供测试与排查使用。
-     */
-    public String prefixed(String key) {
-        String prefix = properties.getKeyPrefix() == null ? "" : properties.getKeyPrefix().trim();
-        StringBuilder builder = new StringBuilder();
-        if (!prefix.isEmpty()) {
-            builder.append(prefix).append(':');
-        }
-        if (properties.isTenantKeyPrefix()) {
-            builder.append(currentTenantSegment()).append(':');
-        }
-        return builder.append(key).toString();
-    }
+	/**
+	 * 计算实际写入 Redis 的 key，供测试与排查使用。
+	 */
+	public String prefixed(String key) {
+		String prefix = this.properties.getKeyPrefix() == null ? "" : this.properties.getKeyPrefix().trim();
+		StringBuilder builder = new StringBuilder();
+		if (!prefix.isEmpty()) {
+			builder.append(prefix).append(':');
+		}
+		if (this.properties.isTenantKeyPrefix()) {
+			builder.append(currentTenantSegment()).append(':');
+		}
+		return builder.append(key).toString();
+	}
 
-    private String currentTenantSegment() {
-        LxTenant tenant = TenantContextHolder.getOrNull();
-        if (tenant == null || tenant.tenantCode() == null || tenant.tenantCode().isBlank()) {
-            return PLATFORM_SEGMENT;
-        }
-        return tenant.tenantCode();
-    }
+	private String currentTenantSegment() {
+		LxTenant tenant = TenantContextHolder.getOrNull();
+		if (tenant == null || tenant.tenantCode() == null || tenant.tenantCode().isBlank()) {
+			return PLATFORM_SEGMENT;
+		}
+		return tenant.tenantCode();
+	}
 
-    /**
-     * 便于与 Byte 数组转换保持一致的编码入口。
-     */
-    public byte[] toBytes(String value) {
-        return value == null ? null : delegate.serialize(value);
-    }
+	/**
+	 * 便于与 Byte 数组转换保持一致的编码入口。
+	 */
+	public byte @Nullable [] toBytes(@Nullable String value) {
+		return Optional.ofNullable(value).map(this.delegate::serialize).orElse(null);
+	}
 
-    @Override
-    public String toString() {
-        return "TenantAwareKeySerializer(charset=" + StandardCharsets.UTF_8 + ")";
-    }
+	@Override
+	public String toString() {
+		return "TenantAwareKeySerializer(charset=" + StandardCharsets.UTF_8 + ")";
+	}
 }

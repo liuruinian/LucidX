@@ -21,10 +21,21 @@ public interface RoleResourceMapper {
     @Select("select resource_id from lx_sys_role_resource where role_id = #{roleId} order by resource_id")
     List<Long> selectResourceIds(@Param("roleId") long roleId);
 
-    @Select("<script>select distinct resource_id from lx_sys_role_resource where role_id in "
-        + "<foreach collection='roleIds' item='roleId' open='(' separator=',' close=')'>#{roleId}</foreach>"
-        + "</script>")
-    List<Long> selectResourceIdsByRoleIds(@Param("roleIds") Collection<Long> roleIds);
+    @Select("""
+        <script>
+          select link.role_id, link.resource_id
+          from lx_sys_role r
+          join lx_sys_role_resource link on link.role_id = r.id
+          where r.tenant_id = #{tenantId} and r.id in
+          <foreach collection="roleIds" item="roleId" open="(" separator="," close=")">
+            #{roleId}
+          </foreach>
+        </script>
+        """)
+    List<Grant> selectGrants(@Param("tenantId") long tenantId, @Param("roleIds") Collection<Long> roleIds);
+
+    record Grant(long roleId, long resourceId) {
+    }
 
     @Insert("<script>"
         + "insert into lx_sys_role_resource (role_id, resource_id) values "

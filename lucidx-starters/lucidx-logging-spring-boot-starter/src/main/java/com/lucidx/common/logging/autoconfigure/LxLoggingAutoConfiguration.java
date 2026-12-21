@@ -42,7 +42,15 @@ public class LxLoggingAutoConfiguration {
         LogbookCreator.Builder builder = Logbook.builder()
             .condition(new LxLogbookCondition(logbookProperties.getExcludePaths()))
             // 认证类头一律不落盘；Cookie 同理
-            .headerFilter(HeaderFilters.removeHeaders("Authorization", "Cookie", "Set-Cookie", "X-Lx-Internal-Token"))
+            .headerFilter(HeaderFilters.removeHeaders(
+                "Authorization",
+                "Cookie",
+                "Set-Cookie",
+                "X-Lx-Internal-Token",
+                "X-CSRF-Token",
+                "Idempotency-Key",
+                "Content-Disposition"
+            ))
             .headerFilter(HeaderFilters.defaultValue())
             .bodyFilter(new com.lucidx.common.logging.logbook.SensitiveLogbookFilter())
             .queryFilter(new com.lucidx.common.logging.logbook.SensitiveLogbookFilter());

@@ -19,11 +19,15 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.stream.Collectors;
@@ -38,6 +42,7 @@ import java.util.stream.Collectors;
  *   <tr><td>未认证</td><td>401</td><td>401</td></tr>
  *   <tr><td>无权限</td><td>403</td><td>403</td></tr>
  *   <tr><td>参数校验失败</td><td>400</td><td>1001</td></tr>
+ *   <tr><td>上传内容超限</td><td>413</td><td>1001</td></tr>
  *   <tr><td>路径不存在</td><td>404</td><td>1002</td></tr>
  *   <tr><td>未捕获异常</td><td>500</td><td>500</td></tr>
  * </table>
@@ -102,9 +107,25 @@ public class GlobalExceptionHandler {
         return badRequest(detail.isBlank() ? ErrorCode.PARAM_INVALID.getMessage() : detail);
     }
 
-    @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
+    @ExceptionHandler({
+        MissingRequestHeaderException.class,
+        MissingServletRequestParameterException.class,
+        MethodArgumentTypeMismatchException.class
+    })
     public ResponseEntity<R<Void>> handleMissingOrMismatch(Exception e) {
         return badRequest("参数缺失或类型不正确");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<R<Void>> handleUploadLimit(MaxUploadSizeExceededException error) {
+        return ResponseEntity.status(413)
+            .body(withTrace(R.fail(ErrorCode.PARAM_INVALID, "文件或请求大小超出限制")));
+    }
+
+    @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
+    public ResponseEntity<R<Void>> handleInvalidUpload(Exception error) {
+        log.warn("上传解析失败 traceId={} location={}", TraceContext.get(), SensitiveLogSanitizer.exceptionSummary(error));
+        return badRequest("缺少文件或上传请求格式无效");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

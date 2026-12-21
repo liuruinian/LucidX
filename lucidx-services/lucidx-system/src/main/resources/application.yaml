@@ -11,6 +11,10 @@ server:
   shutdown: graceful
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: 4MB
+      max-request-size: 5MB
   application:
     name: lucidx-system
   cloud:
@@ -76,6 +80,34 @@ lucidx:
     internal:
       # 服务间内部令牌：留空即拒绝一切内部调用（失败关闭），部署时必须注入
       token: ${INTERNAL_API_TOKEN:}
+  provisioning:
+    enabled: ${TENANT_PROVISIONING_ENABLED:false}
+  business:
+    asset:
+      enabled: ${DEMO_ASSET_ENABLED:false}
+  storage:
+    enabled: ${STORAGE_ENABLED:false}
+    provider: ${STORAGE_PROVIDER:local}
+    root: ${STORAGE_ROOT:data/storage}
+    bucket: ${STORAGE_BUCKET:}
+    region: ${STORAGE_REGION:us-east-1}
+    endpoint: ${STORAGE_ENDPOINT:}
+    access-key: ${STORAGE_ACCESS_KEY:}
+    secret-key: ${STORAGE_SECRET_KEY:}
+  notify:
+    enabled: ${NOTIFY_ENABLED:true}
+    max-attempts: ${NOTIFY_MAX_ATTEMPTS:5}
+    smtp:
+      enabled: ${NOTIFY_SMTP_ENABLED:false}
+      host: ${NOTIFY_SMTP_HOST:}
+      port: ${NOTIFY_SMTP_PORT:587}
+      sender: ${NOTIFY_SMTP_SENDER:}
+      username: ${NOTIFY_SMTP_USERNAME:}
+      password: ${NOTIFY_SMTP_PASSWORD:}
+    webhook:
+      enabled: ${NOTIFY_WEBHOOK_ENABLED:false}
+      endpoint: ${NOTIFY_WEBHOOK_ENDPOINT:}
+      token: ${NOTIFY_WEBHOOK_TOKEN:}
   apikey:
     # APISIX Admin API 与网关地址按环境注入；Admin Key 与 AES 主密钥不写死仓库
     apisix-admin-url: ${APISIX_ADMIN_URL:http://localhost:9180}

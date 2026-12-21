@@ -54,15 +54,26 @@ class SensitiveLogbookFilterTest {
         try {
             var request = new MockHttpServletRequest("POST", "/system/user");
             request.setContentType("application/json");
+            request.addHeader("Idempotency-Key", "provisioning-request-id");
+            request.addHeader("X-CSRF-Token", "private-csrf");
             request.setContent("{\"email\":\"private@example.org\",\"password\":\"only-test-password\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
             var response = new MockHttpServletResponse();
             filter.doFilter(request, response, (req, res) -> {
                 res.setContentType("application/json");
-                res.getWriter().write("{\"email\":\"private@example.org\",\"mobile\":\"13800001234\"}");
+                var httpResponse = (jakarta.servlet.http.HttpServletResponse) res;
+                httpResponse.setHeader("Content-Disposition", "attachment; filename=private-attachment.txt");
+                res.getWriter().write("""
+                    {"email":"private@example.org","mobile":"13800001234","fileName":"private-title.txt",
+                     "body":"private-content","subject":"private-subject","sha256":"private-hash"}
+                    """);
             });
             String logs = appender.list.stream().map(ILoggingEvent::getFormattedMessage).collect(java.util.stream.Collectors.joining("\n"));
             assertThat(logs).contains("已隐藏").doesNotContain("private@example.org", "13800001234", "only-test-password");
-            assertThat(response.getContentAsString()).contains("private@example.org");
+            assertThat(logs).doesNotContain(
+                "provisioning-request-id", "private-csrf", "private-content", "private-subject",
+                "private-title.txt", "private-attachment.txt", "private-hash"
+            );
+            assertThat(response.getContentAsString()).contains("private@example.org", "private-content", "private-title.txt");
         } finally {
             logger.detachAppender(appender);
             logger.setLevel(old);

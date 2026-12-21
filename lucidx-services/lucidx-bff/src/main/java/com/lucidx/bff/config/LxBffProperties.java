@@ -52,6 +52,15 @@ public class LxBffProperties {
     @Setter
     public static class Gateway {
         private String baseUrl = "lb://lucidx-gateway";
+
+        private int maxResponseBytes = 16 * 1024 * 1024;
+
+        public void setMaxResponseBytes(int maxResponseBytes) {
+            if (maxResponseBytes < 256 * 1024 || maxResponseBytes > 128 * 1024 * 1024) {
+                throw new IllegalArgumentException("BFF 代理响应上限只允许 256 KiB 到 128 MiB");
+            }
+            this.maxResponseBytes = maxResponseBytes;
+        }
     }
 
     @Getter

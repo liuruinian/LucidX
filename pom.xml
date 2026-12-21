@@ -24,6 +24,9 @@
         <module>lucidx-common/lucidx-tenant-spi</module>
         <module>lucidx-common/lucidx-permission-spi</module>
         <module>lucidx-common/lucidx-audit-spi</module>
+        <module>lucidx-common/lucidx-storage-spi</module>
+        <module>lucidx-common/lucidx-notify-spi</module>
+        <module>lucidx-common/lucidx-io</module>
         <module>lucidx-api/lucidx-api-system</module>
         <module>lucidx-tooling/lucidx-test-support</module>
         <module>lucidx-tooling/lucidx-codegen</module>
@@ -31,6 +34,8 @@
         <module>lucidx-starters/lucidx-orm-spring-boot-starter</module>
         <module>lucidx-starters/lucidx-datascope-spring-boot-starter</module>
         <module>lucidx-starters/lucidx-audit-spring-boot-starter</module>
+        <module>lucidx-starters/lucidx-storage-spring-boot-starter</module>
+        <module>lucidx-starters/lucidx-notify-spring-boot-starter</module>
         <module>lucidx-starters/lucidx-resource-server-spring-boot-starter</module>
         <module>lucidx-starters/lucidx-redis-spring-boot-starter</module>
         <module>lucidx-starters/lucidx-logging-spring-boot-starter</module>

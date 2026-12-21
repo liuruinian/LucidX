@@ -15,6 +15,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
+import com.lucidx.api.system.dto.PermissionSnapshotDTO;
 import com.lucidx.common.core.util.IdGenerator;
 import com.lucidx.common.security.jwt.LxJwtAuthenticationConverter;
 import com.lucidx.common.security.property.LxSecurityProperties;
@@ -72,13 +73,17 @@ public final class BusinessActor implements AutoCloseable {
     }
 
     public void execute(Runnable test) throws Exception {
-        var snapshot = permissions.snapshot(tenant, user);
+        executeAs(permissions.snapshot(tenant, user), test);
+    }
+
+    static void executeAs(PermissionSnapshotDTO snapshot, Runnable test) throws Exception {
         Instant now = Instant.now();
         var claims = new JWTClaimsSet.Builder()
-            .subject(Long.toString(user))
+            .subject(snapshot.userId().toString())
             .issueTime(Date.from(now))
             .expirationTime(Date.from(now.plusSeconds(120)))
-            .claim("tenant_id", tenant)
+            .claim("tenant_id", snapshot.tenantId())
+            .claim("isolation", "ROW")
             .claim("tenant_code", snapshot.tenantCode())
             .claim("tsv", snapshot.sessionVersion())
             .claim("permissions", snapshot.permissions())

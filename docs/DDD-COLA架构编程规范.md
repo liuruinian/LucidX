@@ -8,7 +8,7 @@
 
 ## 1. 文档定位与架构原则
 
-LucidX 是**企业级 SaaS 多租户微服务快速开发平台**。默认聚合 21 个模块，包含 8 个 Starter 和 4 个服务。已具备组织、用户、角色、资源、字典、产品包、API-Key、OIDC、数据与字段权限、审计、BFF 及 A0 CI 门禁。首版支持 PostgreSQL + ROW。
+LucidX 是**企业级 SaaS 多租户微服务快速开发平台**。默认聚合 26 个模块，包含 10 个 Starter 和 4 个服务。已具备组织、用户、角色、资源、字典、产品包、API-Key、OIDC、数据与字段权限、审计、BFF 及 A0 CI 门禁。首版支持 PostgreSQL + ROW。
 
 所有代码变更遵循以下原则：
 
@@ -34,6 +34,9 @@ LucidX/
 │   ├── lucidx-dto/                       PageQuery / PageResult / BaseCmd / BaseVO
 │   ├── lucidx-permission-spi/            数据范围与字段策略
 │   ├── lucidx-audit-spi/                 审计事件与发布契约
+│   ├── lucidx-storage-spi/               文件存储契约
+│   ├── lucidx-notify-spi/                通知与投递契约
+│   ├── lucidx-io/                        CSV 和 XLSX 行级读写
 │   └── lucidx-tenant-spi/                LxTenant / TenantContextHolder / @TenantIgnore / IsolationStrategy
 ├── lucidx-api/
 │   └── lucidx-api-system/                Feign 契约 + 快照 DTO + 失败关闭兜底（不含实现）
@@ -44,6 +47,8 @@ LucidX/
 │   ├── lucidx-web-spring-boot-starter/               统一异常 / traceId / XSS / Jackson / 校验分组
 │   ├── lucidx-datascope-spring-boot-starter/         数据权限 SQL 重写 / 字段访问控制
 │   ├── lucidx-audit-spring-boot-starter/             审计切面 / 事件投递
+│   ├── lucidx-storage-spring-boot-starter/           本地与 S3 兼容存储
+│   ├── lucidx-notify-spring-boot-starter/            站内信、SMTP 与 Webhook
 │   ├── lucidx-orm-spring-boot-starter/               租户行级拦截 / @TenantIgnore / 审计填充 / 分页
 │   ├── lucidx-resource-server-spring-boot-starter/   JWT 权限映射 / 租户上下文 / 401·403 JSON
 │   ├── lucidx-redis-spring-boot-starter/             租户 Key 前缀 / JSON 序列化 / 分布式锁

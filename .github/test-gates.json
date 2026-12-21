@@ -44,7 +44,22 @@
     "com.lucidx.gateway.auth.LxLogoutControllerTest",
     "com.lucidx.common.gateway.filter.LxGatewayFilterTest",
     "com.lucidx.system.infrastructure.config.SystemProductionConfigurationValidatorTest",
-    "com.lucidx.system.adapter.security.SystemSessionGuardTest"
+    "com.lucidx.system.adapter.security.SystemSessionGuardTest",
+    "com.lucidx.common.io.ImportBatchTest",
+    "com.lucidx.common.io.TabularDataTest",
+    "com.lucidx.common.notify.NoticeTest",
+    "com.lucidx.common.storage.ObjectKeyTest",
+    "com.lucidx.common.storage.LocalObjectStoreTest",
+    "com.lucidx.common.storage.S3ObjectStoreTest",
+    "com.lucidx.common.storage.autoconfigure.StorageAutoConfigurationTest",
+    "com.lucidx.common.notify.NotificationTransportTest",
+    "com.lucidx.common.notify.autoconfigure.NotifyAutoConfigurationTest",
+    "com.lucidx.common.web.exception.MultipartErrorTest",
+    "com.lucidx.system.domain.model.entity.FileUploadTest",
+    "com.lucidx.system.adapter.web.AssetAuthorizationTest",
+    "com.lucidx.system.adapter.web.AssetExchangeWebTest",
+    "com.lucidx.bff.web.BffProxyControllerTest",
+    "com.lucidx.bff.web.BffStreamingTest"
   ],
   "requiredIntegrationSuites": [
     "com.lucidx.test.support.container.LxPostgresContainerTest",
@@ -79,7 +94,12 @@
     "com.lucidx.bff.BffHealthIntegrationTest",
     "com.lucidx.gateway.GatewayHealthIntegrationTest",
     "com.lucidx.auth.config.AuthKeyRotationIntegrationTest",
-    "com.lucidx.gateway.limit.RouteAdmissionIntegrationTest"
+    "com.lucidx.gateway.limit.RouteAdmissionIntegrationTest",
+    "com.lucidx.common.notify.NotificationOutboxIntegrationTest",
+    "com.lucidx.system.app.AssetIntegrationTest",
+    "com.lucidx.system.app.AssetExchangeIntegrationTest",
+    "com.lucidx.system.app.FileAndInboxIntegrationTest",
+    "com.lucidx.system.app.TenantProvisioningIntegrationTest"
   ],
   "lineCoverage": {
     "common": 0.7,

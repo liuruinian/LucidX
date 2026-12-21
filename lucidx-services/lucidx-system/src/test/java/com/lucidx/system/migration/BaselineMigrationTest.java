@@ -1,6 +1,7 @@
 package com.lucidx.system.migration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.output.MigrateResult;
@@ -25,7 +26,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Testcontainers(disabledWithoutDocker = true)
 @DisplayName("V1 最终单基线迁移")
 class BaselineMigrationTest {
-
     private JdbcTemplate jdbcTemplate;
     private Flyway flyway;
 
@@ -61,7 +61,7 @@ class BaselineMigrationTest {
                 "lx_sys_department", "lx_sys_post", "lx_sys_user_department", "lx_sys_user_post",
                 "lx_sys_audit_outbox", "lx_sys_audit_receipt", "lx_sys_audit_event", "lx_sys_oidc_binding");
 
-        var expected = new ArrayList<>(List.of("1", "2", "3", "4", "5", "6"));
+        var expected = new ArrayList<>(List.of("1", "2", "3", "4", "5", "6", "7", "8", "9"));
         BusinessDeclarations.catalog().stream()
             .map(extension -> extension.migrationVersion())
             .sorted()
@@ -169,6 +169,46 @@ class BaselineMigrationTest {
                 + "from lx_sys_tenant where id = 101", String.class);
 
         assertThat(rendered).isEqualTo("2026-12-14 08:30");
+    }
+
+    @Test
+    void upgradesVersionSixWithoutLosingRowsOrSharingTenantData() {
+        flyway.clean();
+        var previous = Flyway.configure()
+            .dataSource(Objects.requireNonNull(jdbcTemplate.getDataSource()))
+            .locations("classpath:db/migration")
+            .target("6")
+            .load();
+        previous.migrate();
+        insertTenant(601L, "before-saas");
+        insertUser(602L, 601L, "retained");
+
+        flyway.migrate();
+        flyway.validate();
+
+        assertThat(jdbcTemplate.queryForObject(
+            "select username from lx_sys_user where tenant_id = 601 and id = 602", String.class
+        )).isEqualTo("retained");
+        assertThat(jdbcTemplate.queryForList("""
+            select script from flyway_schema_history where version in ('7','8','9','10') order by installed_rank
+            """, String.class))
+            .containsExactly("V7__tenant_provisioning.sql", "V8__file_object.sql", "V9__notification.sql", "V10__demo_asset.sql");
+
+        for (String table : List.of("lx_tenant_provisioning", "lx_file_object", "lx_file_cleanup", "lx_notify_outbox",
+            "lx_notify_receipt", "lx_notify_inbox", "lx_demo_asset")) {
+            assertThat(jdbcTemplate.queryForList("""
+                select column_name from information_schema.columns where table_schema = current_schema() and table_name = ?
+                """, String.class, table))
+                .as(table)
+                .contains("tenant_id", "owner_user_id", "owner_dept_id", "owner_org_id", "created_by", "created_at",
+                    "updated_by", "updated_at");
+            assertThat(jdbcTemplate.queryForList("""
+                select column_name from information_schema.columns
+                where table_schema = current_schema() and table_name = ? and is_nullable = 'NO'
+                """, String.class, table))
+                .contains("tenant_id", "owner_user_id");
+        }
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
     }
 
     private List<String> tableNames() {

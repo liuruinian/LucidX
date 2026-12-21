@@ -55,7 +55,7 @@ jobs:
           mvn -B -ntp -N install -f lucidx-parent/pom.xml
           mvn -B -ntp -N install -f lucidx-dependencies/pom.xml
           mvn -B -ntp -pl lucidx-tooling/lucidx-codegen -am package
-          python .github/scripts/check_generated_artifacts.py --write-example --standalone
+          python .github/scripts/check_generated_artifacts.py --require-installed --standalone
       - name: 验证生成的页面与浏览器夹具
         working-directory: lucidx-fe
         run: |

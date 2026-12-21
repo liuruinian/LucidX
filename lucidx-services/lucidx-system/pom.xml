@@ -124,6 +124,26 @@
             <artifactId>lucidx-test-support</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-storage-spring-boot-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-notify-spring-boot-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-io</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.angus</groupId>
+            <artifactId>jakarta.mail</artifactId>
+        </dependency>
     </dependencies>
 
     <build>

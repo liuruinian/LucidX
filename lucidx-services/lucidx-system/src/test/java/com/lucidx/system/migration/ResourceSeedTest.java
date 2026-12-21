@@ -57,17 +57,18 @@ class ResourceSeedTest {
         long fieldCount = catalog.stream()
             .mapToLong(slice -> slice.fields().size())
             .sum();
-        assertThat(countByType("DIR")).isEqualTo(1L);
-        assertThat(countByType("MENU")).isEqualTo(11L + catalog.size());
-        assertThat(countByType("BUTTON")).isEqualTo(45L + 3L * catalog.size() + 3L * fieldCount);
-        assertThat(countByType("API")).isEqualTo(96L + 5L * catalog.size());
+        assertThat(countByType("DIR")).isEqualTo(2L);
+        assertThat(countByType("MENU")).isEqualTo(14L + catalog.size());
+        assertThat(countByType("BUTTON")).isEqualTo(52L + 3L * catalog.size() + 3L * fieldCount);
+        assertThat(countByType("API")).isEqualTo(105L + 5L * catalog.size());
 
         for (var slice : catalog) {
+            int additional = "system:asset".equals(slice.prefix()) ? 4 : 0;
             assertThat(jdbcTemplate.queryForList("""
                 select resource_code from lx_sys_resource
                 where (id = ? or parent_id = ?) and scope = 'T'
                 """, String.class, slice.menuId(), slice.menuId()))
-                .hasSize(9 + 3 * slice.fields().size())
+                .hasSize(9 + 3 * slice.fields().size() + additional)
                 .contains(slice.prefix() + ":list", slice.prefix() + ":create", slice.prefix() + ":update", slice.prefix() + ":delete");
         }
     }
@@ -77,7 +78,15 @@ class ResourceSeedTest {
     void parentRelationsShouldBeConsistent() {
         List<Map<String, Object>> menus = jdbcTemplate.queryForList(
             "select id, parent_id from lx_sys_resource where resource_type = 'MENU'");
-        assertThat(menus).allSatisfy(menu -> assertThat(((Number) menu.get("parent_id")).longValue()).isEqualTo(1000L));
+        assertThat(menus).allSatisfy(menu -> {
+            long expectedParent = ((Number) menu.get("id")).longValue() == 3601L ? 3600L : 1000L;
+            assertThat(((Number) menu.get("parent_id")).longValue()).isEqualTo(expectedParent);
+        });
+        assertThat(jdbcTemplate.queryForList("""
+            select id from lx_sys_resource
+            where scope = 'P' and visible = false and ((id = 3600 and parent_id = 0) or (id = 3601 and parent_id = 3600))
+            order by id
+            """, Long.class)).containsExactly(3600L, 3601L);
 
         Long orphanChildren = jdbcTemplate.queryForObject(
             "select count(*) from lx_sys_resource r "
@@ -214,6 +223,33 @@ class ResourceSeedTest {
         assertThat(jdbcTemplate.queryForObject(
             "select count(*) from lx_sys_role_resource where role_id = 80001 and resource_id >= 100000", Long.class
         )).isZero();
+    }
+
+    @Test
+    void saasActionsRequireSeparateGrantsAndOnlyPlatformCanProvision() throws Exception {
+        assertThat(scopeOf("system:tenant:provision")).isEqualTo("P");
+        for (String action : List.of("file:list", "file:upload", "file:download", "file:delete",
+            "notification:list", "notification:read", "asset:import", "asset:export")) {
+            assertThat(scopeOf("system:" + action)).isEqualTo("T");
+        }
+        jdbcTemplate.update("""
+            insert into lx_sys_role(id, tenant_id, role_code, role_name)
+            values (80001, 1, 'ROLE_ADMIN', '平台管理员')
+            """);
+        var saas = new ClassPathResource("db/migration/R__saas_resource_seed.sql");
+        long before = countAll();
+
+        try (Connection connection = dataSource.getConnection()) {
+            ScriptUtils.executeSqlScript(connection, saas);
+            ScriptUtils.executeSqlScript(connection, saas);
+            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/migration/R__resource_seed.sql"));
+        }
+
+        assertThat(countAll()).isEqualTo(before);
+        assertThat(jdbcTemplate.queryForObject("""
+            select count(*) from lx_sys_role_resource
+            where role_id = 80001 and (resource_id between 3400 and 3699 or resource_id >= 100000)
+            """, Long.class)).isZero();
     }
 
     private void runAuditSeed() throws Exception {

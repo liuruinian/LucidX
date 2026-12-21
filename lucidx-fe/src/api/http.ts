@@ -67,6 +67,37 @@ function isEnvelope(value: unknown): value is REnvelope {
   );
 }
 
+async function decodeDownloadError(response: AxiosResponse): Promise<unknown> {
+  const body: unknown = response.data;
+  if (response.config.responseType !== 'blob' || !(body instanceof Blob)) {
+    return body;
+  }
+
+  const contentType = String(response.headers['content-type'] || body.type);
+  if (!/^application\/(?:[\w.-]+\+)?json(?:;|$)/i.test(contentType)) {
+    return body;
+  }
+
+  // 业务失败可能使用 HTTP 200。仅解析有界 JSON，绝不把附件整体解码为字符串。
+  if (body.size <= 256 * 1024) {
+    try {
+      const text = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(body);
+      });
+      const envelope: unknown = JSON.parse(text);
+      if (isEnvelope(envelope) && envelope.code !== 0) {
+        return envelope;
+      }
+    } catch (cause) {
+      throw new Error('下载响应无效', { cause });
+    }
+  }
+  throw new Error('下载响应无效');
+}
+
 function isUnsafe(method?: string) {
   return ['post', 'put', 'patch', 'delete'].includes(method?.toLowerCase() ?? '');
 }
@@ -115,15 +146,22 @@ http.interceptors.request.use((config) => {
 });
 
 http.interceptors.response.use(
-  (response: AxiosResponse) => {
+  async (response: AxiosResponse) => {
+    if (response.config.responseType === 'blob') {
+      response.data = await decodeDownloadError(response);
+    }
     if (isEnvelope(response.data)) {
-      if (response.data.code === 0) return response.data.data;
-      if (response.data.code === 401) expireSession();
+      if (response.data.code === 0) {
+        return response.data.data;
+      }
+      if (response.data.code === 401) {
+        expireSession();
+      }
       return rejectEnvelope(response.data, response.status);
     }
     return response.data;
   },
-  (error: AxiosError) => {
+  async (error: AxiosError) => {
     if (error.response?.status === 401) {
       const sessionExpired =
         String(error.response.headers['x-lx-session-expired'] ?? '').toLowerCase() === 'true';
@@ -133,12 +171,12 @@ http.interceptors.response.use(
       }
       return handle401(error.config as RetryRequestConfig, error);
     }
-    if (error.response?.status === 403) {
-      const message = (error.response.data as { msg?: string } | undefined)?.msg;
-      handlers.onForbidden?.(message || '无访问权限');
+    const body = error.response ? await decodeDownloadError(error.response) : undefined;
+    if (error.response?.status === 403 && (!isEnvelope(body) || body.code !== 403)) {
+      handlers.onForbidden?.(isEnvelope(body) ? body.msg : '无访问权限');
     }
-    if (isEnvelope(error.response?.data)) {
-      return rejectEnvelope(error.response.data, error.response.status);
+    if (isEnvelope(body)) {
+      return rejectEnvelope(body, error.response?.status);
     }
     return Promise.reject(error);
   },

@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpCookie;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -67,10 +66,12 @@ class BffProxyControllerTest {
                     .cookie(new HttpCookie("lx_session", "session-id"))
                     .header(HttpHeaders.AUTHORIZATION, "Bearer browser-token"));
 
-            ResponseEntity<byte[]> response = controller.proxy(exchange).block(Duration.ofSeconds(5));
+            controller.proxy(exchange).block(Duration.ofSeconds(5));
+            var response = exchange.getResponse();
 
             assertThat(response).isNotNull();
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(response.getBodyAsString().block(Duration.ofSeconds(5))).contains("code");
             assertThat(authorization.get()).isEqualTo("Bearer session-access-token");
         } finally {
             server.stop(0);

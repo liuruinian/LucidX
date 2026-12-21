@@ -96,6 +96,38 @@ describe('http interceptors', () => {
     });
   });
 
+  it('rejects a download carrying a business error instead of saving JSON as a file', async () => {
+    const clearSession = vi.fn();
+    configureHttp(adapter({ clearSession }));
+    const message = JSON.stringify({ code: 1103, msg: '权限已过期', traceId: 'download' });
+    http.defaults.adapter = async (config) => ({
+      data: new Blob([message], { type: 'application/json;charset=utf-8' }),
+      status: 200,
+      statusText: 'OK',
+      headers: { 'content-type': 'application/json' },
+      config,
+    });
+
+    await expect(http.get('/file', { responseType: 'blob' })).rejects.toMatchObject({
+      name: 'ApiError',
+      code: 1103,
+      traceId: 'download',
+    });
+    expect(clearSession).toHaveBeenCalledOnce();
+  });
+
+  it('rejects malformed JSON blobs before they can be downloaded', async () => {
+    http.defaults.adapter = async (config) => ({
+      data: new Blob(['not JSON'], { type: 'application/json' }),
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      config,
+    });
+
+    await expect(http.get('/file', { responseType: 'blob' })).rejects.toThrow('下载响应无效');
+  });
+
   it('routes 403 responses to the forbidden handler', async () => {
     const onForbidden = vi.fn();
     configureHttp(adapter(), { onForbidden });

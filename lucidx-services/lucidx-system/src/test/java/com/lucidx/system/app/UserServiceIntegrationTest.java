@@ -140,22 +140,60 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     @Test
     @DisplayName("绑定角色：关系落库、去重生效、租户会话版本 +1")
     void bindRolesShouldPersistAndBumpTenantVersion() {
-        long userId = as(TENANT_A, () -> userCommandService.create(userCmd("alice", "Passw0rd!")));
-        long versionBefore = tenantVersion(9001L);
+        jdbcTemplate.update("""
+            insert into lx_sys_role(id, tenant_id, role_code, role_name)
+            values (10, 9001, 'TEST_ONE', '用户角色一'), (20, 9001, 'TEST_TWO', '用户角色二')
+            """);
+        try {
+            long userId = as(TENANT_A, () -> userCommandService.create(userCmd("alice", "Passw0rd!")));
+            long versionBefore = tenantVersion(9001L);
 
-        UserRoleCmd cmd = new UserRoleCmd();
-        cmd.setRoleIds(List.of(10L, 20L, 10L));
-        as(TENANT_A, () -> {
-            userCommandService.bindRoles(userId, cmd);
-            return null;
-        });
+            UserRoleCmd cmd = new UserRoleCmd();
+            cmd.setRoleIds(List.of(10L, 20L, 10L));
+            as(TENANT_A, () -> {
+                userCommandService.bindRoles(userId, cmd);
+                return null;
+            });
 
-        assertThat(jdbcTemplate.queryForList(
-            "select role_id from lx_sys_user_role where user_id = ? order by role_id",
-            Long.class, userId)).containsExactly(10L, 20L);
-        assertThat(tenantVersion(9001L)).isEqualTo(versionBefore + 1);
-        assertThat(as(TENANT_A, () -> userQueryService.detail(userId)).getRoleIds())
-            .containsExactly(10L, 20L);
+            assertThat(jdbcTemplate.queryForList(
+                "select role_id from lx_sys_user_role where user_id = ? order by role_id",
+                Long.class, userId)).containsExactly(10L, 20L);
+            assertThat(tenantVersion(9001L)).isEqualTo(versionBefore + 1);
+            assertThat(as(TENANT_A, () -> userQueryService.detail(userId)).getRoleIds())
+                .containsExactly(10L, 20L);
+        } finally {
+            jdbcTemplate.update("delete from lx_sys_role where tenant_id = ? and role_code in ('TEST_ONE', 'TEST_TWO')", 9001L);
+        }
+    }
+
+    @Test
+    void bindingForeignOrMissingRolesPreservesExistingGrantsAndSessionVersion() {
+        long user = as(TENANT_A, () -> userCommandService.create(userCmd("operator", java.util.UUID.randomUUID().toString())));
+        long before = tenantVersion(TENANT_A.tenantId());
+        jdbcTemplate.update("""
+            insert into lx_sys_role(id, tenant_id, role_code, role_name)
+            values (990011, 9001, 'FIXTURE_A', '本租户'), (990012, 9002, 'FIXTURE_B', '其他租户')
+            """);
+        jdbcTemplate.update("insert into lx_sys_user_role(user_id, role_id) values (?, 990011)", user);
+
+        try {
+            for (long invalid : new long[]{990012L, 990013L}) {
+                var assignment = new UserRoleCmd();
+                assignment.setRoleIds(List.of(990011L, invalid));
+
+                assertThatThrownBy(() -> TenantContextHolder.runWith(TENANT_A, () -> userCommandService.bindRoles(user, assignment)))
+                    .isInstanceOfSatisfying(ServiceException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.NOT_FOUND.getCode()));
+
+                assertThat(tenantVersion(TENANT_A.tenantId())).isEqualTo(before);
+                assertThat(jdbcTemplate.queryForList(
+                    "select role_id from lx_sys_user_role where user_id = ?", Long.class, user
+                )).containsExactly(990011L);
+            }
+        } finally {
+            jdbcTemplate.update("delete from lx_sys_user_role where user_id = ?", user);
+            jdbcTemplate.update("delete from lx_sys_role where id in (990011, 990012)");
+        }
     }
 
     @Test

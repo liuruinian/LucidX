@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.lucidx</groupId>
+        <artifactId>lucidx-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../../lucidx-parent/pom.xml</relativePath>
+    </parent>
+    <artifactId>lucidx-storage-spring-boot-starter</artifactId>
+    <name>LucidX :: Starter :: Storage</name>
+    <description>本地与 S3 兼容对象存储</description>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-dependencies</artifactId>
+                <version>${lucidx.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-storage-spi</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-web</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>enforce-starter-isolation</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <message>Storage Starter 禁止依赖其他 Starter 或服务实现。</message>
+                                    <excludes>
+                                        <exclude>com.lucidx:lucidx-*-spring-boot-starter</exclude>
+                                        <exclude>com.lucidx:lucidx-system</exclude>
+                                        <exclude>com.lucidx:lucidx-auth</exclude>
+                                        <exclude>com.lucidx:lucidx-bff</exclude>
+                                        <exclude>com.lucidx:lucidx-gateway</exclude>
+                                    </excludes>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -99,6 +99,17 @@ class RoleServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     }
 
     @Test
+    void provisioningRequiresAnExplicitSelectionOutsideTheExistingSystemTree() {
+        long roleId = as(TENANT_A, () -> roleCommandService.create(roleCmd("ROLE_OPS", "运营")));
+
+        as(TENANT_A, () -> roleCommandService.assignResources(roleId, List.of(1000L)));
+        assertThat(storedResourceIds(roleId)).contains(1100L).doesNotContain(3600L, 3601L, 3610L, 3611L);
+
+        as(TENANT_A, () -> roleCommandService.assignResources(roleId, List.of(3600L)));
+        assertThat(storedResourceIds(roleId)).containsExactlyInAnyOrder(3600L, 3601L, 3610L, 3611L);
+    }
+
+    @Test
     @DisplayName("重复提交同一份授权：结果不变且不递增会话版本")
     void reassigningSameSetShouldBeIdempotent() {
         long roleId = as(TENANT_A, () -> roleCommandService.create(roleCmd("ROLE_OPS", "运营")));

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   changeTenantStatus,
@@ -21,12 +21,16 @@ import LxPagination from '@/components/data/LxPagination.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
 import { toast } from '@/composables/useToast';
 import { useTable } from '@/composables/useTable';
+import { useAuthStore } from '@/stores/auth';
 import type { Tenant } from '@/types/system';
+import ProvisionTenantDialog from './components/ProvisionTenantDialog.vue';
 import TenantPackageDialog from './components/TenantPackageDialog.vue';
 
 defineOptions({ name: 'TenantView' });
 
 const router = useRouter();
+const auth = useAuthStore();
+const provisionOpen = ref(false);
 const { rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort } =
   useTable<Tenant>({ fetchData: getTenantPage });
 
@@ -39,6 +43,17 @@ const formError = ref('');
 
 const packageDialogOpen = ref(false);
 const packageTenant = ref<Tenant | null>(null);
+
+const canProvision = computed(() => {
+  const isPlatformAdmin = auth.roles.some((role) => /^(?:ROLE_)?ADMIN$/i.test(role));
+  return (
+    auth.profile?.tenantCode === 'platform' &&
+    !isPlatformAdmin &&
+    !auth.actingTenantCode &&
+    auth.hasPermission('system:tenant:create') &&
+    auth.hasPermission('system:tenant:assign-package')
+  );
+});
 
 function emptyForm() {
   return {
@@ -230,6 +245,13 @@ onMounted(() => {
           @click="router.push('/system/package')"
           >产品包管理
         </LxButton>
+        <LxButton
+          v-if="canProvision"
+          v-perm="'system:tenant:provision'"
+          @click="provisionOpen = true"
+        >
+          开通租户
+        </LxButton>
         <LxButton v-perm="'system:tenant:create'" variant="primary" @click="openCreate"
           >新建租户
         </LxButton>
@@ -377,6 +399,11 @@ onMounted(() => {
       </template>
     </LxDialog>
 
+    <ProvisionTenantDialog
+      v-if="provisionOpen"
+      v-model:open="provisionOpen"
+      @saved="onPackageSaved"
+    />
     <TenantPackageDialog
       v-model:open="packageDialogOpen"
       :tenant="packageTenant"

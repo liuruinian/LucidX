@@ -80,3 +80,35 @@
 | `mvn -B -ntp -pl lucidx-tooling/lucidx-codegen -am package`、`python -u .github/scripts/check_generated_artifacts.py --standalone` | 39 个 CLI 测试通过。全新目录的 28 个文件与 golden 相符，二次生成无变化，手改 A 被拒绝，B/C 内容保留。8 个前端文件在生成与测试目录均与黄金摘要一致。隔离的临时构建含资产、库存与库存契约，System 266 项、库存服务 12 项、契约 1 项，无失败或跳过。 |
 | `python .github/scripts/check_build_policy.py --exercise-enforcer`、`python -u lucidx-deploy/scripts/verify_production.py` | Maven Enforcer 正反场景通过。离线密钥切换通过，未提供内部令牌时 4 个生产服务均拒绝启动。 |
 | `python -u lucidx-deploy/scripts/run_local_stack.py stack` | 四服务 9 项浏览器用例全部首轮通过。最小权限用户访问获准列表 200、未授权列表 403，版本变化后拒绝旧令牌，重复登出与 Redis 暂停、恢复探针通过。 |
+
+## 阶段 3　开通、文件、通知和示例资产
+
+基线沿用阶段 2 全量绿色工作区，开工前再次执行基线、覆盖率与 diff 检查。本阶段变更包括 [System 应用服务](../../lucidx-services/lucidx-system/src/main/java/com/lucidx/system/app/service)、存储和通知 SPI 与 Starter、[lucidx-io](../../lucidx-common/lucidx-io)、[BFF](../../lucidx-services/lucidx-bff)、日志脱敏、[前端页面](../../lucidx-fe/src/views/system)、[隔离验证脚本](../../lucidx-deploy/scripts/run_local_stack.py)、Maven BOM、CI 与基线。逐文件清单见本地 `s3-workspace/files.txt`。
+
+### 开通和授权
+
+1. 新增 [V7 至 V10](../../lucidx-deploy/sql/migration) 和两份[可重复资源种子](../../lucidx-deploy/sql/seed)，不重写 V1 至 V6。企业数据使用 PostgreSQL ROW，开通记录归属发起操作的平台租户。默认不授予新资源。新建测试身份和验收产品包的脚本只用于临时库。
+2. 开启 `TENANT_PROVISIONING_ENABLED=true`，保留 `NOTIFY_ENABLED=true`。在平台租户给非全局视图的操作员明确授权 `system:tenant:provision`、`system:tenant:create`、`system:tenant:assign-package` 和页面所需查询权限。原角色服务会展开目录授权，开通权限单列于隐藏根 3600，防止给租户管理或系统管理授权时隐式获得。仅选择真正需要的企业资源加入产品包。
+3. `POST /bff/api/system/tenant/provision` 的 `Idempotency-Key` 为每次开通新建的 UUID。事务内取锁、核对操作人和请求证明，调用现有租户及产品包命令，再建立组织、部门、首位管理员、角色、欢迎消息和审计。失败回滚，同一请求可安全重试，改变正文或操作人须换键。浏览器丢失响应时保持表单和键，关闭或刷新页面后先查租户再重试。初始口令经安全渠道另行交付，禁止放入欢迎消息。
+4. 真实库回归发现用户绑定角色原可写入其他租户的角色 ID。现在先在租户内锁定用户和所有目标角色，核对成功后再替换。存量环境应检查历史关联，单凭错误关联无法判定曾取得跨租户访问权。
+
+### 存储、通知与导入导出
+
+- System 默认 `STORAGE_ENABLED=false`。开发可启用 `STORAGE_PROVIDER=local` 和专用可写 `STORAGE_ROOT`，目录禁止非服务用户写入。生产启用时须用 `s3`，配置 HTTPS `STORAGE_ENDPOINT`、私有 `STORAGE_BUCKET`、`STORAGE_REGION`，外部注入 `STORAGE_ACCESS_KEY`、`STORAGE_SECRET_KEY`。仅允许 4 MiB 内的 UTF-8 文本、PNG 和 JPEG，图片至多 400 万像素，验证名称、类型和内容。服务端生成对象路径及摘要，文件按租户、操作权限、数据范围和所有者取交集。失败写入与删除通过持久化清理任务补偿，对象清理可能滞后于访问撤销。参考 [OWASP 文件上传建议](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) 和 [MinIO 客户端接口](https://minio-java.min.io/io/minio/MinioClient.html)。
+- 站内消息按本人读取，收件箱和回执同事务。外部通道默认关闭。启用 `NOTIFY_SMTP_ENABLED` 时设置同前缀 `HOST/PORT/SENDER/USERNAME/PASSWORD`，要求 STARTTLS 并校验主机。启用 `NOTIFY_WEBHOOK_ENABLED` 时配置同前缀 `ENDPOINT/TOKEN`，使用固定 HTTPS 地址，不接受用户提供目标或重定向。接收方须按幂等键去重。
+- 通知使用独立的 outbox、租约和回执，按 [PostgreSQL 锁语义](https://www.postgresql.org/docs/16/sql-select.html) 并发领取。明确未受理的暂时性故障从 5 秒起指数退避，`NOTIFY_MAX_ATTEMPTS` 默认 5。超时结果未知、外发租约过期或超过次数进入 `DEAD`，按投递 ID 和对端核对后再决定补发。[SMTP 超时可能导致重复投递](https://www.rfc-editor.org/rfc/rfc5321.html#section-6.1)，无法承诺远端恰好一次。
+- `DEMO_ASSET_ENABLED=false`，开启试用前单独授权 100000 段资产资源。由[资产清单](../codegen/asset.json)生成 A 类文件，业务校验和导入导出按钮用 B 类扩展，授权种子经人工评审。导入首行 `code,name,quantity,enabled`，可追加 `email`。每批至多 500 行和 4 MiB，校验失败查看 `errors`，`inserted` 为 0。导出最多扫描 10000 条候选，取列表和导出两个操作的数据交集，隐藏字段省略、掩码值不可复原。CSV 危险前缀转义，表格软件重存 CSV 后可能重新解释公式，推荐 XLSX。参考 [Apache POI 流式处理](https://poi.apache.org/components/spreadsheet/how-to.html) 与 [CSV 公式注入](https://owasp.org/www-community/attacks/CSV_Injection)。
+- 4 MiB 下载复现了原代理 256 KiB 聚合上限，提前落实阶段 5 的 BFF 响应流式转发。`BFF_MAX_RESPONSE_BYTES` 默认 16 MiB，范围 256 KiB 至 128 MiB。错误体另有限额，已知超限在响应前返回 502，未知长度一旦超限则终止流，下载端须丢弃不完整文件。取消订阅会中止下游，清除逐跳头和 Connection 指定的字段。日志即使显式开启正文记录也须屏蔽二进制与表格内容、幂等键和敏感头。参考 [WebClient 响应生命周期](https://docs.spring.io/spring-framework/reference/web/webflux-webclient/client-exchange.html)、[缓冲区释放](https://docs.spring.io/spring-framework/reference/core/databuffer-codec.html) 与 [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-7.6.1)。
+
+回退前暂停新增开通和上传，排空并核对通知及文件清理队列，备份数据库和对象存储，撤回新增菜单、产品包与角色授权，关闭相应开关。先关开通再关通知，保留历史授权校验和脱敏修复。应用回退保留追加表和对象，不重置 Flyway 历史。恢复数据需配套恢复数据库和对象版本，先对账外发记录。
+
+| 阶段 3 验证命令 | 实测结果 |
+| --- | --- |
+| `python .github/scripts/check_secrets.py`、`python -m unittest discover -s .github/scripts -p 'test_*.py'`、基线、构建策略、镜像 `-Plan` 和 `git diff --check` | 扫描 1174 文件零命中，62 项脚本测试通过。 |
+| `mvn -B -ntp -T 4 -Punit-tests clean install`、`check_test_reports.py --mode unit` | 618 项，零跳过。 |
+| `mvn -B -ntp -T 4 clean verify "-Dlucidx.testcontainers=true"`、`check_test_reports.py --mode integration --coverage` | 826 项，零跳过。相对 `083e9db` 和 `062677f` 改动行覆盖率 90.9%、91.3%。包含全新库、既有库升级、并发、拒绝、取消与补偿。 |
+| `python .github/scripts/check_build_policy.py --exercise-enforcer`、`python -u lucidx-deploy/scripts/verify_production.py` | Enforcer 正反验证、密钥切换、缺少内部令牌的生产拒启均通过。 |
+| `python -u .github/scripts/check_generated_artifacts.py --require-installed --standalone` | 28 个文件的生成、二次执行、漂移与所有权通过，独立副本 System 289、库存 12、契约 1。随后日志修复进入全量构建，并复跑 `--require-installed`。 |
+| `lucidx-fe` 下 `npm.cmd run` 的 `type-check`、`lint`、`test:unit`、`format:check`、`build`、`test:e2e:fixtures` | 类型、静态、格式、生产构建通过，170 个单测，14 个浏览器夹具。 |
+| `python -u lucidx-deploy/scripts/run_local_stack.py saas` 和 `stack` | SaaS 两项、整栈 11 项首轮通过，含真实提交后丢弃首次响应、欢迎消息、4 MiB 文件往返、跨租户拒绝、示例资产全流程与审计。方法鉴权、旧令牌、Redis 故障恢复探针通过。 |
+| 本地 `python -u .tmp/verification/s3-workspace/providers.py <System 可执行 JAR>` | 通过本机临时 CA 和 TLS 1.3 对接 SMTP 测试端，确收一封。临时 MinIO 完成建桶、4 MiB 写读逐字节比对、删除、确认不存在、清桶。未使用真实外部账号或客户数据。 |

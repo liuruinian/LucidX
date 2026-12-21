@@ -293,16 +293,36 @@ COMMIT;
     print("Revocation probe passed: logout 200/401, Redis pause 503 + Retry-After, recovery confirmed.", flush=True)
 
 
+def seed_saas_fixture(pg):
+    sql = (DEPLOY / "sql/dev/seed-saas-e2e.sql").read_text(encoding="utf-8")
+    run("docker", "exec", "-i", pg, "psql", "-X", "-v", "ON_ERROR_STOP=1",
+        "-U", "postgres", "-d", "lucidx", input=sql)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["smoke", "stack"], default="smoke", nargs="?")
+    parser.add_argument("mode", choices=["smoke", "stack", "saas"], default="smoke", nargs="?")
     args = parser.parse_args()
     service_client = secrets.token_urlsafe(32)
-    with local_stack(service_client=service_client) as (ports, admin, pg, redis, _):
+    include_saas = args.mode in {"stack", "saas"}
+    overrides = {}
+    if include_saas:
+        overrides["system"] = {
+            "lucidx.business.asset.enabled": True,
+            "lucidx.provisioning.enabled": True,
+            "lucidx.storage.enabled": True,
+            "lucidx.notify.enabled": True,
+        }
+
+    with local_stack(service_client=service_client, service_overrides=overrides) as (ports, admin, pg, redis, _):
+        if include_saas:
+            seed_saas_fixture(pg)
         env = {**os.environ, "CI": "1", "LUCIDX_E2E": "1", "E2E_SKIP_WEBSERVER": "0",
                "LUCIDX_BFF_PORT": str(ports["bff"]), "E2E_BASE_URL": f"http://{LOOPBACK}:{ports['frontend']}",
                "E2E_TENANT_CODE": "platform", "E2E_BUSINESS_TENANT_CODE": "fixture", "E2E_USERNAME": "admin", "E2E_PASSWORD": admin,
                "VITE_BFF_BASE_URL": "/bff", "VITE_API_BASE_URL": "/bff/api", "VITE_USE_DEMO_NAVIGATION": "false"}
+        if include_saas:
+            env["E2E_PROVISION_OPERATOR"] = "provisioner"
         status = subprocess.run([shutil.which("npm.cmd" if os.name == "nt" else "npm"),
                                "run", "test:e2e:" + args.mode], env=env, cwd=FRONTEND, timeout=900).returncode
         if status == 0 and args.mode == "stack":

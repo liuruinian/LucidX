@@ -158,18 +158,26 @@ class UserMembershipServiceIntegrationTest extends AbstractPersistenceIntegratio
 
     @Test
     void existingRolesAndInvalidPrimaryShouldRemainUntouched() {
-        long organization = as(A, () -> organization("HQ"));
-        long department = as(A, () -> department(organization, "RD"));
-        long user = as(A, () -> user("alice"));
-        UserRoleCmd roles = new UserRoleCmd();
-        roles.setRoleIds(List.of(10L));
-        run(A, () -> users.bindRoles(user, roles));
-        long before = version();
-        assertThatThrownBy(() -> run(A, () -> memberships.replace(user, new UserMembershipCmd(999L, List.of(department), List.of()))))
-            .isInstanceOf(ServiceException.class);
-        assertThat(version()).isEqualTo(before);
-        run(A, () -> memberships.replace(user, new UserMembershipCmd(department, List.of(department), List.of())));
-        assertThat(as(A, () -> userQueries.detail(user).getRoleIds())).containsExactly(10L);
+        jdbcTemplate.update("""
+            insert into lx_sys_role(id, tenant_id, role_code, role_name)
+            values (10, 9701, 'TEST_ONE', '成员角色')
+            """);
+        try {
+            long organization = as(A, () -> organization("HQ"));
+            long department = as(A, () -> department(organization, "RD"));
+            long user = as(A, () -> user("alice"));
+            UserRoleCmd roles = new UserRoleCmd();
+            roles.setRoleIds(List.of(10L));
+            run(A, () -> users.bindRoles(user, roles));
+            long before = version();
+            assertThatThrownBy(() -> run(A, () -> memberships.replace(user, new UserMembershipCmd(999L, List.of(department), List.of()))))
+                .isInstanceOf(ServiceException.class);
+            assertThat(version()).isEqualTo(before);
+            run(A, () -> memberships.replace(user, new UserMembershipCmd(department, List.of(department), List.of())));
+            assertThat(as(A, () -> userQueries.detail(user).getRoleIds())).containsExactly(10L);
+        } finally {
+            jdbcTemplate.update("delete from lx_sys_role where tenant_id = ? and role_code in ('TEST_ONE', 'TEST_TWO')", 9701L);
+        }
     }
 
     @Test

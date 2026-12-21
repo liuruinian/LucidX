@@ -1,9 +1,10 @@
 package com.lucidx.system.app.dto;
+import java.util.List;
 
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
-
-import java.util.List;
 
 /**
  * 用户角色绑定入参。
@@ -15,5 +16,6 @@ import java.util.List;
 public class UserRoleCmd {
 
     @NotNull(message = "角色列表不能为 null；解绑请传空数组")
-    private List<Long> roleIds;
+    @Size(max = 2000)
+    private List<@NotNull @Positive Long> roleIds;
 }

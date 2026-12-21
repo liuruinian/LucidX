@@ -33,6 +33,9 @@
         <picocli.version>4.7.7</picocli.version>
         <json-schema-validator.version>2.0.4</json-schema-validator.version>
         <jackson2.version>2.21.8</jackson2.version>
+        <minio.version>9.0.4</minio.version>
+        <poi.version>6.0.1</poi.version>
+        <commons-csv.version>1.14.1</commons-csv.version>
     </properties>
 
     <dependencyManagement>
@@ -285,6 +288,47 @@
                 <groupId>com.networknt</groupId>
                 <artifactId>json-schema-validator</artifactId>
                 <version>${json-schema-validator.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-storage-spi</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-notify-spi</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-io</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-storage-spring-boot-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-notify-spring-boot-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.minio</groupId>
+                <artifactId>minio</artifactId>
+                <version>${minio.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi-ooxml</artifactId>
+                <version>${poi.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-csv</artifactId>
+                <version>${commons-csv.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

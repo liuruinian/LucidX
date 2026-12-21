@@ -52,6 +52,7 @@ lucidx:
       internal-token: ${INTERNAL_API_TOKEN:}
     gateway:
       base-url: ${BFF_GATEWAY_BASE_URL:http://127.0.0.1:8080}
+      max-response-bytes: ${BFF_MAX_RESPONSE_BYTES:16777216}
     rate-limit:
       ip-window: ${BFF_RL_IP_WINDOW:5m}
       ip-max-attempts: ${BFF_RL_IP_MAX:30}

@@ -1,23 +1,28 @@
 package com.lucidx.system.infrastructure.gateway.impl;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.lucidx.common.core.ErrorCode;
-import com.lucidx.common.core.ServiceException;
-import com.lucidx.common.dto.PageResult;
-import com.lucidx.system.domain.gateway.UserGateway;
-import com.lucidx.system.domain.model.entity.User;
-import com.lucidx.system.domain.model.entity.UserAuth;
-import com.lucidx.system.infrastructure.dataobject.UserAuthRow;
-import com.lucidx.system.infrastructure.dataobject.UserDO;
-import com.lucidx.system.infrastructure.mapper.UserMapper;
-import com.lucidx.system.infrastructure.mapper.UserRoleMapper;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.Optional;
+import com.lucidx.common.core.ErrorCode;
+import com.lucidx.common.core.ServiceException;
+import com.lucidx.common.dto.PageResult;
+import com.lucidx.common.tenant.TenantContextHolder;
+import com.lucidx.system.domain.gateway.UserGateway;
+import com.lucidx.system.domain.model.entity.User;
+import com.lucidx.system.domain.model.entity.UserAuth;
+import com.lucidx.system.infrastructure.dataobject.RoleDO;
+import com.lucidx.system.infrastructure.dataobject.UserAuthRow;
+import com.lucidx.system.infrastructure.dataobject.UserDO;
+import com.lucidx.system.infrastructure.mapper.OidcBindingMapper;
+import com.lucidx.system.infrastructure.mapper.RoleMapper;
+import com.lucidx.system.infrastructure.mapper.UserMapper;
+import com.lucidx.system.infrastructure.mapper.UserRoleMapper;
 
 /**
  * 用户持久化适配器。
@@ -30,12 +35,21 @@ import java.util.Optional;
 public class UserGatewayImpl implements UserGateway {
 
     private final UserMapper userMapper;
-    private final UserRoleMapper userRoleMapper;
-    private final com.lucidx.system.infrastructure.mapper.OidcBindingMapper oidcBindingMapper;
 
-    public UserGatewayImpl(UserMapper userMapper, UserRoleMapper userRoleMapper,
-                           com.lucidx.system.infrastructure.mapper.OidcBindingMapper oidcBindingMapper) {
+    private final RoleMapper roleMapper;
+
+    private final UserRoleMapper userRoleMapper;
+
+    private final OidcBindingMapper oidcBindingMapper;
+
+    public UserGatewayImpl(
+        UserMapper userMapper,
+        RoleMapper roleMapper,
+        UserRoleMapper userRoleMapper,
+        OidcBindingMapper oidcBindingMapper
+    ) {
         this.userMapper = userMapper;
+        this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
         this.oidcBindingMapper = oidcBindingMapper;
     }
@@ -140,13 +154,37 @@ public class UserGatewayImpl implements UserGateway {
     @Override
     @Transactional
     public void replaceRoles(long userId, List<Long> roleIds) {
-        // 先确认这个用户属于当前租户，再动关系表——关系表本身没有租户列
-        requireVisibleUser(userId);
-        userRoleMapper.deleteByUserId(userId);
-        if (roleIds == null) {
-            return;
+        if (!TenantContextHolder.require().allowsWrite()) {
+            throw new ServiceException(ErrorCode.CROSS_TENANT_DENIED);
         }
-        roleIds.stream().distinct().forEach(roleId -> userRoleMapper.insertIgnore(userId, roleId));
+        if (roleIds == null || roleIds.size() > 2_000 || roleIds.stream().anyMatch(id -> id == null || id <= 0)) {
+            throw new ServiceException(ErrorCode.PARAM_INVALID, "角色列表无效");
+        }
+
+        // 关系表没有租户列。先锁定同租户的两端，避免并发删除或两次覆盖交错留下越权绑定。
+        var user = Wrappers.<UserDO>lambdaQuery()
+            .select(UserDO::getId)
+            .eq(UserDO::getId, userId)
+            .last("FOR UPDATE");
+        if (userMapper.selectOne(user) == null) {
+            throw new ServiceException(ErrorCode.NOT_FOUND, "用户不存在或不属于当前租户");
+        }
+        var unique = new LinkedHashSet<>(roleIds);
+        if (!unique.isEmpty()) {
+            var selected = Wrappers.<RoleDO>lambdaQuery()
+                .select(RoleDO::getId)
+                .in(RoleDO::getId, unique)
+                .orderByAsc(RoleDO::getId)
+                .last("FOR UPDATE");
+            if (roleMapper.selectList(selected).size() != unique.size()) {
+                throw new ServiceException(ErrorCode.NOT_FOUND, "角色不存在或不属于当前租户");
+            }
+        }
+
+        userRoleMapper.deleteByUserId(userId);
+        for (long roleId : unique) {
+            userRoleMapper.insertIgnore(userId, roleId);
+        }
     }
 
     private void requireVisibleUser(long userId) {

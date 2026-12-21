@@ -58,7 +58,11 @@
     "com.lucidx.system.app.DataScopeIntegrationTest",
     "com.lucidx.system.app.FieldProtectionIntegrationTest",
     "com.lucidx.system.app.AuditIntegrationTest",
-    "com.lucidx.common.audit.redis.AuditQueueIntegrationTest"
+    "com.lucidx.common.audit.redis.AuditQueueIntegrationTest",
+    "com.lucidx.system.SystemHealthIntegrationTest",
+    "com.lucidx.auth.AuthHealthIntegrationTest",
+    "com.lucidx.bff.BffHealthIntegrationTest",
+    "com.lucidx.gateway.GatewayHealthIntegrationTest"
   ],
   "lineCoverage": {
     "common": 0.7,

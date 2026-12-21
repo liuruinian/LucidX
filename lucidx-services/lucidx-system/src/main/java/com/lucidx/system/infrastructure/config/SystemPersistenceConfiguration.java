@@ -1,19 +1,21 @@
 package com.lucidx.system.infrastructure.config;
 
+import com.baomidou.mybatisplus.autoconfigure.ConfigurationCustomizer;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
+import com.zaxxer.hikari.HikariDataSource;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.mybatis.spring.annotation.MapperScan;
-import org.springframework.boot.jdbc.DataSourceBuilder;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.jdbc.DataSourceBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import com.zaxxer.hikari.HikariDataSource;
 
 import javax.sql.DataSource;
 
@@ -45,12 +47,15 @@ public class SystemPersistenceConfiguration {
     @Bean
     SqlSessionFactory sqlSessionFactory(DataSource dataSource,
                                        MybatisPlusInterceptor mybatisPlusInterceptor,
+                                       ObjectProvider<ConfigurationCustomizer> customizers,
                                        MetaObjectHandler metaObjectHandler) throws Exception {
         MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
         factory.setDataSource(dataSource);
         factory.setTypeAliasesPackage("com.lucidx.system.infrastructure.dataobject");
         MybatisConfiguration configuration = new MybatisConfiguration();
         configuration.setMapUnderscoreToCamelCase(true);
+        // 手动创建工厂时也要应用 ORM Starter 的日志脱敏等定制。
+        customizers.orderedStream().forEach(customizer -> customizer.customize(configuration));
         factory.setConfiguration(configuration);
         factory.setPlugins(mybatisPlusInterceptor);
         GlobalConfig globalConfig = new GlobalConfig();

@@ -22,3 +22,21 @@
 - 验证命令见 [README 测试清单](../../README.md#测试与门禁)。`python -m unittest discover -s .github/scripts -p "test_*.py"` 通过 44 项。基线和构建策略检查、真实 Enforcer 正反场景及镜像 `-Plan` 通过。`mvn -B -ntp -T 4 -Punit-tests clean install` 通过 503 项，`mvn -B -ntp -T 4 clean verify -Dlucidx.testcontainers=true` 通过 680 项，均无跳过。相比起点的增量行覆盖率 77.3%，相比阶段起点 100%。前端类型、lint、157 个单测、格式、构建与 14 个夹具通过。隔离四服务 `run_local_stack.py stack` 全部 9 项通过。并行执行另一轮 Maven 时曾出现套餐预览超时，浏览器自动重试通过。将浏览器任务和 Maven 重负载拆开复验。
 - 先前并发时也发生过浏览器初始化超时。已设置 CI 禁止 `only` 且重试才通过仍报错。严格模式下隔离复验 14 个夹具和 9 个四服务用例全部首轮通过，无未处理会话异常。
 - 用 `git checkout-index --all --prefix=.tmp/s0clone/` 复制暂存源文件并同步严格模式的 Playwright 配置。独立目录从 `npm ci --prefer-offline`、安装父 POM 和 BOM、串行 `mvn -B -ntp -Punit-tests clean install` 至四服务 9 项 E2E 结束约 6 分 36 秒，其中 Maven 全模块耗时 4 分 23 秒。已缓存第三方依赖、浏览器与 Docker 镜像。这里采用真实 PostgreSQL 和单节点全槽 Redis Cluster，配置来源为本地 YAML，未验证公网冷缓存、Nacos 服务端或多节点故障切换。
+
+## 阶段 5.0 · 优化前采样
+
+基线为阶段 0，执行顺序按实施方案第 6 节。新增 [k6 运行说明与数据集](../../lucidx-deploy/perf/README.md)、采样与判定脚本、4 项门禁测试，复用隔离启动器。`python lucidx-deploy/perf/run_load.py mixed --seconds 120 --vus 5` 退出码 0，业务错误率 0。机器为 Windows、Java 21.0.10、Docker PostgreSQL 16 和单主全槽 Redis 7.4，每个 JVM 可见 2 核、最大堆 512 MiB。运行时已有未提交的压测代码及并行安全改造，因此报告标记 `dirty`。四个 JAR 摘要已逐个对照 `73be167` 的实测制品并全部匹配。
+
+| 场景 | 样本 | p95 毫秒 | p99 毫秒 |
+| --- | ---: | ---: | ---: |
+| 登录 | 58 | 1413.7 | 1419.2 |
+| 会话 | 1378 | 5.8 | 9.9 |
+| 角色列表 | 1378 | 20.8 | 28.2 |
+| 权限密集用户列表 | 1378 | 248.7 | 315.6 |
+| 深页审计 | 1378 | 77.2 | 106.5 |
+| 并发审计导出 | 1038 | 107.5 | 129.2 |
+| 用户导出 | 346 | 304.9 | 414.0 |
+
+5 次采样都观测到 10 个数据库客户端连接，Redis 全实例 SET 增量 7,360 次。[原始汇总](benchmarks/pre-optimization.json)包含 p95/p99、线程与内存采样。[低配额探针](benchmarks/rate-before.json)通过 3 项请求，限流 15 项。尚未据此确定生产 SLO。该两分钟记录不代替 30 分钟稳定性验收。
+
+没有迁移或线上配置影响。回退时移除压测脚本并恢复隔离启动器即可。不得在共享库执行造数脚本。

@@ -1,0 +1,77 @@
+{
+  "commit": "73be167ba91a566e4351e048ff4f6ae9a8405bd2",
+  "dirty": true,
+  "utc": "2026-12-21T04:14:51.183388+00:00",
+  "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+  "mode": "rate",
+  "vus": 1,
+  "seconds": 60,
+  "exit": 0,
+  "samples": [
+    {
+      "elapsed": 0.0,
+      "services": {
+        "system": {
+          "heapMiB": 98.9,
+          "threads": 34
+        },
+        "auth": {
+          "heapMiB": 188.4,
+          "threads": 40
+        },
+        "gateway": {
+          "heapMiB": 38.0,
+          "threads": 34
+        },
+        "bff": {
+          "heapMiB": 32.6,
+          "threads": 34
+        }
+      },
+      "connections": 10,
+      "redis": {
+        "get": 0,
+        "set": 0,
+        "hget": 0,
+        "hset": 0,
+        "evalsha": 0,
+        "expire": 0
+      }
+    },
+    {
+      "elapsed": 2.77,
+      "services": {
+        "system": {
+          "heapMiB": 89.6,
+          "threads": 36
+        },
+        "auth": {
+          "heapMiB": 103.4,
+          "threads": 46
+        },
+        "gateway": {
+          "heapMiB": 65.3,
+          "threads": 38
+        },
+        "bff": {
+          "heapMiB": 46.9,
+          "threads": 36
+        }
+      },
+      "connections": 10,
+      "redis": {
+        "get": 62,
+        "set": 26,
+        "hget": 0,
+        "hset": 0,
+        "evalsha": 22,
+        "expire": 0
+      }
+    }
+  ],
+  "failures": [],
+  "counts": {
+    "rate_limited": 15,
+    "rate_accepted": 3
+  }
+}

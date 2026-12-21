@@ -178,7 +178,7 @@ COMMIT;
 
 
 @contextmanager
-def local_stack():
+def local_stack(*, service_overrides=None, started=None):
     for name in SERVICES:
         jar_path(name)
     log_dir = ROOT / ".tmp/local-stack" / secrets.token_hex(5)
@@ -192,11 +192,17 @@ def local_stack():
         processes = {}
         for name in SERVICES:
             env = service_environment(name, ports, pg_port, redis_port, pg_password, internal, client_secret)
+            if service_overrides and name in service_overrides:
+                config = json.loads(env["SPRING_APPLICATION_JSON"])
+                config.update(service_overrides[name])
+                env["SPRING_APPLICATION_JSON"] = json.dumps(config)
             processes[name] = start_service(stack, name, log_dir, env)
         for name, process in processes.items():
             wait_for(name, lambda: check_service(process, ports[name], log_dir / f"{name}.log"), 150)
             print(f"{name} UP on {ports[name]}", flush=True)
         seed_admin(pg, admin)
+        if started is not None:
+            started(processes)
         yield ports, admin, pg, redis, log_dir
 
 

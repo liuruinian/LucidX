@@ -1,0 +1,52 @@
+-- [=marker]
+-- lucidx-resources [=startId] [=endId]
+-- 仅注册资源，授权由管理员审核后单独执行。
+INSERT INTO lx_sys_resource (
+  id, parent_id, resource_type, scope, resource_code, resource_name, perms,
+  route_path, component, sort_no, visible, http_method, api_pattern
+)
+SELECT incoming.*
+FROM (VALUES
+  ([=startId], 1000, 'MENU', 'T', '[=prefix]:list', '[=title]管理', '[=prefix]:list',
+    '[=route]', '[=component]', 100, TRUE, NULL, NULL),
+<#assign actions = ["create", "update", "delete"]>
+<#assign labels = ["新增", "编辑", "删除"]>
+<#list actions as action>
+  ([=startId + 1 + action?index], [=startId], 'BUTTON', 'T', '[=prefix]:[=action]', '[=labels[action?index]][=title]',
+    '[=prefix]:[=action]', NULL, NULL, [=10 + action?index], TRUE, NULL, NULL),
+</#list>
+<#assign ops = ["list", "list", "create", "update", "delete"]>
+<#assign methods = ["GET", "GET", "POST", "PUT", "DELETE"]>
+<#assign names = ["page", "detail", "create", "update", "delete"]>
+<#assign apiLabels = ["分页", "详情", "新增", "编辑", "删除"]>
+<#assign paths = ["/page", "/{id}", "", "/{id}", "/{id}"]>
+<#list ops as op>
+  ([=startId + 4 + op?index], [=startId], 'API', 'T', '[=prefix]:api:[=names[op?index]]', '[=title][=apiLabels[op?index]]接口',
+    '[=prefix]:[=op]', NULL, NULL, [=20 + op?index], TRUE, '[=methods[op?index]]', '[=route][=paths[op?index]]')<#if op?has_next || sensitive?has_content>,</#if>
+</#list>
+<#list sensitive as field>
+<#assign base = startId + 9 + field?index * 3>
+<#assign abilities = ["raw", "masked", "write"]>
+<#assign modes = ["查看原文", "脱敏查看", "修改"]>
+<#list abilities as ability>
+  ([=base + ability?index], [=startId], 'BUTTON', 'T', '[=prefix]:field:[=field.name]:[=ability]',
+    '[=field.label][=modes[ability?index]]', '[=prefix]:field:[=field.name]:[=ability]', NULL, NULL, [=30 + field?index * 3 + ability?index], TRUE, NULL, NULL)<#if ability?has_next || field?has_next>,</#if>
+</#list>
+</#list>
+) AS incoming (
+  id, parent_id, resource_type, scope, resource_code, resource_name, perms,
+  route_path, component, sort_no, visible, http_method, api_pattern
+)
+WHERE NOT EXISTS (
+  SELECT 1 FROM lx_sys_resource AS current_resource
+  WHERE current_resource.id = incoming.id
+    AND current_resource.resource_code = incoming.resource_code
+    AND current_resource.perms = incoming.perms
+    AND current_resource.scope = incoming.scope
+    AND current_resource.parent_id = incoming.parent_id
+    AND current_resource.resource_type = incoming.resource_type
+    AND current_resource.route_path IS NOT DISTINCT FROM incoming.route_path
+    AND current_resource.component IS NOT DISTINCT FROM incoming.component
+    AND current_resource.http_method IS NOT DISTINCT FROM incoming.http_method
+    AND current_resource.api_pattern IS NOT DISTINCT FROM incoming.api_pattern
+);

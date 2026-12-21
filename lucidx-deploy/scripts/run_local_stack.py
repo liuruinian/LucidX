@@ -172,7 +172,7 @@ INSERT INTO lx_sys_role(id, tenant_id, role_code, role_name, data_scope, protect
 VALUES (20002, 2, 'TENANT_ADMIN', '企业管理员', 'ALL', TRUE);
 INSERT INTO lx_sys_user_role VALUES (10002, 20002);
 INSERT INTO lx_sys_tenant_resource (tenant_id, resource_id)
-SELECT 2, id FROM lx_sys_resource WHERE scope='T' AND status='ACTIVE';
+SELECT 2, id FROM lx_sys_resource WHERE id < 100000 AND scope='T' AND status='ACTIVE';
 INSERT INTO lx_sys_role_resource (role_id, resource_id)
 SELECT 20002, resource_id FROM lx_sys_tenant_resource WHERE tenant_id=2;
 COMMIT;
@@ -247,11 +247,32 @@ def security_probes(ports, admin, pg, redis, service_client):
             "Content-Type": "application/x-www-form-urlencoded", "Authorization": "Basic " + basic
         }, body="grant_type=client_credentials")["access_token"]
 
+    # Use this disposable database only. One role, one grant, no organization permissions.
+    run("docker", "exec", "-i", pg, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "lucidx",
+        input="""
+BEGIN;
+INSERT INTO lx_sys_user (id, tenant_id, username, password_hash)
+SELECT 10003, 2, 'observer', password_hash FROM lx_sys_user WHERE id = 10002;
+INSERT INTO lx_sys_role (id, tenant_id, role_code, role_name, data_scope)
+VALUES (20003, 2, 'OBSERVER', '观察员', 'SELF');
+INSERT INTO lx_sys_user_role VALUES (10003, 20003);
+INSERT INTO lx_sys_role_resource VALUES (20003, 1300);
+COMMIT;
+""")
+    roles = "/bff/api/system/role/page?pageNum=1&pageSize=1"
+    csrf = request("bff", "GET", "/bff/auth/csrf", code=0)
+    request("bff", "POST", "/bff/auth/login",
+            headers={"Content-Type": "application/json", "X-CSRF-Token": csrf["csrfToken"]},
+            body=json.dumps({"tenantCode": "fixture", "username": "observer", "password": admin}), code=0)
+    request("bff", "GET", roles, code=0)
+    request("bff", "GET", "/bff/api/system/organization/page?pageNum=1&pageSize=1", expected=403, code=403)
+    print("Method security probe passed: granted list 200, ungranted list 403.", flush=True)
+    jar.clear()
+
     csrf = request("bff", "GET", "/bff/auth/csrf", code=0)
     request("bff", "POST", "/bff/auth/login",
             headers={"Content-Type": "application/json", "X-CSRF-Token": csrf["csrfToken"]},
             body=json.dumps({"tenantCode": "fixture", "username": "admin", "password": admin}), code=0)
-    roles = "/bff/api/system/role/page?pageNum=1&pageSize=1"
     request("bff", "GET", roles, code=0, headers={"X-Tenant-ID": "1"})
     run("docker", "exec", pg, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "lucidx",
         "-c", "update lx_sys_tenant set session_version=session_version+1 where id=2")

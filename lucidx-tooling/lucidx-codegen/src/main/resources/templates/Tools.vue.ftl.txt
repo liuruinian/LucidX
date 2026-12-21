@@ -1,0 +1,12 @@
+<!-- [=marker] -->
+<script lang="ts" setup>
+import LxButton from '@/components/ui/LxButton.vue';
+
+defineOptions({ name: '[=entity]Tools' });
+defineProps<{ loading: boolean }>();
+const emit = defineEmits<{ refresh: [] }>();
+</script>
+
+<template>
+  <LxButton :disabled="loading" @click="emit('refresh')">刷新</LxButton>
+</template>

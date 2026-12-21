@@ -1,0 +1,9 @@
+<!-- [=marker] -->
+# [=title]域接入检查
+
+1. 将 `lucidx-api/lucidx-api-[=domain]` 与 `lucidx-services/lucidx-[=domain]` 加入根 POM。BOM 中登记两个制品，版本使用 `${project.version}`。
+2. System 通过契约依赖 `lucidx-api-[=domain]`。在 `com.lucidx.system.infrastructure.config` 下声明一个继承 `com.lucidx.api.[=domain].[=entity]Registration` 的无参配置类，标注 `@Configuration(proxyBeanMethods = false)`，为字段策略和资源校验提供注册信息。
+3. 用中央迁移任务先执行 `[=migration]` 和 `[=seed]`。本服务不会自行迁移。审核资源编号 [=startId] 至 [=endId]，显式配置权限池和角色。
+4. Nacos 采用 `LUCIDX` 组，服务配置 `lucidx-[=domain].yaml` 中设置 `lucidx.smoke.marker=lucidx-[=domain].yaml@LUCIDX`。从密钥服务注入 `INTERNAL_API_TOKEN` 与数据库凭据，设置 `AUTH_ISSUER`、`JWT_JWK_SET_URI`。
+5. 将 `[=route]/**` 经 BFF 转到 Gateway，按 System 路由配置 JWT、限流与并发上限，路由目标为 `lb://lucidx-[=domain]`。禁止代理 `/internal/**`。Feign 调用者注册 `Remote[=entity]ServiceFallbackFactory`，仅由服务端传入内部令牌。
+6. Compose 或 K8s 为服务设置独立端口、探针与连接池预算，在非生产环境打开 `BUSINESS_ENABLED=true`。运行源码编译、租户隔离、授权、操作审计和前端验收后再考虑生产发布。关闭开关后回退服务，保留版本迁移及审计数据。

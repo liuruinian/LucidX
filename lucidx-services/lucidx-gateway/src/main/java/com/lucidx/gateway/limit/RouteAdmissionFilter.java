@@ -21,7 +21,9 @@ import com.lucidx.common.gateway.filter.LxGrayFilter;
 
 import static org.springframework.cloud.gateway.support.ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR;
 
-/** WebFilter 完成鉴权，再按匹配的路由执行单实例并发保护、跨实例共享的身份令牌桶。 */
+/**
+ * WebFilter 完成鉴权，再按匹配的路由执行单实例并发保护、跨实例共享的身份令牌桶。
+ */
 @Component
 final class RouteAdmissionFilter implements GlobalFilter, Ordered {
     private final KeyResolver resolver;
@@ -31,6 +33,26 @@ final class RouteAdmissionFilter implements GlobalFilter, Ordered {
     RouteAdmissionFilter(@Qualifier("lxTenantKeyResolver") KeyResolver resolver, RouteQuota quota) {
         this.resolver = resolver;
         this.quota = quota;
+    }
+
+    private static int limit(Route route, String field) {
+        try {
+            int value = Integer.parseInt(String.valueOf(route.getMetadata().get(field)));
+            return value > 0 && value <= 1_000_000 ? value : 0;
+        } catch (NumberFormatException error) {
+            return 0;
+        }
+    }
+
+    private static Mono<Void> reject(ServerWebExchange exchange, boolean unavailable) {
+        var response = exchange.getResponse();
+        response.setStatusCode(unavailable ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.TOO_MANY_REQUESTS);
+        response.getHeaders().set(HttpHeaders.RETRY_AFTER, "1");
+        response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        byte[] content = (unavailable
+            ? "{\"success\":false,\"code\":1005,\"msg\":\"限流服务暂不可用\"}"
+            : "{\"success\":false,\"code\":429,\"msg\":\"请求过于频繁\"}").getBytes(StandardCharsets.UTF_8);
+        return response.writeWith(Mono.just(response.bufferFactory().wrap(content)));
     }
 
     @Override
@@ -68,17 +90,6 @@ final class RouteAdmissionFilter implements GlobalFilter, Ordered {
         });
     }
 
-    private enum Decision { ALLOW, LIMIT, ERROR }
-
-    private static int limit(Route route, String field) {
-        try {
-            int value = Integer.parseInt(String.valueOf(route.getMetadata().get(field)));
-            return value > 0 && value <= 1_000_000 ? value : 0;
-        } catch (NumberFormatException error) {
-            return 0;
-        }
-    }
-
     private boolean enter(String id, int max) {
         var acquired = new AtomicBoolean();
         active.compute(id, (key, value) -> {
@@ -92,14 +103,5 @@ final class RouteAdmissionFilter implements GlobalFilter, Ordered {
         return acquired.get();
     }
 
-    private static Mono<Void> reject(ServerWebExchange exchange, boolean unavailable) {
-        var response = exchange.getResponse();
-        response.setStatusCode(unavailable ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.TOO_MANY_REQUESTS);
-        response.getHeaders().set(HttpHeaders.RETRY_AFTER, "1");
-        response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
-        byte[] content = (unavailable
-            ? "{\"success\":false,\"code\":1005,\"msg\":\"限流服务暂不可用\"}"
-            : "{\"success\":false,\"code\":429,\"msg\":\"请求过于频繁\"}").getBytes(StandardCharsets.UTF_8);
-        return response.writeWith(Mono.just(response.bufferFactory().wrap(content)));
-    }
+    private enum Decision {ALLOW, LIMIT, ERROR}
 }

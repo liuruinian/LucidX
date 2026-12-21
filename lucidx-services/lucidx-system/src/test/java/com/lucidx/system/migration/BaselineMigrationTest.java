@@ -1,6 +1,7 @@
 package com.lucidx.system.migration;
+import java.util.ArrayList;
+import java.util.List;
 
-import com.lucidx.test.support.container.LxPostgresContainer;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.output.MigrateResult;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,7 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.util.List;
+import com.lucidx.test.support.container.LxPostgresContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,7 +45,7 @@ class BaselineMigrationTest {
     }
 
     @Test
-    @DisplayName("空库执行成功，十九张表齐全")
+    @DisplayName("空库执行成功，基础表与注册迁移均按顺序落库")
     void shouldMigrateEmptyDatabase() {
         flyway.clean();
 
@@ -60,12 +61,20 @@ class BaselineMigrationTest {
                 "lx_sys_department", "lx_sys_post", "lx_sys_user_department", "lx_sys_user_post",
                 "lx_sys_audit_outbox", "lx_sys_audit_receipt", "lx_sys_audit_event", "lx_sys_oidc_binding");
 
-        // 版本迁移为 V1 基线、V2 产品包、V3 组织目录、V4 角色数据范围、V5 审计；其余记录来自可重复种子
+        var expected = new ArrayList<>(List.of("1", "2", "3", "4", "5", "6"));
+        BusinessDeclarations.catalog().stream()
+            .map(extension -> extension.migrationVersion())
+            .sorted()
+            .map(String::valueOf)
+            .forEach(expected::add);
+
         assertThat(jdbcTemplate.queryForObject(
-            "select count(*) from flyway_schema_history where version is not null", Long.class)).isEqualTo(6L);
+            "select count(*) from flyway_schema_history where version is not null", Long.class
+        )).isEqualTo((long) expected.size());
         assertThat(jdbcTemplate.queryForList(
             "select version from flyway_schema_history where version is not null order by installed_rank",
-            String.class)).containsExactly("1", "2", "3", "4", "5", "6");
+            String.class
+        )).containsExactlyElementsOf(expected);
     }
 
     @Test

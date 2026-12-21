@@ -1,0 +1,43 @@
+# [=marker]
+server:
+  port: ${SERVICE_PORT:8090}
+  shutdown: graceful
+
+spring:
+  application:
+    name: lucidx-[=domain]
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      username: ${NACOS_USERNAME:}
+      password: ${NACOS_PASSWORD:}
+      config:
+        namespace: ${NACOS_CONFIG_NAMESPACE:}
+        group: ${NACOS_GROUP:LUCIDX}
+        file-extension: yaml
+        import-check:
+          enabled: false
+      discovery:
+        namespace: ${NACOS_DISCOVERY_NAMESPACE:${NACOS_CONFIG_NAMESPACE:}}
+        group: ${NACOS_GROUP:LUCIDX}
+  config:
+    import:
+      - optional:nacos:application-common.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+      - optional:nacos:shared-db.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+      - optional:nacos:lucidx-[=domain].yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${AUTH_ISSUER}
+          jwk-set-uri: ${JWT_JWK_SET_URI}
+
+lucidx:
+  business:
+    [=domain]:
+      enabled: ${BUSINESS_ENABLED:false}
+  security:
+    permit-all:
+      - /internal/[=domain]/capabilities
+      - /actuator/health/**
+      - /error

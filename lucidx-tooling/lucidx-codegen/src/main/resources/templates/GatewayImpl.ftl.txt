@@ -1,0 +1,82 @@
+// [=marker]
+package [=pkg].infrastructure.gateway.impl;
+
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.IntSupplier;
+
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.stereotype.Component;
+
+import com.lucidx.common.core.ErrorCode;
+import com.lucidx.common.core.ServiceException;
+import com.lucidx.common.datascope.LxDataScopeInnerInterceptor;
+import com.lucidx.common.dto.PageResult;
+import [=pkg].domain.gateway.[=entity]Gateway;
+import [=pkg].domain.model.entity.[=entity];
+import [=pkg].infrastructure.converter.[=entity]Converter;
+import [=pkg].infrastructure.dataobject.[=entity]DO;
+import [=pkg].infrastructure.mapper.[=entity]Mapper;
+
+@Component
+@ConditionalOnProperty(name = "lucidx.business.[=domain].enabled", havingValue = "true")
+public class [=entity]GatewayImpl implements [=entity]Gateway {
+    private final [=entity]Mapper mapper;
+
+    // 启用业务域时必须有 SQL 权限拦截器，禁止在关闭数据权限的环境中启动。
+    public [=entity]GatewayImpl([=entity]Mapper mapper, LxDataScopeInnerInterceptor requiredInterceptor) {
+        this.mapper = mapper;
+    }
+
+    @Override
+    public PageResult<[=entity]> page(String code, int pageNum, int pageSize) {
+        var page = mapper.page(new Page<[=entity]DO>(pageNum, pageSize), code);
+        var records = page.getRecords().stream()
+            .map([=entity]Converter::toDomain)
+            .toList();
+        return PageResult.of(records, page.getTotal(), pageNum, pageSize);
+    }
+
+    @Override
+    public Optional<[=entity]> find(long id) {
+        return Optional.ofNullable(mapper.find(id))
+            .map([=entity]Converter::toDomain);
+    }
+
+    @Override
+    public void insert([=entity] value) {
+        mutate(() -> mapper.insert([=entity]Converter.toRow(value), actor()));
+    }
+
+    @Override
+    public void update([=entity] value, Set<String> submitted) {
+        mutate(() -> mapper.update([=entity]Converter.toRow(value), submitted, actor()));
+    }
+
+    @Override
+    public void delete(long id) {
+        mutate(() -> mapper.delete(id));
+    }
+
+    private void mutate(IntSupplier operation) {
+        try {
+            if (operation.getAsInt() != 1) {
+                throw new ServiceException(ErrorCode.NOT_FOUND);
+            }
+        } catch (DuplicateKeyException conflict) {
+            throw new ServiceException(ErrorCode.CONFLICT, "[=title]编号已存在", conflict);
+        }
+    }
+
+    private String actor() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication instanceof JwtAuthenticationToken jwt && jwt.isAuthenticated()) {
+            return jwt.getToken().getSubject();
+        }
+        throw new ServiceException(ErrorCode.FORBIDDEN);
+    }
+}

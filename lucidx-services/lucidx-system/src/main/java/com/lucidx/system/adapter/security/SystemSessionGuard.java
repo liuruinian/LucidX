@@ -17,7 +17,9 @@ import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.TenantContextHolder;
 import com.lucidx.system.app.service.TenantQueryService;
 
-/** 每次进入管理端业务前读取租户表。避免令牌在权限回收后仍能操作未声明数据权限的接口。 */
+/**
+ * 每次进入管理端业务前读取租户表。避免令牌在权限回收后仍能操作未声明数据权限的接口。
+ */
 @Component
 public final class SystemSessionGuard implements WebMvcConfigurer, HandlerInterceptor {
     private final TenantQueryService tenants;

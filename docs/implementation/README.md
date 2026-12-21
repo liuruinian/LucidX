@@ -60,3 +60,23 @@
 | `python -u lucidx-deploy/scripts/verify_production.py` | 真实 Auth JAR 离线签名文件生成与轮换通过，四个独立 JAR 都因缺少内部令牌而拒绝生产启动。 |
 | 在 `lucidx-fe` 执行 `npm.cmd run` 的 `type-check`、`lint`、`test:unit`、`format:check`、`build`、`test:e2e:fixtures` | 157 个单元用例与 14 个浏览器夹具通过，类型、静态、格式和生产构建通过。 |
 | `python -u lucidx-deploy/scripts/run_local_stack.py stack` | 全新 PostgreSQL、单主全槽 Redis Cluster、四服务和浏览器，9 项全部通过。旧会话版本 1103、重复登出 401、Redis 暂停 503 与 Retry-After、恢复后重新通过鉴权均已在这套临时实例上复核。 |
+
+## 阶段 2 · 代码生成器与授权验证
+
+在阶段 1 的绿色工作区上实施。文件集中在 [lucidx-codegen](../../lucidx-tooling/lucidx-codegen)、父级聚合与 BOM、[示例清单与 golden](../codegen/README.md)、[CI 漂移检查](../../.github/scripts/check_generated_artifacts.py)、权限 SPI、System 注册和测试、Audit Starter、重复执行种子、隔离启动脚本及基线文档。完整文件清单见本地 `s2-workspace/files.txt`。
+
+- CLI 不依赖 Spring Boot 启动。将新增的 Picocli、JSON Schema 校验器和由 Boot BOM 管理的 FreeMarker 限定在生成工具，实际运行使用 Java 21 可执行 JAR。可在[使用说明](../codegen/README.md)查看 dry-run、显式覆盖、冲突处理、手工接入与回退步骤。
+- 既有重复执行种子和开发管理员初始化脚本原会向管理员授予所有新资源。改为明确的基础资源列表，回归测试先重现新增资源被自动授予。已有授权不被静默删除。已部署系统需单独复核存量角色。
+- 完整应用测试发现 System 只有测试配置开启了方法级鉴权。阶段 1 的实际 JAR 允许只有角色列表权限的用户读取组织列表。已在 `LxSystemApplication` 启用方法鉴权，保留应用上下文回归和真实 HTTP 反例。回退示例业务时仍应保留此安全修复。
+- 独立服务原无法装配审计切面。核对本地 JAR 和 [Spring Boot JDBC](https://docs.spring.io/spring-boot/api/java/org/springframework/boot/jdbc/autoconfigure/DataSourceTransactionManagerAutoConfiguration.html)、[Hibernate](https://docs.spring.io/spring-boot/api/java/org/springframework/boot/hibernate/autoconfigure/HibernateJpaAutoConfiguration.html) 的类型后更新自动配置顺序。真实 Feign 调用还暴露了请求路径在拦截时尚未拼接客户端基路径的问题。令牌仅发给指定 System 服务、契约、基地址和 GET 快照路径，测试覆盖六种错误目标。
+- 本阶段不改 V1 至 V6 或正式数据库。V10、资产页面与独立库存服务在隔离副本验证，主工作区在阶段 3 按序启用 V7 至 V10。独立服务的权限端点使用本机 HTTP 测试替身，实际经过 Feign、JWT 验签、真实 PostgreSQL 与审计表，未接生产 Nacos。独立服务的内部令牌、签发方、服务发现和网关入口需按生成清单显式配置。
+
+| 阶段 2 验证命令 | 实测结果 |
+| --- | --- |
+| `python .github/scripts/check_secrets.py`、`python -m unittest discover -s .github/scripts -p 'test_*.py'`、`check_baseline.py`、`check_build_policy.py`、镜像 `-Plan` 与 `git diff --check` | 扫描 1038 个文件，零违规。62 个脚本测试通过，基线与边界一致。 |
+| `mvn -B -ntp -T 4 -Punit-tests clean install`、`check_test_reports.py --mode unit` | 572 项通过，0 跳过。 |
+| `mvn -B -ntp -T 4 clean verify "-Dlucidx.testcontainers=true"`、`check_test_reports.py --mode integration --coverage` | 755 项通过，0 跳过。相对 `083e9db`、`062677f` 的改动行覆盖率分别为 92.9%、94.2%。 |
+| 生成资产后的独立 `lucidx-fe` 目录中执行 `npm.cmd ci --prefer-offline` 与 `npm.cmd run` 的 `type-check`、`lint`、`test:unit`、`format:check`、`build`、`test:e2e:fixtures` | 类型、静态、格式和生产构建通过，159 个单测和 14 个夹具全部通过。 |
+| `mvn -B -ntp -pl lucidx-tooling/lucidx-codegen -am package`、`python -u .github/scripts/check_generated_artifacts.py --standalone` | 39 个 CLI 测试通过。全新目录的 28 个文件与 golden 相符，二次生成无变化，手改 A 被拒绝，B/C 内容保留。8 个前端文件在生成与测试目录均与黄金摘要一致。隔离的临时构建含资产、库存与库存契约，System 266 项、库存服务 12 项、契约 1 项，无失败或跳过。 |
+| `python .github/scripts/check_build_policy.py --exercise-enforcer`、`python -u lucidx-deploy/scripts/verify_production.py` | Maven Enforcer 正反场景通过。离线密钥切换通过，未提供内部令牌时 4 个生产服务均拒绝启动。 |
+| `python -u lucidx-deploy/scripts/run_local_stack.py stack` | 四服务 9 项浏览器用例全部首轮通过。最小权限用户访问获准列表 200、未授权列表 403，版本变化后拒绝旧令牌，重复登出与 Redis 暂停、恢复探针通过。 |

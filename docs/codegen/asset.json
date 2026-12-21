@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "service": "system",
+  "packageName": "com.lucidx.system",
+  "standalone": false,
+  "domain": "asset",
+  "entity": "Asset",
+  "label": "资产",
+  "table": "lx_demo_asset",
+  "tenantMode": "ROW",
+  "owners": [
+    "owner_user_id",
+    "owner_dept_id",
+    "owner_org_id"
+  ],
+  "dataScope": true,
+  "audit": true,
+  "migrationVersion": 10,
+  "resourceIds": [
+    100000,
+    100099
+  ],
+  "actions": [
+    "list",
+    "create",
+    "update",
+    "delete"
+  ],
+  "route": "/system/asset",
+  "component": "system/asset/index",
+  "fields": [
+    {
+      "name": "code",
+      "type": "STRING",
+      "label": "资产编号",
+      "length": 64
+    },
+    {
+      "name": "name",
+      "type": "STRING",
+      "label": "资产名称",
+      "length": 128
+    },
+    {
+      "name": "quantity",
+      "type": "INTEGER",
+      "label": "数量"
+    },
+    {
+      "name": "enabled",
+      "type": "BOOLEAN",
+      "label": "启用"
+    },
+    {
+      "name": "email",
+      "type": "STRING",
+      "label": "联系邮箱",
+      "length": 160,
+      "sensitive": "EMAIL"
+    }
+  ]
+}

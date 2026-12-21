@@ -1,0 +1,101 @@
+// [=marker]
+package [=pkg].adapter.web;
+
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+
+import [=pkg].app.dto.[=entity]PageQuery;
+import [=pkg].app.dto.[=entity]SaveCmd;
+import [=pkg].app.service.[=entity]CommandService;
+import [=pkg].app.service.[=entity]QueryService;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+@SpringJUnitConfig([=entity]AuthorizationTest.Config.class)
+class [=entity]AuthorizationTest {
+    private final [=entity]Controller controller;
+
+    private final [=entity]CommandService commands;
+
+    private final [=entity]QueryService queries;
+
+    @Autowired
+    [=entity]AuthorizationTest([=entity]Controller controller, [=entity]CommandService commands, [=entity]QueryService queries) {
+        this.controller = controller;
+        this.commands = commands;
+        this.queries = queries;
+    }
+
+    @AfterEach
+    void clear() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void onlyAnExplicitOperationAuthorityCanReachItsService() {
+        var query = new [=entity]PageQuery();
+        var command = new [=entity]SaveCmd();
+        as("[=prefix]:delete");
+        assertThatThrownBy(() -> controller.page(query)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.detail(1L)).isInstanceOf(AccessDeniedException.class);
+
+        as("[=prefix]:list");
+        controller.page(query);
+        controller.detail(1L);
+        verify(queries).page(query);
+        verify(queries).detail(1L);
+        assertThatThrownBy(() -> controller.create(command)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.update(1L, command)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.delete(1L)).isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(commands);
+
+        as("[=prefix]:create");
+        controller.create(command);
+        verify(commands).create(command);
+        as("[=prefix]:update");
+        controller.update(1L, command);
+        verify(commands).update(1L, command);
+        as("[=prefix]:delete");
+        controller.delete(1L);
+        verify(commands).delete(1L);
+    }
+
+    private void as(String permission) {
+        var authorities = List.of(new SimpleGrantedAuthority(permission));
+        var principal = UsernamePasswordAuthenticationToken.authenticated("tester", null, authorities);
+        SecurityContextHolder.getContext().setAuthentication(principal);
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableMethodSecurity
+    static class Config {
+        @Bean
+        [=entity]CommandService commands() {
+            return mock([=entity]CommandService.class);
+        }
+
+        @Bean
+        [=entity]QueryService queries() {
+            return mock([=entity]QueryService.class);
+        }
+
+        @Bean
+        [=entity]Controller controller([=entity]CommandService commands, [=entity]QueryService queries) {
+            return new [=entity]Controller(commands, queries);
+        }
+    }
+}

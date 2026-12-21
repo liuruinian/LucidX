@@ -1,0 +1,42 @@
+-- [=marker]
+CREATE TABLE [=table] (
+  id BIGINT PRIMARY KEY,
+  tenant_id BIGINT NOT NULL,
+  owner_user_id BIGINT NOT NULL,
+  owner_dept_id BIGINT,
+  owner_org_id BIGINT,
+<#list fields as field>
+  [=field.column] [=field.sql]<#if !field.mask??> NOT NULL</#if>,
+</#list>
+  created_by VARCHAR(64) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_by VARCHAR(64) NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT uk_[=table]_code UNIQUE (tenant_id, code)
+);
+
+CREATE INDEX idx_[=table]_page ON [=table] (tenant_id, id DESC);
+CREATE INDEX idx_[=table]_user ON [=table] (tenant_id, owner_user_id, id DESC);
+CREATE INDEX idx_[=table]_dept ON [=table] (tenant_id, owner_dept_id, id DESC);
+CREATE INDEX idx_[=table]_org ON [=table] (tenant_id, owner_org_id, id DESC);
+<#if standalone>
+
+CREATE TABLE [=table]_audit (
+  id UUID PRIMARY KEY,
+  tenant_id BIGINT NOT NULL,
+  owner_user_id BIGINT NOT NULL,
+  owner_dept_id BIGINT,
+  owner_org_id BIGINT,
+  operation VARCHAR(128) NOT NULL,
+  outcome VARCHAR(16) NOT NULL CHECK (outcome IN ('SUCCESS', 'FAILURE')),
+  target_id VARCHAR(64),
+  occurred_at TIMESTAMPTZ NOT NULL,
+  trace_id VARCHAR(36),
+  created_by VARCHAR(64) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_by VARCHAR(64) NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_[=table]_audit_time ON [=table]_audit (tenant_id, occurred_at DESC);
+</#if>

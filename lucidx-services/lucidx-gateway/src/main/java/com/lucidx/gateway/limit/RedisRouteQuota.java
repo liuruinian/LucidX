@@ -10,7 +10,9 @@ import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-/** 以 Redis 时钟补充令牌。单 key 原子脚本适用于 Cluster，未收到确定的结果时由过滤器返回 503。 */
+/**
+ * 以 Redis 时钟补充令牌。单 key 原子脚本适用于 Cluster，未收到确定的结果时由过滤器返回 503。
+ */
 @Component
 final class RedisRouteQuota implements RouteQuota {
     private static final RedisScript<Long> TAKE = RedisScript.of("""
@@ -36,12 +38,6 @@ final class RedisRouteQuota implements RouteQuota {
         this.redis = redis;
     }
 
-    @Override
-    public Mono<Boolean> acquire(String route, String identity, int rate, int burst) {
-        return redis.execute(TAKE, List.of(key(route, identity)), List.of(String.valueOf(rate), String.valueOf(burst)))
-            .single().map(value -> value == 1L);
-    }
-
     static String key(String route, String identity) {
         try {
             var digest = MessageDigest.getInstance("SHA-256").digest((route + "\0" + identity)
@@ -50,5 +46,11 @@ final class RedisRouteQuota implements RouteQuota {
         } catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException(ex);
         }
+    }
+
+    @Override
+    public Mono<Boolean> acquire(String route, String identity, int rate, int burst) {
+        return redis.execute(TAKE, List.of(key(route, identity)), List.of(String.valueOf(rate), String.valueOf(burst)))
+            .single().map(value -> value == 1L);
     }
 }

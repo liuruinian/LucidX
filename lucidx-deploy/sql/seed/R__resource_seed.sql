@@ -247,7 +247,7 @@ VALUES
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
--- 平台管理员角色幂等授予全部资源（含新增产品包/租户套餐资源，可重复执行；已有角色才生效）
+-- 平台管理员仅补齐基础版本的明确资源。新增扩展域必须由管理员授权。
 -- 企业侧菜单由平台/租户管理员在角色管理中按需授权。
 -- ---------------------------------------------------------------------------
 INSERT INTO lx_sys_role_resource (role_id, resource_id)
@@ -257,4 +257,25 @@ FROM lx_sys_role r
        CROSS JOIN lx_sys_resource res
 WHERE r.role_code = 'ROLE_ADMIN'
   AND t.tenant_type = 'PLATFORM'
+  AND (
+    res.id = 1000
+    OR res.id BETWEEN 1100 AND 1104
+    OR res.id BETWEEN 1200 AND 1212
+    OR res.id BETWEEN 1300 AND 1304
+    OR res.id BETWEEN 1400 AND 1403
+    OR res.id BETWEEN 1500 AND 1503
+    OR res.id BETWEEN 1600 AND 1606
+    OR res.id BETWEEN 1700 AND 1703
+    OR res.id BETWEEN 1800 AND 1817
+    OR res.id BETWEEN 1820 AND 1827
+    OR res.id BETWEEN 1830 AND 1834
+    OR res.id BETWEEN 1840 AND 1852
+    OR res.id BETWEEN 1860 AND 1886
+    OR res.id BETWEEN 1900 AND 1921
+    OR res.id BETWEEN 1930 AND 1932
+    OR res.id BETWEEN 3000 AND 3003
+    OR res.id BETWEEN 3100 AND 3103
+    OR res.id BETWEEN 3200 AND 3203
+    OR res.id BETWEEN 3300 AND 3301
+  )
 ON CONFLICT DO NOTHING;

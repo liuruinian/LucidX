@@ -1,0 +1,28 @@
+// [=marker]
+package [=pkg].infrastructure.converter;
+
+import [=pkg].domain.model.entity.[=entity];
+import [=pkg].infrastructure.dataobject.[=entity]DO;
+
+public final class [=entity]Converter {
+    private [=entity]Converter() {
+    }
+
+    public static [=entity] toDomain([=entity]DO source) {
+        return new [=entity](
+            source.getId(),
+<#list fields as field>
+            source.get[=field.getter]()<#sep>,</#sep>
+</#list>
+        );
+    }
+
+    public static [=entity]DO toRow([=entity] source) {
+        var row = new [=entity]DO();
+        row.setId(source.id());
+<#list fields as field>
+        row.set[=field.getter](source.[=field.name]());
+</#list>
+        return row;
+    }
+}

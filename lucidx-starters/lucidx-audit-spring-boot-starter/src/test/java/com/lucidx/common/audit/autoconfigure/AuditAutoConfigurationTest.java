@@ -1,4 +1,22 @@
 package com.lucidx.common.audit.autoconfigure;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import javax.sql.DataSource;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.web.reactive.function.client.WebClient;
 
 import com.lucidx.common.audit.AuditActor;
 import com.lucidx.common.audit.AuditActorProvider;
@@ -10,22 +28,6 @@ import com.lucidx.common.audit.redis.AuditRelay;
 import com.lucidx.common.audit.redis.ReactiveAuditQueue;
 import com.lucidx.common.audit.redis.SyncAuditPublisher;
 import com.lucidx.common.core.ServiceException;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.SimpleTransactionStatus;
-import org.springframework.web.reactive.function.client.WebClient;
-
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -60,6 +62,21 @@ class AuditAutoConfigurationTest {
             assertThatThrownBy(() -> context.getBean(AuditEventSink.class).append(event))
                 .isInstanceOf(ServiceException.class)
                 .hasMessageContaining("未配置审计持久发送源");
+        });
+    }
+
+    @Test
+    void assemblesAuditAspectAfterSpringBootJdbcTransactionManagement() {
+        var application = new ApplicationContextRunner()
+            .withBean(DataSource.class, () -> mock(DataSource.class))
+            .withConfiguration(AutoConfigurations.of(
+                AuditAutoConfiguration.class,
+                DataSourceTransactionManagerAutoConfiguration.class
+            ));
+
+        application.run(context -> {
+            assertThat(context).hasSingleBean(PlatformTransactionManager.class);
+            assertThat(context).hasSingleBean(AuditAspect.class);
         });
     }
 

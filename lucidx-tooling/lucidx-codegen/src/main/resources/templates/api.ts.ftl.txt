@@ -1,0 +1,38 @@
+// [=marker]
+import { http } from './http';
+import type { [=entity], [=entity]Input } from '@/types/[=domain]';
+import type { LxTablePage, LxTableQuery } from '@/types/table';
+
+const endpoint = '[=route]';
+
+function resource(id: string): string {
+  if (!/^[1-9]\d{0,18}$/.test(id)) {
+    throw new Error('[=title]主键无效');
+  }
+  return `${endpoint}/${id}`;
+}
+
+export function get[=entity]Page(query: LxTableQuery): Promise<LxTablePage<[=entity]>> {
+  const params = {
+    pageNum: query.pageNum,
+    pageSize: query.pageSize,
+    code: query.filters.code || undefined,
+  };
+  return http.get<unknown, LxTablePage<[=entity]>>(`${endpoint}/page`, { params });
+}
+
+export function get[=entity](id: string): Promise<[=entity]> {
+  return http.get<unknown, [=entity]>(resource(id));
+}
+
+export function create[=entity](input: [=entity]Input): Promise<string> {
+  return http.post<unknown, string>(endpoint, input);
+}
+
+export function update[=entity](id: string, input: [=entity]Input): Promise<void> {
+  return http.put<unknown, void>(resource(id), input);
+}
+
+export function delete[=entity](id: string): Promise<void> {
+  return http.delete<unknown, void>(resource(id));
+}

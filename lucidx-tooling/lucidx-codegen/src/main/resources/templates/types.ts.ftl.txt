@@ -1,0 +1,10 @@
+// [=marker]
+export interface [=entity]Input {
+<#list fields as field>
+  [=field.name]<#if field.mask??>?</#if>: [=field.ts]<#if field.mask??> | null</#if>;
+</#list>
+}
+
+export interface [=entity] extends [=entity]Input {
+  id: string;
+}

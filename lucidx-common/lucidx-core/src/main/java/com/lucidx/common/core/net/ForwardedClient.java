@@ -4,7 +4,9 @@ import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.function.Function;
 
-/** 在首次读取转发头前验证直接连接方，从最近一跳向外查找。调用方须提供不查询 DNS 的字面地址解析器。 */
+/**
+ * 在首次读取转发头前验证直接连接方，从最近一跳向外查找。调用方须提供不查询 DNS 的字面地址解析器。
+ */
 public final class ForwardedClient {
     private ForwardedClient() {
     }

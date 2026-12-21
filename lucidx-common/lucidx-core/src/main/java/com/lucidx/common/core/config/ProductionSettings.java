@@ -5,7 +5,9 @@ import java.util.Base64;
 import java.util.Locale;
 import java.util.Set;
 
-/** Shared startup checks. Errors identify settings, never their values. */
+/**
+ * Shared startup checks. Errors identify settings, never their values.
+ */
 public final class ProductionSettings {
     private static final Set<String> PROFILES = Set.of("prod", "production", "cloud");
 

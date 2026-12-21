@@ -1,0 +1,42 @@
+// [=marker]
+import { describe, expect, it, vi } from 'vitest';
+import { get[=entity], get[=entity]Page, update[=entity] } from '@/api/[=domain]';
+import { http } from '@/api/http';
+import type { [=entity] } from '@/types/[=domain]';
+import { draft, validate } from './form';
+
+vi.mock('@/api/http', () => ({
+  http: { get: vi.fn(), put: vi.fn() },
+}));
+
+describe('[=title]管理', () => {
+  it('编辑时只复制公开字段，主键保持字符串', async () => {
+    const row: [=entity] = {
+      id: '9223372036854775807',
+<#list fields as field>
+      [=field.name]: <#if field.mask??>'***'<#elseif field.ts == "string">'A'<#else>[=field.sample]</#if>,
+</#list>
+    };
+
+    const body = draft(row);
+    await update[=entity](row.id, body);
+
+    expect(validate(body)).toBe('');
+    expect(body).not.toHaveProperty('id');
+<#list sensitive as field>
+    expect(body).not.toHaveProperty('[=field.name]');
+</#list>
+    expect(http.put).toHaveBeenCalledWith('[=route]/9223372036854775807', body);
+  });
+
+  it('拒绝空白编号和路径穿越，筛选只转发允许的参数', async () => {
+    expect(validate(draft())).not.toBe('');
+    expect(() => get[=entity]('../admin')).toThrow();
+
+    await get[=entity]Page({ pageNum: 2, pageSize: 10, filters: { code: 'A', tenantId: '3' } });
+
+    expect(http.get).toHaveBeenCalledWith('[=route]/page', {
+      params: { pageNum: 2, pageSize: 10, code: 'A' },
+    });
+  });
+});

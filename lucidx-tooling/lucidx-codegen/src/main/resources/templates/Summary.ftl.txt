@@ -1,0 +1,15 @@
+// [=marker]
+package com.lucidx.api.[=domain];
+
+import java.util.List;
+
+/** 仅公开契约能力，不跨租户传输业务数据。 */
+public record [=entity]Summary(
+    String domain,
+    int schemaVersion,
+    List<String> actions
+) {
+    public [=entity]Summary {
+        actions = List.copyOf(actions);
+    }
+}

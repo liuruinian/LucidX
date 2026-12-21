@@ -30,6 +30,44 @@ jobs:
       - run: python .github/scripts/check_secrets.py --staged
       - run: python -m unittest discover -s .github/scripts -p test_secrets.py
 
+  codegen_drift:
+    name: 生成器漂移与独立服务编译
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: lucidx-fe/package-lock.json
+      - name: 校验模板并执行真实 PostgreSQL 集成测试
+        run: |
+          docker info
+          mvn -B -ntp -N install -f lucidx-parent/pom.xml
+          mvn -B -ntp -N install -f lucidx-dependencies/pom.xml
+          mvn -B -ntp -pl lucidx-tooling/lucidx-codegen -am package
+          python .github/scripts/check_generated_artifacts.py --write-example --standalone
+      - name: 验证生成的页面与浏览器夹具
+        working-directory: lucidx-fe
+        run: |
+          npm ci
+          npm run type-check
+          npm run lint
+          npm run test:unit
+          npm run format:check
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run test:e2e:fixtures
+
   backend_unit:
     name: 后端单测与架构边界
     runs-on: ubuntu-latest
@@ -202,19 +240,21 @@ jobs:
   a0_gate:
     name: A0 Gate
     if: always()
-    needs: [ secrets, backend_unit, backend_integration, frontend, frontend_fixtures, stack_smoke ]
+    needs: [ secrets, codegen_drift, backend_unit, backend_integration, frontend, frontend_fixtures, stack_smoke ]
     runs-on: ubuntu-latest
     steps:
       - name: 确认全部基础门禁成功
         env:
           SECRET_RESULT: ${{ needs.secrets.result }}
+          CODEGEN_RESULT: ${{ needs.codegen_drift.result }}
           UNIT_RESULT: ${{ needs.backend_unit.result }}
           INTEGRATION_RESULT: ${{ needs.backend_integration.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
           FIXTURE_RESULT: ${{ needs.frontend_fixtures.result }}
           STACK_RESULT: ${{ needs.stack_smoke.result }}
         run: |
-          for result in "$SECRET_RESULT" "$UNIT_RESULT" "$INTEGRATION_RESULT" "$FRONTEND_RESULT" "$FIXTURE_RESULT" "$STACK_RESULT"; do
+          for result in "$SECRET_RESULT" "$CODEGEN_RESULT" "$UNIT_RESULT" "$INTEGRATION_RESULT" \
+            "$FRONTEND_RESULT" "$FIXTURE_RESULT" "$STACK_RESULT"; do
             if [ "$result" != success ]; then
               echo "A0 基础门禁未全部通过：$result"
               exit 1

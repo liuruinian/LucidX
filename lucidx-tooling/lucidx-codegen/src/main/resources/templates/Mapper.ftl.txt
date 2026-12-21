@@ -1,0 +1,74 @@
+// [=marker]
+package [=pkg].infrastructure.mapper;
+
+import java.util.Set;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
+
+import com.lucidx.common.permission.DataScope;
+import [=pkg].infrastructure.dataobject.[=entity]DO;
+
+public interface [=entity]Mapper {
+    @DataScope("[=prefix]:list")
+    @Select("""
+        <script>
+          select * from [=table]
+          <if test="code != null and code != ''">
+            where code = #{code}
+          </if>
+          order by id desc
+        </script>
+        """)
+    IPage<[=entity]DO> page(IPage<[=entity]DO> page, @Param("code") String code);
+
+    @DataScope("[=prefix]:list")
+    @Select("select * from [=table] where id = #{id}")
+    [=entity]DO find(@Param("id") long id);
+
+    @DataScope("[=prefix]:create")
+    @Insert("""
+        insert into [=table] (
+          id,
+<#list fields as field>
+          [=field.column],
+</#list>
+          created_by, updated_by
+        ) values (
+          #{row.id},
+<#list fields as field>
+          #{row.[=field.name]},
+</#list>
+          #{actor}, #{actor}
+        )
+        """)
+    int insert(@Param("row") [=entity]DO row, @Param("actor") String actor);
+
+    @DataScope("[=prefix]:update")
+    @Update("""
+        <script>
+          update [=table] set
+<#list fields as field>
+<#if field.mask??>
+            <if test="submitted.contains('[=prefix]:field:[=field.name]')">
+              [=field.column] = #{row.[=field.name]},
+            </if>
+<#else>
+            [=field.column] = #{row.[=field.name]},
+</#if>
+</#list>
+            updated_by = #{actor},
+            updated_at = current_timestamp
+          where id = #{row.id}
+        </script>
+        """)
+    int update(@Param("row") [=entity]DO row, @Param("submitted") Set<String> submitted, @Param("actor") String actor);
+
+    @DataScope("[=prefix]:delete")
+    @Delete("delete from [=table] where id = #{id}")
+    int delete(@Param("id") long id);
+}

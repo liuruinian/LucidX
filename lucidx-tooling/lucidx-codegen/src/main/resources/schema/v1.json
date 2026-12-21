@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LucidX business slice v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "service",
+    "packageName",
+    "standalone",
+    "domain",
+    "entity",
+    "label",
+    "table",
+    "tenantMode",
+    "owners",
+    "dataScope",
+    "audit",
+    "migrationVersion",
+    "resourceIds",
+    "actions",
+    "route",
+    "component",
+    "fields"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "service": {
+      "$ref": "#/$defs/domain"
+    },
+    "packageName": {
+      "type": "string",
+      "pattern": "^com\\.lucidx\\.[a-z][a-z0-9]{1,23}$"
+    },
+    "standalone": {
+      "type": "boolean"
+    },
+    "domain": {
+      "$ref": "#/$defs/domain"
+    },
+    "entity": {
+      "type": "string",
+      "pattern": "^[A-Z][a-zA-Z0-9]{1,23}$"
+    },
+    "label": {
+      "$ref": "#/$defs/label"
+    },
+    "table": {
+      "type": "string",
+      "pattern": "^lx_[a-z][a-z0-9_]{1,36}$"
+    },
+    "tenantMode": {
+      "const": "ROW"
+    },
+    "owners": {
+      "const": [
+        "owner_user_id",
+        "owner_dept_id",
+        "owner_org_id"
+      ]
+    },
+    "dataScope": {
+      "const": true
+    },
+    "audit": {
+      "const": true
+    },
+    "migrationVersion": {
+      "type": "integer",
+      "minimum": 7,
+      "maximum": 999999
+    },
+    "resourceIds": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "integer",
+        "minimum": 100000,
+        "maximum": 99999999
+      }
+    },
+    "actions": {
+      "const": [
+        "list",
+        "create",
+        "update",
+        "delete"
+      ]
+    },
+    "route": {
+      "type": "string",
+      "pattern": "^/[a-z][a-z0-9]{1,23}/[a-z][a-z0-9]{1,23}$"
+    },
+    "component": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,23}/[a-z][a-z0-9]{1,23}/index$"
+    },
+    "fields": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "label"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-zA-Z0-9]{0,23}$"
+          },
+          "type": {
+            "enum": [
+              "STRING",
+              "INTEGER",
+              "BOOLEAN"
+            ]
+          },
+          "label": {
+            "$ref": "#/$defs/label"
+          },
+          "length": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 512
+          },
+          "sensitive": {
+            "enum": [
+              "EMAIL",
+              "MOBILE",
+              "REDACT"
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "sensitive"
+              ],
+              "properties": {
+                "sensitive": {
+                  "const": "EMAIL"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "length": {
+                  "minimum": 6
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "sensitive"
+              ],
+              "properties": {
+                "sensitive": {
+                  "const": "MOBILE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "length": {
+                  "minimum": 11
+                }
+              }
+            }
+          }
+        ],
+        "if": {
+          "properties": {
+            "type": {
+              "const": "STRING"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "length"
+          ]
+        },
+        "else": {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "length"
+                ]
+              },
+              {
+                "required": [
+                  "sensitive"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "domain": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,23}$"
+    },
+    "label": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9一-龥][A-Za-z0-9一-龥 ]{0,23}$"
+    }
+  }
+}

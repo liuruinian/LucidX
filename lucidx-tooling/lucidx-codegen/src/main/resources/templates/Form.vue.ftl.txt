@@ -1,0 +1,108 @@
+<!-- [=marker] -->
+<script lang="ts" setup>
+import { ref } from 'vue';
+import { create[=entity], update[=entity] } from '@/api/[=domain]';
+import LxButton from '@/components/ui/LxButton.vue';
+import LxDialog from '@/components/ui/LxDialog.vue';
+import LxInput from '@/components/ui/LxInput.vue';
+<#if numbers>
+import LxInputNumber from '@/components/ui/LxInputNumber.vue';
+</#if>
+<#if switches>
+import LxSwitch from '@/components/ui/LxSwitch.vue';
+</#if>
+import type { [=entity] } from '@/types/[=domain]';
+import { draft, validate } from './form';
+
+defineOptions({ name: '[=entity]Form' });
+const props = defineProps<{ row?: [=entity] }>();
+const emit = defineEmits<{ saved: [] }>();
+const open = defineModel<boolean>('open', { required: true });
+const form = ref(draft(props.row));
+const saving = ref(false);
+const error = ref('');
+
+async function save() {
+  if (saving.value) {
+    return;
+  }
+  error.value = validate(form.value);
+  if (error.value) {
+    return;
+  }
+
+  saving.value = true;
+  try {
+    if (props.row) {
+      await update[=entity](props.row.id, form.value);
+    } else {
+      await create[=entity](form.value);
+    }
+    open.value = false;
+    emit('saved');
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '保存失败，请重试';
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+
+<template>
+  <LxDialog
+    v-model:open="open"
+    :dismissible="!saving"
+    description="保存后将在当前租户内生效。"
+    :title="row ? '编辑[=title]' : '新建[=title]'"
+  >
+    <form class="editor" @submit.prevent="save">
+      <p v-if="error" role="alert">{{ error }}</p>
+<#list fields as field>
+      <label<#if field.mask??> v-perm="'[=prefix]:field:[=field.name]:write'"</#if>>
+        <span>[=field.label]</span>
+<#if field.mask??>
+        <LxInput
+          aria-label="[=field.label]"
+          maxlength="[=field.length]"
+          :model-value="form.[=field.name] ?? ''"
+          placeholder="填写新值，未修改时保留原值"
+          @update:model-value="form.[=field.name] = $event || null"
+        />
+<#elseif field.ts == "number">
+        <LxInputNumber
+          v-model="form.[=field.name]"
+          :max="2147483647"
+          :min="-2147483648"
+          aria-label="[=field.label]"
+        />
+<#elseif field.ts == "boolean">
+        <LxSwitch v-model="form.[=field.name]" label="[=field.label]" />
+<#else>
+        <LxInput v-model="form.[=field.name]" aria-label="[=field.label]" maxlength="[=field.length]" />
+</#if>
+      </label>
+</#list>
+    </form>
+    <template #footer>
+      <LxButton :disabled="saving" variant="ghost" @click="open = false">取消</LxButton>
+      <LxButton :loading="saving" variant="primary" @click="save">保存</LxButton>
+    </template>
+  </LxDialog>
+</template>
+
+<style lang="scss" scoped>
+.editor {
+  display: grid;
+  gap: var(--c-s4);
+
+  label {
+    display: grid;
+    gap: var(--c-s2);
+    color: var(--c-ink-700);
+  }
+
+  [role='alert'] {
+    color: var(--c-danger-fg);
+  }
+}
+</style>

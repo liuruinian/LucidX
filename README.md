@@ -4,7 +4,7 @@
 
 ## 模块与请求路径
 
-默认 Maven 聚合 20 个模块，含 8 个 Starter、4 个服务。父 POM 独立管理编译参数和插件，依赖版本由 `lucidx-dependencies` 统一管理。
+默认 Maven 聚合 21 个模块，含 8 个 Starter、4 个服务。父 POM 独立管理编译参数和插件，依赖版本由 `lucidx-dependencies` 统一管理。
 
 ```text
 浏览器 → 同源 /bff → lucidx-bff:8083 → lucidx-gateway:8080 → lucidx-system:8082 → PostgreSQL
@@ -79,5 +79,5 @@ python lucidx-deploy/scripts/run_local_stack.py stack
 
 - `pwsh -File lucidx-deploy/scripts/Build-LxImages.ps1 -Plan` 预览 JAR 与镜像标签。去掉 `-Plan` 运行 Maven 打包并构建镜像。`-Version` 只覆盖镜像标签。通用环境模板见 [cloud.env.example](lucidx-deploy/cloud.env.example)。
 - Maven 私仓仅在 `-Pdeploy-internal` 下配置。用 `docs/settings.xml` 作为模板，从受控环境读取 `LUCIDX_RELEASE_REPOSITORY`、`LUCIDX_SNAPSHOT_REPOSITORY`、`LUCIDX_MAVEN_USERNAME`、`LUCIDX_MAVEN_PASSWORD`。常规构建无需发布凭据。
-- 代码生成入口规划在 `lucidx-tooling/lucidx-codegen`，使用 JSON 清单。落盘前必须审核输出路径、资源范围与迁移编号。
+- [代码生成器](docs/codegen/README.md) 使用 JSON 清单，默认只预览。落盘前必须审核输出路径、资源范围与迁移编号。
 - 参考 [COLA 架构规范](docs/DDD-COLA架构编程规范.md)、[能力边界](docs/implementation/comparison.md)、[实施方案](docs/plans/LucidX-企业级SaaS多租户微服务快速开发平台技术实施方案.md) 和 [Apache-2.0 许可证](LICENSE)。

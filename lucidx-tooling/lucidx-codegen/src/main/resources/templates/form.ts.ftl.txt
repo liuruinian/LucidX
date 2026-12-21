@@ -1,0 +1,38 @@
+// [=marker]
+import type { [=entity], [=entity]Input } from '@/types/[=domain]';
+
+// 编辑时只复制普通字段，受保护字段由用户显式填写。
+export function draft(row?: [=entity]): [=entity]Input {
+  return {
+<#list fields as field>
+<#if !field.mask??>
+    [=field.name]: row?.[=field.name] ?? <#if field.ts == "string">''<#elseif field.ts == "boolean">true<#else>0</#if>,
+</#if>
+</#list>
+  };
+}
+
+<#if numbers>
+function isInteger(value: number): boolean {
+  return Number.isInteger(value) && value >= -2147483648 && value <= 2147483647;
+}
+
+</#if>
+export function validate(input: [=entity]Input): string {
+<#list fields as field>
+<#if field.mask??>
+  if (input.[=field.name] && input.[=field.name].length > [=field.length]) {
+    return '[=field.label]不能超过 [=field.length] 个字符';
+  }
+<#elseif field.ts == "string">
+  if (!input.[=field.name].trim() || input.[=field.name].length > [=field.length]) {
+    return '请输入 [=field.length] 个字符以内的[=field.label]';
+  }
+<#elseif field.ts == "number">
+  if (!isInteger(input.[=field.name])) {
+    return '[=field.label]必须是 32 位整数';
+  }
+</#if>
+</#list>
+  return '';
+}

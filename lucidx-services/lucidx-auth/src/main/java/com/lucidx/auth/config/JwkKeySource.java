@@ -24,7 +24,9 @@ import com.nimbusds.jose.util.JSONObjectUtils;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
-/** The authorization server's JWK endpoint and decoder can only see public keys. */
+/**
+ * The authorization server's JWK endpoint and decoder can only see public keys.
+ */
 public final class JwkKeySource implements JWKSource<SecurityContext> {
     private static final int MAX_FILE_SIZE = 256 * 1024;
     private final JWKSet published;
@@ -40,7 +42,7 @@ public final class JwkKeySource implements JWKSource<SecurityContext> {
                 || (rsa.getKeyUse() != null && !KeyUse.SIGNATURE.equals(rsa.getKeyUse()))
                 || (rsa.getAlgorithm() != null && !JWSAlgorithm.RS256.equals(rsa.getAlgorithm()))
                 || (rsa.getKeyOperations() != null && !rsa.getKeyOperations().contains(
-                    rsa.isPrivate() ? KeyOperation.SIGN : KeyOperation.VERIFY))) {
+                rsa.isPrivate() ? KeyOperation.SIGN : KeyOperation.VERIFY))) {
                 throw new IllegalStateException("JWK 必须为独立 kid 的 RS256 签名密钥");
             }
             publicKeys.add(new RSAKey.Builder(rsa.toRSAPublicKey())

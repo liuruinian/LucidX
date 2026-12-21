@@ -21,7 +21,8 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import static org.assertj.core.api.Assertions.*;
 
 class JwkKeySourceTest {
-    @TempDir Path dir;
+    @TempDir
+    Path dir;
 
     static RSAKey key(String id) throws Exception {
         return new RSAKeyGenerator(2048).keyID(id).keyUse(KeyUse.SIGNATURE).algorithm(JWSAlgorithm.RS256).generate();

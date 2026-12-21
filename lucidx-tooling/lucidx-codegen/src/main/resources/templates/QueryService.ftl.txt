@@ -1,0 +1,68 @@
+// [=marker]
+package [=pkg].app.service;
+
+import java.util.LinkedHashMap;
+
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.lucidx.common.core.ErrorCode;
+import com.lucidx.common.core.ServiceException;
+import com.lucidx.common.datascope.FieldGuard;
+import com.lucidx.common.dto.PageResult;
+import com.lucidx.common.permission.FieldPolicySnapshot;
+import [=pkg].app.dto.[=entity]PageQuery;
+import [=pkg].app.vo.[=entity]VO;
+import [=pkg].domain.gateway.[=entity]Gateway;
+import [=pkg].domain.model.entity.[=entity];
+import [=fieldPackage].[=entity]Fields;
+
+@Service
+@Transactional(readOnly = true)
+@ConditionalOnProperty(name = "lucidx.business.[=domain].enabled", havingValue = "true")
+public class [=entity]QueryService {
+    private final [=entity]Gateway gateway;
+
+    private final FieldGuard fields;
+
+    public [=entity]QueryService([=entity]Gateway gateway, FieldGuard fields) {
+        this.gateway = gateway;
+        this.fields = fields;
+    }
+
+    public PageResult<[=entity]VO> page([=entity]PageQuery query) {
+        var page = gateway.page(query.getCode(), query.getPageNum(), query.getPageSize());
+        var policy = fields.policy("[=prefix]:list");
+        var records = page.records().stream()
+            .map(row -> project(row, policy))
+            .toList();
+        return PageResult.of(records, page.total(), page.pageNum(), page.pageSize());
+    }
+
+    public [=entity]VO detail(long id) {
+        var row = gateway.find(id)
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND));
+        return project(row, fields.policy("[=prefix]:list"));
+    }
+
+    private [=entity]VO project([=entity] row, FieldPolicySnapshot policy) {
+<#if sensitive?has_content>
+        var values = new LinkedHashMap<String, Object>();
+<#list sensitive as field>
+        values.put("[=field.name]", row.[=field.name]());
+</#list>
+        var visible = fields.project(values, [=entity]Fields.DEFINITIONS, policy);
+</#if>
+        return new [=entity]VO(
+            row.id(),
+<#list fields as field>
+<#if field.mask??>
+            (String) visible.get("[=field.name]")<#sep>,</#sep>
+<#else>
+            row.[=field.name]()<#sep>,</#sep>
+</#if>
+</#list>
+        );
+    }
+}

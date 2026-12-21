@@ -1,25 +1,32 @@
 package com.lucidx.system.app.service.impl;
 
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
+import com.lucidx.common.permission.BusinessResources;
+import com.lucidx.common.permission.FieldDefinition;
 import com.lucidx.common.permission.FieldPolicyResolver;
 import com.lucidx.common.permission.FieldPolicySnapshot;
 import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
 import com.lucidx.system.app.service.FieldPolicyQueryService;
-import com.lucidx.system.domain.gateway.*;
+import com.lucidx.system.domain.gateway.ResourceGateway;
+import com.lucidx.system.domain.gateway.RoleGateway;
+import com.lucidx.system.domain.gateway.TenantGateway;
+import com.lucidx.system.domain.gateway.TenantResourceGateway;
+import com.lucidx.system.domain.gateway.UserGateway;
 import com.lucidx.system.domain.model.entity.Resource;
 import com.lucidx.system.domain.model.entity.Role;
 import com.lucidx.system.domain.model.entity.UserFields;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.time.OffsetDateTime;
-import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * 与 A2 共用有效角色、资源与权限池事实源；同一快照读取版本与字段授权，不缓存策略。
@@ -27,18 +34,31 @@ import java.util.stream.Collectors;
 @Service
 public class FieldPolicyQueryServiceImpl implements FieldPolicyQueryService {
     private final TenantGateway tenants;
+
     private final TenantResourceGateway pools;
+
     private final UserGateway users;
+
     private final RoleGateway roles;
+
     private final ResourceGateway resources;
 
-    public FieldPolicyQueryServiceImpl(TenantGateway tenants, TenantResourceGateway pools, UserGateway users,
-                                       RoleGateway roles, ResourceGateway resources) {
+    private final List<FieldDefinition> definitions;
+
+    public FieldPolicyQueryServiceImpl(
+        TenantGateway tenants,
+        TenantResourceGateway pools,
+        UserGateway users,
+        RoleGateway roles,
+        ResourceGateway resources,
+        List<BusinessResources> businessResources
+    ) {
         this.tenants = tenants;
         this.pools = pools;
         this.users = users;
         this.roles = roles;
         this.resources = resources;
+        this.definitions = BusinessResources.register(UserFields.DEFINITIONS, businessResources);
     }
 
     @Override
@@ -64,7 +84,7 @@ public class FieldPolicyQueryServiceImpl implements FieldPolicyQueryService {
                 .filter(ids -> ids.stream().anyMatch(operationIds::contains))
                 .map(ids -> eligible.stream().filter(res -> ids.contains(res.getId())).map(Resource::getPerms)
                     .filter(java.util.Objects::nonNull).collect(Collectors.toSet())).toList();
-            return FieldPolicyResolver.resolve(tenantId, userId, version, operation, UserFields.DEFINITIONS, grants);
+            return FieldPolicyResolver.resolve(tenantId, userId, version, operation, definitions, grants);
         });
     }
 

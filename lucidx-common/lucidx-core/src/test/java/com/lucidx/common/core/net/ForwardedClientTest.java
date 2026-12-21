@@ -13,7 +13,7 @@ class ForwardedClientTest {
         var proxy = List.of("192.0.2.2");
         assertThat(ForwardedClient.address(null, null, null, null, "anon")).isEqualTo("anon");
         for (List<String> input : List.of(List.of("a", "b"), List.of("x".repeat(1025)),
-                List.of("a,".repeat(16)), List.of("invalid"), proxy)) {
+            List.of("a,".repeat(16)), List.of("invalid"), proxy)) {
             assertThat(ForwardedClient.address(remote, input, proxy,
                 ip -> ip.equals("192.0.2.2") ? remote.getAddress() : null, "anon")).isEqualTo("192.0.2.2");
         }

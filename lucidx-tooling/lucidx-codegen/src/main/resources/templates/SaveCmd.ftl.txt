@@ -1,0 +1,53 @@
+// [=marker]
+package [=pkg].app.dto;
+
+import java.util.HashSet;
+import java.util.Set;
+
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.Setter;
+
+public class [=entity]SaveCmd {
+    @JsonIgnore
+    private final Set<String> provided = new HashSet<>();
+
+<#list fields as field>
+    @Getter
+<#if !field.mask??>
+    @Setter
+<#if field.type == "STRING">
+    @NotBlank
+<#else>
+    @NotNull
+</#if>
+<#elseif field.mask == "EMAIL">
+    @Email
+</#if>
+<#if field.type == "STRING">
+    @Size(max = [=field.length])
+</#if>
+    private [=field.java] [=field.name];
+
+</#list>
+<#list sensitive as field>
+    public void set[=field.getter](String [=field.name]) {
+        provided.add("[=prefix]:field:[=field.name]");
+        this.[=field.name] = [=field.name];
+    }
+
+</#list>
+    public Set<String> submitted() {
+        return Set.copyOf(provided);
+    }
+
+    @JsonAnySetter
+    public void rejectUnknown(String key, Object value) {
+        throw new IllegalArgumentException("不支持的[=title]请求字段");
+    }
+}

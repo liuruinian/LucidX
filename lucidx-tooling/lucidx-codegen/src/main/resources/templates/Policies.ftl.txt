@@ -1,0 +1,145 @@
+// [=marker]
+package [=pkg].infrastructure.config;
+
+import java.util.Objects;
+
+import feign.RequestInterceptor;
+import feign.RequestTemplate;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+
+import com.lucidx.api.system.RemoteDataScopeService;
+import com.lucidx.api.system.RemoteFieldPolicyService;
+import com.lucidx.api.system.SystemApiConstants;
+import com.lucidx.api.system.fallback.RemoteDataScopeServiceFallbackFactory;
+import com.lucidx.api.system.fallback.RemoteFieldPolicyServiceFallbackFactory;
+import com.lucidx.common.core.ErrorCode;
+import com.lucidx.common.core.R;
+import com.lucidx.common.core.ServiceException;
+import com.lucidx.common.core.config.ProductionSettings;
+import com.lucidx.common.core.constant.LxConstants;
+import com.lucidx.common.permission.DataScopePolicyProvider;
+import com.lucidx.common.permission.FieldPolicyProvider;
+import com.lucidx.common.tenant.IsolationMode;
+import com.lucidx.common.tenant.TenantContextHolder;
+
+@Configuration(proxyBeanMethods = false)
+public class [=entity]Policies {
+    @Bean
+    RequestInterceptor systemToken(@Value("${INTERNAL_API_TOKEN}") String token, Environment environment) {
+        ProductionSettings.secret("INTERNAL_API_TOKEN", token);
+        if (ProductionSettings.production(environment.getActiveProfiles(), environment.getDefaultProfiles())) {
+            ProductionSettings.marker(
+                "lucidx-[=domain]",
+                environment.getProperty("spring.cloud.nacos.config.group", "LUCIDX"),
+                environment.getProperty("lucidx.smoke.marker")
+            );
+            String jwt = "spring.security.oauth2.resourceserver.jwt.";
+            ProductionSettings.https("AUTH_ISSUER", environment.getProperty(jwt + "issuer-uri"));
+            ProductionSettings.https("JWT_JWK_SET_URI", environment.getProperty(jwt + "jwk-set-uri"));
+        }
+        return template -> {
+            if (isPolicyRequest(template)) {
+                template.header(LxConstants.HEADER_INTERNAL_TOKEN, token);
+            }
+        };
+    }
+
+    private boolean isPolicyRequest(RequestTemplate template) {
+        var target = template.feignTarget();
+        if (target == null || !SystemApiConstants.SERVICE_NAME.equals(target.name())
+            || !"GET".equals(template.method()) || !"/snapshot".equals(template.path())) {
+            return false;
+        }
+
+        // Feign appends the client base path after running interceptors.
+        String resource;
+        if (RemoteDataScopeService.class.equals(target.type())) {
+            resource = "/data-scope";
+        } else if (RemoteFieldPolicyService.class.equals(target.type())) {
+            resource = "/field-policy";
+        } else {
+            return false;
+        }
+
+        String endpoint = SystemApiConstants.SERVICE_NAME + SystemApiConstants.INTERNAL_PREFIX + resource;
+        return ("http://" + endpoint).equals(target.url()) || ("https://" + endpoint).equals(target.url());
+    }
+
+    @Bean
+    RemoteDataScopeServiceFallbackFactory dataFallback() {
+        return new RemoteDataScopeServiceFallbackFactory();
+    }
+
+    @Bean
+    RemoteFieldPolicyServiceFallbackFactory fieldFallback() {
+        return new RemoteFieldPolicyServiceFallbackFactory();
+    }
+
+    @Bean
+    DataScopePolicyProvider dataScope(RemoteDataScopeService service) {
+        return operation -> {
+            var subject = subject(operation);
+            var policy = require(service.loadSnapshot(subject.tenant(), subject.user(), subject.version(), operation));
+            subject.verify(policy.tenantId(), policy.userId(), policy.sessionVersion(), operation, policy.permission());
+            return policy;
+        };
+    }
+
+    @Bean
+    FieldPolicyProvider fieldPolicy(RemoteFieldPolicyService service) {
+        return operation -> {
+            var subject = subject(operation);
+            var policy = require(service.loadSnapshot(subject.tenant(), subject.user(), subject.version(), operation));
+            subject.verify(policy.tenantId(), policy.userId(), policy.sessionVersion(), operation, policy.operation());
+            return policy;
+        };
+    }
+
+    private <T> T require(R<T> result) {
+        if (result == null || !result.isSuccess() || result.data() == null) {
+            throw new ServiceException(ErrorCode.REMOTE_CALL_FAILED, "权限策略不可用");
+        }
+        return result.data();
+    }
+
+    private Subject subject(String operation) {
+        var context = TenantContextHolder.require();
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (!(auth instanceof JwtAuthenticationToken jwt) || !jwt.isAuthenticated()
+            || context.platformWide() || context.actingBy() != null || context.isolation() != IsolationMode.ROW
+            || jwt.getAuthorities().stream().noneMatch(item -> item.getAuthority().equals(operation))) {
+            throw new ServiceException(ErrorCode.FORBIDDEN);
+        }
+        var token = jwt.getToken();
+        if (!context.tenantId().toString().equals(token.getClaimAsString(LxConstants.CLAIM_TENANT_ID))
+            || !context.tenantCode().equals(token.getClaimAsString(LxConstants.CLAIM_TENANT_CODE))
+            || !"ROW".equals(token.getClaimAsString(LxConstants.CLAIM_ISOLATION))
+            || !Long.toString(context.sessionVersion()).equals(token.getClaimAsString(LxConstants.CLAIM_TSV))
+            || token.getSubject() == null || !token.getSubject().matches("[1-9][0-9]{0,18}")) {
+            throw new ServiceException(ErrorCode.FORBIDDEN);
+        }
+        try {
+            return new Subject(context.tenantId(), Long.parseLong(token.getSubject()), context.sessionVersion());
+        } catch (NumberFormatException failure) {
+            throw new ServiceException(ErrorCode.FORBIDDEN, "用户标识无效", failure);
+        }
+    }
+
+    private record Subject(
+        long tenant,
+        long user,
+        long version
+    ) {
+        void verify(Long tenantId, Long userId, Long current, String expected, String actual) {
+            if (!Objects.equals(tenantId, tenant) || !Objects.equals(userId, user)
+                || !Objects.equals(current, version) || !expected.equals(actual)) {
+                throw new ServiceException(ErrorCode.FORBIDDEN, "策略与当前身份或操作不一致");
+            }
+        }
+    }
+}

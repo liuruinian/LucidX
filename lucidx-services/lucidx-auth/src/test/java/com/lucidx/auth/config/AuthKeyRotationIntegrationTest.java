@@ -31,13 +31,14 @@ import com.lucidx.test.support.container.LxRedisCluster;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Actual token and JWKS endpoints in independent production-profile application contexts. */
+/**
+ * Actual token and JWKS endpoints in independent production-profile application contexts.
+ */
 class AuthKeyRotationIntegrationTest {
-    @TempDir
-    Path dir;
-
     private final String clientSecret = UUID.randomUUID().toString();
     private final String internal = UUID.randomUUID().toString();
+    @TempDir
+    Path dir;
 
     @Test
     void sharedRedisClientAndPublishedKeysSurviveRestartAndRotation() throws Exception {
@@ -108,7 +109,7 @@ class AuthKeyRotationIntegrationTest {
     }
 
     private void crossVerify(HttpClient client, ConfigurableApplicationContext service, String token, String kid)
-            throws Exception {
+        throws Exception {
         String uri = endpoint(service, "/oauth2/jwks");
         var request = HttpRequest.newBuilder(URI.create(uri)).timeout(Duration.ofSeconds(10)).GET().build();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());

@@ -1,0 +1,116 @@
+// [=marker]
+package [=pkg].infrastructure.config;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import feign.Request;
+import feign.RequestTemplate;
+import feign.Target;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+
+import com.lucidx.api.system.RemoteDataScopeService;
+import com.lucidx.api.system.RemoteFieldPolicyService;
+import com.lucidx.common.core.ErrorCode;
+import com.lucidx.common.core.R;
+import com.lucidx.common.core.ServiceException;
+import com.lucidx.common.core.constant.LxConstants;
+import com.lucidx.common.permission.DataScopePolicy;
+import com.lucidx.common.permission.FieldPolicySnapshot;
+import com.lucidx.common.tenant.IsolationMode;
+import com.lucidx.common.tenant.LxTenant;
+import com.lucidx.common.tenant.TenantContextHolder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class [=entity]PoliciesTest {
+    private static final String READ = "[=prefix]:list";
+
+    @AfterEach
+    void cleanup() {
+        SecurityContextHolder.clearContext();
+        TenantContextHolder.clear();
+    }
+
+    @Test
+    void forwardsInternalCredentialsOnlyForRegisteredSystemPolicyCalls() {
+        String token = UUID.randomUUID().toString();
+        var interceptor = new [=entity]Policies().systemToken(token, new MockEnvironment());
+        var scope = target(RemoteDataScopeService.class, "lucidx-system", "data-scope");
+        var fields = target(RemoteFieldPolicyService.class, "lucidx-system", "field-policy");
+
+        for (var request : List.of(scope, fields)) {
+            interceptor.apply(request);
+            assertThat(request.headers().get(LxConstants.HEADER_INTERNAL_TOKEN)).containsExactly(token);
+        }
+
+        var wrongClient = target(Runnable.class, "lucidx-system", "data-scope");
+        var wrongService = target(RemoteDataScopeService.class, "lucidx-other", "data-scope");
+        var wrongPath = target(RemoteDataScopeService.class, "lucidx-system", "users");
+        var wrongResource = target(RemoteDataScopeService.class, "lucidx-system", "data-scope").uri("/other");
+        var wrongMethod = target(RemoteFieldPolicyService.class, "lucidx-system", "field-policy").method(Request.HttpMethod.POST);
+        String otherUrl = "http://elsewhere/internal/system/data-scope";
+        var customTarget = target(RemoteDataScopeService.class, "lucidx-system", "data-scope")
+            .feignTarget(new Target.HardCodedTarget<>(RemoteDataScopeService.class, "lucidx-system", otherUrl));
+
+        for (var request : List.of(wrongClient, wrongService, wrongPath, wrongResource, wrongMethod, customTarget)) {
+            interceptor.apply(request);
+            assertThat(request.headers()).doesNotContainKey(LxConstants.HEADER_INTERNAL_TOKEN);
+        }
+    }
+
+    private RequestTemplate target(Class<?> api, String service, String path) {
+        String base = "http://" + service + "/internal/system/" + path;
+        return new RequestTemplate()
+            .method(Request.HttpMethod.GET)
+            .feignTarget(new Target.HardCodedTarget<>(api, service, base))
+            .uri("/snapshot");
+    }
+
+    @Test
+    void rejectsForeignOrStalePoliciesAndRemoteFailures() {
+        var policies = new [=entity]Policies();
+        var data = policies.dataScope((tenant, user, version, operation) ->
+            R.ok(DataScopePolicy.deny(tenant, user, version, operation)));
+        var fields = policies.fieldPolicy((tenant, user, version, operation) ->
+            R.ok(new FieldPolicySnapshot(tenant, user, version, operation, Map.of())));
+        var foreign = policies.dataScope((tenant, user, version, operation) ->
+            R.ok(DataScopePolicy.deny(tenant + 1, user, version, operation)));
+        var stale = policies.fieldPolicy((tenant, user, version, operation) ->
+            R.ok(new FieldPolicySnapshot(tenant, user, version + 1, operation, Map.of())));
+        var unavailable = policies.fieldPolicy((tenant, user, version, operation) ->
+            R.fail(ErrorCode.REMOTE_CALL_FAILED));
+
+        assertThatThrownBy(() -> data.currentPolicy(READ)).isInstanceOf(ServiceException.class);
+        authenticate();
+
+        assertThat(data.currentPolicy(READ).denied()).isTrue();
+        assertThat(fields.currentPolicy(READ).userId()).isEqualTo(2L);
+        assertThatThrownBy(() -> data.currentPolicy("[=prefix]:update")).isInstanceOf(ServiceException.class);
+        assertThatThrownBy(() -> foreign.currentPolicy(READ)).isInstanceOf(ServiceException.class);
+        assertThatThrownBy(() -> stale.currentPolicy(READ)).isInstanceOf(ServiceException.class);
+        assertThatThrownBy(() -> unavailable.currentPolicy(READ)).isInstanceOf(ServiceException.class);
+    }
+
+    private void authenticate() {
+        TenantContextHolder.set(LxTenant.of(1L, "test", IsolationMode.ROW, 3));
+        var jwt = Jwt.withTokenValue("fixture")
+            .header("alg", "RS256")
+            .subject("2")
+            .claim(LxConstants.CLAIM_TENANT_ID, 1L)
+            .claim(LxConstants.CLAIM_TENANT_CODE, "test")
+            .claim(LxConstants.CLAIM_ISOLATION, "ROW")
+            .claim(LxConstants.CLAIM_TSV, 3L)
+            .build();
+        var principal = new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority(READ)));
+        SecurityContextHolder.getContext().setAuthentication(principal);
+    }
+}

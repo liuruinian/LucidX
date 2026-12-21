@@ -13,7 +13,7 @@ public final class SystemProductionConfigurationValidator implements Initializin
     private final Environment environment;
 
     public SystemProductionConfigurationValidator(InternalApiProperties internal, ApiKeyProperties api,
-                                                   Environment environment) {
+                                                  Environment environment) {
         this.internal = internal;
         this.api = api;
         this.environment = environment;

@@ -13,7 +13,9 @@ import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 
-/** 离线运维入口，仅在全新受限目录生成文件，不触碰运行实例或覆盖原件。 */
+/**
+ * 离线运维入口，仅在全新受限目录生成文件，不触碰运行实例或覆盖原件。
+ */
 public final class SigningKeyBundle {
     private SigningKeyBundle() {
     }

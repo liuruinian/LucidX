@@ -1,0 +1,20 @@
+// [=marker]
+package [=pkg].domain.gateway;
+
+import java.util.Optional;
+import java.util.Set;
+
+import com.lucidx.common.dto.PageResult;
+import [=pkg].domain.model.entity.[=entity];
+
+public interface [=entity]Gateway {
+    PageResult<[=entity]> page(String code, int pageNum, int pageSize);
+
+    Optional<[=entity]> find(long id);
+
+    void insert([=entity] value);
+
+    void update([=entity] value, Set<String> submitted);
+
+    void delete(long id);
+}

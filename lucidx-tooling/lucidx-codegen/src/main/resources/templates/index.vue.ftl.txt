@@ -1,0 +1,167 @@
+<!-- [=marker] -->
+<script lang="ts" setup>
+import { onMounted, ref } from 'vue';
+import { delete[=entity], get[=entity]Page } from '@/api/[=domain]';
+import { type LxColumn, LxDataTable, LxPagination } from '@/components/data';
+import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
+import LxButton from '@/components/ui/LxButton.vue';
+import LxDialog from '@/components/ui/LxDialog.vue';
+import { useTable } from '@/composables/useTable';
+import type { [=entity] } from '@/types/[=domain]';
+import [=entity]Filter from './[=entity]Filter.vue';
+import [=entity]Form from './[=entity]Form.vue';
+import [=entity]Tools from './[=entity]Tools.vue';
+
+defineOptions({ name: '[=entity]View' });
+
+const columns: LxColumn<[=entity]>[] = [
+<#list fields as field>
+<#if field.ts == "boolean">
+  {
+    id: '[=field.name]',
+    header: '[=field.label]',
+    value: (row) => (row.[=field.name] ? '是' : '否'),
+  },
+<#else>
+  { id: '[=field.name]', header: '[=field.label]', key: '[=field.name]'<#if field?is_first>, mono: true</#if> },
+</#if>
+</#list>
+  { id: 'actions', header: '操作', width: 'long', slot: 'actions' },
+];
+
+const table = useTable<[=entity]>({ fetchData: get[=entity]Page });
+const editing = ref<[=entity]>();
+const formOpen = ref(false);
+const removing = ref<[=entity]>();
+const deleting = ref(false);
+const deleteError = ref('');
+const loadError = ref('');
+
+async function refresh() {
+  loadError.value = '';
+  try {
+    await table.load();
+  } catch (cause) {
+    loadError.value = cause instanceof Error ? cause.message : '加载失败，请重试';
+  }
+}
+
+function search(code: string) {
+  table.filters.value = { code };
+  table.pageNum.value = 1;
+  return refresh();
+}
+
+function edit(row?: [=entity]) {
+  editing.value = row;
+  formOpen.value = true;
+}
+
+function confirmDelete(row: [=entity]) {
+  deleteError.value = '';
+  removing.value = row;
+}
+
+async function remove() {
+  if (!removing.value || deleting.value) {
+    return;
+  }
+  deleting.value = true;
+  try {
+    await delete[=entity](removing.value.id);
+    removing.value = undefined;
+    if (table.rows.value.length === 1 && table.pageNum.value > 1) {
+      table.pageNum.value -= 1;
+    }
+    await refresh();
+  } catch (cause) {
+    deleteError.value = cause instanceof Error ? cause.message : '删除失败，请重试';
+  } finally {
+    deleting.value = false;
+  }
+}
+
+onMounted(refresh);
+</script>
+
+<template>
+  <section class="records">
+    <LxPageHeader subtitle="按编号查找和维护当前可见的[=title]。" title="[=title]管理">
+      <template #actions>
+        <[=entity]Tools :loading="table.loading.value" @refresh="refresh" />
+        <LxButton v-perm="'[=prefix]:create'" variant="primary" @click="edit()">
+          新建[=title]
+        </LxButton>
+      </template>
+    </LxPageHeader>
+    <[=entity]Filter :loading="table.loading.value" @search="search" />
+    <p v-if="loadError" role="alert">{{ loadError }}</p>
+    <LxDataTable
+      v-else
+      :columns="columns"
+      :loading="table.loading.value"
+      :row-key="(row: [=entity]) => row.id"
+      :rows="table.rows.value"
+      empty-text="没有匹配的[=title]"
+      label="[=title]列表"
+    >
+      <template #actions="{ row }">
+        <div class="actions">
+          <LxButton v-perm="'[=prefix]:update'" size="sm" variant="ghost" @click="edit(row)">
+            编辑
+          </LxButton>
+          <LxButton
+            v-perm="'[=prefix]:delete'"
+            size="sm"
+            variant="danger"
+            @click="confirmDelete(row)"
+          >
+            删除
+          </LxButton>
+        </div>
+      </template>
+    </LxDataTable>
+    <LxPagination
+      v-model:page="table.pageNum.value"
+      v-model:size="table.pageSize.value"
+      :total="table.total.value"
+      @change="refresh"
+    />
+    <[=entity]Form v-if="formOpen" v-model:open="formOpen" :row="editing" @saved="refresh" />
+    <LxDialog
+      :dismissible="!deleting"
+      :open="!!removing"
+      title="删除[=title]"
+      @update:open="!$event && (removing = undefined)"
+    >
+      <p>确认删除[=title]「{{ removing?.code }}」？删除后无法撤销。</p>
+      <p v-if="deleteError" role="alert">{{ deleteError }}</p>
+      <template #footer>
+        <LxButton :disabled="deleting" variant="ghost" @click="removing = undefined">
+          取消
+        </LxButton>
+        <LxButton :loading="deleting" variant="danger" @click="remove">确认删除</LxButton>
+      </template>
+    </LxDialog>
+  </section>
+</template>
+
+<style lang="scss" scoped>
+.records {
+  display: grid;
+  min-width: 0;
+  gap: var(--c-s4);
+}
+
+.actions {
+  display: flex;
+  gap: var(--c-s2);
+}
+
+[role='alert'] {
+  color: var(--c-danger-fg);
+  background: var(--c-danger-bg);
+  padding: var(--c-s3);
+  border-radius: var(--c-r-sm);
+}
+</style>

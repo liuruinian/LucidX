@@ -1,6 +1,10 @@
 package com.lucidx.system.migration;
+import java.sql.Connection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
-import com.lucidx.test.support.container.LxPostgresContainer;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -11,9 +15,10 @@ import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.sql.Connection;
-import java.util.List;
-import java.util.Map;
+import com.lucidx.common.permission.BusinessResources;
+import com.lucidx.common.permission.FieldDefinition;
+import com.lucidx.system.domain.model.entity.UserFields;
+import com.lucidx.test.support.container.LxPostgresContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -46,12 +51,25 @@ class ResourceSeedTest {
     }
 
     @Test
-    @DisplayName("一棵树：1 DIR + 11 MENU + 45 BUTTON + 96 API")
+    @DisplayName("基础资源及各已注册业务切片都必须完整，不能含额外未登记资源")
     void shouldSeedWholeTree() {
+        var catalog = BusinessDeclarations.catalog();
+        long fieldCount = catalog.stream()
+            .mapToLong(slice -> slice.fields().size())
+            .sum();
         assertThat(countByType("DIR")).isEqualTo(1L);
-        assertThat(countByType("MENU")).isEqualTo(11L);
-        assertThat(countByType("BUTTON")).isEqualTo(45L);
-        assertThat(countByType("API")).isEqualTo(96L);
+        assertThat(countByType("MENU")).isEqualTo(11L + catalog.size());
+        assertThat(countByType("BUTTON")).isEqualTo(45L + 3L * catalog.size() + 3L * fieldCount);
+        assertThat(countByType("API")).isEqualTo(96L + 5L * catalog.size());
+
+        for (var slice : catalog) {
+            assertThat(jdbcTemplate.queryForList("""
+                select resource_code from lx_sys_resource
+                where (id = ? or parent_id = ?) and scope = 'T'
+                """, String.class, slice.menuId(), slice.menuId()))
+                .hasSize(9 + 3 * slice.fields().size())
+                .contains(slice.prefix() + ":list", slice.prefix() + ":create", slice.prefix() + ":update", slice.prefix() + ":delete");
+        }
     }
 
     @Test
@@ -72,23 +90,39 @@ class ResourceSeedTest {
     @Test
     @DisplayName("操作权限与 API 同源，字段能力必须属于受控字段注册表")
     void everyButtonPermissionShouldHaveApiRow() {
-        List<String> fieldPermissions = com.lucidx.system.domain.model.entity.UserFields.DEFINITIONS.stream()
-            .flatMap(def -> java.util.stream.Stream.of(def.rawPermission(), def.maskedPermission(), def.writePermission())).toList();
-        String placeholders = fieldPermissions.stream().map(value -> "?").collect(java.util.stream.Collectors.joining(","));
+        Map<String, Long> fieldPermissions = new LinkedHashMap<>();
+        register(fieldPermissions, 1200L, UserFields.DEFINITIONS);
+        for (BusinessResources slice : BusinessDeclarations.catalog()) {
+            register(fieldPermissions, slice.menuId(), slice.fields());
+        }
+        String placeholders = fieldPermissions.keySet().stream()
+            .map(value -> "?")
+            .collect(Collectors.joining(","));
         Long buttonsWithoutApi = jdbcTemplate.queryForObject(
             "select count(*) from lx_sys_resource b "
                 + "where b.resource_type = 'BUTTON' and b.perms is not null "
                 + "and b.perms not in (" + placeholders + ") "
                 + "and not exists (select 1 from lx_sys_resource a "
                 + "  where a.resource_type = 'API' and a.perms = b.perms)",
-            Long.class, fieldPermissions.toArray());
+            Long.class, fieldPermissions.keySet().toArray());
 
         assertThat(buttonsWithoutApi)
             .as("未注册为字段能力的操作按钮必须有对应 API")
             .isZero();
-        for (String permission : fieldPermissions) {
-            assertThat(jdbcTemplate.queryForObject("select count(*) from lx_sys_resource "
-                + "where perms=? and resource_type='BUTTON' and scope='T' and parent_id=1200", Long.class, permission)).isEqualTo(1L);
+        for (var entry : fieldPermissions.entrySet()) {
+            Long matches = jdbcTemplate.queryForObject("""
+                select count(*) from lx_sys_resource
+                where perms = ? and resource_type = 'BUTTON' and scope = 'T' and parent_id = ?
+                """, Long.class, entry.getKey(), entry.getValue());
+            assertThat(matches).isEqualTo(1L);
+        }
+    }
+
+    private void register(Map<String, Long> permissions, long parent, List<FieldDefinition> fields) {
+        for (var field : fields) {
+            for (var permission : List.of(field.rawPermission(), field.maskedPermission(), field.writePermission())) {
+                assertThat(permissions.putIfAbsent(permission, parent)).isNull();
+            }
         }
     }
 
@@ -134,6 +168,52 @@ class ResourceSeedTest {
             Long.class)).isEqualTo(5L);
         assertThat(jdbcTemplate.queryForObject(
             "select session_version from lx_sys_tenant where id = 1", Long.class)).isEqualTo(versionBefore + 1);
+    }
+
+    @Test
+    void replayingCoreSeedDoesNotGrantOtherBusinessMenusToExistingAdministrators() throws Exception {
+        jdbcTemplate.update("""
+            insert into lx_sys_role(id, tenant_id, role_code, role_name)
+            values (90001, 1, 'ROLE_ADMIN', '平台管理员')
+            """);
+        jdbcTemplate.update("""
+            insert into lx_sys_resource(id, parent_id, resource_type, scope, resource_code, resource_name, perms)
+            values
+              (87654321, 1000, 'MENU', 'T', 'retail:order:list', '订单', 'retail:order:list'),
+              (1828, 1000, 'MENU', 'T', 'other:retail:list', '结算', 'other:retail:list')
+            """);
+
+        try (Connection connection = dataSource.getConnection()) {
+            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/migration/R__resource_seed.sql"));
+        }
+
+        assertThat(jdbcTemplate.queryForList(
+            "select resource_id from lx_sys_role_resource where role_id = 90001", Long.class))
+            .contains(1000L, 1200L)
+            .doesNotContain(1828L, 87654321L);
+    }
+
+    @Test
+    void registeredBusinessSeedsAreRepeatableAndNeverImplicitlyGranted() throws Exception {
+        jdbcTemplate.update("""
+            insert into lx_sys_role(id, tenant_id, role_code, role_name)
+            values (80001, 1, 'ROLE_ADMIN', '平台管理员')
+            """);
+        long before = countAll();
+
+        try (Connection connection = dataSource.getConnection()) {
+            for (var slice : BusinessDeclarations.catalog()) {
+                var seed = new ClassPathResource("db/migration/" + slice.resourceSeed());
+                ScriptUtils.executeSqlScript(connection, seed);
+                ScriptUtils.executeSqlScript(connection, seed);
+            }
+            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/migration/R__resource_seed.sql"));
+        }
+
+        assertThat(countAll()).isEqualTo(before);
+        assertThat(jdbcTemplate.queryForObject(
+            "select count(*) from lx_sys_role_resource where role_id = 80001 and resource_id >= 100000", Long.class
+        )).isZero();
     }
 
     private void runAuditSeed() throws Exception {

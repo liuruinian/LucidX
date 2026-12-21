@@ -1,0 +1,134 @@
+// [=marker]
+package [=pkg].app;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.TestPropertySource;
+
+import com.lucidx.common.core.ErrorCode;
+import com.lucidx.common.core.ServiceException;
+import [=pkg].app.dto.[=entity]PageQuery;
+import [=pkg].app.dto.[=entity]SaveCmd;
+import [=pkg].app.service.[=entity]CommandService;
+import [=pkg].app.service.[=entity]QueryService;
+import [=pkg].app.service.PermissionQueryService;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@EnabledIfSystemProperty(named = "lucidx.testcontainers", matches = "true")
+@TestPropertySource(properties = "lucidx.business.[=domain].enabled=true")
+class [=entity]IntegrationTest extends AbstractPersistenceIntegrationTest {
+    private final [=entity]CommandService commands;
+
+    private final [=entity]QueryService queries;
+
+    private final PermissionQueryService permissions;
+
+    @Autowired
+    [=entity]IntegrationTest(
+        [=entity]CommandService commands,
+        [=entity]QueryService queries,
+        PermissionQueryService permissions
+    ) {
+        this.commands = commands;
+        this.queries = queries;
+        this.permissions = permissions;
+    }
+
+    @Test
+    void enforcesTenantAndSelfIsolationOnReadsAndWritesWithRealPostgres() throws Exception {
+        try (var actor = new BusinessActor(jdbcTemplate, permissions, "[=prefix]")) {
+            try {
+                actor.execute(() -> verifyCrud(actor));
+            } finally {
+                jdbcTemplate.update("delete from [=table] where tenant_id in (?, ?)", actor.tenant(), actor.otherTenant());
+            }
+        }
+    }
+
+    private void verifyCrud(BusinessActor actor) {
+        var command = command();
+        long id = commands.create(command);
+        assertThat(queries.detail(id).code()).isEqualTo("A");
+        assertThat(jdbcTemplate.queryForObject(
+            "select owner_user_id from [=table] where tenant_id = ? and id = ?",
+            Long.class, actor.tenant(), id
+        )).isEqualTo(actor.user());
+        assertThatThrownBy(() -> commands.create(command))
+            .isInstanceOfSatisfying(ServiceException.class, error -> assertThat(error.getCode()).isEqualTo(ErrorCode.CONFLICT.getCode()));
+
+        var page = new [=entity]PageQuery();
+        page.setCode("A");
+        assertThat(queries.page(page).total()).isEqualTo(1);
+        command.setCode("B");
+        commands.update(id, command);
+        assertThat(queries.detail(id).code()).isEqualTo("B");
+        assertThat(queries.page(page).records()).isEmpty();
+
+        jdbcTemplate.update("update [=table] set owner_user_id = ? where id = ?", actor.user() + 1, id);
+        assertInaccessible(id, command);
+        jdbcTemplate.update(
+            "update [=table] set owner_user_id = ?, tenant_id = ? where id = ?",
+            actor.user(), actor.otherTenant(), id
+        );
+        assertInaccessible(id, command);
+
+        long own = commands.create(command);
+        commands.delete(own);
+        assertThat(queries.page(new [=entity]PageQuery()).total()).isZero();
+        assertThat(jdbcTemplate.queryForObject("select count(*) from [=table] where id = ?", Long.class, id)).isOne();
+    }
+
+    private void assertInaccessible(long id, [=entity]SaveCmd command) {
+        assertThat(queries.page(new [=entity]PageQuery()).total()).isZero();
+        assertThatThrownBy(() -> queries.detail(id)).isInstanceOf(ServiceException.class);
+        assertThatThrownBy(() -> commands.update(id, command)).isInstanceOf(ServiceException.class);
+        assertThatThrownBy(() -> commands.delete(id)).isInstanceOf(ServiceException.class);
+    }
+
+<#if sensitive?has_content>
+    @Test
+    void sensitiveValuesRequireWritePermissionAndAreMaskedOrHiddenOnRead() throws Exception {
+        try (var actor = new BusinessActor(jdbcTemplate, permissions, "[=prefix]")) {
+            try {
+                actor.execute(() -> verifyFields(actor));
+            } finally {
+                jdbcTemplate.update("delete from [=table] where tenant_id = ?", actor.tenant());
+            }
+        }
+    }
+
+    private void verifyFields(BusinessActor actor) {
+<#assign first = sensitive?first>
+        var command = command();
+        String original = "<#if first.mask == 'EMAIL'>x@y.co<#elseif first.mask == 'MOBILE'>13800000000<#else>X</#if>";
+        command.set[=first.getter](original);
+        long id = commands.create(command);
+        assertThat(queries.detail(id).[=first.name]()).contains("*").isNotEqualTo(original);
+
+        var patch = command();
+        commands.update(id, patch);
+        assertThat(jdbcTemplate.queryForObject(
+            "select [=first.column] from [=table] where id = ?", String.class, id
+        )).isEqualTo(original);
+        actor.removeFieldGrants();
+        assertThat(queries.detail(id).[=first.name]()).isNull();
+        patch.set[=first.getter](null);
+        assertThatThrownBy(() -> commands.update(id, patch))
+            .isInstanceOfSatisfying(ServiceException.class, error -> assertThat(error.getCode()).isEqualTo(ErrorCode.FORBIDDEN.getCode()));
+        assertThatThrownBy(() -> commands.create(command)).isInstanceOf(ServiceException.class);
+    }
+
+</#if>
+    private [=entity]SaveCmd command() {
+        var command = new [=entity]SaveCmd();
+<#list fields as field>
+<#if !field.mask??>
+        command.set[=field.getter]([=field.sample]);
+</#if>
+</#list>
+        return command;
+    }
+}

@@ -1,0 +1,17 @@
+// [=marker]
+package [=pkg].app.dto;
+
+import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.Setter;
+
+import com.lucidx.common.dto.PageQuery;
+
+@Getter
+@Setter
+public class [=entity]PageQuery extends PageQuery {
+    private static final long serialVersionUID = 1L;
+
+    @Size(max = [=keyLength])
+    private String code;
+}

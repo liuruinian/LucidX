@@ -1,0 +1,70 @@
+// [=marker]
+package [=pkg].app.service;
+
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.lucidx.common.audit.Audited;
+import com.lucidx.common.core.ErrorCode;
+import com.lucidx.common.core.ServiceException;
+import com.lucidx.common.core.util.IdGenerator;
+import com.lucidx.common.datascope.FieldGuard;
+import com.lucidx.common.tenant.TenantContextHolder;
+import [=pkg].app.dto.[=entity]SaveCmd;
+import [=pkg].domain.gateway.[=entity]Gateway;
+import [=pkg].domain.model.entity.[=entity];
+
+@Service
+@ConditionalOnProperty(name = "lucidx.business.[=domain].enabled", havingValue = "true")
+public class [=entity]CommandService {
+    private final [=entity]Gateway gateway;
+
+    private final FieldGuard fields;
+
+    public [=entity]CommandService([=entity]Gateway gateway, FieldGuard fields) {
+        this.gateway = gateway;
+        this.fields = fields;
+    }
+
+    @Transactional
+    @Audited(operation = "[=prefix]:create", targetType = "[=targetType]", fromResult = true)
+    public long create([=entity]SaveCmd command) {
+        writable();
+        fields.requireWritable("[=prefix]:create", command.submitted());
+
+        long id = IdGenerator.nextId();
+        gateway.insert(entity(id, command));
+        return id;
+    }
+
+    @Transactional
+    @Audited(operation = "[=prefix]:update", targetType = "[=targetType]")
+    public void update(long id, [=entity]SaveCmd command) {
+        writable();
+        fields.requireWritable("[=prefix]:update", command.submitted());
+        gateway.update(entity(id, command), command.submitted());
+    }
+
+    @Transactional
+    @Audited(operation = "[=prefix]:delete", targetType = "[=targetType]")
+    public void delete(long id) {
+        writable();
+        gateway.delete(id);
+    }
+
+    private [=entity] entity(long id, [=entity]SaveCmd command) {
+        return new [=entity](
+            id,
+<#list fields as field>
+            command.get[=field.getter]()<#sep>,</#sep>
+</#list>
+        );
+    }
+
+    private void writable() {
+        if (TenantContextHolder.require().platformWide()) {
+            throw new ServiceException(ErrorCode.CROSS_TENANT_DENIED);
+        }
+    }
+}

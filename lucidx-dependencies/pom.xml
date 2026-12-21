@@ -30,6 +30,8 @@
         <logbook.version>3.12.3</logbook.version>
         <logstash-logback-encoder.version>8.1</logstash-logback-encoder.version>
         <testcontainers.version>1.21.4</testcontainers.version>
+        <picocli.version>4.7.7</picocli.version>
+        <json-schema-validator.version>2.0.4</json-schema-validator.version>
         <jackson2.version>2.21.8</jackson2.version>
     </properties>
 
@@ -267,6 +269,22 @@
                 <groupId>com.lucidx</groupId>
                 <artifactId>lucidx-test-support</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-codegen</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>info.picocli</groupId>
+                <artifactId>picocli</artifactId>
+                <version>${picocli.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.networknt</groupId>
+                <artifactId>json-schema-validator</artifactId>
+                <version>${json-schema-validator.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

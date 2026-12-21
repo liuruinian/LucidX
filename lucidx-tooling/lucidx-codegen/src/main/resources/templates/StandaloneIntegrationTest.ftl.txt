@@ -1,0 +1,237 @@
+// [=marker]
+package [=pkg].app;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+import com.lucidx.common.core.R;
+import com.lucidx.common.core.ServiceException;
+import com.lucidx.common.core.constant.LxConstants;
+import com.lucidx.common.permission.DataScopePolicy;
+import com.lucidx.common.permission.FieldPolicySnapshot;
+import com.lucidx.test.support.container.LxPostgresContainer;
+import [=pkg].[=entity]Application;
+import [=pkg].app.dto.[=entity]PageQuery;
+import [=pkg].app.service.[=entity]QueryService;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@EnabledIfSystemProperty(named = "lucidx.testcontainers", matches = "true")
+@SpringBootTest(
+    classes = [=entity]Application.class,
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = {
+        "server.address=127.0.0.1",
+        "spring.cloud.nacos.config.enabled=false",
+        "spring.cloud.nacos.discovery.enabled=false",
+        "lucidx.business.[=domain].enabled=true"
+    }
+)
+class [=entity]IntegrationTest {
+    private static final String TOKEN = UUID.randomUUID().toString();
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private static final AtomicInteger REFUSED = new AtomicInteger();
+
+    private static final AtomicInteger ACCEPTED = new AtomicInteger();
+
+    private static HttpServer policyService;
+
+    private static RSAKey key;
+
+    private static String issuer;
+
+    @AfterAll
+    static void stopPolicyService() {
+        if (policyService != null) {
+            policyService.stop(0);
+        }
+    }
+
+    @DynamicPropertySource
+    static void configure(DynamicPropertyRegistry registry) throws Exception {
+        key = new RSAKeyGenerator(2048).keyID("fixture").generate();
+        policyService = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        issuer = "http://127.0.0.1:" + policyService.getAddress().getPort();
+        policyService.createContext("/keys", exchange -> reply(exchange, 200, new JWKSet(key.toPublicJWK()).toString()));
+        policyService.createContext("/internal/system/", [=entity]IntegrationTest::policy);
+        policyService.start();
+        registry.add("AUTH_ISSUER", () -> issuer);
+        registry.add("JWT_JWK_SET_URI", () -> issuer + "/keys");
+        registry.add("spring.cloud.discovery.client.simple.instances.lucidx-system[0].uri", () -> issuer);
+
+        String url = LxPostgresContainer.jdbcUrl();
+        String schema = "it_[=domain]";
+        Flyway.configure()
+            .dataSource(url, LxPostgresContainer.username(), LxPostgresContainer.password())
+            .schemas(schema)
+            .locations("classpath:db/migration")
+            .load()
+            .migrate();
+        registry.add("spring.datasource.url", () -> url + "&currentSchema=" + schema);
+        registry.add("spring.datasource.username", LxPostgresContainer::username);
+        registry.add("spring.datasource.password", LxPostgresContainer::password);
+        registry.add("INTERNAL_API_TOKEN", () -> TOKEN);
+    }
+
+    private static void policy(HttpExchange exchange) throws IOException {
+        if (!TOKEN.equals(exchange.getRequestHeaders().getFirst(LxConstants.HEADER_INTERNAL_TOKEN))) {
+            REFUSED.incrementAndGet();
+            reply(exchange, 401, "{}");
+            return;
+        }
+        ACCEPTED.incrementAndGet();
+        var uri = exchange.getRequestURI();
+        String action = uri.getQuery().contains(":create") ? "[=prefix]:create" : "[=prefix]:list";
+        if (uri.getPath().equals("/internal/system/data-scope/snapshot")) {
+            var scope = new DataScopePolicy(41L, 52L, 3L, action, false, true, Set.of(), Set.of(), null, null);
+            reply(exchange, 200, JSON.writeValueAsString(R.ok(scope)));
+        } else if (uri.getPath().equals("/internal/system/field-policy/snapshot")) {
+            var fields = new FieldPolicySnapshot(41L, 52L, 3L, action, Map.of());
+            reply(exchange, 200, JSON.writeValueAsString(R.ok(fields)));
+        } else {
+            reply(exchange, 404, "{}");
+        }
+    }
+
+    private static void reply(HttpExchange exchange, int status, String body) throws IOException {
+        try (exchange) {
+            var bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(status, bytes.length);
+            exchange.getResponseBody().write(bytes);
+        }
+    }
+
+    @Test
+    void authorizedRequestUsesRemotePoliciesAndCommitsAuditWithTheRow(
+        @Value("${local.server.port}") int port,
+        @Autowired JdbcTemplate sql
+    ) throws Exception {
+        var claims = new JWTClaimsSet.Builder()
+            .issuer(issuer)
+            .subject("52")
+            .issueTime(new Date())
+            .expirationTime(Date.from(Instant.now().plusSeconds(60)))
+            .claim("tenant_id", 41L)
+            .claim("tenant_code", "test")
+            .claim("isolation", "ROW")
+            .claim("tsv", 3L)
+            .claim("roles", List.of("ROLE_TEST"))
+            .claim("permissions", List.of("[=prefix]:create", "[=prefix]:list"))
+            .build();
+        var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims);
+        jwt.sign(new RSASSASigner(key));
+        var body = JSON.createObjectNode();
+<#list fields as field>
+<#if !field.mask??>
+        body.put("[=field.name]", [=field.sample]);
+</#if>
+</#list>
+        String url = "http://127.0.0.1:" + port + "[=route]";
+        String authorization = "Bearer " + jwt.serialize();
+        var create = HttpRequest.newBuilder(URI.create(url))
+            .header("Authorization", authorization)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+            .build();
+        var read = HttpRequest.newBuilder(URI.create(url + "/page"))
+            .header("Authorization", authorization)
+            .build();
+        var http = HttpClient.newHttpClient();
+        try {
+            var created = http.send(create, HttpResponse.BodyHandlers.ofString());
+            assertThat(REFUSED).as("invalid internal credential").hasValue(0);
+            assertThat(ACCEPTED.get()).as("data scope reached").isPositive();
+            assertThat(created.statusCode()).isEqualTo(200);
+            var result = JSON.readTree(created.body());
+            assertThat(result.path("code").intValue()).isZero();
+            assertThat(result.path("data").isTextual()).isTrue();
+
+            var page = http.send(read, HttpResponse.BodyHandlers.ofString());
+            assertThat(REFUSED).hasValue(0);
+            assertThat(ACCEPTED.get()).as("write, read and field policies").isGreaterThanOrEqualTo(3);
+            assertThat(page.statusCode()).isEqualTo(200);
+            var rows = JSON.readTree(page.body()).path("data");
+            assertThat(rows.path("total").asText()).isEqualTo("1");
+            assertThat(rows.path("records").get(0).path("id").asText()).isEqualTo(result.path("data").asText());
+            assertThat(sql.queryForObject(
+                "select owner_user_id from [=table] where tenant_id = 41", Long.class
+            )).isEqualTo(52L);
+            assertThat(sql.queryForObject(
+                "select count(*) from [=table]_audit where tenant_id = 41 and owner_user_id = 52 and outcome = 'SUCCESS'",
+                Long.class
+            )).isOne();
+        } finally {
+            sql.update("delete from [=table] where tenant_id = 41");
+            sql.update("delete from [=table]_audit where tenant_id = 41");
+        }
+    }
+
+    @Test
+    void requiresInternalTokenAndUserIdentity(
+        @Value("${local.server.port}") int port,
+        @Autowired JdbcTemplate sql,
+        @Autowired [=entity]QueryService queries
+    ) throws Exception {
+        assertThat(sql.queryForObject("select count(*) from [=table]", Long.class)).isZero();
+        assertThatThrownBy(() -> queries.page(new [=entity]PageQuery()))
+            .satisfies(error -> {
+                Throwable cause = error;
+                while (cause.getCause() != null) {
+                    cause = cause.getCause();
+                }
+                assertThat(cause).isInstanceOf(ServiceException.class);
+            });
+
+        var http = HttpClient.newHttpClient();
+        var endpoint = "http://127.0.0.1:" + port;
+        var request = HttpRequest.newBuilder(URI.create(endpoint + "/internal/[=domain]/capabilities"));
+        var denied = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(denied.statusCode()).isEqualTo(401);
+        request.header(LxConstants.HEADER_INTERNAL_TOKEN, TOKEN);
+        var accepted = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(accepted.statusCode()).isEqualTo(200);
+        assertThat(accepted.body()).contains("\"domain\":\"[=domain]\"");
+
+        var list = HttpRequest.newBuilder(URI.create(endpoint + "[=route]/page")).build();
+        assertThat(http.send(list, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
+    }
+}

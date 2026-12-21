@@ -6,14 +6,14 @@
 
 按 [托管环境模板](../../lucidx-deploy/cloud.env.example) 从密钥管理系统注入。先按依赖关系准备 PostgreSQL、持久化 Redis Cluster、Nacos namespace、内部 TLS 和允许列表。生产接入层仅暴露前端及授权的公共路径。禁止把 System、内部 Feign、APISIX Admin、Redis 或 Nacos 控制台暴露给终端用户。独立校验 TLS 和防火墙，应用启动校验并未覆盖底层网络。
 
-| 用途 | 设置与校验 |
-| --- | --- |
-| 内部调用 | 四服务配置同一个 `INTERNAL_API_TOKEN`。System 必须启用 `/internal/` 的校验。Gateway 不转发内部路径。 |
-| 授权 | `AUTH_ISSUER` 在四服务保持相同，必须为 HTTPS。`AUTH_JWKS_URI`、`BFF_AUTH_JWKS_URI`、`JWT_JWK_SET_URI` 指向 Auth 的 HTTPS 公钥端点。客户端分别使用 `AUTH_WEB_CLIENT_SECRET`、`AUTH_SERVICE_CLIENT_SECRET`、`BFF_AUTH_CLIENT_SECRET`。Auth 与 BFF 的同名设置必须相符。 |
-| 浏览器 | `AUTH_WEB_REDIRECT_URI`、`AUTH_WEB_POST_LOGOUT_URI` 和 `BFF_AUTH_REDIRECT_URI` 为 HTTPS。授权码必须使用 PKCE。设置 `BFF_COOKIE_SECURE=true`，Cookie 名以 `__Host-` 开头。`BFF_ALLOWED_ORIGINS` 填精确 HTTPS 来源，不能带路径、查询串或通配符。 |
-| 审计 | Auth、BFF 在确认 Redis 持久化和恢复演练后才能置 `AUDIT_REDIS_DURABILITY_CONFIRMED=true`。该标记不能替代实际持久化。 |
-| API-Key | System 单独使用 `APISIX_ADMIN_KEY`。`LUCIDX_APIKEY_MASTER_KEY` 是 32 个随机字节的标准 Base64，必须备份至受控密钥库。更换前要完成存量密文重加密与恢复验证。 |
-| 签名 | `AUTH_JWK_FILE` 指向只读文件。Compose 使用宿主机绝对路径 `AUTH_JWK_HOST_FILE`，只挂载给 Auth。可选 `AUTH_ACTIVE_KID` 固定签名密钥的 ID，与文件中唯一私钥对应。 |
+| 用途      | 设置与校验                                                                                                                                                                                                                    |
+|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 内部调用    | 四服务配置同一个 `INTERNAL_API_TOKEN`。System 必须启用 `/internal/` 的校验。Gateway 不转发内部路径。                                                                                                                                              |
+| 授权      | `AUTH_ISSUER` 在四服务保持相同，必须为 HTTPS。`AUTH_JWKS_URI`、`BFF_AUTH_JWKS_URI`、`JWT_JWK_SET_URI` 指向 Auth 的 HTTPS 公钥端点。客户端分别使用 `AUTH_WEB_CLIENT_SECRET`、`AUTH_SERVICE_CLIENT_SECRET`、`BFF_AUTH_CLIENT_SECRET`。Auth 与 BFF 的同名设置必须相符。 |
+| 浏览器     | `AUTH_WEB_REDIRECT_URI`、`AUTH_WEB_POST_LOGOUT_URI` 和 `BFF_AUTH_REDIRECT_URI` 为 HTTPS。授权码必须使用 PKCE。设置 `BFF_COOKIE_SECURE=true`，Cookie 名以 `__Host-` 开头。`BFF_ALLOWED_ORIGINS` 填精确 HTTPS 来源，不能带路径、查询串或通配符。                   |
+| 审计      | Auth、BFF 在确认 Redis 持久化和恢复演练后才能置 `AUDIT_REDIS_DURABILITY_CONFIRMED=true`。该标记不能替代实际持久化。                                                                                                                                    |
+| API-Key | System 单独使用 `APISIX_ADMIN_KEY`。`LUCIDX_APIKEY_MASTER_KEY` 是 32 个随机字节的标准 Base64，必须备份至受控密钥库。更换前要完成存量密文重加密与恢复验证。                                                                                                            |
+| 签名      | `AUTH_JWK_FILE` 指向只读文件。Compose 使用宿主机绝对路径 `AUTH_JWK_HOST_FILE`，只挂载给 Auth。可选 `AUTH_ACTIVE_KID` 固定签名密钥的 ID，与文件中唯一私钥对应。                                                                                                      |
 
 内部令牌和客户端密钥至少 32 个字符，均须使用独立的高熵随机值。禁止把散列、密钥或真实端点放入模板、请求日志和 CI 输出。默认只为 Web 开放授权码与刷新。为了隔离旧测试保留双重开关，生产校验会拒绝未明确启用的 password grant。正式接入禁止开启该旧授权方式，参照 [OAuth 2.0 安全最佳实践 $2.4](https://www.rfc-editor.org/rfc/rfc9700#section-2.4)。
 
@@ -33,11 +33,11 @@ if ($LASTEXITCODE) { throw 'rotation bundle failed' }
 
 初次只需第一条 Java 命令，使用 `initial/active.jwks`。第二条命令在下一次轮换时执行，输入为当前生效的完整签名文件。工具通过 Nimbus 创建 3072 位 RSA 密钥和随机 `kid`。外部文件接受单个 RSA JWK 或不超过 256 KiB 的 JWK Set，最少 2048 位、RS256、唯一 `kid`、恰好一把签名私钥。加载时检查用途和公私钥匹配，错误不回显原始内容。每次变更必须滚动重启，服务不热读文件。`kid` 的选键语义见 [RFC 7517 $4.5](https://www.rfc-editor.org/rfc/rfc7517#section-4.5)。
 
-| 顺序 | 文件 | 操作与验证 |
-| --- | --- | --- |
-| 1 | `prepare.jwks` | 保留旧签名私钥，预发布新公钥。全部副本切换后查看每个 `/oauth2/jwks` 的 `kid` 集合，只应包含公钥。检查下游缓存传播。 |
-| 2 | `active.jwks` | 使用新私钥，保留历史公钥。若设置了 `AUTH_ACTIVE_KID`，同步改为新 ID。验证新旧令牌可跨副本使用，记录最后一次旧密钥签发时间。 |
-| 3 | `retired.jwks` | 仅保留新密钥。所有旧签名令牌的最长有效期、时钟偏差及下游缓存窗口均已结束后，再滚动替换。当前访问令牌默认有效 2 小时，实际以部署配置和其他签名令牌为准。 |
+| 顺序 | 文件             | 操作与验证                                                                         |
+|----|----------------|-------------------------------------------------------------------------------|
+| 1  | `prepare.jwks` | 保留旧签名私钥，预发布新公钥。全部副本切换后查看每个 `/oauth2/jwks` 的 `kid` 集合，只应包含公钥。检查下游缓存传播。         |
+| 2  | `active.jwks`  | 使用新私钥，保留历史公钥。若设置了 `AUTH_ACTIVE_KID`，同步改为新 ID。验证新旧令牌可跨副本使用，记录最后一次旧密钥签发时间。      |
+| 3  | `retired.jwks` | 仅保留新密钥。所有旧签名令牌的最长有效期、时钟偏差及下游缓存窗口均已结束后，再滚动替换。当前访问令牌默认有效 2 小时，实际以部署配置和其他签名令牌为准。 |
 
 轮换中需要回退签发时使用 `prepare.jwks` 并恢复旧 `kid`，保留新公钥直到所有已签发令牌过期。疑似私钥泄漏时立即停用相应密钥并执行应急吊销，不沿用常规重叠窗口。所有轮换文件都含私钥，不得发给验签方。签名私钥的备份与销毁按组织策略执行。
 
@@ -47,11 +47,11 @@ if ($LASTEXITCODE) { throw 'rotation bundle failed' }
 
 公开路由默认按直连地址计数。`GATEWAY_TRUSTED_PROXIES` 与 `BFF_TRUSTED_PROXIES` 仅接受逗号分隔的具体 IP。代理逐跳清理并追加实际对端，服务由右向左取首个非可信节点。多条、超长或格式不合法的链回退到直连地址，连接端信息缺失时进入共享匿名桶。两处 `server.forward-headers-strategy` 都设为 `none`。参照 [RFC 7239 $8.1](https://www.rfc-editor.org/rfc/rfc7239#section-8.1) 的转发链信任边界。
 
-| 路由 | 每秒补充 | 突发容量 | 每副本在途上限 |
-| --- | ---: | ---: | ---: |
-| lucidx-bff | 100 | 200 | 128 |
-| lucidx-auth | 20 | 40 | 32 |
-| lucidx-system | 100 | 200 | 128 |
+| 路由            | 每秒补充 | 突发容量 | 每副本在途上限 |
+|---------------|-----:|-----:|--------:|
+| lucidx-bff    |  100 |  200 |     128 |
+| lucidx-auth   |   20 |   40 |      32 |
+| lucidx-system |  100 |  200 |     128 |
 
 限额来自 [Gateway 路由配置](../../lucidx-deploy/nacos/config/lucidx-gateway.yaml) 的 `lx-rate`、`lx-burst`、`lx-concurrency`。按 [Spring Cloud Gateway 过滤顺序](https://docs.spring.io/spring-cloud-gateway/reference/spring-cloud-gateway-server-webflux/global-filters.html) 在净化与灰度后执行，使用 [Redis 原子脚本](https://redis.io/docs/latest/develop/programmability/eval-intro/) 的单 key 令牌桶。超额返回 429，缺少限额、配额后端出错、黑名单读写无确认或超时返回 503，两者均附 `Retry-After: 1`。业务下游异常由原异常链处理。健康探针和本地登出控制器不经过 SCG 代理路由，登出独立检验令牌和黑名单写入结果。
 

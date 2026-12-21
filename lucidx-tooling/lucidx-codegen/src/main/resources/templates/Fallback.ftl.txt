@@ -1,0 +1,15 @@
+// [=marker]
+package com.lucidx.api.[=domain].fallback;
+
+import org.springframework.cloud.openfeign.FallbackFactory;
+
+import com.lucidx.api.[=domain].Remote[=entity]Service;
+import com.lucidx.common.core.ErrorCode;
+import com.lucidx.common.core.R;
+
+public final class Remote[=entity]ServiceFallbackFactory implements FallbackFactory<Remote[=entity]Service> {
+    @Override
+    public Remote[=entity]Service create(Throwable cause) {
+        return token -> R.fail(ErrorCode.REMOTE_CALL_FAILED, "[=title]服务不可用");
+    }
+}

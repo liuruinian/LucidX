@@ -20,7 +20,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Clock;
 
-@AutoConfiguration(afterName = {"org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration", "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration"})
+@AutoConfiguration(afterName = {
+    "org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration",
+    "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration"
+})
 @ConditionalOnProperty(prefix = "lucidx.audit", name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(AuditProperties.class)
 @EnableAspectJAutoProxy

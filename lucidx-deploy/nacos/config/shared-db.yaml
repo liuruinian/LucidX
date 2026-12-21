@@ -1,5 +1,5 @@
 # Nacos Data ID: shared-db.yaml
-# namespace: fceb1802-2d87-4b72-aaf8-3720c6b1df9a（LucidX 专用） / group: LUCIDX
+# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP (LUCIDX)
 #
 # PostgreSQL 连接：凭据只能来自环境变量（DB_USERNAME / DB_PASSWORD），配置仓不留明文。
 

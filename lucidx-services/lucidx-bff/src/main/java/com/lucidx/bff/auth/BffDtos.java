@@ -1,5 +1,7 @@
 package com.lucidx.bff.auth;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 import java.util.List;
 
 public final class BffDtos {
@@ -26,14 +28,16 @@ public final class BffDtos {
         String isolation,
         List<String> permissions,
         List<String> roles,
-        long sessionVersion
+        @JsonFormat(shape = JsonFormat.Shape.STRING) long sessionVersion
     ) {
     }
 
-    public record LoginResponse(Profile profile, String csrfToken, long expiresIn) {
+    public record LoginResponse(Profile profile, String csrfToken,
+                                @JsonFormat(shape = JsonFormat.Shape.STRING) long expiresIn) {
     }
 
-    public record SessionResponse(Profile profile, String csrfToken, long expiresIn) {
+    public record SessionResponse(Profile profile, String csrfToken,
+                                @JsonFormat(shape = JsonFormat.Shape.STRING) long expiresIn) {
     }
 
     public record TokenResponse(

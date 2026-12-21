@@ -155,10 +155,10 @@ data:
           ip: 0.0.0.0
           port: 9180
         # 3.21.0 起每个条目必须是对象且显式带 role，key 必须是字符串
-        # 该值与 01-secret.yaml 的 admin-key 必须一致（deploy.ps1 会校验）
+        # 由 Pod 从 apisix-admin Secret 注入
         admin_key:
           - name: admin
-            key: "3f8a1c9e27bd45f6a0c3e5d7b9f12a4c"
+            key: "${{APISIX_ADMIN_KEY}}"
             role: admin
         # 允许集群内任意 Pod 调 Admin API（Ingress Controller 需要），本地环境可收紧为 Pod CIDR
         allow_admin:
@@ -239,6 +239,11 @@ spec:
             - name: metrics
               containerPort: 9091
           env:
+            - name: APISIX_ADMIN_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: apisix-admin
+                  key: admin-key
             - name: TZ
               value: Asia/Shanghai
           # 探针只探数据面端口：etcd 模式没有 /status 端点，官方 chart 同样用 TCP 探针

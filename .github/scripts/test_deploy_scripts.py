@@ -1,0 +1,73 @@
+"""Exercise the real PowerShell entry points without building images or contacting a deployed stack."""
+
+import http.server
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import threading
+import unittest
+
+from check_build_policy import DEFAULT_ROOT
+
+
+class DeploymentTest(unittest.TestCase):
+    def run_script(self, script, *args, env=None):
+        result = subprocess.run(
+            ["pwsh", "-NoProfile", "-NonInteractive", "-File", str(script), *args],
+            cwd=DEFAULT_ROOT, env=env, capture_output=True, text=True, timeout=30,
+            encoding="utf-8", errors="replace", check=False,
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        return result.stdout
+
+    def test_image_preview_resolves_parent_version_and_explicit_tag(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            scripts = root / "lucidx-deploy/scripts"
+            scripts.mkdir(parents=True)
+            entry = scripts / "Build-LxImages.ps1"
+            for source in (DEFAULT_ROOT / "lucidx-deploy/scripts").glob("*.ps1"):
+                shutil.copy(source, scripts)
+            (root / "pom.xml").write_text(
+                '<project xmlns="http://maven.apache.org/POM/4.0.0">'
+                '<parent><version>4.5.7</version></parent></project>', encoding="utf-8")
+            output = self.run_script(entry, "-Plan", "-Version", "rc-2", "-Registry", "example.test")
+            for name in ("gateway", "auth", "system", "bff"):
+                self.assertIn(f"lucidx-{name}/target/lucidx-{name}-4.5.7.jar", output)
+                self.assertIn(f"example.test/lucidx-{name}:rc-2", output)
+
+    def test_health_uses_port_arguments_before_environment(self):
+        seen = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(self.path)
+                self.send_response(200)
+                body = b'{"status":"UP"}'
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as httpd:
+            thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+            thread.start()
+            try:
+                port = str(httpd.server_port)
+                env = {**os.environ, "LUCIDX_GATEWAY_PORT": port, "LUCIDX_SYSTEM_PORT": port,
+                       "LUCIDX_AUTH_PORT": port, "LUCIDX_BFF_PORT": "1"}
+                self.run_script(DEFAULT_ROOT / "lucidx-deploy/scripts/Test-LxHealth.ps1",
+                                "-BffPort", port, "-Attempts", "1", env=env)
+            finally:
+                httpd.shutdown()
+                thread.join()
+        self.assertEqual(["/actuator/health"] * 4, seen)
+
+
+if __name__ == "__main__":
+    unittest.main()

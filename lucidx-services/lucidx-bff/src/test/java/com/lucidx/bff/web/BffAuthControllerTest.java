@@ -56,6 +56,20 @@ class BffAuthControllerTest {
         return session;
     }
 
+    @Test
+    void browserResponsesRepresentLongsAsText() {
+        var mapper = new tools.jackson.databind.json.JsonMapper();
+        var session = session();
+        session.setSessionVersion(Long.MAX_VALUE);
+        for (Object response : List.of(new BffDtos.LoginResponse(session.profile(), "csrf", 3600L),
+                new BffDtos.SessionResponse(session.profile(), "csrf", 3600L))) {
+            var tree = mapper.readTree(mapper.writeValueAsString(response));
+            assertThat(tree.at("/profile/sessionVersion").isString()).isTrue();
+            assertThat(tree.at("/profile/sessionVersion").asString()).isEqualTo(Long.toString(Long.MAX_VALUE));
+            assertThat(tree.get("expiresIn").isString()).isTrue();
+        }
+    }
+
     @BeforeEach
     void setUp() {
         authService = mock(BffAuthService.class);

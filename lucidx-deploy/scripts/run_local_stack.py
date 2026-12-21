@@ -1,0 +1,217 @@
+"""Run LucidX on isolated loopback ports against disposable PostgreSQL and Redis Cluster.
+
+Consumes the same YAML as Nacos using local file imports and Spring's simple discovery client.
+No .env files, shared database, pre-existing containers or private registry credentials are needed.
+"""
+
+import argparse
+import base64
+from contextlib import contextmanager, ExitStack
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from urllib.error import URLError
+from urllib.request import urlopen
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[2]
+DEPLOY = ROOT / "lucidx-deploy"
+CONFIG = DEPLOY / "nacos/config"
+FRONTEND = ROOT / "lucidx-fe"
+SERVICES = ("system", "auth", "gateway", "bff")
+LOOPBACK = "127.0.0.1"
+
+
+def run(*args, **kwargs):
+    return subprocess.run(args, check=True, capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", timeout=kwargs.pop("timeout", 60), **kwargs).stdout.strip()
+
+
+def free_ports(names):
+    with ExitStack() as stack:
+        sockets = {name: stack.enter_context(socket.socket()) for name in names}
+        for sock in sockets.values():
+            sock.bind((LOOPBACK, 0))
+        return {name: sock.getsockname()[1] for name, sock in sockets.items()}
+
+
+def wait_for(description, check, timeout=100):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            if check():
+                return
+        except (URLError, ConnectionError, TimeoutError, subprocess.CalledProcessError):
+            pass
+        time.sleep(0.5)
+    raise RuntimeError(f"{description} did not become ready in {timeout}s")
+
+
+def stop_process(process):
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(15)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(10)
+
+
+def container(stack, port, image, args=(), env=None):
+    extra_env = [item for key in env or {} for item in ("--env", key)]
+    cid = run("docker", "run", "--rm", "-d", "-p", f"{LOOPBACK}::{port}", *extra_env,
+              image, *args, env={**os.environ, **(env or {})}, timeout=240)
+    stack.callback(subprocess.run, ["docker", "rm", "-f", cid], capture_output=True, timeout=30)
+    return cid, run("docker", "port", cid, str(port)).splitlines()[0].rsplit(":", 1)[1]
+
+
+def start_infrastructure(stack, password):
+    pg, pg_port = container(stack, 5432, os.getenv("LUCIDX_PG_IMAGE", "postgres:16-alpine"),
+                            env={"POSTGRES_PASSWORD": password, "POSTGRES_DB": "lucidx"})
+    redis, redis_port = container(stack, 6379, os.getenv("LUCIDX_REDIS_IMAGE", "redis:7.4-alpine"),
+                                  ("redis-server", "--cluster-enabled", "yes", "--appendonly", "yes"))
+
+    def cli(*args):
+        return run("docker", "exec", redis, "redis-cli", "-e", *args)
+
+    wait_for("PostgreSQL", lambda: "accepting connections" in run(
+        "docker", "exec", pg, "pg_isready", "-h", LOOPBACK, "-U", "postgres", "-d", "lucidx"))
+    wait_for("Redis", lambda: cli("PING") == "PONG")
+    cli("CONFIG", "SET", "cluster-announce-ip", LOOPBACK, "cluster-announce-port", redis_port)
+    cli("CLUSTER", "ADDSLOTSRANGE", "0", "16383")
+    wait_for("Redis Cluster", lambda: "cluster_state:ok" in cli("CLUSTER", "INFO"))
+    return pg, pg_port, redis, redis_port
+
+
+def jar_path(service):
+    pom = ET.parse(ROOT / "pom.xml")
+    version = pom.findtext("{*}version") or pom.findtext("{*}parent/{*}version")
+    artifact = f"lucidx-{service}"
+    jar = ROOT / "lucidx-services" / artifact / "target" / f"{artifact}-{version}.jar"
+    if not jar.is_file():
+        raise FileNotFoundError(f"Build the service with Maven first: {jar}")
+    return jar
+
+
+def service_environment(name, ports, pg_port, redis_port, pg_password, internal, client_secret):
+    urls = {key: f"http://{LOOPBACK}:{port}" for key, port in ports.items()}
+    imports = ("application-common", "shared-db" if name == "system" else "shared-redis", f"lucidx-{name}")
+    properties = {
+        "server.address": LOOPBACK, "server.port": ports[name],
+        "spring.profiles.active": "dev",
+        "spring.cloud.nacos.config.enabled": False,
+        "spring.cloud.nacos.discovery.enabled": False,
+        "spring.cloud.nacos.server-addr": f"{LOOPBACK}:1",
+        "spring.config.additional-location": ",".join((CONFIG / f"{item}.yaml").as_uri() for item in imports),
+        "spring.cloud.discovery.client.simple.instances": {
+            f"lucidx-{key}": [{"uri": urls[key]}] for key in SERVICES
+        },
+        "lucidx.apikey.reconcile-enabled": False,
+    }
+    env = {key: value for key, value in os.environ.items()
+           if key.upper() in {"PATH", "JAVA_HOME", "SYSTEMROOT", "WINDIR", "TEMP", "TMP",
+                              "USERPROFILE", "HOME", "LANG", "TZ", "LOCALAPPDATA"}}
+    env.update({
+        "SPRING_APPLICATION_JSON": json.dumps(properties), "NACOS_GROUP": "LUCIDX",
+        "INTERNAL_API_TOKEN": internal, "AUTH_ISSUER": urls["auth"],
+        "AUTH_JWKS_URI": urls["auth"] + "/oauth2/jwks", "JWT_JWK_SET_URI": urls["auth"] + "/oauth2/jwks",
+        "AUDIT_REDIS_DURABILITY_CONFIRMED": "true", "AUDIT_SYSTEM_BASE_URL": urls["system"],
+    })
+    if name == "system":
+        env.update(DB_HOST=LOOPBACK, DB_PORT=pg_port, DB_USERNAME="postgres", DB_PASSWORD=pg_password,
+                   DB_NAME="lucidx", LUCIDX_APIKEY_MASTER_KEY=base64.b64encode(secrets.token_bytes(32)).decode())
+    else:
+        env["REDIS_NODES"] = f"{LOOPBACK}:{redis_port}"
+    if name in ("auth", "bff"):
+        env.update(BFF_AUTH_CLIENT_SECRET=client_secret, BFF_ALLOWED_ORIGINS=urls["frontend"],
+                   BFF_AUTH_REDIRECT_URI=urls["frontend"] + "/bff/callback",
+                   BFF_AUTH_BASE_URL=urls["auth"], BFF_AUTH_JWKS_URI=env["AUTH_JWKS_URI"],
+                   BFF_GATEWAY_BASE_URL=urls["gateway"])
+    return env
+
+
+def start_service(stack, name, log_dir, env):
+    log = stack.enter_context((log_dir / f"{name}.log").open("wb"))
+    # The smoke stack keeps its own build snapshot. Windows locks opened JARs.
+    jar = Path(shutil.copy2(jar_path(name), log_dir / f"{name}.jar"))
+    stack.callback(jar.unlink, missing_ok=True)
+    process = subprocess.Popen(["java", "-XX:ActiveProcessorCount=2", "-Xmx512m", "-Dfile.encoding=UTF-8",
+                                "-jar", str(jar)], env=env, cwd=log_dir,
+                               stdout=log, stderr=subprocess.STDOUT)
+    stack.callback(stop_process, process)
+    return process
+
+
+def check_service(process, port, log_path):
+    if process.poll() is not None:
+        raise RuntimeError(f"Service exited with {process.returncode}. Inspect {log_path}")
+    with urlopen(f"http://{LOOPBACK}:{port}/actuator/health", timeout=3) as response:
+        return response.status == 200 and json.load(response)["status"] == "UP"
+
+
+def seed_admin(pg, password):
+    sql = (DEPLOY / "sql/dev/seed-platform-admin.sql").read_text(encoding="utf-8")
+    # Separate enterprise principal for tests. The platform-wide view must remain read-only.
+    sql += """
+BEGIN;
+INSERT INTO lx_sys_tenant(id, tenant_code, tenant_name) VALUES (2, 'fixture', '集成测试租户');
+INSERT INTO lx_sys_user(id, tenant_id, username, password_hash, nickname)
+VALUES (10002, 2, 'admin', crypt(:'dev_password', gen_salt('bf', 10)), '企业管理员');
+INSERT INTO lx_sys_role(id, tenant_id, role_code, role_name, data_scope, protected)
+VALUES (20002, 2, 'TENANT_ADMIN', '企业管理员', 'ALL', TRUE);
+INSERT INTO lx_sys_user_role VALUES (10002, 20002);
+INSERT INTO lx_sys_tenant_resource (tenant_id, resource_id)
+SELECT 2, id FROM lx_sys_resource WHERE scope='T' AND status='ACTIVE';
+INSERT INTO lx_sys_role_resource (role_id, resource_id)
+SELECT 20002, resource_id FROM lx_sys_tenant_resource WHERE tenant_id=2;
+COMMIT;
+"""
+    run("docker", "exec", "-i", "--env", "LX_DEV_ADMIN_PASSWORD", pg, "psql",
+        "-X", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "lucidx",
+        input=sql, env={**os.environ, "LX_DEV_ADMIN_PASSWORD": password})
+
+
+@contextmanager
+def local_stack():
+    for name in SERVICES:
+        jar_path(name)
+    log_dir = ROOT / ".tmp/local-stack" / secrets.token_hex(5)
+    log_dir.mkdir(parents=True)
+    print(f"Local logs: {log_dir}", flush=True)
+    pg_password, internal, client_secret = (secrets.token_urlsafe(32) for _ in range(3))
+    admin = secrets.token_urlsafe(24)
+    with ExitStack() as stack:
+        pg, pg_port, redis, redis_port = start_infrastructure(stack, pg_password)
+        ports = free_ports((*SERVICES, "frontend"))
+        processes = {}
+        for name in SERVICES:
+            env = service_environment(name, ports, pg_port, redis_port, pg_password, internal, client_secret)
+            processes[name] = start_service(stack, name, log_dir, env)
+        for name, process in processes.items():
+            wait_for(name, lambda: check_service(process, ports[name], log_dir / f"{name}.log"), 150)
+            print(f"{name} UP on {ports[name]}", flush=True)
+        seed_admin(pg, admin)
+        yield ports, admin, pg, redis, log_dir
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=["smoke", "stack"], default="smoke", nargs="?")
+    args = parser.parse_args()
+    with local_stack() as (ports, admin, _, _, _):
+        env = {**os.environ, "CI": "1", "LUCIDX_E2E": "1", "E2E_SKIP_WEBSERVER": "0",
+               "LUCIDX_BFF_PORT": str(ports["bff"]), "E2E_BASE_URL": f"http://{LOOPBACK}:{ports['frontend']}",
+               "E2E_TENANT_CODE": "platform", "E2E_BUSINESS_TENANT_CODE": "fixture", "E2E_USERNAME": "admin", "E2E_PASSWORD": admin,
+               "VITE_BFF_BASE_URL": "/bff", "VITE_API_BASE_URL": "/bff/api", "VITE_USE_DEMO_NAVIGATION": "false"}
+        return subprocess.run([shutil.which("npm.cmd" if os.name == "nt" else "npm"),
+                               "run", "test:e2e:" + args.mode], env=env, cwd=FRONTEND, timeout=900).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,5 +1,5 @@
 # Nacos Data ID: lucidx-gateway.yaml
-# namespace: fceb1802-2d87-4b72-aaf8-3720c6b1df9a / group: LUCIDX
+# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP (LUCIDX)
 #
 # 路由表：只转发业务前缀，/internal/** 无路由（天然不可达）
 server:
@@ -36,6 +36,8 @@ spring:
                     redis-rate-limiter.requestedTokens: 1
 
 lucidx:
+  smoke:
+    marker: lucidx-gateway.yaml@${NACOS_GROUP:LUCIDX}
   gateway:
     gray:
       # v0.1 默认不开灰度，需要时改 percentage 或 tenant-tags

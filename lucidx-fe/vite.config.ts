@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [vue()],
+  cacheDir: process.env.LUCIDX_E2E === '1' ? 'node_modules/.vite-e2e' : undefined,
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -28,7 +29,7 @@ export default defineConfig({
     proxy: {
       // 开发态通过同源代理访问 BFF，浏览器只持有 HttpOnly 会话 Cookie。
       '/bff': {
-        target: 'http://127.0.0.1:8083',
+        target: `http://127.0.0.1:${Number(process.env.LUCIDX_BFF_PORT || 8083)}`,
         changeOrigin: true,
       },
     },

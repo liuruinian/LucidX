@@ -12,7 +12,8 @@ sql/
 │   ├── V2__product_package.sql # 共享库 SaaS：产品包/套餐资源双表 + 租户联系人/域名/package_id
 │   ├── V3__organization.sql    # 组织、部门、岗位及用户归属五表；存量用户保持未归属
 │   ├── V4__role_data_scope.sql # DEPT_TREE 与 CUSTOM 组织/部门集合；同租户复合外键
-│   └── V5__audit.sql           # 审计 outbox、去重凭证与事件表；不建业务外键
+│   ├── V5__audit.sql           # 审计 outbox、去重凭证与事件表
+│   └── V6__oidc_binding.sql    # 按租户绑定企业 OIDC 身份
 ├── seed/                       # Flyway 可重复种子（校验和变化时重跑，必须幂等）
 │   ├── R__tenant_seed.sql      # 平台租户（id=1, platform, PLATFORM）
 │   ├── R__dict_seed.sql
@@ -27,7 +28,7 @@ sql/
 
 ## 约定
 
-- **migration/**：文件名 `V{序号}__{说明}.sql`。`V1__baseline.sql` 是最终结构（统一资源树、字典双表、API-Key/APISIX 三表，物理删除、不含 `del_flag`，唯一索引为普通唯一索引）；`V2__product_package.sql` 在此基础上追加产品包、套餐资源闭包与租户联系人/域名/`package_id` 字段。已部署的版本脚本禁止修改内容，后续变更一律追加新版本（如 `V3__...sql`），避免 Flyway 校验和失败。
+- **migration/**：文件名 `V{序号}__{说明}.sql`。`V1__baseline.sql` 是最终结构（统一资源树、字典双表、API-Key/APISIX 三表，物理删除、不含 `del_flag`，唯一索引为普通唯一索引）；`V2__product_package.sql` 在此基础上追加产品包、套餐资源闭包与租户联系人/域名/`package_id` 字段。已部署的版本脚本禁止修改内容，后续变更一律追加新版本，避免 Flyway 校验和失败。
 - **seed/**：文件名 `R__{说明}.sql`。必须可重复执行，所有写入使用 `ON CONFLICT DO NOTHING` 或先查后写；内容变化会触发 Flyway 重跑。`R__tenant_seed.sql` 固定初始化平台租户（`id=1`、`tenant_code=platform`、`tenant_type=PLATFORM`），登录与平台管理员依赖该行；普通企业租户按需创建。
 - **dev/**：仅用于本机开发、演示或排障的引导脚本，不进入 `classpath:db/migration`；不要放生产必需的变更。
 - 需要新增全局表时，同时更新 `lucidx-system/src/main/resources/application.yaml` 的 `lucidx.tenant.ignore-tables` 与 `SystemBootstrapConfigTest`。
@@ -43,22 +44,11 @@ sql/
 - **A4 资源种子**：新增审计菜单 `3300`、导出按钮 `3301` 与 3 条 API `1930~1932`；资源总数为 1 DIR + 11 MENU + 45 BUTTON + 96 API；仅既有平台管理员实际新增授权时递增会话版本，企业权限池与角色不自动继承。
 - **A4 队列前提**：Auth/BFF 审计先写入 Redis Stream `lx:{audit-<SOURCE>}:pending`，Relay 收到中心明确 ACK 后才 `XDEL`；Redis 必须启用 AOF（本地 compose 已配置 `appendonly yes` 与持久卷），并设置 `AUDIT_REDIS_DURABILITY_CONFIRMED=true`。未确认持久化或队列满时失败关闭，不静默丢审计。
 - **A5 OIDC 绑定**：`V6__oidc_binding.sql` 新增 `lx_sys_oidc_binding(tenant_id, issuer, subject) -> user_id` 与用户索引，不建业务外键；删除用户由应用服务同事务清理绑定，租户删除仍受既有用户存在保护。只按受控租户、issuer、subject 精确映射本地用户，不按邮箱自动合并，不自动授予角色。
-- **历史校验和**：若既有开发库早于外部格式化提交 `905a579`，已应用迁移文件的 Flyway 校验和会与当前文件不同；核对表、索引与约束确已存在后，执行 Flyway `repair`（或更新 `flyway_schema_history` 对应版本 checksum）再启动，由 Flyway 继续应用未执行的新版本（如 V5/V6），不要删除业务数据或改动已发布迁移语义。
+- **校验和不一致** 时停止升级，保留现场，从已发布制品还原脚本并检查部署版本。禁止直接删除或改写 Flyway 历史记录。
 
-## 存量开发库的历史对齐（仅旧基线整理阶段）
+## 本地引导
 
-以下为早期 V1 基线整理的历史操作，**不得在已执行当前 V2 产品包、V3 组织目录或 V4 数据范围的数据库上重跑**。当前升级只追加版本并正常校验，不删除合法迁移历史。
-
-开发库此前若执行过旧版 `V1~V6` 增量迁移，在脚本合并为单基线 `V1` 后，需要先执行一次 Flyway `repair` 对齐 `V1` 的校验和，再清理历史表中已舍弃版本记录：
-
-```sql
-DELETE FROM flyway_schema_history
-WHERE version IS NOT NULL AND version <> '1';
-```
-
-仅 `repair` 会把已从本地删除的 `V2~V6` 留成 `FUTURE_SUCCESS`，会干扰后续新增的 `V2` 版本，因此必须同时删除这些历史行。上述操作只修改 `flyway_schema_history`，不会修改业务表结构与数据；不要用 `clean` 清空开发数据。修复完成后服务启动时 Flyway 校验通过，种子脚本因未变化无需重跑。
-
-删除本地迁移脚本后重新构建或运行测试前需要先 `mvn clean`（或清理 `target/classes/db/migration`），否则 Maven 资源拷贝不会自动删除 `target` 中的旧 SQL 文件。
+仅在全新、隔离开发库完成 Flyway 后设置 `LX_DEV_ADMIN_PASSWORD`（12 至 72 字节），通过 psql 16 执行 `psql -X -v ON_ERROR_STOP=1 -f lucidx-deploy/sql/dev/seed-platform-admin.sql`。需 pgcrypto 扩展及创建权限。重复执行会重设管理员口令并给开发管理员补齐资源。生产环境禁止执行开发种子。
 
 ## 常用命令
 

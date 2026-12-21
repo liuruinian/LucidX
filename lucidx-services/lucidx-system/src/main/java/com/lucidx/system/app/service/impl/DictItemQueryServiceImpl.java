@@ -66,6 +66,7 @@ public class DictItemQueryServiceImpl implements DictItemQueryService {
     }
 
     @Override
+    @Transactional // 导出需要在同一事务写审计 outbox，覆盖类级只读声明。
     @com.lucidx.common.audit.Audited(operation = "system:dict:export", targetType = "DICT_EXPORT", targetIndex = -1)
     public List<DictItemVO> listForExport(String typeCode, String keyword, String status) {
         Map<String, Boolean> systemFlags = systemFlags();

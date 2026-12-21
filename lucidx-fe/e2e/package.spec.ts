@@ -23,7 +23,7 @@ test('产品包管理：新建套餐、绑定租户、影响预览同步与清�
   await dialog.getByLabel('产品包名称').fill(packageName);
   await dialog.getByLabel('产品包备注').fill('E2E 产品包');
   await expect(dialog.getByText('系统管理', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('用户管理', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText('用户管理', { exact: true })).toBeVisible();
   await expect(dialog.getByText('新建用户', { exact: true })).toHaveCount(0);
   await expect(dialog.getByText('租户管理', { exact: true })).toHaveCount(0);
   await dialog.getByRole('button', { name: '展开全部', exact: true }).click();
@@ -40,7 +40,7 @@ test('产品包管理：新建套餐、绑定租户、影响预览同步与清�
   await page.getByRole('button', { name: '查询', exact: true }).click();
   let packageRow = page.getByRole('row').filter({ hasText: packageCode });
   await expect(packageRow).toBeVisible();
-  await expect(packageRow).toContainText('1 菜单 · 4 按钮 · 7 接口');
+  await expect(packageRow).toContainText('1 菜单 · 12 按钮 · 12 接口');
 
   // 新建租户并配置产品包
   await sidebar(page).getByRole('link', { name: '租户管理' }).click();
@@ -68,7 +68,7 @@ test('产品包管理：新建套餐、绑定租户、影响预览同步与清�
   await page.getByRole('option', { name: new RegExp(packageName) }).click();
   await expect(dialog).toContainText('变更后权限池');
   await expect(dialog).toContainText('用户管理');
-  await expect(dialog).toContainText('12 个资源');
+  await expect(dialog).toContainText('25 个资源');
   await expect(dialog.getByText('新建用户', { exact: true })).toHaveCount(0);
   await dialog.getByRole('button', { name: '展开全部', exact: true }).click();
   await expect(dialog.getByText('新建用户', { exact: true })).toBeVisible();
@@ -99,7 +99,7 @@ test('产品包管理：新建套餐、绑定租户、影响预览同步与清�
   await expect(impactDialog).toBeHidden();
   await expect(dialog).toBeHidden();
   await expect(packageRow).toContainText(updatedPackageName);
-  await expect(packageRow).toContainText('2 菜单 · 8 按钮 · 14 接口');
+  await expect(packageRow).toContainText('2 菜单 · 16 按钮 · 20 接口');
 
   // 解绑租户产品包并清理
   await sidebar(page).getByRole('link', { name: '租户管理' }).click();

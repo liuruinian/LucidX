@@ -13,18 +13,18 @@ spring:
       password: ${NACOS_PASSWORD:}
       config:
         namespace: ${NACOS_CONFIG_NAMESPACE:}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        group: ${NACOS_GROUP:LUCIDX}
         file-extension: yaml
         import-check:
           enabled: false
       discovery:
         namespace: ${NACOS_DISCOVERY_NAMESPACE:${NACOS_CONFIG_NAMESPACE:}}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        group: ${NACOS_GROUP:LUCIDX}
   config:
     import:
-      - optional:nacos:application-common.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
-      - optional:nacos:shared-redis.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
-      - optional:nacos:lucidx-gateway.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
+      - optional:nacos:application-common.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+      - optional:nacos:shared-redis.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+      - optional:nacos:lucidx-gateway.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
 
 lucidx:
   gateway:

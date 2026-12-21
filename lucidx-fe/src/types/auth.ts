@@ -23,5 +23,5 @@ export interface AuthProfile {
 export interface SessionResponse {
   profile: AuthProfile;
   csrfToken: string;
-  expiresIn: number;
+  expiresIn: string | number;
 }

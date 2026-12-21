@@ -1,5 +1,5 @@
 # Nacos Data ID: application-common.yaml
-# namespace: fceb1802-2d87-4b72-aaf8-3720c6b1df9a（LucidX 专用） / group: LUCIDX
+# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP (LUCIDX)
 #
 # 全平台公共默认：Actuator / Jackson / 日志级别。服务级覆盖写在 lucidx-{service}.yaml。
 # 默认值一律写在代码里，这里只放「所有服务都该一致」的项，避免配置刷新把代码兜底覆盖掉。
@@ -13,10 +13,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,env,refresh
+        include: health,info
   endpoint:
     health:
-      show-details: always
+      show-details: never
       probes:
         enabled: true
   health:
@@ -28,6 +28,6 @@ management:
 logging:
   level:
     root: INFO
-    com.lucidx: DEBUG
+    com.lucidx: INFO
     com.alibaba.nacos: WARN
     org.springframework.cloud: WARN

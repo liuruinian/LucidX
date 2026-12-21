@@ -62,7 +62,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 授权服务器装配（Spring Authorization Server 1.5.8 / Spring Security 6.5）。
+ * 授权服务器装配（Spring Security Authorization Server 7）。
  *
  * <p>两条安全链：</p>
  * <ol>

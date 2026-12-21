@@ -13,13 +13,13 @@ spring:
       password: ${NACOS_PASSWORD:}
       config:
         namespace: ${NACOS_CONFIG_NAMESPACE:}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        group: ${NACOS_GROUP:LUCIDX}
         file-extension: yaml
         import-check:
           enabled: false
       discovery:
         namespace: ${NACOS_DISCOVERY_NAMESPACE:${NACOS_CONFIG_NAMESPACE:}}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        group: ${NACOS_GROUP:LUCIDX}
     openfeign:
       # fallbackFactory 只有在熔断开启时才生效（关闭时 Feign 直接把异常抛给调用方）
       circuitbreaker:
@@ -31,9 +31,9 @@ spring:
             read-timeout: 5000
   config:
     import:
-      - optional:nacos:application-common.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
-      - optional:nacos:shared-redis.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
-      - optional:nacos:lucidx-auth.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
+      - optional:nacos:application-common.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+      - optional:nacos:shared-redis.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+      - optional:nacos:lucidx-auth.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
 
 # Feign 熔断默认超时为 1s，对跨服务首次调用偏短，这里放宽到 5s
 resilience4j:

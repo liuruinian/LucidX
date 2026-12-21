@@ -19,6 +19,8 @@ function Wait-Rollout([string]$kind, [string]$name, [int]$timeoutSec = 300) {
 
 try {
     Write-Host '==> [1/7] 前置检查'
+    python .\inject_secrets.py --check
+    if ($LASTEXITCODE -ne 0) { throw '未提供独立、有效的部署凭据' }
     kubectl get nodes -o name | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'kubectl 无法连接集群' }
 
@@ -44,7 +46,9 @@ try {
 
     Write-Host '==> [3/7] namespace / secret'
     kubectl apply -f .\00-namespace.yaml
-    kubectl apply -f .\01-secret.yaml
+    if ($LASTEXITCODE -ne 0) { throw '无法创建命名空间' }
+    python .\inject_secrets.py --apply
+    if ($LASTEXITCODE -ne 0) { throw '无法写入 Secret' }
 
     Write-Host '==> [4/7] etcd 三节点'
     kubectl apply -f .\02-etcd.yaml
@@ -57,17 +61,6 @@ try {
     Write-Host '==> [5/7] APISIX 三副本'
     kubectl apply -f .\03-apisix.yaml
     Wait-Rollout 'deployment' 'apisix' 300
-
-    # 01-secret.yaml 与 03-apisix.yaml 里的 admin key 是两处手写，必须一致
-    $b64 = kubectl -n $ns get secret apisix-admin -o jsonpath='{.data.admin-key}'
-    $keyInSecret = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64))
-    $configYaml = kubectl -n $ns get configmap apisix-config -o jsonpath='{.data.config\.yaml}'
-    $m = [regex]::Match($configYaml, 'key:\s*"([^"]+)"')
-    if (-not $m.Success) { throw 'apisix-config 里找不到 admin_key' }
-    if ($m.Groups[1].Value -ne $keyInSecret) {
-        throw "admin key 不一致：01-secret.yaml=$keyInSecret  03-apisix.yaml=$($m.Groups[1].Value)"
-    }
-    Write-Host '    admin key 一致性检查通过'
 
     Write-Host '==> [6/7] Dashboard + Ingress Controller'
     kubectl apply -f .\04-dashboard.yaml
@@ -99,8 +92,9 @@ try {
     $pf = Start-Process kubectl -ArgumentList @('-n', $ns, 'port-forward', 'svc/apisix-dashboard', '19000:9000') -PassThru -WindowStyle Hidden
     try {
         Start-Sleep -Seconds 4
+        if ($pf.HasExited) { throw 'Dashboard 本地转发未建立' }
         $login = Invoke-RestMethod -Uri 'http://127.0.0.1:19000/apisix/admin/user/login' -Method Post `
-            -ContentType 'application/json' -Body '{"username":"admin","password":"admin"}' -TimeoutSec 15
+            -ContentType 'application/json' -Body (@{ username = 'admin'; password = $env:APISIX_DASHBOARD_PASSWORD } | ConvertTo-Json -Compress) -TimeoutSec 15
         $headers = @{ Authorization = $login.data.token }
         # payload 必须是对象；config_name 固定 grafana
         $body = '{"config_name":"grafana","payload":{"grafanaURL":"' + $grafanaUrl + '"}}'
@@ -114,7 +108,7 @@ try {
         }
         Write-Host "    服务端已记录 Grafana 地址：$grafanaUrl"
     } catch {
-        Write-Host "    警告：写入服务端 Grafana 地址失败（不影响使用）：$($_.Exception.Message)"
+        Write-Host "    警告：写入服务端 Grafana 地址失败，请确认 Dashboard 连接"
     } finally {
         Stop-Process -Id $pf.Id -Force -ErrorAction SilentlyContinue
     }
@@ -133,8 +127,8 @@ try {
     Write-Host '  自检：      powershell -ExecutionPolicy Bypass -File .\verify.ps1'
     Write-Host '  端口转发：  powershell -ExecutionPolicy Bypass -File .\port-forward.ps1 -Detach'
     Write-Host '  网关：      http://localhost:9080  (Host: demo.local)'
-    Write-Host '  Dashboard： http://localhost:9000  (admin / admin)'
-    Write-Host '  Grafana：   http://localhost:3000  (admin / admin，或匿名只读)'
+    Write-Host '  Dashboard： http://localhost:9000  (APISIX_DASHBOARD_PASSWORD)'
+    Write-Host '  Grafana：   http://localhost:3000  (GRAFANA_ADMIN_PASSWORD，或匿名只读)'
     Write-Host '  Prometheus：http://localhost:9090'
     Write-Host '  Admin API： http://localhost:9180/apisix/admin/routes  (X-API-KEY)'
 }

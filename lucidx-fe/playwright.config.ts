@@ -8,6 +8,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
+  forbidOnly: !!process.env.CI,
+  failOnFlakyTests: !!process.env.CI,
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
@@ -28,7 +30,7 @@ export default defineConfig({
   webServer: skipWebServer
     ? undefined
     : {
-        command: 'npm run dev -- --host 127.0.0.1',
+        command: `npm run dev -- --host 127.0.0.1 --port ${new URL(baseURL).port || '3000'} --strictPort`,
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

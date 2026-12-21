@@ -1,5 +1,7 @@
 # APISIX 3.21 高可用集群（Kubernetes / etcd 三节点）
 
+> 仅用于本地隔离集群，包含未加密 etcd 与匿名只读 Grafana，禁止对公网暴露。安装仓库 `.github/requirements.txt` 里的 PyYAML，使用受控环境分别注入 `APISIX_ADMIN_KEY`、`APISIX_DASHBOARD_PASSWORD`、`APISIX_DASHBOARD_SECRET`、`GRAFANA_ADMIN_PASSWORD`。每项使用独立随机值，32～96 个无填充 base64url 字符。可先运行 `python inject_secrets.py --check` 离线验证。`deploy.ps1` 通过标准输入写入 Secret。请勿直接 apply 密钥模板。APISIX 在[加载配置时替换环境变量](https://apisix.apache.org/docs/apisix/profile/)。旧版曾将口令存入 ConfigMap，升级前应轮换并清理旧 ConfigMap 及历史副本。
+
 在本地 kind 集群（Docker Desktop，3 节点，v1.31.1）上以纯 YAML 方式部署 Apache APISIX **3.21.0** 高可用集群：
 3 副本数据面 + 3 节点 etcd 集群 + Dashboard + APISIX Ingress Controller 2.2.0。
 **已在当前集群实际部署并验证通过（含「杀 Pod 零失败」演练）。**
@@ -50,7 +52,7 @@
 | 文件                                      | 说明                                                                                 |
 |-----------------------------------------|------------------------------------------------------------------------------------|
 | `00-namespace.yaml`                     | 命名空间 `apisix`（删命名空间即回收全部资源与 PVC）                                                   |
-| `01-secret.yaml`                        | Admin API key（32 位随机，替换官方示例 key）                                                   |
+| `01-secret.yaml`                        | Admin API 与 Grafana Secret 模板                                                   |
 | `02-etcd.yaml`                          | etcd 3 节点 StatefulSet + headless/client Service + PVC + PDB                        |
 | `03-apisix.yaml`                        | `config.yaml` ConfigMap + APISIX Deployment(3) + 3 个 Service + PDB                 |
 | `04-dashboard.yaml`                     | Dashboard 配置 ConfigMap + Deployment + Service                                      |
@@ -62,7 +64,7 @@
 | `grafana/build-dashboard.ps1`           | 从上游重新生成大盘 JSON（替换 `${DS_PROMETHEUS}` → `prometheus`、删除无用变量，全程 UTF-8）               |
 | `install-crds.ps1`                      | 拉取并安装 Gateway API 1.6 + apisix.apache.org 共 12 个 CRD（版本写死）                         |
 | `load-images.ps1`                       | 镜像站拉取 → retag → 导入 3 个 kind 节点                                                     |
-| `deploy.ps1`                            | 一键部署（含 admin key 一致性校验）                                                            |
+| `deploy.ps1`                            | 一键部署（包含 Secret 安装）                                                            |
 | `verify.ps1`                            | 一键自检（`-Drill` 追加高可用演练）                                                             |
 | `port-forward.ps1`                      | 常驻端口转发：后台运行、断线自动重连、`-Stop` 停止                                                      |
 | `nodeport-proxy.ps1` / `.js`            | 可选：在 kind 网络里跑常驻 TCP 代理，让宿主机用上 NodePort                                            |
@@ -95,9 +97,9 @@ powershell -ExecutionPolicy Bypass -File .\port-forward.ps1 -Stop
 |------------|---------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
 | 网关         | `http://localhost:9080`                     | 需带 `Host: demo.local` 或 `Host: route.local`                                                                           |
 | 网关 TLS     | `https://localhost:9443`                    | 默认无证书，配 SSL 后用                                                                                                        |
-| Admin API  | `http://localhost:9180/apisix/admin/routes` | 头 `X-API-KEY: 3f8a1c9e27bd45f6a0c3e5d7b9f12a4c`                                                                       |
-| Dashboard  | `http://localhost:9000`                     | `admin / admin`（在 `04-dashboard.yaml` 里改）；「系统信息 → APISIX 节点」需 `server-info` 插件，已启用；「仪表板」首次需在「设置」页填 Grafana 地址（见踩坑 18） |
-| Grafana    | `http://localhost:3000`                     | `admin / admin`；同时开了匿名只读（`Viewer`），方便 Dashboard iframe 直接嵌入                                                           |
+| Admin API  | `http://localhost:9180/apisix/admin/routes` | 头 `X-API-KEY: <APISIX_ADMIN_KEY>`                                                                       |
+| Dashboard  | `http://localhost:9000`                     | `admin` 与 `APISIX_DASHBOARD_PASSWORD`；「系统信息 → APISIX 节点」需 `server-info` 插件，已启用；「仪表板」首次需在「设置」页填 Grafana 地址（见踩坑 18） |
+| Grafana    | `http://localhost:3000`                     | `admin` 与 `GRAFANA_ADMIN_PASSWORD`；同时开了匿名只读（`Viewer`），方便 Dashboard iframe 直接嵌入                                                           |
 | Prometheus | `http://localhost:9090`                     | 无需登录；`Status → Targets` 能看到 3 个 APISIX 实例                                                                             |
 
 大盘效果（变量有值、面板有数据）：[docs/grafana-panels.png](docs/grafana-panels.png)｜整页：[docs/grafana-panels-full.png](docs/grafana-panels-full.png)
@@ -106,7 +108,7 @@ powershell -ExecutionPolicy Bypass -File .\port-forward.ps1 -Stop
 # 宿主机验证
 curl.exe -H "Host: demo.local"  http://localhost:9080/
 curl.exe -H "Host: route.local" http://localhost:9080/
-curl.exe -H "X-API-KEY: 3f8a1c9e27bd45f6a0c3e5d7b9f12a4c" http://localhost:9180/apisix/admin/routes
+Invoke-RestMethod -Uri 'http://localhost:9180/apisix/admin/routes' -Headers @{ 'X-API-KEY' = $env:APISIX_ADMIN_KEY }
 ```
 
 **集群内应用接入**：`http://apisix-gateway.apisix.svc.cluster.local:9080`。
@@ -133,7 +135,7 @@ powershell -ExecutionPolicy Bypass -File .\nodeport-proxy.ps1 -Stop    # 停掉
 | `deployment.role_traditional.config_provider` | `etcd`                                                                       | 配置来源                                                                                          |
 | `deployment.etcd.host`                        | `http://etcd-client.apisix.svc.cluster.local:2379`                           | 走 ClusterIP，不写死 Pod IP                                                                        |
 | `deployment.admin.admin_listen`               | `0.0.0.0:9180`                                                               | 3.21 要求 `admin_key` 必须是带 `role` 的对象                                                           |
-| `deployment.admin.admin_key`                  | 32 位随机串                                                                      | 与 `01-secret.yaml` 必须一致，`deploy.ps1` 会比对                                                      |
+| `deployment.admin.admin_key`                  | 32 位随机串                                                                      | Pod 从 `apisix-admin` 注入                                                      |
 | `apisix.enable_http2`                         | `true`                                                                       | 3.9 起 `ssl.listen[].enable_http2` 已废弃，写了会直接启动失败                                               |
 | `plugin_attr.prometheus.export_addr`          | `0.0.0.0:9091`                                                               | 指标端口，Service `apisix-metrics`                                                                 |
 | `plugins`                                     | 3.21 默认全量列表 + `server-info`                                                  | 写了 `plugins` 会**整体覆盖**镜像默认列表，所以必须原样抄全（见踩坑 13）                                                 |
@@ -144,7 +146,7 @@ powershell -ExecutionPolicy Bypass -File .\nodeport-proxy.ps1 -Stop    # 停掉
 | Prometheus 采集                                 | `dns_sd_configs` + `apisix-metrics-headless`                                 | 用 headless 才能拿到 3 个 Pod IP；写 ClusterIP 会被负载均衡成 1 个 target                                     |
 | per-route 指标                                  | 路由上挂 `prometheus` 插件                                                         | `apisix_http_status` / `bandwidth` / `http_latency` 只在路由/服务开了 prometheus 时才采集，全局规则不生效（见踩坑 21） |
 | Grafana `GF_SECURITY_ALLOW_EMBEDDING`         | `true`                                                                       | 不开会被 `X-Frame-Options` 拦住，Dashboard 内嵌不出来                                                     |
-| Grafana 匿名角色                                  | `Viewer`                                                                     | Dashboard 的 iframe 不用再登录一次；管理仍用 `admin/admin`                                                 |
+| Grafana 匿名角色                                  | `Viewer`                                                                     | Dashboard 的 iframe 不用再登录一次；管理仍用 `GRAFANA_ADMIN_PASSWORD`                                                 |
 | Dashboard Grafana 地址                          | 浏览器 `localStorage.GLOBAL_SETTING_GRAFANA_URL`                                | Dashboard 3.0.1 前端只读 localStorage（服务端的 `system_config` 只是镜像），首次需在「设置」页或 DevTools 里存一次         |
 | Dashboard CSP                                 | `conf.security.content_security_policy` 里加 `frame-src http://localhost:3000` | 不改的话默认 `default-src 'self'` 会把 Grafana iframe 屏蔽（踩坑 19）；换 Grafana 地址时同步改                      |
 
@@ -362,8 +364,7 @@ kubectl -n apisix delete pod -l app=etcd   # 让 etcd 重新分布
     `preStop: sleep 10` 后本机实测 30/30 零失败。
 11. **PowerShell 5.1 两个坑**：脚本含中文必须存成 UTF-8 **BOM**；原生命令的 stderr 在
     `$ErrorActionPreference='Stop'` 下会被当成终止错误，判断镜像存在要用 `cmd /c ... 2>nul`。
-12. **`01-secret.yaml` 与 `03-apisix.yaml` 的 key 是两处手写**：APISIX 的 `config.yaml` 无法
-    从 Secret 插值，只能重复写；`deploy.ps1` 会在部署后比对两者，不一致直接抛错。
+12. **密钥仅写入 Secret**。APISIX 和 Ingress Controller 共用 `apisix-admin`。轮换后滚动重启相关 Deployment。
 13. **写了 `plugins` 就整体覆盖默认插件列表**：APISIX 的 `plugins` 不是追加而是替换，
     只写 `plugins: [server-info]` 会把 key-auth、prometheus 等全部关掉。本仓库把 3.21
     默认列表（镜像内 `apisix/cli/config.lua`）原样抄下来，仅在 `gzip` 后插了一行 `server-info`；

@@ -20,26 +20,26 @@ spring:
       password: ${NACOS_PASSWORD:}
       config:
         namespace: ${NACOS_CONFIG_NAMESPACE:}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        group: ${NACOS_GROUP:LUCIDX}
         file-extension: yaml
         # 已显式使用 spring.config.import，关闭 SCA 的重复校验
         import-check:
           enabled: false
       discovery:
         namespace: ${NACOS_DISCOVERY_NAMESPACE:${NACOS_CONFIG_NAMESPACE:}}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        group: ${NACOS_GROUP:LUCIDX}
   config:
     import:
       # Nacos 中已为 LucidX 划出专用 namespace / group（LUCIDX），Data ID 按设计 §12.1 命名
-      - optional:nacos:application-common.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
-      - optional:nacos:shared-db.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
-      - optional:nacos:lucidx-system.yaml?group=${NACOS_GROUP:DEFAULT_GROUP}&refreshEnabled=true
+      - optional:nacos:application-common.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+      - optional:nacos:shared-db.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+      - optional:nacos:lucidx-system.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
   security:
     oauth2:
       resourceserver:
         jwt:
           # 授权服务尚未上线时该地址不可达只影响「带 token 的请求」，不影响启动：
-          # NimbusJwtDecoder 是懒加载 JWKS 的。S3-9 上线 auth 后由环境变量切成真实地址。
+          # NimbusJwtDecoder 懒加载 JWKS，部署时由环境变量指向 Auth。
           jwk-set-uri: ${JWT_JWK_SET_URI:http://127.0.0.1:8081/oauth2/jwks}
 
 mybatis-plus:

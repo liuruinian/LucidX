@@ -214,7 +214,10 @@ spec:
             - name: GF_SECURITY_ADMIN_USER
               value: admin
             - name: GF_SECURITY_ADMIN_PASSWORD
-              value: admin
+              valueFrom:
+                secretKeyRef:
+                  name: grafana-admin
+                  key: password
             - name: GF_USERS_ALLOW_SIGN_UP
               value: "false"
             # 允许被 APISIX Dashboard 用 iframe 嵌入

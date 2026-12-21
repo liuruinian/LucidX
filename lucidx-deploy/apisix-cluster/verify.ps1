@@ -17,15 +17,32 @@ $gw = 'http://apisix-gateway.apisix.svc.cluster.local:9080'
 $client = 'apisix-check-client'
 $clientImage = 'alpine:3.20.3'
 
-$key = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(
-    (kubectl -n $ns get secret apisix-admin -o jsonpath='{.data.admin-key}')))
-
 function Ensure-Client {
     # 同名 Pod 可能还在 Terminating，先等它彻底消失再建，否则 kubectl run 会默默失败，
     # 后面的 wait 会匹配到正在消失的旧 Pod，exec 直接报 not found。
     kubectl -n $ns delete pod $client --ignore-not-found --wait=false 2>$null | Out-Null
     kubectl -n $ns wait --for=delete "pod/$client" --timeout=60s 2>$null | Out-Null
-    kubectl -n $ns run $client --image=$clientImage --restart=Never --command -- sleep 3600 | Out-Null
+    # Use a Secret reference so the key never appears in kubectl arguments or the exec audit log.
+    @{
+        apiVersion = 'v1'
+        kind = 'Pod'
+        metadata = @{ name = $client; namespace = $ns }
+        spec = @{
+            automountServiceAccountToken = $false
+            restartPolicy = 'Never'
+            activeDeadlineSeconds = 3600
+            containers = @(@{
+                name = 'check'
+                image = $clientImage
+                command = @('sleep', '3600')
+                env = @(@{
+                    name = 'APISIX_ADMIN_KEY'
+                    valueFrom = @{ secretKeyRef = @{ name = 'apisix-admin'; key = 'admin-key' } }
+                })
+            })
+        }
+    } | ConvertTo-Json -Depth 12 -Compress | kubectl create -f - | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw '检查 Pod 创建失败' }
     kubectl -n $ns wait --for=condition=Ready "pod/$client" --timeout=120s | Out-Null
 }
 
@@ -60,7 +77,7 @@ $podList = (kubectl -n $ns get pod -l app=apisix -o json | ConvertFrom-Json).ite
 $rows = $podList | Where-Object { $_.status.podIP } | ForEach-Object { "$($_.status.podIP)|$($_.metadata.name)" }
 foreach ($row in $rows) {
     $ip, $name = $row.Split('|')
-    $admin = Fetch -Url "http://${ip}:9180/apisix/admin/routes" -Header @("X-API-KEY: $key")
+    $admin = kubectl -n $ns exec $client -- sh -c 'wget -qO- -T 3 --header "X-API-KEY: $APISIX_ADMIN_KEY" "http://$1:9180/apisix/admin/routes"' -- $ip
     if ($admin -match '"total"') { $state = 'admin=OK' } else { $state = 'admin=FAIL' }
     # 注意：不带 Host 的请求会命中 404，而 404 响应不带 Server 头，所以这里直接请求演示路由
     $hdr = Fetch -Url "http://${ip}:9080/" -Header @('Host: demo.local') -ShowHeaders
@@ -142,6 +159,6 @@ Write-Host '=== 9. 宿主机访问方式'
 Write-Host '  powershell -ExecutionPolicy Bypass -File .\port-forward.ps1 -Detach'
 Write-Host '  网关:      curl.exe -H "Host: demo.local" http://localhost:9080/'
 Write-Host '  Admin API: curl.exe -H "X-API-KEY: <key>" http://localhost:9180/apisix/admin/routes'
-Write-Host '  Dashboard: http://localhost:9000  (admin / admin)'
+Write-Host '  Dashboard: http://localhost:9000  (APISIX_DASHBOARD_PASSWORD)'
 Write-Host '  Grafana:   http://localhost:3000  (内置 APISIX 大盘)'
 Write-Host '  Prometheus:http://localhost:9090'

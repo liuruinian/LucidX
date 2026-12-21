@@ -54,6 +54,31 @@ class BuildPolicyTest(unittest.TestCase):
         self.dependency("lucidx-starters/web", "com.lucidx", "orm")
         self.assertIn("R2", check_policy(self.root)[0])
 
+    def test_starter_rejects_non_optional_external_capabilities(self):
+        for extra in ("", "<optional>false</optional>", "<scope>runtime</scope>"):
+            with self.subTest(declaration=extra):
+                self.write_pom("lucidx-starters/web", "lucidx-web-spring-boot-starter",
+                               "<dependencies><dependency><groupId>org.springframework.data</groupId>"
+                               f"<artifactId>spring-data-redis</artifactId>{extra}</dependency></dependencies>")
+                self.assertTrue(any("R3" in error for error in check_policy(self.root)))
+
+    def test_starter_allows_owned_optional_and_non_exported_dependencies(self):
+        for extra in ("<optional>true</optional>", "<scope>test</scope>", "<scope>provided</scope>"):
+            with self.subTest(declaration=extra):
+                self.write_pom("lucidx-starters/web", "lucidx-web-spring-boot-starter",
+                               "<dependencies><dependency><groupId>org.springframework.boot</groupId>"
+                               "<artifactId>spring-boot-starter-web</artifactId></dependency>"
+                               "<dependency><groupId>org.example</groupId>"
+                               f"<artifactId>new-client</artifactId>{extra}</dependency></dependencies>")
+                self.assertEqual([], check_policy(self.root))
+
+    def test_starter_profiles_and_unrecognized_capabilities_are_also_checked(self):
+        self.write_pom("lucidx-starters/web", "lucidx-web-spring-boot-starter",
+                       "<profiles><profile><id>prod</id><dependencies><dependency>"
+                       "<groupId>org.example</groupId><artifactId>new-client</artifactId>"
+                       "</dependency></dependencies></profile></profiles>")
+        self.assertTrue(any("R3" in error for error in check_policy(self.root)))
+
     def test_service_cannot_depend_on_bff(self):
         self.dependency("lucidx-services/system", "com.lucidx", "bff")
         self.assertIn("R4", check_policy(self.root)[0])

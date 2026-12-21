@@ -3,8 +3,7 @@ param(
     [string] $EnvFile = '',
     [string] $Version = 'latest',
     [string] $Registry = 'lucidx',
-    [switch] $Build,
-    [switch] $SkipTests
+    [switch] $Build
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,7 +12,7 @@ if ([string]::IsNullOrWhiteSpace($EnvFile)) { $EnvFile = Join-Path $deployRoot '
 if (-not (Test-Path $EnvFile)) { throw "Cloud env file not found: $EnvFile. Copy cloud.env.example and fill secrets." }
 
 if ($Build) {
-    & (Join-Path $PSScriptRoot 'Build-LxImages.ps1') -Version $Version -Registry $Registry -SkipTests:$SkipTests
+    & (Join-Path $PSScriptRoot 'Build-LxImages.ps1') -Version $Version -Registry $Registry
     if ($LASTEXITCODE -ne 0) { throw 'Image build failed.' }
 }
 

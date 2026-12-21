@@ -19,6 +19,14 @@ test('登录后侧栏按权限渲染，硬刷新仍保持动态路由', async ({
 test('浏览器只持有 HttpOnly 会话 Cookie，不持久化 OAuth2 Token', async ({ page, context }) => {
   await login(page, adminCredentials());
 
+  const session = await page.request.get('/bff/auth/session');
+  expect(session.ok()).toBeTruthy();
+  const { data } = await session.json();
+  expect(data.profile.sessionVersion).toMatch(/^\d+$/);
+  expect(data.expiresIn).toMatch(/^\d+$/);
+  expect(data.profile.tenantId).toMatch(/^\d+$/);
+  expect(data.profile.userId).toMatch(/^\d+$/);
+
   const storage = await page.evaluate(() => ({
     local: { ...window.localStorage },
     session: { ...window.sessionStorage },

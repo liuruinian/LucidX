@@ -87,8 +87,19 @@ function num(value: number | string | null | undefined): number {
   return Number(value ?? 0);
 }
 
-async function loadTree() {
-  if (treeResources.value.length > 0 || treeLoading.value) return;
+let pendingTree: Promise<void> | undefined;
+let openRequest = 0;
+let initialSelection: string[] = [];
+
+function loadTree() {
+  if (treeResources.value.length > 0) return;
+  pendingTree ??= fetchTree().finally(() => {
+    pendingTree = undefined;
+  });
+  return pendingTree;
+}
+
+async function fetchTree() {
   treeLoading.value = true;
   treeError.value = '';
   try {
@@ -107,16 +118,32 @@ function resetForm() {
   expandedIds.value = [];
 }
 
+function applySelection() {
+  form.resourceIds = selectableIdsFromResources(packageTree.value, initialSelection);
+  expandedIds.value = editingId.value
+    ? expandedIdsForSelection(packageTree.value, form.resourceIds)
+    : collectDefaultExpandedIds(packageTree.value);
+}
+
+async function retryTree() {
+  await loadTree();
+  applySelection();
+}
+
 async function openCreate() {
+  const request = ++openRequest;
+  initialSelection = [];
   editingId.value = null;
   editingTenantCount.value = 0;
   resetForm();
   await loadTree();
-  expandedIds.value = collectDefaultExpandedIds(packageTree.value);
+  if (request !== openRequest) return;
+  applySelection();
   dialogOpen.value = true;
 }
 
 async function openEdit(row: ProductPackage) {
+  const request = ++openRequest;
   editingId.value = row.id;
   editingTenantCount.value = num(row.tenantCount);
   resetForm();
@@ -130,14 +157,14 @@ async function openEdit(row: ProductPackage) {
       return;
     }
   }
-  const selected = selectableIdsFromResources(packageTree.value, resourceIds ?? []);
+  if (request !== openRequest) return;
+  initialSelection = resourceIds ?? [];
   Object.assign(form, {
     packageCode: row.packageCode,
     packageName: row.packageName,
     remark: row.remark ?? '',
-    resourceIds: selected,
   });
-  expandedIds.value = expandedIdsForSelection(packageTree.value, selected);
+  applySelection();
   dialogOpen.value = true;
 }
 
@@ -182,6 +209,7 @@ function validateForm(): string {
 }
 
 async function save() {
+  if (saving.value || treeLoading.value || treeError.value) return;
   const error = validateForm();
   if (error) {
     formError.value = error;
@@ -400,7 +428,7 @@ onMounted(() => {
           <div v-if="treeLoading" class="tree-state">正在加载菜单…</div>
           <div v-else-if="treeError" class="tree-state tree-state--error">
             {{ treeError }}
-            <LxButton size="sm" variant="secondary" @click="loadTree">重试</LxButton>
+            <LxButton size="sm" variant="secondary" @click="retryTree">重试</LxButton>
           </div>
           <div v-else-if="packageTree.length" class="tree-scroll">
             <PackageMenuTree
@@ -426,7 +454,12 @@ onMounted(() => {
       </form>
       <template #footer>
         <LxButton variant="ghost" @click="dialogOpen = false">取消</LxButton>
-        <LxButton :loading="saving" variant="primary" @click="save">
+        <LxButton
+          :disabled="treeLoading || !!treeError"
+          :loading="saving"
+          variant="primary"
+          @click="save"
+        >
           {{ editingId ? '保存产品包' : '创建产品包' }}
         </LxButton>
       </template>

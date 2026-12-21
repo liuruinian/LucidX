@@ -15,6 +15,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
+    [ValidateSet('lucidx-system', 'lucidx-auth', 'lucidx-gateway', 'lucidx-bff')]
     [string] $Service,
     [string] $EnvFile,
     [switch] $Jar,
@@ -26,6 +27,8 @@ $ErrorActionPreference = 'Stop'
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $deployRoot = Split-Path -Parent $scriptRoot
 $repoRoot = Split-Path -Parent $deployRoot
+. (Join-Path $PSScriptRoot 'LxBuild.ps1')
+$projectVersion = Get-LxProjectVersion -Root $repoRoot
 if ([string]::IsNullOrWhiteSpace($EnvFile)) {
     $EnvFile = Join-Path $deployRoot '.env'
 }
@@ -33,7 +36,7 @@ if ([string]::IsNullOrWhiteSpace($EnvFile)) {
 if (-not (Test-Path $EnvFile)) {
     throw "env file not found: $EnvFile (copy one from lucidx-deploy/env.example)"
 }
-Get-Content $EnvFile | Where-Object { $_ -match '^\s*[A-Za-z_][A-Za-z0-9_]*\s*=' } | ForEach-Object {
+Get-Content -LiteralPath $EnvFile -Encoding UTF8 | Where-Object { $_ -match '^\s*[A-Za-z_][A-Za-z0-9_]*\s*=' } | ForEach-Object {
     $name, $value = $_ -split '=', 2
     Set-Item -Path "env:$($name.Trim())" -Value $value.Trim()
 }
@@ -46,16 +49,16 @@ if (-not (Test-Path $pom)) {
 Push-Location $repoRoot
 try {
     if (-not $SkipBuild) {
-        & mvn -B -q -DskipTests install
+        & (Resolve-LxMaven) -B -ntp -Punit-tests install
         if ($LASTEXITCODE -ne 0) { throw "maven build failed: $LASTEXITCODE" }
     }
     if ($Jar) {
-        $jarPath = Join-Path $repoRoot "lucidx-services\$Service\target\$Service-0.1.0-SNAPSHOT.jar"
+        $jarPath = Join-Path $repoRoot "lucidx-services\$Service\target\$Service-$projectVersion.jar"
         if (-not (Test-Path $jarPath)) { throw "jar not found: $jarPath" }
         & java '-Dfile.encoding=UTF-8' -jar $jarPath
     }
     else {
-        & mvn -B -pl "lucidx-services/$Service" spring-boot:run
+        & (Resolve-LxMaven) -B -pl "lucidx-services/$Service" spring-boot:run
     }
 }
 finally {

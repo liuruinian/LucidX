@@ -73,6 +73,14 @@ class DictServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
     }
 
     @Test
+    void exportPersistsAuditWithinTheSameTransaction() {
+        String count = "select count(*) from lx_sys_audit_outbox where event_json->>'operation' = 'system:dict:export'";
+        long before = jdbcTemplate.queryForObject(count, Long.class);
+        assertThat(dictItemQueryService.listForExport("tenant_status", null, null)).hasSize(2);
+        assertThat(jdbcTemplate.queryForObject(count, Long.class)).isEqualTo(before + 1);
+    }
+
+    @Test
     @DisplayName("创建类型与字典项，树数量、分页筛选与启用项查询正确")
     void createAndQueryShouldWork() {
         long typeId = dictTypeCommandService.create(typeCmd("order_status", "订单状态"));

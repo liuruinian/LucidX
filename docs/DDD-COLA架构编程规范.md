@@ -1,14 +1,14 @@
 # LucidX 后端 DDD / COLA 架构编程规范
 
 > 适用范围：LucidX 仓库全部后端 Java 模块（`lucidx-common`、`lucidx-api`、`lucidx-starters`、`lucidx-services`、`lucidx-tooling`），以及配套的 SQL、配置、前端速查约定。
-> 事实来源：当前仓库代码与 `docs/plans/2026-12-14-LucidX-design.md`、`2026-12-14-LucidX-tech-stack-design.md`、`2026-12-14-LucidX-progress.md` 等设计/进度文档。规范与代码不一致时，以当前代码与本文强制规则为准，并在同一次变更中修正文档。
-> 技术栈基线：JDK 21 LTS / Maven ≥ 3.8.2 / Spring Boot 3.5.16 / Spring Cloud 2025.0.0 / Spring Cloud Alibaba 2025.0.0.0 / Nacos 3.2.4 / PostgreSQL 16 / Redis Cluster / MyBatis-Plus 3.5.16 / Flyway / Lombok / MapStruct / Vue 3 + Vite 8（前端）。
+> 事实来源为根聚合 POM、父 POM、BOM、服务配置与自动化测试。实施进度见 [执行记录](implementation/README.md)。
+> JDK 21 / Maven ≥ 3.8.2 / Spring Boot 4.1.3 / Spring Cloud 2025.1.5 / Spring Cloud Alibaba 2025.1.0.0 / SAS 7.1.3 / Nacos 3.2.4 / PostgreSQL 16 / Redis Cluster / MyBatis-Plus 3.5.17 / Vue 3 + Vite 8。
 
 ---
 
 ## 1. 文档定位与架构原则
 
-LucidX 是**快速开发型 SaaS 多租户微服务平台基础框架**。当前已完成 S1~S4：公共模块、六个 Starter、`lucidx-system`（租户 / 用户 / 角色 / 资源 / 字典 / API-Key）、`lucidx-auth`、`lucidx-gateway` 与前端管理台；S5 代码生成器、S6 CI 门禁尚未开始。
+LucidX 是**企业级 SaaS 多租户微服务快速开发平台**。默认聚合 20 个模块，包含 8 个 Starter 和 4 个服务。已具备组织、用户、角色、资源、字典、产品包、API-Key、OIDC、数据与字段权限、审计、BFF 及 A0 CI 门禁。首版支持 PostgreSQL + ROW。
 
 所有代码变更遵循以下原则：
 
@@ -32,6 +32,8 @@ LucidX/
 ├── lucidx-common/
 │   ├── lucidx-core/                      R / ErrorCode / ServiceException / 常量 / 雪花 ID / TraceContext
 │   ├── lucidx-dto/                       PageQuery / PageResult / BaseCmd / BaseVO
+│   ├── lucidx-permission-spi/            数据范围与字段策略
+│   ├── lucidx-audit-spi/                 审计事件与发布契约
 │   └── lucidx-tenant-spi/                LxTenant / TenantContextHolder / @TenantIgnore / IsolationStrategy
 ├── lucidx-api/
 │   └── lucidx-api-system/                Feign 契约 + 快照 DTO + 失败关闭兜底（不含实现）
@@ -39,6 +41,8 @@ LucidX/
 │   └── lucidx-test-support/              Testcontainers 基类 / 租户隔离三断言 / ArchUnit 规则 / 一致性校验
 ├── lucidx-starters/
 │   ├── lucidx-web-spring-boot-starter/               统一异常 / traceId / XSS / Jackson / 校验分组
+│   ├── lucidx-datascope-spring-boot-starter/         数据权限 SQL 重写 / 字段访问控制
+│   ├── lucidx-audit-spring-boot-starter/             审计切面 / 事件投递
 │   ├── lucidx-orm-spring-boot-starter/               租户行级拦截 / @TenantIgnore / 审计填充 / 分页
 │   ├── lucidx-resource-server-spring-boot-starter/   JWT 权限映射 / 租户上下文 / 401·403 JSON
 │   ├── lucidx-redis-spring-boot-starter/             租户 Key 前缀 / JSON 序列化 / 分布式锁
@@ -46,8 +50,9 @@ LucidX/
 │   └── lucidx-gateway-spring-boot-starter/           按租户限流 / 伪造头剥离 / 灰度标记
 ├── lucidx-services/
 │   ├── lucidx-gateway/                   :8080  统一入口、JWT 验签、黑名单、限流
-│   ├── lucidx-auth/                      :8081  SAS 1.5.8 签发 JWT / Redis 授权存储
-│   └── lucidx-system/                    :8082  COLA 四层业务服务 + Flyway 启动迁移
+│   ├── lucidx-auth/                      :8081  SAS 7.1.3 签发 JWT / Redis 授权存储
+│   ├── lucidx-system/                    :8082  COLA 四层业务服务 + Flyway 启动迁移
+│   └── lucidx-bff/                       :8083  HttpOnly 会话 / CSRF / 刷新与代理
 ├── lucidx-fe/                            Vue 3.5 + Vite 8 + TS 6 + Reka UI + TanStack Table
 └── lucidx-deploy/                        SQL 唯一事实源 / Nacos 配置模板 / 脚本 / 容器编排
 ```
@@ -60,12 +65,12 @@ LucidX/
 |----|-------------------------------------------------------------------------|------------------------------------------|------------------------------------------------------------------------------------|
 | R1 | `lucidx-common/*` 不得依赖任何 starter                                        | 循环依赖、无法被生成器/SDK 复用                       | 各 common 模块 POM 的 `bannedDependencies`                                             |
 | R2 | `starter` 之间禁止相互依赖                                                      | 一个 starter 拖入半个平台                        | 各 starter POM 的 `enforce-starter-isolation`                                        |
-| R3 | starter 引入其他能力依赖必须 `<optional>true</optional>`，由调用方显式声明                 | 传递依赖污染                                   | 约定 + 代码评审（待 S6 自动化）                                                                |
+| R3 | starter 引入其他能力依赖必须 `<optional>true</optional>`，由调用方显式声明                 | 传递依赖污染                                   | check_build_policy.py + Maven 消费方负向场景                                                                |
 | R4 | `services` 之间禁止编译期依赖，只准依赖 `lucidx-api-*`                                | 服务无法独立部署                                 | 服务 POM 的 `enforce-services-independent`；`lucidx-api-system` 的 `enforce-api-purity` |
-| R5 | 只有 `lucidx-services/*` 含 `@SpringBootApplication`，且该模块不可被依赖             | `Unable to find main class` / fat-jar 嵌套 | 约定 + 代码评审（待 S6 自动化）                                                                |
+| R5 | 只有 `lucidx-services/*` 含 `@SpringBootApplication`，且该模块不可被依赖             | `Unable to find main class` / fat-jar 嵌套 | check_build_policy.py                                                                |
 | R6 | `lucidx-common/core` 不得依赖 Spring Web / MyBatis / Redisson / Servlet 等框架 | 生成器、SDK、批处理无法复用                          | POM `bannedDependencies` + ArchUnit `COMMON_MUST_STAY_FRAMEWORK_FREE`              |
 
-所有子模块共享 `lucidx-parent`，依赖版本只在 `lucidx-dependencies` 声明；子模块 POM 出现显式 `version` 由 `banDuplicatePomDependencyVersions` 拦截。JDK 必须为 21（`requireJavaVersion [21,22)`），Maven ≥ 3.8.2。凭据只走 `${ENV_VAR:}` 环境变量，POM、YAML 与脚本中不留明文。
+所有子模块共享 `lucidx-parent`，依赖版本只在 `lucidx-dependencies` 声明；`banDuplicatePomDependencyVersions` 检查重复依赖声明。Starter 自有能力坐标见 `OWN_CAPABILITIES`，新增第三方运行时依赖默认 optional，test/provided 不向消费者传递。JDK 必须为 21（`requireJavaVersion [21,22)`），Maven ≥ 3.8.2。运行凭据从部署环境注入，POM、YAML 与脚本中不留明文。
 
 ### 2.3 命名与端口约定
 
@@ -405,7 +410,7 @@ public record LxTenant(
 关键规则：
 
 - 安全配置由 `lucidx-resource-server-spring-boot-starter` 提供：stateless；关闭 CSRF / formLogin / httpBasic / logout；**服务端不开 CORS**（唯一入口网关统一处理，重复下发 `Access-Control-*` 会导致浏览器跨域错误）。
-- `LxSecurityAutoConfiguration` 必须排在 `SecurityAutoConfiguration` 之前并自带 `@EnableWebSecurity`；`requestMatchers` 使用 `AntPathRequestMatcher`，避免无 WebMvc 环境下 `MvcRequestMatcher` 依赖缺失；`JwtAuthenticationToken` 必须使用带 authorities 的构造器。
+- `LxSecurityAutoConfiguration` 必须排在 `SecurityAutoConfiguration` 之前并自带 `@EnableWebSecurity`；`requestMatchers` 使用 `PathPatternRequestMatcher`，避免无 WebMvc 环境下 `MvcRequestMatcher` 依赖缺失；`JwtAuthenticationToken` 必须使用带 authorities 的构造器。
 - `lucidx.security.permit-all` 放行清单只允许内部接口、健康检查与 `/error`；清单写在仓库 `application.yaml`，不放 Nacos。
 - 内部令牌比较必须常量时间（`MessageDigest.isEqual`）；**未配置令牌时拒绝一切内部调用**（失败关闭）；401 响应体是带 `traceId` 的 `R`。
 - JWT claims 统一由 `LxConstants` 定义：`sub`、`tenant_id`、`tenant_code`、`isolation`、`permissions`、`roles`、`tsv`、`act_by`；权限唯一判定来源是 `permissions` → Spring Security authorities。
@@ -413,7 +418,7 @@ public record LxTenant(
 
 ### 7.3 认证服务 `lucidx-auth`
 
-- 基于 Spring Authorization Server 1.5.8，支持密码模式（自定义 Converter/Provider）、授权码 + PKCE、客户端凭证、刷新令牌；JWT 由 `JwtGenerator` 签发并写入 `LxJwtClaimsCustomizer` 的 claims。
+- 基于 Spring Authorization Server 7.1.3，支持密码模式（自定义 Converter/Provider）、授权码 + PKCE、客户端凭证、刷新令牌；JWT 由 `JwtGenerator` 签发并写入 `LxJwtClaimsCustomizer` 的 claims。
 - 授权记录存 Redis（`RedisOAuth2AuthorizationService`），拆为元数据/安全类型属性/令牌三元组并维护 token→id 索引；自定义 claims 首次签发取 grant 参数、刷新时取授权记录属性。
 - `lucidx-auth` 不引 `lucidx-resource-server-spring-boot-starter`（避免全局 JWT 安全链与 SAS 两条链冲突）；只使用 `spring-boot-starter-data-redis` 的 `StringRedisTemplate`，不依赖会启动即连集群的 Redisson starter。
 - 登录/用户/租户快照通过 `lucidx-api-system` 的 Feign 契约调用 `lucidx-system` 内部接口。
@@ -637,9 +642,9 @@ lucidx-fe/src/
 
 ### 11.2 前端请求层与权限
 
-- `src/api/http.ts`：axios `baseURL` 开发态为 `/api`（Vite 代理到网关 `127.0.0.1:8080`），`timeout = 15_000`；响应是 `R` 信封时 `code === 0` 直接返回 `data`，否则 reject `ApiError(code,msg,status,traceId)`；请求带上 `Authorization: Bearer <token>`。
+- `src/api/http.ts` 默认请求 `/bff/api`，超时 15 秒。同源 Cookie 由浏览器管理，写入必须带 `X-CSRF-Token`。只解包 `R.code === 0` 的 `data`，错误封装为 `ApiError`。仅 BFF 持有 OAuth2 令牌。
 - 401 处理：模块级单飞 `refreshPromise` 只触发一次刷新，成功后 `_retry=true` 重放原请求；`/oauth2/` 请求不重试；刷新失败或 `1102/1103` 清会话并登出；403 由回调 toast，不跳转。
-- `auth` store：持久化 `lucidx-auth-session`（accessToken/refreshToken/profile）；从 JWT 解析 `profile`（`tenant_id`、`tenant_code`、`isolation`、`permissions`、`roles`、`tsv`）；`hasPermission` 支持 `*` 与 `:*` 后缀通配。
+- `auth` store 在内存中保存 profile 与 CSRF，刷新页面后调用 BFF 恢复。仅可选择记住租户编码和用户名。`hasPermission` 支持 `*` 与 `:*` 后缀通配。
 - `v-perm` 指令：无权限时 `element.remove()`；仅用于隐藏必然 403 的按钮/操作，**不承担安全职责**，后端 `@PreAuthorize` 是唯一防线。
 - `menuStore` 只保存导航树与已注册路由名单，不做权限判断；动态路由 `name` 使用 `resource_code`，刷新时从 sessionStorage 缓存重建，具体路由必须在 catch-all 404 之前注册。
 - 页面生产代码不要写 `if (res.code === 200)`；API 函数通过 `http.get/post/put/delete` 直接返回业务数据，TS 类型中 ID 与 `total` 用 `string`。

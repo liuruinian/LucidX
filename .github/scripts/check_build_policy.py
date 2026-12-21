@@ -71,12 +71,48 @@ def framework_dependency(group: str, artifact: str) -> bool:
     )
 
 
+# Starter 自身对外承诺的能力。其他第三方运行时依赖需 optional，由服务显式选择。
+# 使用完整坐标，避免同名第三方包、未知能力或新 profile 静默穿透。
+STARTER_BASE = {
+    "org.springframework.boot:spring-boot-autoconfigure",
+    "org.springframework.boot:spring-boot-starter",
+    "com.fasterxml.jackson.core:jackson-databind",
+    "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
+}
+OWN_CAPABILITIES = {
+    "web": {"org.springframework.boot:spring-boot-starter-web",
+            "org.springframework.boot:spring-boot-starter-validation",
+            "org.springframework.security:spring-security-core"},
+    "audit": {"org.springframework:spring-aop", "org.springframework:spring-tx",
+              "org.aspectj:aspectjweaver"},
+    "gateway": {"org.springframework.cloud:spring-cloud-starter-gateway-server-webflux"},
+    "logging": {"org.zalando:logbook-core", "org.zalando:logbook-servlet",
+                "net.logstash.logback:logstash-logback-encoder"},
+    "orm": {"com.baomidou:mybatis-plus-spring-boot4-starter", "com.baomidou:mybatis-plus-jsqlparser"},
+    "redis": {"org.springframework.boot:spring-boot-starter-data-redis", "org.redisson:redisson"},
+    "resource-server": {"org.springframework.boot:spring-boot-starter-oauth2-resource-server",
+                        "org.springframework.boot:spring-boot-starter-web"},
+}
+
+
+def exports_external_capability(module: MavenModule, dependency: ET.Element, group: str, artifact: str) -> bool:
+    if text(dependency, "m:scope", "compile") in {"test", "provided"}:
+        return False
+    if text(dependency, "m:optional").lower() == "true":
+        return False
+    domain = module.artifact.removeprefix("lucidx-").removesuffix("-spring-boot-starter")
+    coordinate = f"{group}:{artifact}"
+    return coordinate not in STARTER_BASE and coordinate not in OWN_CAPABILITIES.get(domain, set())
+
+
 def check_policy(root: Path) -> list[str]:
     modules = read_modules(root)
     identities = {(module.group, module.artifact): module for module in modules}
     problems = []
     for module in modules:
-        for dependency in module.pom.findall("m:dependencies/m:dependency", NS):
+        dependencies = module.pom.findall("m:dependencies/m:dependency", NS)
+        dependencies += module.pom.findall("m:profiles/m:profile/m:dependencies/m:dependency", NS)
+        for dependency in dependencies:
             group = text(dependency, "m:groupId").replace("${project.groupId}", module.group)
             artifact = text(dependency, "m:artifactId")
             target = identities.get((group, artifact))
@@ -85,6 +121,9 @@ def check_policy(root: Path) -> list[str]:
                 problems.append(f"R1：{label}")
             if module.kind == "starter" and target and target.kind == "starter":
                 problems.append(f"R2：{label}")
+            if (module.kind == "starter" and target is None
+                    and exports_external_capability(module, dependency, group, artifact)):
+                problems.append(f"R3：外部能力依赖必须声明 optional=true，{label}")
             if target and target.kind == "service" and module.kind in {"starter", "service", "api"}:
                 problems.append(f"R4：{label}")
             if module.kind == "api" and target and target.kind == "starter":
@@ -102,6 +141,60 @@ def check_policy(root: Path) -> list[str]:
                 if re.search(r"@(?:org\.springframework\.boot\.autoconfigure\.)?SpringBootApplication\b", body):
                     problems.append(f"R5：启动类必须属于服务模块，{file.relative_to(root).as_posix()}")
     return problems
+
+
+def run_enforcer(executable: str, pom: Path, root: Path) -> subprocess.CompletedProcess:
+    command = [executable, "-B", "-ntp", "-f", str(pom), "validate"]
+    if Path(executable).suffix.lower() in {".cmd", ".bat"}:
+        command = ["cmd", "/d", "/c", *command]
+    return subprocess.run(command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True, encoding="utf-8", errors="replace", timeout=180, check=False)
+
+
+def exercise_optional_dependency(executable: str, root: Path, scratch: Path) -> None:
+    # bannedDependencies 看不到 optional 标记。从消费者侧验证真实 Maven 依赖图：
+    # 同一 Starter 的 Redis 能力 optional 时不可见，改成非 optional 后 Enforcer 必须拦截。
+    from xml.sax.saxutils import escape
+
+    parent = escape((root / "lucidx-parent/pom.xml").as_posix())
+    version = text(ET.parse(root / "pom.xml").getroot(), "m:parent/m:version")
+    header = f"""<project xmlns="{NS['m']}"><modelVersion>4.0.0</modelVersion>
+        <parent><groupId>com.lucidx</groupId><artifactId>lucidx-parent</artifactId>
+        <version>{version}</version><relativePath>{parent}</relativePath></parent>"""
+    for directory in ("starter", "consumer"):
+        (scratch / directory).mkdir()
+    reactor = scratch / "pom.xml"
+    reactor.write_text(header + """
+        <artifactId>r3-scenario</artifactId><packaging>pom</packaging>
+        <modules><module>starter</module><module>consumer</module></modules></project>""", encoding="utf-8")
+    (scratch / "consumer/pom.xml").write_text(header + f"""
+        <artifactId>r3-consumer</artifactId>
+        <dependencies><dependency><groupId>com.lucidx</groupId><artifactId>r3-starter</artifactId>
+        <version>{version}</version><type>pom</type></dependency></dependencies>
+        <build><plugins><plugin><groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId><executions><execution><id>verify-r3</id>
+        <goals><goal>enforce</goal></goals><configuration><rules><bannedDependencies>
+        <message>R3: unexpected Redis capability</message>
+        <excludes><exclude>org.springframework.data:spring-data-redis</exclude></excludes>
+        </bannedDependencies></rules></configuration></execution></executions></plugin></plugins></build>
+        </project>""", encoding="utf-8")
+    for optional in ("true", "false"):
+        (scratch / "starter/pom.xml").write_text(header + f"""
+            <artifactId>r3-starter</artifactId><packaging>pom</packaging>
+            <dependencyManagement><dependencies><dependency><groupId>com.lucidx</groupId>
+            <artifactId>lucidx-dependencies</artifactId><version>{version}</version>
+            <type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement>
+            <dependencies><dependency><groupId>org.springframework.data</groupId>
+            <artifactId>spring-data-redis</artifactId><optional>{optional}</optional></dependency></dependencies>
+            </project>""", encoding="utf-8")
+        result = run_enforcer(executable, reactor, root)
+        if optional == "true" and result.returncode == 0:
+            continue
+        if (optional == "false" and result.returncode != 0 and "R3:" in result.stdout
+                and "banned" in result.stdout.lower() and "spring-data-redis" in result.stdout):
+            continue
+        raise ValueError(f"R3 optional={optional} 消费者验证失败：{result.stdout[-1800:]}")
+    print("已验证 R3 正反场景：Starter 传递 Redis 能力")
 
 
 def exercise_enforcer(root: Path) -> None:
@@ -132,16 +225,12 @@ def exercise_enforcer(root: Path) -> None:
             directory.mkdir()
             target = directory / "pom.xml"
             ET.ElementTree(pom).write(target, encoding="utf-8", xml_declaration=True)
-            command = [executable, "-B", "-ntp", "-f", str(target), "validate"]
-            if Path(executable).suffix.lower() in {".cmd", ".bat"}:
-                command = ["cmd", "/d", "/c", *command]
-            result = subprocess.run(command, cwd=root, stdout=subprocess.PIPE,
-                                    stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                                    errors="replace", timeout=180, check=False)
+            result = run_enforcer(executable, target, root)
             if not (result.returncode != 0 and rule in result.stdout
                     and "banned" in result.stdout.lower() and artifact in result.stdout):
                 raise ValueError(f"Enforcer 负向场景未产生预期规则失败：{module} -> {artifact}，exit={result.returncode}")
             print(f"已验证 {rule} 负向场景：{module} -> {artifact}")
+        exercise_optional_dependency(executable, root, Path(temporary))
 
 
 def main() -> int:

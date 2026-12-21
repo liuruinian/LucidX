@@ -1,31 +1,36 @@
 [CmdletBinding()]
 param(
-    [string] $Version = 'latest',
+    [string] $Version,
     [string] $Registry = 'lucidx',
-    [string] $Maven = 'D:\apache-maven-3.9.16\bin\mvn.cmd',
-    [switch] $SkipTests
+    [string] $Maven,
+    [switch] $Plan
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'LxBuild.ps1')
 $deployRoot = Split-Path -Parent $PSScriptRoot
 $repoRoot = Split-Path -Parent $deployRoot
 $services = @('lucidx-auth', 'lucidx-system', 'lucidx-bff', 'lucidx-gateway')
+$projectVersion = Get-LxProjectVersion -Root $repoRoot
+if (-not $Version) { $Version = $projectVersion }
+$executable = Resolve-LxMaven -Explicit $Maven
 
 Push-Location $repoRoot
 try {
-    $mavenArgs = @('-B', '-ntp')
-    if ($SkipTests) { $mavenArgs += '-DskipTests' }
-    $mavenArgs += 'package'
-    & $Maven @mavenArgs
-    if ($LASTEXITCODE -ne 0) { throw "Maven package failed with exit code $LASTEXITCODE" }
-
+    if (-not $Plan) {
+        & $executable -B -ntp package
+        if ($LASTEXITCODE -ne 0) { throw "Maven package failed with exit code $LASTEXITCODE" }
+    }
     foreach ($service in $services) {
-        $jar = Join-Path $repoRoot "lucidx-services\$service\target\$service-0.1.0-SNAPSHOT.jar"
-        if (-not (Test-Path $jar)) { throw "Jar not found: $jar" }
+        $jar = "lucidx-services/$service/target/$service-$projectVersion.jar"
         $tag = "$Registry/$service`:$Version"
-        & docker build --file (Join-Path $deployRoot 'docker\Dockerfile.service') `
-            --build-arg "JAR_FILE=lucidx-services/$service/target/$service-0.1.0-SNAPSHOT.jar" `
-            --tag $tag $repoRoot
+        if ($Plan) {
+            Write-Output "$jar -> $tag"
+            continue
+        }
+        if (-not (Test-Path -LiteralPath $jar -PathType Leaf)) { throw "Jar not found: $jar" }
+        & docker build --file (Join-Path $deployRoot 'docker/Dockerfile.service') `
+            --build-arg "JAR_FILE=$jar" --tag $tag $repoRoot
         if ($LASTEXITCODE -ne 0) { throw "Docker build failed for $service" }
         Write-Host "Built $tag"
     }

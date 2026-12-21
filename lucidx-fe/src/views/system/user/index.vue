@@ -38,6 +38,7 @@ const exporting = ref(false);
 const exportError = ref('');
 const roleDialogOpen = ref(false);
 const roleSaving = ref(false);
+const roleError = ref('');
 const roleUserId = ref<string | null>(null);
 const selectedRoleIds = ref<string[]>([]);
 const roles = ref<Role[]>([]);
@@ -124,6 +125,7 @@ async function exportVisibleUsers() {
 }
 
 async function openRoles(row: User) {
+  roleError.value = '';
   roleUserId.value = row.id;
   const [detail, rolePage] = await Promise.all([
     getUser(row.id),
@@ -135,12 +137,16 @@ async function openRoles(row: User) {
 }
 
 async function saveRoles() {
-  if (!roleUserId.value) return;
+  if (!roleUserId.value || roleSaving.value) return;
   roleSaving.value = true;
+  roleError.value = '';
   try {
     await bindUserRoles(roleUserId.value, selectedRoleIds.value);
     roleDialogOpen.value = false;
-    await load();
+    // 绑定后租户会话版本变化，由 HTTP 层触发重新登录。其他加载错误由表格显示。
+    await load().catch(() => undefined);
+  } catch (cause) {
+    roleError.value = cause instanceof Error ? cause.message : '角色绑定失败，请重试';
   } finally {
     roleSaving.value = false;
   }
@@ -274,6 +280,7 @@ onMounted(() => {
     />
 
     <LxDialog v-model:open="roleDialogOpen" title="绑定角色" width="520px">
+      <p v-if="roleError" role="alert">{{ roleError }}</p>
       <div class="role-list">
         <label v-for="role in roles" :key="role.id" class="role-option">
           <input v-model="selectedRoleIds" :value="role.id" type="checkbox" />

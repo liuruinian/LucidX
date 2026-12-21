@@ -182,6 +182,40 @@ describe('PackageView', () => {
     vi.mocked(deletePackage).mockResolvedValue(undefined);
   });
 
+  it('waits for a pending menu request before deriving selection and expansion', async () => {
+    let resolveTree!: (nodes: Resource[]) => void;
+    vi.mocked(getMenuTree).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveTree = resolve;
+      }),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+    findButton(wrapper.element, '编辑')?.click();
+    await flushPromises();
+    resolveTree(resources());
+    await flushPromises();
+
+    const dialog = document.body.querySelector('.lx-dialog') as HTMLElement;
+    expect(getMenuTree).toHaveBeenCalledTimes(1);
+    expect(dialog.textContent).toContain('用户管理');
+    expect(dialog.textContent).toContain('已选 2 个资源');
+  });
+
+  it('restores the existing selection after retrying a failed menu fetch', async () => {
+    vi.mocked(getMenuTree).mockRejectedValueOnce(new Error()).mockRejectedValueOnce(new Error());
+    const wrapper = mountView();
+    await flushPromises();
+    findButton(wrapper.element, '编辑')?.click();
+    await flushPromises();
+    const dialog = document.body.querySelector('.lx-dialog') as HTMLElement;
+    expect(findButton(dialog, '保存产品包')?.disabled).toBe(true);
+    findButton(dialog, '重试')?.click();
+    await flushPromises();
+    expect(dialog.textContent).toContain('已选 2 个资源');
+    expect(findButton(dialog, '保存产品包')?.disabled).toBe(false);
+  });
+
   it('creates a package from selected menu nodes and filters platform-only resources', async () => {
     const wrapper = mountView();
     await flushPromises();

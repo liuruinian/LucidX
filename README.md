@@ -1,0 +1,81 @@
+# LucidX
+
+面向 SaaS 与私有化部署的 Java / Vue 多租户开发平台。首版支持 **PostgreSQL 16 + ROW**。租户边界由服务端和数据库访问层共同执行，数据范围、字段策略和菜单权限在租户内进一步收窄访问。发布状态见 [实施记录](docs/implementation/README.md)。
+
+## 模块与请求路径
+
+默认 Maven 聚合 20 个模块，含 8 个 Starter、4 个服务。父 POM 独立管理编译参数和插件，依赖版本由 `lucidx-dependencies` 统一管理。
+
+```text
+浏览器 → 同源 /bff → lucidx-bff:8083 → lucidx-gateway:8080 → lucidx-system:8082 → PostgreSQL
+                       │                         │
+                       └─ 授权码 + PKCE → lucidx-auth:8081 ← JWKS 验签
+开放 API 客户端 → APISIX → 受控业务路由
+```
+
+| 目录 | 职责 |
+| --- | --- |
+| `lucidx-common`、`lucidx-api` | 基础类型，租户、权限、审计 SPI，服务间 Feign 契约 |
+| `lucidx-starters` | Web、ORM、数据范围、审计、资源服务器、Redis、日志和网关 |
+| `lucidx-services` | System、Auth、BFF 和 Gateway。仅通过契约通信 |
+| `lucidx-fe` | Vue 管理台。浏览器使用 HttpOnly Cookie，写入需要 CSRF |
+| `lucidx-tooling` | 测试支撑与开发工具 |
+| `lucidx-deploy` | Flyway 脚本、配置模板、容器编排和运维工具 |
+
+## 本机前置条件
+
+- JDK 21、Maven ≥ 3.8.2、Node ≥ 22.12、npm、Python 3.13、PowerShell 7、Docker。运行真实栈前确认 `docker info` 可用。
+- Spring Boot 4.1.3、Spring Cloud 2025.1.5、Spring Cloud Alibaba 2025.1.0.0、SAS 7.1.3、MyBatis-Plus 3.5.17、Nacos 3.2.4。Redis Cluster 用于会话、授权、限流和审计投递。
+- 以下命令在仓库根目录运行。Windows 上如遇脚本执行策略问题可用 `npm.cmd`。运行 `npm ci` 前先关闭占用同一份 `node_modules` 的 Vite 进程。
+
+## 从干净克隆验证登录
+
+```sh
+mvn -B -ntp -N install -f lucidx-parent/pom.xml
+mvn -B -ntp -N install -f lucidx-dependencies/pom.xml
+mvn -B -ntp -Punit-tests clean install
+npm --prefix lucidx-fe ci
+cd lucidx-fe
+npx playwright install chromium
+cd ..
+python lucidx-deploy/scripts/run_local_stack.py smoke
+```
+
+这个命令启动全新的 PostgreSQL 与 Redis Cluster 容器，在回环地址的动态端口启动四个 JAR 和 Vite。它直接导入仓库中的 Nacos YAML，并用 Spring 静态服务发现连接本次实例。完成登录、会话、CSRF、跨站和退出测试后自动清理。完整业务测试用 `stack` 参数，日志位于 `.tmp/local-stack/`。APISIX 的独立签名测试需要专用网关实例，禁止连接生产库运行写入测试。
+
+## 连接自己的开发环境
+
+1. 将 `lucidx-deploy/env.example` 复制为受 Git 忽略的 `lucidx-deploy/.env`。先准备 PostgreSQL、开启 AOF 的 Redis Cluster 和 Nacos。创建隔离的 Nacos namespace，填写地址、账号、命名空间 ID 和分组，默认 `LUCIDX`。生成内部共享令牌和各客户端独立密钥。只有确认 Redis 数据持久化后才设置 `AUDIT_REDIS_DURABILITY_CONFIRMED=true`。
+2. 在独立开发命名空间运行 `pwsh -File lucidx-deploy/nacos/Publish-NacosConfig.ps1`，确认七个 Data ID 回读一致。生产环境另用专门的密钥与配置流程。
+3. 分别开终端执行 `pwsh -File lucidx-deploy/scripts/Run-LxService.ps1 -Service lucidx-system -Jar -SkipBuild`，随后按顺序替换服务名为 `lucidx-auth`、`lucidx-gateway` 和 `lucidx-bff`。此前须按上节完成构建。用 `pwsh -File lucidx-deploy/scripts/Test-LxHealth.ps1` 检查四项均为 UP。
+4. System 首次启动执行 Flyway。仅在隔离开发库按 [SQL 说明](lucidx-deploy/sql/README.md) 设置 `LX_DEV_ADMIN_PASSWORD` 后执行开发种子。登录租户 `platform`，用户名 `admin`，口令由开发者设置。生产迁移不会创建该用户。
+5. 执行 `npm --prefix lucidx-fe run dev`，打开 [本机登录页](http://127.0.0.1:3000/login)。Vite 代理目标端口可用 `LUCIDX_BFF_PORT` 覆盖。
+
+## 测试与门禁
+
+```sh
+python -m pip install -r .github/requirements.txt
+python -m unittest discover -s .github/scripts -p "test_*.py"
+python .github/scripts/check_baseline.py
+python .github/scripts/check_build_policy.py --exercise-enforcer
+mvn -B -ntp -Punit-tests clean install
+python .github/scripts/check_test_reports.py --mode unit
+mvn -B -ntp clean verify "-Dlucidx.testcontainers=true"
+python .github/scripts/check_test_reports.py --mode integration --coverage --base HEAD
+npm --prefix lucidx-fe run type-check
+npm --prefix lucidx-fe run lint
+npm --prefix lucidx-fe run test:unit
+npm --prefix lucidx-fe run format:check
+npm --prefix lucidx-fe run build
+npm --prefix lucidx-fe run test:e2e:fixtures
+python lucidx-deploy/scripts/run_local_stack.py stack
+```
+
+`--base HEAD` 检查本地未提交改动。验证一组提交时换成目标分支的合并基点。完整集成门禁不允许跳过用例。CI 分开执行浏览器夹具和真实栈，真实栈固定单 worker。
+
+## 部署、开发和授权
+
+- `pwsh -File lucidx-deploy/scripts/Build-LxImages.ps1 -Plan` 预览 JAR 与镜像标签。去掉 `-Plan` 运行 Maven 打包并构建镜像。`-Version` 只覆盖镜像标签。通用环境模板见 [cloud.env.example](lucidx-deploy/cloud.env.example)。
+- Maven 私仓仅在 `-Pdeploy-internal` 下配置。用 `docs/settings.xml` 作为模板，从受控环境读取 `LUCIDX_RELEASE_REPOSITORY`、`LUCIDX_SNAPSHOT_REPOSITORY`、`LUCIDX_MAVEN_USERNAME`、`LUCIDX_MAVEN_PASSWORD`。常规构建无需发布凭据。
+- 代码生成入口规划在 `lucidx-tooling/lucidx-codegen`，使用 JSON 清单。落盘前必须审核输出路径、资源范围与迁移编号。
+- 参考 [COLA 架构规范](docs/DDD-COLA架构编程规范.md)、[能力边界](docs/implementation/comparison.md)、[实施方案](docs/plans/LucidX-企业级SaaS多租户微服务快速开发平台技术实施方案.md) 和 [Apache-2.0 许可证](LICENSE)。

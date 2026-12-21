@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { adminCredentials, login, logout, sidebar } from './helpers';
+import { adminCredentials, login, logout, sidebar, submitLogin } from './helpers';
 
 test('建租户、建角色、分配资源、建用户并切换登录验证可见性', async ({ page }) => {
+  const uncaught: string[] = [];
+  page.on('pageerror', (error) => uncaught.push(error.message));
   const suffix = `${Date.now()}`.slice(-8);
   const tenantCode = `e2e${suffix}`;
   const roleCode = `E2E${suffix}`;
@@ -22,6 +24,17 @@ test('建租户、建角色、分配资源、建用户并切换登录验证可�
   await page.getByRole('button', { name: '查询', exact: true }).click();
   await expect(page.getByText(tenantCode, { exact: true })).toBeVisible();
 
+  // 平台全租户视图仅能读业务数据，企业角色和用户必须由企业身份维护。
+  const businessTenant = process.env.E2E_BUSINESS_TENANT_CODE;
+  if (!businessTenant) throw new Error('缺少企业测试租户 E2E_BUSINESS_TENANT_CODE');
+  await logout(page);
+  const operator = {
+    tenantCode: businessTenant,
+    username: process.env.E2E_BUSINESS_USERNAME ?? admin.username,
+    password: process.env.E2E_BUSINESS_PASSWORD ?? admin.password,
+  };
+  await login(page, operator);
+  await expect(sidebar(page).getByRole('link', { name: '租户管理' })).toHaveCount(0);
   await sidebar(page).getByRole('link', { name: '角色管理' }).click();
   await page.getByRole('button', { name: '新建角色' }).click();
   dialog = page.getByRole('dialog');
@@ -44,11 +57,17 @@ test('建租户、建角色、分配资源、建用户并切换登录验证可�
   await dialog.getByRole('button', { name: '展开全部', exact: true }).click();
   await dialog.getByRole('checkbox', { name: /用户管理（system:user:list）/ }).check();
   await dialog.getByRole('button', { name: '预览差集', exact: true }).click();
-  await expect(dialog).toContainText('新增 12 项');
+  await expect(dialog).toContainText('新增 25 项');
   await dialog.getByRole('button', { name: '保存授权' }).click();
   await expect(dialog).toBeHidden();
 
+  // 授权变更必须使旧会话失效，重新登录后回到原页面。
+  const expired = page.waitForResponse((r) => r.url().includes('/system/user/page'));
   await sidebar(page).getByRole('link', { name: '用户管理' }).click();
+  expect((await (await expired).json()).code).toBe(1103);
+  await expect(page).toHaveURL(/\/login\?.*reason=expired/);
+  await submitLogin(page, operator);
+  await expect(page).toHaveURL(/\/system\/user$/);
   await page.getByRole('button', { name: '新建用户' }).click();
   dialog = page.getByRole('dialog');
   await dialog.getByLabel('用户名').fill(username);
@@ -67,8 +86,8 @@ test('建租户、建角色、分配资源、建用户并切换登录验证可�
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog).toBeHidden();
 
-  await logout(page);
-  await login(page, { tenantCode: admin.tenantCode, username, password: userPassword });
+  await expect(page).toHaveURL(/\/login\?.*reason=expired/);
+  await submitLogin(page, { tenantCode: businessTenant, username, password: userPassword });
 
   await expect(sidebar(page).getByRole('link', { name: '用户管理' })).toBeVisible();
   await expect(sidebar(page).getByRole('link', { name: '租户管理' })).toHaveCount(0);
@@ -76,4 +95,5 @@ test('建租户、建角色、分配资源、建用户并切换登录验证可�
   await expect(sidebar(page).getByRole('link', { name: '菜单管理' })).toHaveCount(0);
   await expect(sidebar(page).getByRole('link', { name: '产品包管理' })).toHaveCount(0);
   await expect(sidebar(page).getByRole('link', { name: '字典管理' })).toHaveCount(0);
+  expect(uncaught).toEqual([]);
 });

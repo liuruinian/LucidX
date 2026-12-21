@@ -15,7 +15,7 @@
     <packaging>pom</packaging>
 
     <name>LucidX :: Build</name>
-    <description>聚合构建入口：S1 骨架阶段只包含 BOM 与三个 common 模块</description>
+    <description>LucidX 多租户平台聚合构建入口，包含 BOM、公共契约、Starter、工具与服务</description>
 
     <modules>
         <module>lucidx-dependencies</module>

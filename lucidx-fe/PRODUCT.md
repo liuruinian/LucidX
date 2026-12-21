@@ -28,19 +28,20 @@ LucidX 是快速开发型 SaaS 多租户微服务平台的基础框架。前端�
 
 ## Capabilities and Constraints
 
-- 租户、用户、角色、资源四域使用真实后端 API。
-- 字典域当前为前端本地演示，后端接口尚未实现。
+- 租户、组织、部门、岗位、用户、角色、资源、产品包、API-Key、审计和字典管理使用真实 API。
+- 字典支持类型、字典项、批量启停与导入导出，浏览器端已有 Playwright 用例。
+- 业务调用通过 `/bff/api` 发送，会话使用 HttpOnly Cookie，写入带 CSRF。OIDC 入口按租户配置启用。
 - 雪花 ID 以字符串处理，避免 JavaScript 精度丢失。
 - 前端权限只控制显示，唯一安全防线在后端。
 - 所有组件与页面只使用语义设计令牌，不直接引用原子令牌。
 
 ## Brand Commitments
 
-产品名为 LucidX。视觉方向由用户在本次会话中授权“综合运用前端 UI/UX 设计技能”自主决定；需保持企业级、克制、专业和高密度。
+产品名为 LucidX。管理界面保持克制、专业和高密度。
 
 ## Evidence on Hand
 
-真实业务数据来自云端 Nacos、PostgreSQL 与 Redis Cluster；已有登录、动态路由、CRUD 与 Playwright E2E 链路。没有可使用的品牌图片、客户案例或营销素材，不应虚构。
+数据来自 System 与 PostgreSQL，Nacos 管理服务配置与发现，Redis 维护会话。Playwright 的 UI 夹具与真实服务测试分开运行。没有可使用的品牌图片、客户案例或营销素材，不应虚构。
 
 ## Product Principles
 

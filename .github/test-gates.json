@@ -3,6 +3,7 @@
     "com.lucidx.test.support.arch.LxArchitectureRulesTest",
     "com.lucidx.common.web.jackson.LxJacksonCustomizerTest",
     "com.lucidx.common.web.jackson.LxJsonHttpContractTest",
+    "com.lucidx.common.web.jackson.BootMvcJsonTest",
     "com.lucidx.system.SystemArchitectureTest",
     "com.lucidx.system.domain.model.entity.OrganizationModelTest",
     "com.lucidx.system.domain.ability.DepartmentHierarchyTest",

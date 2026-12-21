@@ -82,20 +82,6 @@
         </pluginRepository>
     </pluginRepositories>
 
-    <distributionManagement>
-        <!-- 凭据只写在 ~/.m2/settings.xml 的 servers 段，POM 内不留明文 -->
-        <repository>
-            <id>2221454-release-XmnpoA</id>
-            <name>LucidX Release Repository</name>
-            <url>https://packages.aliyun.com/62665b2e594c6cca64846cdb/maven/2221454-release-xmnpoa</url>
-        </repository>
-        <snapshotRepository>
-            <id>2221454-release-XmnpoA</id>
-            <name>LucidX Snapshot Repository</name>
-            <url>https://packages.aliyun.com/62665b2e594c6cca64846cdb/maven/2221454-release-xmnpoa</url>
-        </snapshotRepository>
-    </distributionManagement>
-
     <build>
         <directory>${project.basedir}/${lucidx.build.directory}</directory>
         <pluginManagement>
@@ -297,6 +283,16 @@
         <!-- 私仓部署凭据：settings.xml 中 servers 段 id 必须与 distributionManagement 一致 -->
         <profile>
             <id>deploy-internal</id>
+            <distributionManagement>
+                <repository>
+                    <id>lucidx-internal</id>
+                    <url>${env.LUCIDX_RELEASE_REPOSITORY}</url>
+                </repository>
+                <snapshotRepository>
+                    <id>lucidx-internal</id>
+                    <url>${env.LUCIDX_SNAPSHOT_REPOSITORY}</url>
+                </snapshotRepository>
+            </distributionManagement>
             <build>
                 <plugins>
                     <plugin>

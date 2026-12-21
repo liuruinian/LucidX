@@ -3,11 +3,19 @@ name: LucidX A0 Quality Gates
 on:
   pull_request:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'feat/**', 'codex/**', 'release/**' ]
     paths:
       - "**/pom.xml"
       - "**/src/**"
+      - "lucidx-deploy/sql/**"
+      - "lucidx-deploy/nacos/**"
+      - "lucidx-deploy/scripts/**"
+      - "lucidx-deploy/**"
+      - "lucidx-tooling/**"
+      - "lucidx-fe/e2e/**"
       - "lucidx-fe/**"
+      - "README.md"
+      - "docs/**"
       - ".github/**"
   workflow_dispatch:
 
@@ -39,6 +47,8 @@ jobs:
           python-version: "3.13"
       - name: 验证门禁自身及模块策略
         run: |
+          python -m pip install -r .github/requirements.txt
+          python .github/scripts/check_baseline.py
           python -m unittest discover -s .github/scripts -p 'test_*.py'
           python .github/scripts/check_build_policy.py
       - name: 安装构建元数据
@@ -88,6 +98,13 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python .github/scripts/check_test_reports.py --mode integration --coverage --base "$BASE_SHA"
       - uses: actions/upload-artifact@v4
+        with:
+          name: stack-jars
+          path: lucidx-services/*/target/lucidx-*.jar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: backend-integration-reports
@@ -116,10 +133,76 @@ jobs:
       - run: npm run format:check
       - run: npm run build
 
+  frontend_fixtures:
+    name: Playwright 夹具
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: lucidx-fe/package-lock.json
+      - run: npm ci
+        working-directory: lucidx-fe
+      - run: npx playwright install --with-deps chromium
+        working-directory: lucidx-fe
+      - run: npm --prefix lucidx-fe run test:e2e:fixtures
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: frontend_fixtures-failure
+          retention-days: 3
+          path: |
+            lucidx-fe/playwright-report/
+            lucidx-fe/test-results/
+
+  stack_smoke:
+    name: 四服务与真实 PostgreSQL / Redis 登录及业务回归
+    needs: backend_integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v4
+        with:
+          name: stack-jars
+          path: lucidx-services
+      - run: docker info
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: lucidx-fe/package-lock.json
+      - run: npm ci
+        working-directory: lucidx-fe
+      - run: npx playwright install --with-deps chromium
+        working-directory: lucidx-fe
+      - run: python -u lucidx-deploy/scripts/run_local_stack.py stack
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: stack_smoke-failure
+          retention-days: 3
+          # Network traces contain session cookies and request bodies. Keep only diagnostics.
+          include-hidden-files: true
+          path: |
+            lucidx-fe/test-results/**/error-context.md
+            lucidx-fe/test-results/**/*.png
+            .tmp/local-stack/*/*.log
+
   a0_gate:
     name: A0 Gate
     if: always()
-    needs: [ backend_unit, backend_integration, frontend ]
+    needs: [ backend_unit, backend_integration, frontend, frontend_fixtures, stack_smoke ]
     runs-on: ubuntu-latest
     steps:
       - name: 确认全部基础门禁成功
@@ -127,8 +210,10 @@ jobs:
           UNIT_RESULT: ${{ needs.backend_unit.result }}
           INTEGRATION_RESULT: ${{ needs.backend_integration.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
+          FIXTURE_RESULT: ${{ needs.frontend_fixtures.result }}
+          STACK_RESULT: ${{ needs.stack_smoke.result }}
         run: |
-          for result in "$UNIT_RESULT" "$INTEGRATION_RESULT" "$FRONTEND_RESULT"; do
+          for result in "$UNIT_RESULT" "$INTEGRATION_RESULT" "$FRONTEND_RESULT" "$FIXTURE_RESULT" "$STACK_RESULT"; do
             if [ "$result" != success ]; then
               echo "A0 基础门禁未全部通过：$result"
               exit 1

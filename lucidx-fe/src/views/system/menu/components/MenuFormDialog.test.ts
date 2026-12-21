@@ -1,6 +1,6 @@
-import {enableAutoUnmount, flushPromises, mount} from '@vue/test-utils';
-import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
-import type {Resource} from '@/types/system';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Resource } from '@/types/system';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import MenuFormDialog from './MenuFormDialog.vue';
 
@@ -9,15 +9,15 @@ enableAutoUnmount(afterEach);
 beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',
-    vi.fn(() => ({observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn()})),
+    vi.fn(() => ({ observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() })),
   );
   Element.prototype.scrollIntoView = vi.fn();
 });
 
 const parentOptions = [
-  {value: '0', label: '根节点'},
-  {value: '1', label: '系统管理'},
-  {value: '2', label: '系统管理 / 租户管理'},
+  { value: '0', label: '根节点' },
+  { value: '1', label: '系统管理' },
+  { value: '2', label: '系统管理 / 租户管理' },
 ];
 
 const menuResource: Resource = {
@@ -53,7 +53,7 @@ function bodyText() {
 async function fill(selector: string, value: string) {
   const input = query(selector) as HTMLInputElement;
   input.value = value;
-  input.dispatchEvent(new Event('input', {bubbles: true}));
+  input.dispatchEvent(new Event('input', { bubbles: true }));
   await flushPromises();
 }
 

@@ -7,20 +7,20 @@ import type {
   OidcBindingInput,
   SystemPageQuery,
 } from '@/types/system';
-import {getPage} from './system';
-import {http} from './http';
+import { getPage } from './system';
+import { http } from './http';
 
 export async function getUserFieldPolicy(
   operation: 'system:user:create' | 'system:user:update',
 ): Promise<UserFieldAccess> {
   return (await http.get('/system/user/field-policy', {
-    params: {operation},
+    params: { operation },
   })) as unknown as UserFieldAccess;
 }
 
 export async function exportUsers(keyword: string, status: string): Promise<Blob> {
   const result = (await http.get('/system/user/export', {
-    params: {keyword, status},
+    params: { keyword, status },
     responseType: 'blob',
   })) as unknown as Blob;
   if (result.type.includes('json')) {
@@ -48,11 +48,11 @@ export function updateUser(input: UserUpdateInput) {
 }
 
 export function resetUserPassword(id: string, password: string) {
-  return http.put<void>(`/system/user/${id}/password`, {password});
+  return http.put<void>(`/system/user/${id}/password`, { password });
 }
 
 export function bindUserRoles(id: string, roleIds: string[]) {
-  return http.put<void>(`/system/user/${id}/roles`, {roleIds});
+  return http.put<void>(`/system/user/${id}/roles`, { roleIds });
 }
 
 export function deleteUser(id: string) {
@@ -68,5 +68,5 @@ export function bindUserOidc(id: string, input: OidcBindingInput) {
 }
 
 export function unbindUserOidc(id: string, issuer: string, subject: string) {
-  return http.delete<void>(`/system/user/${id}/oidc-bindings`, {params: {issuer, subject}});
+  return http.delete<void>(`/system/user/${id}/oidc-bindings`, { params: { issuer, subject } });
 }

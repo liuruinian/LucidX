@@ -1,11 +1,11 @@
 <script lang="ts" setup>
-import {computed} from 'vue';
+import { computed } from 'vue';
 import {
   PACKAGE_RESOURCE_TYPE_LABELS,
   type PackagePreviewNode,
 } from '@/views/system/package/packageTree';
 
-defineOptions({name: 'PackagePreviewTree'});
+defineOptions({ name: 'PackagePreviewTree' });
 
 const props = withDefaults(
   defineProps<{
@@ -13,7 +13,7 @@ const props = withDefaults(
     expandedIds?: string[];
     depth?: number;
   }>(),
-  {expandedIds: () => [], depth: 0},
+  { expandedIds: () => [], depth: 0 },
 );
 
 const emit = defineEmits<{ 'toggle-expand': [id: string] }>();
@@ -55,7 +55,7 @@ function totalText(node: PackagePreviewNode) {
         >
           {{ expanded.has(node.id) ? '▾' : '▸' }}
         </button>
-        <span v-else aria-hidden="true" class="preview-tree__spacer"/>
+        <span v-else aria-hidden="true" class="preview-tree__spacer" />
         <span class="preview-tree__name">{{ node.label }}</span>
         <em
           v-if="isGranularNode(node) && node.resourceType"

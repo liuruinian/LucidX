@@ -1,12 +1,12 @@
 <script lang="ts" setup>
-import {computed, ref, watch} from 'vue';
-import {getMenuTree} from '@/api/menu';
-import {getPackageOptions} from '@/api/package';
-import {bindTenantPackage, getTenantPackageConfig, previewTenantPackage} from '@/api/tenant';
+import { computed, ref, watch } from 'vue';
+import { getMenuTree } from '@/api/menu';
+import { getPackageOptions } from '@/api/package';
+import { bindTenantPackage, getTenantPackageConfig, previewTenantPackage } from '@/api/tenant';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
-import {toast} from '@/composables/useToast';
+import { toast } from '@/composables/useToast';
 import type {
   ProductPackageOption,
   Resource,
@@ -21,13 +21,13 @@ import {
 } from '@/views/system/package/packageTree';
 import PackagePreviewTree from './PackagePreviewTree.vue';
 
-defineOptions({name: 'TenantPackageDialog'});
+defineOptions({ name: 'TenantPackageDialog' });
 
 const props = defineProps<{
   tenant: Tenant | null;
 }>();
 
-const open = defineModel<boolean>('open', {default: false});
+const open = defineModel<boolean>('open', { default: false });
 const emit = defineEmits<{ saved: [] }>();
 
 const loading = ref(false);
@@ -44,7 +44,7 @@ let ready = false;
 let previewToken = 0;
 
 const selectOptions = computed(() => [
-  {value: '', label: '未绑定产品包'},
+  { value: '', label: '未绑定产品包' },
   ...options.value.map((item) => ({
     value: item.id,
     label: `${item.packageName}（${item.packageCode}）`,
@@ -143,7 +143,7 @@ async function submit() {
   error.value = '';
   try {
     await bindTenantPackage(props.tenant.id, selectedPackageId.value || null);
-    toast(`已更新「${props.tenant.tenantName}」的产品包配置`, {type: 'success'});
+    toast(`已更新「${props.tenant.tenantName}」的产品包配置`, { type: 'success' });
     emit('saved');
     open.value = false;
   } catch (e) {
@@ -244,13 +244,11 @@ async function submit() {
         :disabled="loading || saving || selectedPackageId === ''"
         variant="secondary"
         @click="clearSelection"
-      >清空
-      </LxButton
-      >
+        >清空
+      </LxButton>
       <LxButton :disabled="loading" :loading="saving" variant="primary" @click="submit"
-      >提交
-      </LxButton
-      >
+        >提交
+      </LxButton>
     </template>
   </LxDialog>
 </template>

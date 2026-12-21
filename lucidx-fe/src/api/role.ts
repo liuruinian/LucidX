@@ -5,9 +5,9 @@ import type {
   RoleUpdateInput,
   SystemPageQuery,
 } from '@/types/system';
-import type {OrganizationDirectory} from '@/types/organization';
-import {getPage} from './system';
-import {http} from './http';
+import type { OrganizationDirectory } from '@/types/organization';
+import { getPage } from './system';
+import { http } from './http';
 
 export async function getRoleScopeOptions(): Promise<OrganizationDirectory> {
   return (await http.get('/system/role/scope-options')) as unknown as OrganizationDirectory;
@@ -35,7 +35,7 @@ export function deleteRole(id: string) {
 }
 
 export function assignRoleResources(id: string, resourceIds: string[]) {
-  return http.put<number>(`/system/role/${id}/resources`, {resourceIds});
+  return http.put<number>(`/system/role/${id}/resources`, { resourceIds });
 }
 
 export async function previewRoleResources(id: string, resourceIds: string[]): Promise<RoleDiff> {

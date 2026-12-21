@@ -1,5 +1,5 @@
-import {describe, expect, it} from 'vitest';
-import type {Resource} from '@/types/system';
+import { describe, expect, it } from 'vitest';
+import type { Resource } from '@/types/system';
 import {
   buildParentOptions,
   collectDefaultExpandedIds,
@@ -161,10 +161,10 @@ describe('menuTree helpers', () => {
 
   it('builds parent options only from dirs and menus with path labels', () => {
     expect(buildParentOptions(fixture())).toEqual([
-      {value: '0', label: '根节点'},
-      {value: '1', label: '系统管理'},
-      {value: '2', label: '系统管理 / 租户管理'},
-      {value: '3', label: '系统管理 / 用户管理'},
+      { value: '0', label: '根节点' },
+      { value: '1', label: '系统管理' },
+      { value: '2', label: '系统管理 / 租户管理' },
+      { value: '3', label: '系统管理 / 用户管理' },
     ]);
     expect(resourcePathLabel(fixture(), '2')).toBe('系统管理 / 租户管理');
     expect(resourcePathLabel(fixture(), '0')).toBe('根节点');
@@ -183,10 +183,10 @@ describe('menuTree helpers', () => {
 
   it('splits highlight segments case-insensitively', () => {
     expect(highlightParts('System 管理 system', 'SYSTEM')).toEqual([
-      {text: 'System', match: true},
-      {text: ' 管理 ', match: false},
-      {text: 'system', match: true},
+      { text: 'System', match: true },
+      { text: ' 管理 ', match: false },
+      { text: 'system', match: true },
     ]);
-    expect(highlightParts('菜单管理', '')).toEqual([{text: '菜单管理', match: false}]);
+    expect(highlightParts('菜单管理', '')).toEqual([{ text: '菜单管理', match: false }]);
   });
 });

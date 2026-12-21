@@ -1,18 +1,18 @@
 <script lang="ts" setup>
-import {computed, onBeforeUnmount, reactive, ref} from 'vue';
-import {useRoute, useRouter} from 'vue-router';
-import {startOidc} from '@/api/auth';
-import {BffApiError} from '@/api/authClient';
-import {getNavigation} from '@/api/menu';
+import { computed, onBeforeUnmount, reactive, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { startOidc } from '@/api/auth';
+import { BffApiError } from '@/api/authClient';
+import { getNavigation } from '@/api/menu';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxIcon from '@/components/ui/LxIcon.vue';
 import LxInput from '@/components/ui/LxInput.vue';
-import {refreshDynamicRoutes} from '@/router/dynamicRoutes';
-import {useAppearanceStore} from '@/stores/appearance';
-import {useAuthStore} from '@/stores/auth';
-import {useMenuStore} from '@/stores/menu';
-import {assignLocation} from '@/utils/navigation';
+import { refreshDynamicRoutes } from '@/router/dynamicRoutes';
+import { useAppearanceStore } from '@/stores/appearance';
+import { useAuthStore } from '@/stores/auth';
+import { useMenuStore } from '@/stores/menu';
+import { assignLocation } from '@/utils/navigation';
 
 type FieldName = 'tenantCode' | 'username' | 'password';
 
@@ -34,7 +34,7 @@ let cooldownTimer: ReturnType<typeof setInterval> | undefined;
 
 const remembered = authStore.rememberedIdentity;
 const developmentIdentity = import.meta.env.DEV
-  ? {tenantCode: 'platform', username: 'admin'}
+  ? { tenantCode: 'platform', username: 'admin' }
   : null;
 const initialIdentity = remembered ?? developmentIdentity;
 
@@ -217,7 +217,7 @@ onBeforeUnmount(() => {
       <div class="login-view__brand">
         <span aria-hidden="true" class="login-view__brand-mark">
           <svg fill="none" viewBox="0 0 28 28">
-            <path d="M14 3.5a10.5 10.5 0 1 0 10.5 10.5H14V3.5Z" fill="currentColor"/>
+            <path d="M14 3.5a10.5 10.5 0 1 0 10.5 10.5H14V3.5Z" fill="currentColor" />
             <path
               d="M17.5 3.8A10.5 10.5 0 0 1 24.2 10.5H17.5V3.8Z"
               fill="currentColor"
@@ -238,7 +238,7 @@ onBeforeUnmount(() => {
           <span class="boundary-map__label">tenant</span>
           <div class="boundary-map__branch">
             <span class="boundary-map__node">role</span>
-            <span class="boundary-map__line"/>
+            <span class="boundary-map__line" />
             <span class="boundary-map__node boundary-map__node--strong">resource</span>
           </div>
           <div class="boundary-map__leaves">
@@ -266,7 +266,7 @@ onBeforeUnmount(() => {
       </dl>
 
       <div class="login-view__brand-footer">
-        <span aria-hidden="true" class="login-view__status-dot"/>
+        <span aria-hidden="true" class="login-view__status-dot" />
         <span>多租户边界 · 默认隔离</span>
       </div>
     </section>
@@ -276,7 +276,7 @@ onBeforeUnmount(() => {
         <div class="login-view__mobile-brand">
           <span aria-hidden="true" class="login-view__brand-mark">
             <svg fill="none" viewBox="0 0 28 28">
-              <path d="M14 3.5a10.5 10.5 0 1 0 10.5 10.5H14V3.5Z" fill="currentColor"/>
+              <path d="M14 3.5a10.5 10.5 0 1 0 10.5 10.5H14V3.5Z" fill="currentColor" />
               <path
                 d="M17.5 3.8A10.5 10.5 0 0 1 24.2 10.5H17.5V3.8Z"
                 fill="currentColor"
@@ -288,7 +288,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="login-view__toolbar-actions">
           <span class="login-view__secure-state">
-            <LxIcon :size="15" name="shield"/>
+            <LxIcon :size="15" name="shield" />
             BFF 安全会话
           </span>
           <button
@@ -297,7 +297,7 @@ onBeforeUnmount(() => {
             type="button"
             @click="appearance.toggleTheme"
           >
-            <LxIcon :name="appearance.theme === 'light' ? 'moon' : 'sun'" :size="16"/>
+            <LxIcon :name="appearance.theme === 'light' ? 'moon' : 'sun'" :size="16" />
             <span>{{ themeLabel }}</span>
           </button>
         </div>
@@ -391,7 +391,7 @@ onBeforeUnmount(() => {
 
           <div class="login-form__options">
             <label class="login-form__remember">
-              <input v-model="form.rememberIdentity" :disabled="loading" type="checkbox"/>
+              <input v-model="form.rememberIdentity" :disabled="loading" type="checkbox" />
               <span>记住租户和用户名</span>
             </label>
             <button class="login-form__help" type="button" @click="helpOpen = true">
@@ -409,7 +409,7 @@ onBeforeUnmount(() => {
             type="submit"
             variant="primary"
           >
-            <span v-if="loading" aria-hidden="true" class="login-form__spinner"/>
+            <span v-if="loading" aria-hidden="true" class="login-form__spinner" />
             <span>{{ submitLabel }}</span>
           </LxButton>
           <LxButton
@@ -620,8 +620,9 @@ onBeforeUnmount(() => {
     color: var(--c-ink-700);
     font-size: var(--c-text-sm);
     cursor: pointer;
-    transition: background-color var(--c-dur-fast) var(--c-ease),
-    border-color var(--c-dur-fast) var(--c-ease);
+    transition:
+      background-color var(--c-dur-fast) var(--c-ease),
+      border-color var(--c-dur-fast) var(--c-ease);
 
     &:hover {
       border-color: var(--c-line-strong);

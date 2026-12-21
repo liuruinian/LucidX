@@ -1,12 +1,12 @@
 <script lang="ts" setup>
-import {computed, reactive, ref, watch} from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxInputNumber from '@/components/ui/LxInputNumber.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxSwitch from '@/components/ui/LxSwitch.vue';
-import type {Resource, ResourceCreateInput, ResourceUpdateInput} from '@/types/system';
+import type { Resource, ResourceCreateInput, ResourceUpdateInput } from '@/types/system';
 import {
   applyResourceType,
   emptyResourceForm,
@@ -55,7 +55,7 @@ const emit = defineEmits<{
   submit: [payload: ResourceCreateInput | ResourceUpdateInput];
 }>();
 
-const open = defineModel<boolean>('open', {default: false});
+const open = defineModel<boolean>('open', { default: false });
 const form = reactive<ResourceFormState>(emptyResourceForm());
 const errors = ref<ResourceFormErrors>({});
 const formError = ref('');
@@ -73,7 +73,7 @@ const showComponent = computed(() => form.resourceType === 'MENU');
 const showIcon = computed(() => form.resourceType === 'DIR' || form.resourceType === 'MENU');
 const showApi = computed(() => form.resourceType === 'API');
 const showVisible = computed(() => form.resourceType === 'DIR' || form.resourceType === 'MENU');
-const httpMethodOptions = HTTP_METHOD_OPTIONS.map((method) => ({value: method, label: method}));
+const httpMethodOptions = HTTP_METHOD_OPTIONS.map((method) => ({ value: method, label: method }));
 
 watch(
   () => open.value,
@@ -93,7 +93,7 @@ watch(
       );
     }
   },
-  {immediate: true},
+  { immediate: true },
 );
 
 function handleTypeChange(value: string) {
@@ -108,7 +108,7 @@ function clearError(field: ResourceFormField) {
 
 function validateField(field: ResourceFormField) {
   const result = validateResourceForm(form, props.mode);
-  if (result[field]) errors.value = {...errors.value, [field]: result[field]};
+  if (result[field]) errors.value = { ...errors.value, [field]: result[field] };
   else clearError(field);
 }
 
@@ -125,7 +125,7 @@ function submit() {
   }
 }
 
-defineOptions({name: 'MenuFormDialog'});
+defineOptions({ name: 'MenuFormDialog' });
 </script>
 
 <template>
@@ -153,7 +153,7 @@ defineOptions({name: 'MenuFormDialog'});
         <div class="resource-form__summary-item">
           <span>资源类型</span>
           <strong
-          >{{ RESOURCE_TYPE_LABELS[initial.resourceType] }}（{{ initial.resourceType }}）</strong
+            >{{ RESOURCE_TYPE_LABELS[initial.resourceType] }}（{{ initial.resourceType }}）</strong
           >
         </div>
         <div class="resource-form__summary-item">
@@ -269,9 +269,9 @@ defineOptions({name: 'MenuFormDialog'});
             />
             <p class="resource-field__hint">
               {{
-              form.resourceType === 'MENU'
-              ? '菜单权限标识，留空表示所有登录用户可见（仍受权限池约束）。'
-              : '按钮与接口共用同一个权限标识。'
+                form.resourceType === 'MENU'
+                  ? '菜单权限标识，留空表示所有登录用户可见（仍受权限池约束）。'
+                  : '按钮与接口共用同一个权限标识。'
               }}
             </p>
             <p v-if="errors.perms" id="resource-perms-error" class="resource-field__error">
@@ -398,7 +398,7 @@ defineOptions({name: 'MenuFormDialog'});
                   关闭后该节点不进入侧栏导航；其下菜单一并隐藏。新建后默认启用。
                 </p>
               </div>
-              <LxSwitch v-model="form.visible" label="导航可见"/>
+              <LxSwitch v-model="form.visible" label="导航可见" />
             </div>
           </div>
         </div>

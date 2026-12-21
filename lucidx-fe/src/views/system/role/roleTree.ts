@@ -1,4 +1,4 @@
-import type {Resource} from '@/types/system';
+import type { Resource } from '@/types/system';
 
 export const ROLE_RESOURCE_TYPE_LABELS: Record<Resource['resourceType'], string> = {
   DIR: '目录',
@@ -19,7 +19,7 @@ function compareResources(left: Resource, right: Resource): number {
   if (typeDiff !== 0) return typeDiff;
   const sortDiff = (left.sortNo ?? 0) - (right.sortNo ?? 0);
   if (sortDiff !== 0) return sortDiff;
-  return left.id.localeCompare(right.id, undefined, {numeric: true});
+  return left.id.localeCompare(right.id, undefined, { numeric: true });
 }
 
 /** 角色授权树：保留全部资源类型，同级按目录/菜单/按钮/接口分组并按 sortNo 排序 */
@@ -27,7 +27,7 @@ export function filterRoleResourceTree(nodes: Resource[]): Resource[] {
   return nodes
     .map((node) => {
       const children = node.children ? filterRoleResourceTree(node.children) : [];
-      return {...node, children: children.length ? children : undefined};
+      return { ...node, children: children.length ? children : undefined };
     })
     .sort(compareResources);
 }
@@ -173,7 +173,7 @@ export function roleSelectionBreakdown(
   selectedIds: string[],
 ): RoleSelectionBreakdown {
   const selected = new Set(selectedIds);
-  const result: RoleSelectionBreakdown = {menu: 0, button: 0, api: 0, total: 0};
+  const result: RoleSelectionBreakdown = { menu: 0, button: 0, api: 0, total: 0 };
   const walk = (list: Resource[]) => {
     for (const node of list) {
       if (selected.has(node.id)) {

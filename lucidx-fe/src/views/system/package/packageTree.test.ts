@@ -1,5 +1,5 @@
-import {describe, expect, it} from 'vitest';
-import type {Resource} from '@/types/system';
+import { describe, expect, it } from 'vitest';
+import type { Resource } from '@/types/system';
 import {
   buildPackagePreviewTree,
   collectDefaultExpandedIds,

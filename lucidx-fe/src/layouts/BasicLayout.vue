@@ -1,11 +1,11 @@
 <script lang="ts" setup>
-import {computed, onBeforeUnmount, ref, watch} from 'vue';
-import {RouterView, useRoute, useRouter} from 'vue-router';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { RouterView, useRoute, useRouter } from 'vue-router';
 import LxIcon from '@/components/ui/LxIcon.vue';
 import SidebarMenu from './components/SidebarMenu.vue';
-import {useAppearanceStore} from '@/stores/appearance';
-import {useAuthStore} from '@/stores/auth';
-import {useMenuStore} from '@/stores/menu';
+import { useAppearanceStore } from '@/stores/appearance';
+import { useAuthStore } from '@/stores/auth';
+import { useMenuStore } from '@/stores/menu';
 
 const route = useRoute();
 const router = useRouter();
@@ -66,7 +66,7 @@ async function logout() {
       <div class="basic-layout__brand">
         <span aria-hidden="true" class="basic-layout__brand-mark">
           <svg fill="none" viewBox="0 0 28 28">
-            <path d="M14 3.5a10.5 10.5 0 1 0 10.5 10.5H14V3.5Z" fill="currentColor"/>
+            <path d="M14 3.5a10.5 10.5 0 1 0 10.5 10.5H14V3.5Z" fill="currentColor" />
             <path
               d="M17.5 3.8A10.5 10.5 0 0 1 24.2 10.5H17.5V3.8Z"
               fill="currentColor"
@@ -81,21 +81,21 @@ async function logout() {
           type="button"
           @click="mobileOpen = false"
         >
-          <LxIcon :size="18" name="close"/>
+          <LxIcon :size="18" name="close" />
         </button>
       </div>
 
       <div class="basic-layout__workspace">
         <span class="basic-layout__workspace-label">当前工作空间</span>
         <div class="basic-layout__workspace-value">
-          <LxIcon :size="16" name="building"/>
+          <LxIcon :size="16" name="building" />
           <span class="basic-layout__workspace-code">{{ tenantCode }}</span>
           <span class="basic-layout__workspace-tag">Platform</span>
         </div>
       </div>
 
       <div class="basic-layout__navigation">
-        <SidebarMenu v-if="menuStore.navTree.length" :items="menuStore.navTree"/>
+        <SidebarMenu v-if="menuStore.navTree.length" :items="menuStore.navTree" />
         <p v-else class="basic-layout__empty">暂无可见菜单</p>
       </div>
 
@@ -112,7 +112,7 @@ async function logout() {
           type="button"
           @click="logout"
         >
-          <LxIcon :size="17" name="logout"/>
+          <LxIcon :size="17" name="logout" />
         </button>
       </div>
     </aside>
@@ -127,7 +127,7 @@ async function logout() {
             type="button"
             @click="mobileOpen = true"
           >
-            <LxIcon :size="19" name="menu"/>
+            <LxIcon :size="19" name="menu" />
           </button>
           <span class="basic-layout__crumb">{{ breadcrumb }}</span>
         </div>
@@ -141,7 +141,7 @@ async function logout() {
             type="button"
             @click="appearance.toggleTheme"
           >
-            <LxIcon :name="appearance.theme === 'light' ? 'moon' : 'sun'" :size="16"/>
+            <LxIcon :name="appearance.theme === 'light' ? 'moon' : 'sun'" :size="16" />
             <span data-testid="theme-label">{{ themeLabel }}</span>
           </button>
           <button
@@ -151,14 +151,14 @@ async function logout() {
             type="button"
             @click="logout"
           >
-            <LxIcon :size="17" name="logout"/>
+            <LxIcon :size="17" name="logout" />
           </button>
         </div>
       </header>
 
       <main class="basic-layout__content">
         <div class="basic-layout__sheet">
-          <RouterView/>
+          <RouterView />
         </div>
       </main>
     </div>
@@ -348,8 +348,9 @@ async function logout() {
     background: transparent;
     color: var(--c-ink-500);
     cursor: pointer;
-    transition: background-color var(--c-dur-fast) var(--c-ease),
-    color var(--c-dur-fast) var(--c-ease);
+    transition:
+      background-color var(--c-dur-fast) var(--c-ease),
+      color var(--c-dur-fast) var(--c-ease);
 
     &:hover {
       background: var(--c-hover);
@@ -410,8 +411,9 @@ async function logout() {
     color: var(--c-ink-600);
     font-size: var(--c-text-sm);
     cursor: pointer;
-    transition: background-color var(--c-dur-fast) var(--c-ease),
-    border-color var(--c-dur-fast) var(--c-ease);
+    transition:
+      background-color var(--c-dur-fast) var(--c-ease),
+      border-color var(--c-dur-fast) var(--c-ease);
 
     &:hover {
       border-color: var(--c-control-border);

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import {ref} from 'vue';
+import { ref } from 'vue';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
@@ -12,7 +12,7 @@ const selected = ref('MENU');
 
 <template>
   <div class="design-view">
-    <LxPageHeader subtitle="Framed Sheet Workspace 的色彩、排版与组件规范。" title="设计系统"/>
+    <LxPageHeader subtitle="Framed Sheet Workspace 的色彩、排版与组件规范。" title="设计系统" />
 
     <section class="design-section">
       <div class="design-section__heading">
@@ -40,7 +40,7 @@ const selected = ref('MENU');
           <LxButton variant="danger">危险操作</LxButton>
         </div>
         <div class="preview-row preview-row--fields">
-          <LxInput v-model="inputValue" label="项目名称"/>
+          <LxInput v-model="inputValue" label="项目名称" />
           <LxSelect
             v-model="selected"
             :options="[
@@ -53,10 +53,10 @@ const selected = ref('MENU');
           />
         </div>
         <div class="preview-row">
-          <LxStatusTag status="ACTIVE"/>
-          <LxStatusTag status="DISABLED"/>
-          <LxStatusTag status="PENDING"/>
-          <LxStatusTag status="EXPIRED"/>
+          <LxStatusTag status="ACTIVE" />
+          <LxStatusTag status="DISABLED" />
+          <LxStatusTag status="PENDING" />
+          <LxStatusTag status="EXPIRED" />
         </div>
       </div>
     </section>

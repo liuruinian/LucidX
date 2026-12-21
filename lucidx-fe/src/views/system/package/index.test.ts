@@ -1,7 +1,7 @@
-import {createPinia} from 'pinia';
-import {enableAutoUnmount, flushPromises, mount} from '@vue/test-utils';
-import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
-import {getMenuTree} from '@/api/menu';
+import { createPinia } from 'pinia';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getMenuTree } from '@/api/menu';
 import {
   createPackage,
   deletePackage,
@@ -9,9 +9,9 @@ import {
   previewPackageImpact,
   updatePackage,
 } from '@/api/package';
-import {vPerm} from '@/directives/permission';
-import {useAuthStore} from '@/stores/auth';
-import type {ProductPackage, Resource} from '@/types/system';
+import { vPerm } from '@/directives/permission';
+import { useAuthStore } from '@/stores/auth';
+import type { ProductPackage, Resource } from '@/types/system';
 import PackageView from './index.vue';
 
 vi.mock('@/api/package', () => ({
@@ -33,13 +33,13 @@ vi.mock('@/api/menu', () => ({
 
 vi.stubGlobal(
   'ResizeObserver',
-  vi.fn(() => ({observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn()})),
+  vi.fn(() => ({ observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() })),
 );
 
 beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',
-    vi.fn(() => ({observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn()})),
+    vi.fn(() => ({ observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() })),
   );
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -131,7 +131,7 @@ function mountView() {
   };
   return mount(PackageView, {
     attachTo: document.body,
-    global: {plugins: [pinia], directives: {perm: vPerm}},
+    global: { plugins: [pinia], directives: { perm: vPerm } },
   });
 }
 
@@ -212,7 +212,7 @@ describe('PackageView', () => {
     const setInput = (label: string, value: string) => {
       const input = dialog.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement;
       input.value = value;
-      input.dispatchEvent(new Event('input', {bubbles: true}));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
     };
     setInput('产品包编码', 'pro_plan');
     setInput('产品包名称', '专业版');
@@ -238,7 +238,7 @@ describe('PackageView', () => {
 
   it('expands selected paths when editing and shows impact confirmation before update', async () => {
     vi.mocked(getPackagePage).mockResolvedValue({
-      records: [pkg({tenantCount: '2'})],
+      records: [pkg({ tenantCount: '2' })],
       total: '1',
       pageNum: 1,
       pageSize: 10,

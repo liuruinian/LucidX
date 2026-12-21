@@ -1,4 +1,4 @@
-import type {AuditSource} from '@/types/audit';
+import type { AuditSource } from '@/types/audit';
 
 export interface AuditFilterForm {
   tenantId: string;

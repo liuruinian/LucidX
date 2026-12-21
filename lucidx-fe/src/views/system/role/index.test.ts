@@ -1,10 +1,10 @@
-import {createPinia} from 'pinia';
-import {flushPromises, mount} from '@vue/test-utils';
-import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {assignRoleResources, getRole, getRolePage, previewRoleResources} from '@/api/role';
-import {getMenuTree} from '@/api/menu';
-import {vPerm} from '@/directives/permission';
-import {useAuthStore} from '@/stores/auth';
+import { createPinia } from 'pinia';
+import { flushPromises, mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { assignRoleResources, getRole, getRolePage, previewRoleResources } from '@/api/role';
+import { getMenuTree } from '@/api/menu';
+import { vPerm } from '@/directives/permission';
+import { useAuthStore } from '@/stores/auth';
 import RoleView from './index.vue';
 
 vi.mock('@/api/role', () => ({
@@ -83,7 +83,7 @@ describe('RoleView resource assignment', () => {
         ],
       },
     ]);
-    vi.mocked(previewRoleResources).mockResolvedValue({added: ['2'], removed: [], total: 1});
+    vi.mocked(previewRoleResources).mockResolvedValue({ added: ['2'], removed: [], total: 1 });
     vi.mocked(assignRoleResources).mockResolvedValue(1);
   });
 
@@ -103,7 +103,7 @@ describe('RoleView resource assignment', () => {
 
     const wrapper = mount(RoleView, {
       attachTo: document.body,
-      global: {plugins: [pinia], directives: {perm: vPerm}},
+      global: { plugins: [pinia], directives: { perm: vPerm } },
     });
     await flushPromises();
 

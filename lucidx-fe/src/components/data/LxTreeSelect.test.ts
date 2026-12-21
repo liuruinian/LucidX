@@ -1,5 +1,5 @@
-import {mount} from '@vue/test-utils';
-import {describe, expect, it} from 'vitest';
+import { mount } from '@vue/test-utils';
+import { describe, expect, it } from 'vitest';
 import LxTreeSelect from './LxTreeSelect.vue';
 
 describe('LxTreeSelect', () => {
@@ -7,7 +7,7 @@ describe('LxTreeSelect', () => {
     const wrapper = mount(LxTreeSelect, {
       props: {
         modelValue: ['1'],
-        items: [{id: '1', label: '系统管理', children: [{id: '2', label: '租户管理'}]}],
+        items: [{ id: '1', label: '系统管理', children: [{ id: '2', label: '租户管理' }] }],
       },
     });
 

@@ -1,5 +1,5 @@
-import {DOMWrapper, enableAutoUnmount, flushPromises, mount} from '@vue/test-utils';
-import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '@/api/user';
 import UserOidcBindingDialog from './UserOidcBindingDialog.vue';
 
@@ -12,7 +12,7 @@ enableAutoUnmount(afterEach);
 beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',
-    vi.fn(() => ({observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn()})),
+    vi.fn(() => ({ observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() })),
   );
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -25,10 +25,10 @@ beforeEach(() => {
 
 async function render() {
   const wrapper = mount(UserOidcBindingDialog, {
-    props: {open: false, user: {id: '31', username: 'alice', status: 'ACTIVE'}},
+    props: { open: false, user: { id: '31', username: 'alice', status: 'ACTIVE' } },
     attachTo: document.body,
   });
-  await wrapper.setProps({open: true});
+  await wrapper.setProps({ open: true });
   await flushPromises();
   return wrapper;
 }
@@ -46,7 +46,7 @@ function input(selector: string) {
 describe('user OIDC binding dialog', () => {
   it('loads and renders explicit issuer and subject bindings for the user', async () => {
     vi.mocked(api.getUserOidcBindings).mockResolvedValue([
-      {issuer: 'https://idp.example.com', subject: 'sub-1', createdAt: '2026-12-18T10:00:00Z'},
+      { issuer: 'https://idp.example.com', subject: 'sub-1', createdAt: '2026-12-18T10:00:00Z' },
     ]);
     await render();
 
@@ -97,7 +97,7 @@ describe('user OIDC binding dialog', () => {
 
   it('unbinds an exact issuer and subject pair', async () => {
     vi.mocked(api.getUserOidcBindings).mockResolvedValue([
-      {issuer: 'https://idp.example.com', subject: 'sub-1'},
+      { issuer: 'https://idp.example.com', subject: 'sub-1' },
     ]);
     const wrapper = await render();
 

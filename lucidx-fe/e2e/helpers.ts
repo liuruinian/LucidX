@@ -1,4 +1,4 @@
-import {expect, type Page} from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 export interface Credentials {
   tenantCode: string;
@@ -18,16 +18,16 @@ export function adminCredentials(): Credentials {
 
 export async function login(page: Page, credentials: Credentials) {
   await page.goto('/login');
-  await page.getByLabel('租户编码', {exact: true}).fill(credentials.tenantCode);
-  await page.getByLabel('用户名', {exact: true}).fill(credentials.username);
-  await page.getByLabel('密码', {exact: true}).fill(credentials.password);
-  await page.getByRole('button', {name: '安全登录', exact: true}).click();
+  await page.getByLabel('租户编码', { exact: true }).fill(credentials.tenantCode);
+  await page.getByLabel('用户名', { exact: true }).fill(credentials.username);
+  await page.getByLabel('密码', { exact: true }).fill(credentials.password);
+  await page.getByRole('button', { name: '安全登录', exact: true }).click();
   await page.waitForURL('**/workspace');
   await expect(page.locator('.basic-layout__sidebar')).toBeVisible();
 }
 
 export async function logout(page: Page) {
-  await page.getByRole('button', {name: '退出登录', exact: true}).first().click();
+  await page.getByRole('button', { name: '退出登录', exact: true }).first().click();
   await page.waitForURL('**/login');
 }
 

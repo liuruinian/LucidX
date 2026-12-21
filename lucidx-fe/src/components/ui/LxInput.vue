@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import {computed, ref} from 'vue';
+import { computed, ref } from 'vue';
 
 const props = withDefaults(
   defineProps<{
@@ -20,11 +20,11 @@ const props = withDefaults(
   },
 );
 
-const model = defineModel<string>({default: ''});
+const model = defineModel<string>({ default: '' });
 const revealed = ref(false);
 const input = ref<HTMLInputElement>();
 
-defineOptions({name: 'LxInput', inheritAttrs: false});
+defineOptions({ name: 'LxInput', inheritAttrs: false });
 
 const inputType = computed(() => {
   if (props.type !== 'password' && !props.showPassword) return props.type;
@@ -38,7 +38,7 @@ function clear() {
   input.value?.focus();
 }
 
-defineExpose({focus: () => input.value?.focus()});
+defineExpose({ focus: () => input.value?.focus() });
 </script>
 
 <template>
@@ -95,8 +95,9 @@ defineExpose({focus: () => input.value?.focus()});
   background: var(--c-paper);
   color: var(--c-ink-900);
   font-size: var(--c-text-lg);
-  transition: border-color var(--c-dur-fast) var(--c-ease),
-  box-shadow var(--c-dur-fast) var(--c-ease);
+  transition:
+    border-color var(--c-dur-fast) var(--c-ease),
+    box-shadow var(--c-dur-fast) var(--c-ease);
 
   &::placeholder {
     color: var(--c-ink-400);

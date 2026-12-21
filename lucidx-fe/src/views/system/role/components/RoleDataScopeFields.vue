@@ -1,16 +1,16 @@
 <script lang="ts" setup>
-import {computed, onBeforeUnmount, onMounted, ref} from 'vue';
-import {getRoleScopeOptions} from '@/api/role';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { getRoleScopeOptions } from '@/api/role';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxTreeSelect from '@/components/data/LxTreeSelect.vue';
 import LxEmptyState from '@/components/patterns/LxEmptyState.vue';
-import type {OrganizationDirectory} from '@/types/organization';
-import {membershipTree} from '../../organization/organizationTree';
+import type { OrganizationDirectory } from '@/types/organization';
+import { membershipTree } from '../../organization/organizationTree';
 
-const organizations = defineModel<string[]>('organizations', {required: true});
-const departments = defineModel<string[]>('departments', {required: true});
+const organizations = defineModel<string[]>('organizations', { required: true });
+const departments = defineModel<string[]>('departments', { required: true });
 const emit = defineEmits<{ ready: [value: boolean] }>();
-const directory = ref<OrganizationDirectory>({organizations: [], departments: [], posts: []});
+const directory = ref<OrganizationDirectory>({ organizations: [], departments: [], posts: [] });
 const loading = ref(true);
 const error = ref('');
 let request = 0;
@@ -48,7 +48,7 @@ onBeforeUnmount(() => {
       {{ error }}
       <LxButton size="sm" @click="load">重试</LxButton>
     </div>
-    <LxEmptyState v-if="loading" mode="loading"/>
+    <LxEmptyState v-if="loading" mode="loading" />
     <template v-else-if="!error">
       <fieldset>
         <legend>指定组织</legend>

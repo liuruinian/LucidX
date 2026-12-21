@@ -8,12 +8,12 @@ import type {
   DictTypeCreateInput,
   DictTypeUpdateInput,
 } from '@/types/system';
-import {getPage} from './system';
-import {http} from './http';
+import { getPage } from './system';
+import { http } from './http';
 
 export async function getDictTypeTree(keyword = '', status = '') {
   const response = await http.get<DictType[]>('/system/dict/type/tree', {
-    params: {keyword, status},
+    params: { keyword, status },
   });
   return response as unknown as DictType[];
 }
@@ -52,19 +52,19 @@ export function deleteDictItem(id: string) {
 }
 
 export function changeDictItemStatus(ids: string[], status: DictItem['status']) {
-  return http.put<void>('/system/dict/batch/status', {ids, status});
+  return http.put<void>('/system/dict/batch/status', { ids, status });
 }
 
 export function batchDeleteDictItems(ids: string[]) {
-  return http.post<void>('/system/dict/batch/delete', {ids});
+  return http.post<void>('/system/dict/batch/delete', { ids });
 }
 
 export async function importDictCsv(file: File, upsert: boolean) {
   const formData = new FormData();
   formData.append('file', file);
   const response = await http.post<DictImportResult>('/system/dict/import', formData, {
-    params: {upsert},
-    headers: {'Content-Type': 'multipart/form-data'},
+    params: { upsert },
+    headers: { 'Content-Type': 'multipart/form-data' },
   });
   return response as unknown as DictImportResult;
 }

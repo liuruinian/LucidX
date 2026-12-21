@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import {ref} from 'vue';
+import { ref } from 'vue';
 
 const props = withDefaults(
   defineProps<{
@@ -21,7 +21,7 @@ const props = withDefaults(
 const model = defineModel<number | null | undefined>();
 const input = ref<HTMLInputElement>();
 
-defineOptions({name: 'LxInputNumber', inheritAttrs: false});
+defineOptions({ name: 'LxInputNumber', inheritAttrs: false });
 
 function update(event: Event) {
   const value = (event.target as HTMLInputElement).valueAsNumber;
@@ -46,7 +46,7 @@ function guardWheel(event: WheelEvent) {
   if (document.activeElement === event.target) event.preventDefault();
 }
 
-defineExpose({focus: () => input.value?.focus()});
+defineExpose({ focus: () => input.value?.focus() });
 </script>
 
 <template>

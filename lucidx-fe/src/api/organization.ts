@@ -1,6 +1,6 @@
-import {http} from './http';
-import {pageParams} from './system';
-import type {LxTablePage, LxTableQuery} from '@/types/table';
+import { http } from './http';
+import { pageParams } from './system';
+import type { LxTablePage, LxTableQuery } from '@/types/table';
 import type {
   Department,
   DepartmentCreateInput,
@@ -38,7 +38,7 @@ export async function getPostPage(query: LxTableQuery): Promise<LxTablePage<Post
 
 export async function getDepartmentTree(organizationId: string): Promise<Department[]> {
   return (await http.get('/system/department/tree', {
-    params: {organizationId},
+    params: { organizationId },
   })) as unknown as Department[];
 }
 

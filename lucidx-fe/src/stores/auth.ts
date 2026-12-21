@@ -1,5 +1,5 @@
-import {defineStore} from 'pinia';
-import {computed, ref} from 'vue';
+import { defineStore } from 'pinia';
+import { computed, ref } from 'vue';
 import {
   getCsrf as getCsrfApi,
   getSession,
@@ -7,7 +7,7 @@ import {
   logout as logoutApi,
   refresh as refreshApi,
 } from '@/api/auth';
-import type {AuthProfile, LoginRequest, SessionResponse} from '@/types/auth';
+import type { AuthProfile, LoginRequest, SessionResponse } from '@/types/auth';
 
 const IDENTITY_KEY = 'lucidx-login-identity';
 
@@ -22,7 +22,7 @@ function readRememberedIdentity(): RememberedIdentity | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<RememberedIdentity>;
     if (typeof parsed.tenantCode !== 'string' || typeof parsed.username !== 'string') return null;
-    return {tenantCode: parsed.tenantCode, username: parsed.username};
+    return { tenantCode: parsed.tenantCode, username: parsed.username };
   } catch {
     return null;
   }

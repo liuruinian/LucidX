@@ -1,6 +1,6 @@
 <script lang="ts" setup>
-import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue';
-import {getMenuTree} from '@/api/menu';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { getMenuTree } from '@/api/menu';
 import {
   assignRoleResources,
   createRole,
@@ -16,13 +16,13 @@ import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxStatusTag from '@/components/ui/LxStatusTag.vue';
 import LxSwitch from '@/components/ui/LxSwitch.vue';
-import {LxDataTable, type LxColumn} from '@/components/data';
+import { LxDataTable, type LxColumn } from '@/components/data';
 import LxFilterBar from '@/components/data/LxFilterBar.vue';
 import LxPagination from '@/components/data/LxPagination.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
-import {toast} from '@/composables/useToast';
-import {useTable} from '@/composables/useTable';
-import type {Resource, Role, RoleDiff} from '@/types/system';
+import { toast } from '@/composables/useToast';
+import { useTable } from '@/composables/useTable';
+import type { Resource, Role, RoleDiff } from '@/types/system';
 import RoleResourceTree from './components/RoleResourceTree.vue';
 import RoleDataScopeFields from './components/RoleDataScopeFields.vue';
 import {
@@ -35,9 +35,9 @@ import {
   toggleRoleSelection,
 } from './roleTree';
 
-defineOptions({name: 'RoleView'});
+defineOptions({ name: 'RoleView' });
 
-const {rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort} =
+const { rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort } =
   useTable<Role>({
     fetchData: getRolePage,
   });
@@ -104,9 +104,9 @@ function emptyForm() {
 const form = reactive(emptyForm());
 
 const columns: LxColumn<Role>[] = [
-  {id: 'roleCode', header: '角色编码', key: 'roleCode', width: 'medium'},
-  {id: 'roleName', header: '角色名称', key: 'roleName', width: 'medium'},
-  {id: 'dataScope', header: '数据范围', key: 'dataScope', width: 'short', slot: 'dataScope'},
+  { id: 'roleCode', header: '角色编码', key: 'roleCode', width: 'medium' },
+  { id: 'roleName', header: '角色名称', key: 'roleName', width: 'medium' },
+  { id: 'dataScope', header: '数据范围', key: 'dataScope', width: 'short', slot: 'dataScope' },
   {
     id: 'protectedRole',
     header: '受保护',
@@ -114,8 +114,8 @@ const columns: LxColumn<Role>[] = [
     width: 'short',
     value: (row) => (row.protectedRole ? '是' : '否'),
   },
-  {id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status'},
-  {id: 'actions', header: '操作', width: 'wide', slot: 'actions'},
+  { id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status' },
+  { id: 'actions', header: '操作', width: 'wide', slot: 'actions' },
 ];
 
 function openCreate() {
@@ -187,7 +187,7 @@ async function save() {
         ...custom,
         status: form.status,
       });
-      toast('角色已更新', {type: 'success'});
+      toast('角色已更新', { type: 'success' });
     } else {
       await createRole({
         roleCode: form.roleCode,
@@ -195,7 +195,7 @@ async function save() {
         dataScope: form.dataScope,
         ...custom,
       });
-      toast('角色已创建', {type: 'success'});
+      toast('角色已创建', { type: 'success' });
     }
     dialogOpen.value = false;
     await load();
@@ -319,7 +319,7 @@ async function saveAssign() {
   clearPreviewTimer();
   try {
     await assignRoleResources(assigningRoleId.value, selectedResourceIds.value);
-    toast('资源授权已保存', {type: 'success'});
+    toast('资源授权已保存', { type: 'success' });
     closeAssign();
     await load();
   } catch (error) {
@@ -334,10 +334,10 @@ async function remove(row: Role) {
   if (!window.confirm(`确认删除角色「${row.roleName}」？`)) return;
   try {
     await deleteRole(row.id);
-    toast('角色已删除', {type: 'success'});
+    toast('角色已删除', { type: 'success' });
     await load();
   } catch (error) {
-    toast(error instanceof Error ? error.message : '删除失败', {type: 'error'});
+    toast(error instanceof Error ? error.message : '删除失败', { type: 'error' });
   }
 }
 
@@ -352,9 +352,8 @@ onBeforeUnmount(clearPreviewTimer);
     <LxPageHeader subtitle="维护角色、数据范围与资源授权。" title="角色管理">
       <template #actions>
         <LxButton v-perm="'system:role:create'" variant="primary" @click="openCreate"
-        >新建角色
-        </LxButton
-        >
+          >新建角色
+        </LxButton>
       </template>
     </LxPageHeader>
 
@@ -367,7 +366,7 @@ onBeforeUnmount(clearPreviewTimer);
       "
       @search="applyFilters({ keyword, status })"
     >
-      <LxInput v-model="keyword" aria-label="角色关键字" placeholder="角色编码或名称"/>
+      <LxInput v-model="keyword" aria-label="角色关键字" placeholder="角色编码或名称" />
       <LxSelect
         v-model="status"
         :options="[
@@ -399,31 +398,28 @@ onBeforeUnmount(clearPreviewTimer);
         </span>
       </template>
       <template #status="{ row }">
-        <LxStatusTag :status="row.status"/>
+        <LxStatusTag :status="row.status" />
       </template>
       <template #actions="{ row }">
         <div class="table-actions">
           <LxButton v-perm="'system:role:update'" size="sm" variant="ghost" @click="openEdit(row)"
-          >编辑
-          </LxButton
-          >
+            >编辑
+          </LxButton>
           <LxButton v-perm="'system:role:assign'" size="sm" variant="ghost" @click="openAssign(row)"
-          >资源授权
-          </LxButton
-          >
+            >资源授权
+          </LxButton>
           <LxButton
             v-perm="'system:role:delete'"
             :disabled="row.protectedRole"
             size="sm"
             variant="danger"
             @click="remove(row)"
-          >删除
-          </LxButton
-          >
+            >删除
+          </LxButton>
         </div>
       </template>
     </LxDataTable>
-    <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load"/>
+    <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load" />
 
     <LxDialog
       v-model:open="dialogOpen"
@@ -434,14 +430,16 @@ onBeforeUnmount(clearPreviewTimer);
       <div v-if="formError" class="form-error" role="alert">{{ formError }}</div>
       <p v-if="detailLoading" role="status">正在加载角色数据范围…</p>
       <form class="form-grid" @submit.prevent="save">
-        <label>角色编码
-          <LxInput v-model="form.roleCode" :disabled="!!editingId"/>
-        </label>
-        <label>角色名称
-          <LxInput v-model="form.roleName"/>
+        <label
+          >角色编码
+          <LxInput v-model="form.roleCode" :disabled="!!editingId" />
         </label>
         <label
-        >数据范围
+          >角色名称
+          <LxInput v-model="form.roleName" />
+        </label>
+        <label
+          >数据范围
           <LxSelect
             v-model="form.dataScope"
             :options="[
@@ -462,7 +460,7 @@ onBeforeUnmount(clearPreviewTimer);
         />
         <p>数据范围仅作用于该角色已获授权的操作。主部门范围不包含兼职部门，全部范围不跨租户。</p>
         <label v-if="editingId"
-        >状态
+          >状态
           <LxSelect
             v-model="form.status"
             :options="[
@@ -480,9 +478,8 @@ onBeforeUnmount(clearPreviewTimer);
           :loading="saving"
           variant="primary"
           @click="save"
-        >保存
-        </LxButton
-        >
+          >保存
+        </LxButton>
       </template>
     </LxDialog>
 
@@ -501,14 +498,14 @@ onBeforeUnmount(clearPreviewTimer);
         <div v-if="assignError" class="form-error" role="alert">{{ assignError }}</div>
         <div class="assign-toolbar">
           <span class="assign-toolbar__hint"
-          >默认展开目录、折叠菜单；可逐级展开或使用“展开全部”。</span
+            >默认展开目录、折叠菜单；可逐级展开或使用“展开全部”。</span
           >
           <div class="assign-toolbar__actions">
             <LxButton size="sm" variant="ghost" @click="expandAll">展开全部</LxButton>
             <LxButton size="sm" variant="ghost" @click="collapseAll">收起全部</LxButton>
-            <span aria-hidden="true" class="assign-toolbar__divider"/>
+            <span aria-hidden="true" class="assign-toolbar__divider" />
             <label class="linkage-switch">
-              <LxSwitch v-model="linked" label="节点联动"/>
+              <LxSwitch v-model="linked" label="节点联动" />
               <span>节点联动</span>
             </label>
             <LxButton size="sm" variant="secondary" @click="selectAll">全选</LxButton>
@@ -544,9 +541,8 @@ onBeforeUnmount(clearPreviewTimer);
               <span class="muted">与已保存授权对比</span>
             </div>
             <LxButton :loading="previewing" size="sm" variant="secondary" @click="preview"
-            >预览差集
-            </LxButton
-            >
+              >预览差集
+            </LxButton>
           </header>
           <template v-if="diff">
             <p
@@ -577,9 +573,8 @@ onBeforeUnmount(clearPreviewTimer);
           :loading="assigning"
           variant="primary"
           @click="saveAssign"
-        >保存授权
-        </LxButton
-        >
+          >保存授权
+        </LxButton>
       </template>
     </LxDialog>
   </div>

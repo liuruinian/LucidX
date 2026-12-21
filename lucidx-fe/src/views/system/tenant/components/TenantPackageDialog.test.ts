@@ -1,9 +1,9 @@
-import {flushPromises, mount} from '@vue/test-utils';
-import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {getMenuTree} from '@/api/menu';
-import {getPackageOptions} from '@/api/package';
-import {bindTenantPackage, getTenantPackageConfig, previewTenantPackage} from '@/api/tenant';
-import type {Resource, Tenant} from '@/types/system';
+import { flushPromises, mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getMenuTree } from '@/api/menu';
+import { getPackageOptions } from '@/api/package';
+import { bindTenantPackage, getTenantPackageConfig, previewTenantPackage } from '@/api/tenant';
+import type { Resource, Tenant } from '@/types/system';
 import TenantPackageDialog from './TenantPackageDialog.vue';
 
 vi.mock('@/api/tenant', () => ({
@@ -78,7 +78,7 @@ describe('TenantPackageDialog', () => {
       effectiveResourceIds: [],
     });
     vi.mocked(getPackageOptions).mockResolvedValue([
-      {id: '501', packageCode: 'user_plan', packageName: '用户版'},
+      { id: '501', packageCode: 'user_plan', packageName: '用户版' },
     ]);
     vi.mocked(getMenuTree).mockResolvedValue(tree);
     vi.mocked(previewTenantPackage).mockResolvedValue({
@@ -114,10 +114,10 @@ describe('TenantPackageDialog', () => {
   it('loads config, renders preview and submits binding', async () => {
     const wrapper = mount(TenantPackageDialog, {
       attachTo: document.body,
-      props: {open: false, tenant},
+      props: { open: false, tenant },
     });
 
-    await wrapper.setProps({open: true});
+    await wrapper.setProps({ open: true });
     await flushPromises();
 
     expect(getTenantPackageConfig).toHaveBeenCalledWith('9401');
@@ -163,10 +163,10 @@ describe('TenantPackageDialog', () => {
     });
     const wrapper = mount(TenantPackageDialog, {
       attachTo: document.body,
-      props: {open: false, tenant},
+      props: { open: false, tenant },
     });
 
-    await wrapper.setProps({open: true});
+    await wrapper.setProps({ open: true });
     await flushPromises();
 
     expect(document.body.textContent).toContain('用户管理');

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import {onMounted, ref} from 'vue';
+import { onMounted, ref } from 'vue';
 import {
   bindUserRoles,
   deleteUser,
@@ -8,25 +8,25 @@ import {
   resetUserPassword,
   exportUsers,
 } from '@/api/user';
-import {getRolePage} from '@/api/role';
+import { getRolePage } from '@/api/role';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxStatusTag from '@/components/ui/LxStatusTag.vue';
-import {LxDataTable, type LxColumn} from '@/components/data';
+import { LxDataTable, type LxColumn } from '@/components/data';
 import LxFilterBar from '@/components/data/LxFilterBar.vue';
 import LxPagination from '@/components/data/LxPagination.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
 import UserFormDialog from './components/UserFormDialog.vue';
-import {useTable} from '@/composables/useTable';
-import type {Role, User} from '@/types/system';
+import { useTable } from '@/composables/useTable';
+import type { Role, User } from '@/types/system';
 import UserMembershipDialog from './components/UserMembershipDialog.vue';
 import UserOidcBindingDialog from './components/UserOidcBindingDialog.vue';
 
-defineOptions({name: 'UserView'});
+defineOptions({ name: 'UserView' });
 
-const {rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort} =
+const { rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort } =
   useTable<User>({
     fetchData: getUserPage,
   });
@@ -47,8 +47,8 @@ const oidcOpen = ref(false);
 const oidcUser = ref<User>();
 
 const columns: LxColumn<User>[] = [
-  {id: 'username', header: '用户名', key: 'username', width: 'medium'},
-  {id: 'nickname', header: '昵称', key: 'nickname', width: 'medium'},
+  { id: 'username', header: '用户名', key: 'username', width: 'medium' },
+  { id: 'nickname', header: '昵称', key: 'nickname', width: 'medium' },
   {
     id: 'email',
     header: '邮箱',
@@ -79,8 +79,8 @@ const columns: LxColumn<User>[] = [
     width: 'long',
     value: (row) => row.postNames?.join('、') || '未绑定',
   },
-  {id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status'},
-  {id: 'actions', header: '操作', width: 'wide', slot: 'actions'},
+  { id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status' },
+  { id: 'actions', header: '操作', width: 'wide', slot: 'actions' },
 ];
 
 function openMembership(row: User) {
@@ -127,7 +127,7 @@ async function openRoles(row: User) {
   roleUserId.value = row.id;
   const [detail, rolePage] = await Promise.all([
     getUser(row.id),
-    getRolePage({pageNum: 1, pageSize: 100, filters: {}}),
+    getRolePage({ pageNum: 1, pageSize: 100, filters: {} }),
   ]);
   roles.value = rolePage.records;
   selectedRoleIds.value = detail.roleIds ?? [];
@@ -175,10 +175,10 @@ onMounted(() => {
           :loading="exporting"
           variant="secondary"
           @click="exportVisibleUsers"
-        >导出用户
+          >导出用户
         </LxButton>
         <LxButton v-perm="'system:user:create'" variant="primary" @click="openCreate"
-        >新建用户
+          >新建用户
         </LxButton>
       </template>
     </LxPageHeader>
@@ -193,7 +193,7 @@ onMounted(() => {
       "
       @search="applyFilters({ keyword, status })"
     >
-      <LxInput v-model="keyword" aria-label="用户关键字" placeholder="用户名或昵称"/>
+      <LxInput v-model="keyword" aria-label="用户关键字" placeholder="用户名或昵称" />
       <LxSelect
         v-model="status"
         :options="[
@@ -220,40 +220,40 @@ onMounted(() => {
       @sort-change="changeSort"
     >
       <template #status="{ row }">
-        <LxStatusTag :status="row.status"/>
+        <LxStatusTag :status="row.status" />
       </template>
       <template #actions="{ row }">
         <div class="table-actions">
           <LxButton v-perm="'system:user:update'" size="sm" variant="ghost" @click="openEdit(row)"
-          >编辑
+            >编辑
           </LxButton>
           <LxButton v-perm="'system:user:update'" size="sm" variant="ghost" @click="openRoles(row)"
-          >角色
+            >角色
           </LxButton>
           <LxButton
             v-perm="'system:user:assign-membership'"
             size="sm"
             variant="ghost"
             @click="openMembership(row)"
-          >组织归属
+            >组织归属
           </LxButton>
           <LxButton v-perm="'system:user:update'" size="sm" variant="ghost" @click="openOidc(row)"
-          >企业身份
+            >企业身份
           </LxButton>
           <LxButton
             v-perm="'system:user:reset-password'"
             size="sm"
             variant="ghost"
             @click="resetPassword(row)"
-          >重置密码
+            >重置密码
           </LxButton>
           <LxButton v-perm="'system:user:delete'" size="sm" variant="danger" @click="remove(row)"
-          >删除
+            >删除
           </LxButton>
         </div>
       </template>
     </LxDataTable>
-    <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load"/>
+    <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load" />
 
     <UserFormDialog
       v-model:open="dialogOpen"
@@ -276,7 +276,7 @@ onMounted(() => {
     <LxDialog v-model:open="roleDialogOpen" title="绑定角色" width="520px">
       <div class="role-list">
         <label v-for="role in roles" :key="role.id" class="role-option">
-          <input v-model="selectedRoleIds" :value="role.id" type="checkbox"/>
+          <input v-model="selectedRoleIds" :value="role.id" type="checkbox" />
           <span>{{ role.roleName }}（{{ role.roleCode }}）</span>
         </label>
         <p v-if="!roles.length" class="muted">当前租户暂无角色。</p>

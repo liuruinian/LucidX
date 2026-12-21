@@ -1,9 +1,9 @@
 <script lang="ts" setup>
-import {computed} from 'vue';
-import type {Resource} from '@/types/system';
-import {ROLE_RESOURCE_TYPE_LABELS} from '../roleTree';
+import { computed } from 'vue';
+import type { Resource } from '@/types/system';
+import { ROLE_RESOURCE_TYPE_LABELS } from '../roleTree';
 
-defineOptions({name: 'RoleResourceTree'});
+defineOptions({ name: 'RoleResourceTree' });
 
 const props = withDefaults(
   defineProps<{
@@ -12,7 +12,7 @@ const props = withDefaults(
     expandedIds?: string[];
     depth?: number;
   }>(),
-  {modelValue: () => [], expandedIds: () => [], depth: 0},
+  { modelValue: () => [], expandedIds: () => [], depth: 0 },
 );
 
 const emit = defineEmits<{
@@ -71,7 +71,7 @@ function statActive(node: Resource) {
         >
           {{ expanded.has(node.id) ? '▾' : '▸' }}
         </button>
-        <span v-else aria-hidden="true" class="role-resource-tree__spacer"/>
+        <span v-else aria-hidden="true" class="role-resource-tree__spacer" />
         <label class="role-resource-tree__label">
           <input
             :aria-label="`${node.resourceName}（${node.resourceCode}）`"
@@ -84,7 +84,7 @@ function statActive(node: Resource) {
             v-if="isGranularNode(node)"
             :class="`is-${node.resourceType.toLowerCase()}`"
             class="role-resource-tree__type"
-          >{{ ROLE_RESOURCE_TYPE_LABELS[node.resourceType] }}</span
+            >{{ ROLE_RESOURCE_TYPE_LABELS[node.resourceType] }}</span
           >
           <span class="role-resource-tree__code">{{ node.resourceCode }}</span>
         </label>
@@ -92,7 +92,7 @@ function statActive(node: Resource) {
           v-if="node.children?.length"
           :class="{ 'is-active': statActive(node) }"
           class="role-resource-tree__stat"
-        >{{ statText(node) }}</span
+          >{{ statText(node) }}</span
         >
       </div>
       <RoleResourceTree

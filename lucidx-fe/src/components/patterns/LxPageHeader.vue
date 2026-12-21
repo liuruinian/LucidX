@@ -5,12 +5,12 @@ withDefaults(
     subtitle?: string;
     showBack?: boolean;
   }>(),
-  {subtitle: undefined, showBack: false},
+  { subtitle: undefined, showBack: false },
 );
 
 const emit = defineEmits<{ back: [] }>();
 
-defineOptions({name: 'LxPageHeader'});
+defineOptions({ name: 'LxPageHeader' });
 </script>
 
 <template>
@@ -30,14 +30,14 @@ defineOptions({name: 'LxPageHeader'});
         <p v-if="subtitle" class="lx-page-header__subtitle">{{ subtitle }}</p>
       </div>
       <div v-if="$slots.meta" class="lx-page-header__meta">
-        <slot name="meta"/>
+        <slot name="meta" />
       </div>
     </div>
     <div v-if="$slots.actions" class="lx-page-header__actions">
-      <slot name="actions"/>
+      <slot name="actions" />
     </div>
     <div v-if="$slots.tabs" class="lx-page-header__tabs" role="tablist">
-      <slot name="tabs"/>
+      <slot name="tabs" />
     </div>
   </header>
 </template>

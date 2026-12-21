@@ -1,4 +1,4 @@
-import type {LxTableQuery} from './table';
+import type { LxTableQuery } from './table';
 
 export interface UpstreamNode {
   host: string;

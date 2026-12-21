@@ -1,6 +1,6 @@
-import type {NavNode} from '@/types/navigation';
-import type {Resource, ResourceCreateInput, ResourceUpdateInput} from '@/types/system';
-import {http} from './http';
+import type { NavNode } from '@/types/navigation';
+import type { Resource, ResourceCreateInput, ResourceUpdateInput } from '@/types/system';
+import { http } from './http';
 
 export async function getNavigation(): Promise<NavNode[]> {
   const response = await http.get<NavNode[]>('/system/menu/nav');

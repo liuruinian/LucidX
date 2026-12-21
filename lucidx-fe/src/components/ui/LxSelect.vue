@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import {computed, ref, watch} from 'vue';
+import { computed, ref, watch } from 'vue';
 import LxIcon from './LxIcon.vue';
 import {
   SelectContent,
@@ -37,13 +37,13 @@ const props = withDefaults(
   },
 );
 
-const model = defineModel<string>({default: ''});
+const model = defineModel<string>({ default: '' });
 const open = ref(false);
 const keyword = ref('');
 const EMPTY = '__lx_empty__';
 
 const items = computed(() =>
-  props.options.map((option) => (option.value === '' ? {...option, value: EMPTY} : option)),
+  props.options.map((option) => (option.value === '' ? { ...option, value: EMPTY } : option)),
 );
 
 const rootValue = computed({
@@ -68,7 +68,7 @@ watch(open, (value) => {
   if (!value) keyword.value = '';
 });
 
-defineOptions({name: 'LxSelect', inheritAttrs: false});
+defineOptions({ name: 'LxSelect', inheritAttrs: false });
 </script>
 
 <template>
@@ -83,7 +83,7 @@ defineOptions({name: 'LxSelect', inheritAttrs: false});
         {{ selectedLabel || placeholder }}
       </span>
       <SelectIcon aria-hidden="true" class="lx-select__icon">
-        <span class="lx-select__chevron"/>
+        <span class="lx-select__chevron" />
       </SelectIcon>
     </SelectTrigger>
     <SelectPortal>
@@ -113,7 +113,7 @@ defineOptions({name: 'LxSelect', inheritAttrs: false});
           >
             <SelectItemText>{{ option.label }}</SelectItemText>
             <SelectItemIndicator class="lx-select__check">
-              <LxIcon :size="14" name="check"/>
+              <LxIcon :size="14" name="check" />
             </SelectItemIndicator>
           </SelectItem>
           <div v-if="filterable && filteredItems.length === 0" class="lx-select__empty">

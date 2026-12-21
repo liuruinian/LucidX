@@ -1,14 +1,14 @@
 <script lang="ts" setup>
-import {ref, watch} from 'vue';
-import {bindUserOidc, getUserOidcBindings, unbindUserOidc} from '@/api/user';
+import { ref, watch } from 'vue';
+import { bindUserOidc, getUserOidcBindings, unbindUserOidc } from '@/api/user';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxEmptyState from '@/components/patterns/LxEmptyState.vue';
-import type {OidcBinding, User} from '@/types/system';
+import type { OidcBinding, User } from '@/types/system';
 
 const props = defineProps<{ user?: User }>();
-const open = defineModel<boolean>('open', {default: false});
+const open = defineModel<boolean>('open', { default: false });
 const emit = defineEmits<{ saved: [] }>();
 const loading = ref(false);
 const saving = ref(false);
@@ -132,7 +132,7 @@ async function unbind(binding: OidcBinding) {
   }
 }
 
-defineOptions({name: 'UserOidcBindingDialog'});
+defineOptions({ name: 'UserOidcBindingDialog' });
 </script>
 
 <template>
@@ -145,7 +145,7 @@ defineOptions({name: 'UserOidcBindingDialog'});
     width="720px"
   >
     <div v-if="error" class="oidc-error" role="alert">{{ error }}</div>
-    <LxEmptyState v-if="loading" mode="loading"/>
+    <LxEmptyState v-if="loading" mode="loading" />
     <div v-else-if="loadedFor" class="oidc-panel">
       <section aria-label="已绑定企业身份" class="oidc-section">
         <h3>已绑定企业身份</h3>
@@ -164,7 +164,7 @@ defineOptions({name: 'UserOidcBindingDialog'});
               size="sm"
               variant="ghost"
               @click="unbind(binding)"
-            >解绑
+              >解绑
             </LxButton>
           </li>
         </ul>

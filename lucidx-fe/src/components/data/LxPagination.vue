@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import {computed, ref, watch} from 'vue';
+import { computed, ref, watch } from 'vue';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxIcon from '@/components/ui/LxIcon.vue';
@@ -17,8 +17,8 @@ const props = withDefaults(
   },
 );
 
-const page = defineModel<number>('page', {default: 1});
-const size = defineModel<number>('size', {default: 10});
+const page = defineModel<number>('page', { default: 1 });
+const size = defineModel<number>('size', { default: 10 });
 const emit = defineEmits<{ change: [value: { page: number; size: number }] }>();
 
 const totalNumber = computed(() => Math.max(0, Number(props.total) || 0));
@@ -28,7 +28,7 @@ const rangeStart = computed(() =>
 );
 const rangeEnd = computed(() => Math.min(totalNumber.value, page.value * size.value));
 const visiblePages = computed(() => {
-  if (pages.value <= 5) return Array.from({length: pages.value}, (_, index) => index + 1);
+  if (pages.value <= 5) return Array.from({ length: pages.value }, (_, index) => index + 1);
   return Array.from(
     new Set(
       [1, page.value - 1, page.value, page.value + 1, pages.value].filter(
@@ -46,7 +46,7 @@ watch(page, (value) => {
 function changePage(value: number) {
   if (props.disabled || value < 1 || value > pages.value || value === page.value) return;
   page.value = value;
-  emit('change', {page: value, size: size.value});
+  emit('change', { page: value, size: size.value });
 }
 
 function changeSize(value: string) {
@@ -54,7 +54,7 @@ function changeSize(value: string) {
   if (props.disabled || !props.sizes.includes(next) || next === size.value) return;
   size.value = next;
   page.value = 1;
-  emit('change', {page: 1, size: next});
+  emit('change', { page: 1, size: next });
 }
 
 function jumpToPage() {
@@ -63,14 +63,14 @@ function jumpToPage() {
   jump.value = String(page.value);
 }
 
-defineOptions({name: 'LxPagination'});
+defineOptions({ name: 'LxPagination' });
 </script>
 
 <template>
   <nav aria-label="分页" class="lx-pagination">
     <span class="lx-pagination__total">
       显示 <strong>{{ rangeStart }}–{{ rangeEnd }}</strong
-    >，共 <strong>{{ total }}</strong> 条记录
+      >，共 <strong>{{ total }}</strong> 条记录
     </span>
     <div class="lx-pagination__controls">
       <LxSelect
@@ -88,7 +88,7 @@ defineOptions({name: 'LxPagination'});
         variant="ghost"
         @click="changePage(page - 1)"
       >
-        <LxIcon :size="15" name="chevronLeft"/>
+        <LxIcon :size="15" name="chevronLeft" />
       </LxButton>
       <span class="lx-pagination__page lx-pagination__page--summary">{{ page }} / {{ pages }}</span>
       <button
@@ -111,7 +111,7 @@ defineOptions({name: 'LxPagination'});
         variant="ghost"
         @click="changePage(page + 1)"
       >
-        <LxIcon :size="15" name="chevronRight"/>
+        <LxIcon :size="15" name="chevronRight" />
       </LxButton>
       <form class="lx-pagination__jump" @submit.prevent="jumpToPage">
         <LxInput

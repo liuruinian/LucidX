@@ -35,7 +35,7 @@ export async function createApisixHmacHeaders(
   const cryptoKey = await crypto.subtle.importKey(
     'raw',
     encoder.encode(input.secret),
-    {name: 'HMAC', hash: 'SHA-256'},
+    { name: 'HMAC', hash: 'SHA-256' },
     false,
     ['sign'],
   );
@@ -54,5 +54,5 @@ export async function createApisixHmacHeaders(
     `  -H "Date: ${date}" \\\n` +
     `  -H 'Authorization: ${authorization}'`;
 
-  return {Date: date, Authorization: authorization, curl};
+  return { Date: date, Authorization: authorization, curl };
 }

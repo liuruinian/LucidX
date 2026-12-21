@@ -1,9 +1,9 @@
 <script lang="ts" setup>
-import {dismissToast, toasts} from '@/composables/useToast';
+import { dismissToast, toasts } from '@/composables/useToast';
 </script>
 
 <template>
-  <RouterView/>
+  <RouterView />
   <div aria-atomic="false" aria-live="polite" class="toast-host">
     <div v-for="item in toasts" :key="item.id" :data-type="item.type" class="toast" role="status">
       <span>{{ item.message }}</span>

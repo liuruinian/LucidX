@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import {computed} from 'vue';
+import { computed } from 'vue';
 
 export interface LxTreeNode {
   id: string;
@@ -13,7 +13,7 @@ const props = withDefaults(
     items: LxTreeNode[];
     modelValue?: string[];
   }>(),
-  {modelValue: () => []},
+  { modelValue: () => [] },
 );
 
 const emit = defineEmits<{ 'update:modelValue': [value: string[]] }>();
@@ -28,7 +28,7 @@ function toggle(node: LxTreeNode) {
   emit('update:modelValue', [...next]);
 }
 
-defineOptions({name: 'LxTreeSelect'});
+defineOptions({ name: 'LxTreeSelect' });
 </script>
 
 <template>

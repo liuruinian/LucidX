@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   departmentActive,
   departmentIds,
@@ -6,7 +6,7 @@ import {
   membershipTree,
   parentOptions,
 } from './organizationTree';
-import type {Department, OrganizationDirectory} from '@/types/organization';
+import type { Department, OrganizationDirectory } from '@/types/organization';
 
 function node(
   id: string,
@@ -34,7 +34,7 @@ function tree() {
 function directory(): OrganizationDirectory {
   return {
     organizations: [
-      {id: '10', organizationCode: 'HQ', organizationName: '总部', status: 'ACTIVE', sortNo: 0},
+      { id: '10', organizationCode: 'HQ', organizationName: '总部', status: 'ACTIVE', sortNo: 0 },
     ],
     departments: [node('1', '0', '研发'), node('2', '1', '产品'), node('3', '2', '平台')],
     posts: [],

@@ -1,12 +1,12 @@
-import {createPinia} from 'pinia';
-import {enableAutoUnmount, flushPromises, mount} from '@vue/test-utils';
-import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
-import {createMenu, deleteMenu, getMenuTree, updateMenu} from '@/api/menu';
+import { createPinia } from 'pinia';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMenu, deleteMenu, getMenuTree, updateMenu } from '@/api/menu';
 import LxSelect from '@/components/ui/LxSelect.vue';
-import {toasts} from '@/composables/useToast';
-import {vPerm} from '@/directives/permission';
-import {useAuthStore} from '@/stores/auth';
-import type {Resource} from '@/types/system';
+import { toasts } from '@/composables/useToast';
+import { vPerm } from '@/directives/permission';
+import { useAuthStore } from '@/stores/auth';
+import type { Resource } from '@/types/system';
 import MenuView from './index.vue';
 
 vi.mock('@/api/menu', () => ({
@@ -22,7 +22,7 @@ enableAutoUnmount(afterEach);
 beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',
-    vi.fn(() => ({observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn()})),
+    vi.fn(() => ({ observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() })),
   );
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -125,7 +125,7 @@ function setupPinia() {
 function mountView() {
   return mount(MenuView, {
     attachTo: document.body,
-    global: {plugins: [setupPinia()], directives: {perm: vPerm}},
+    global: { plugins: [setupPinia()], directives: { perm: vPerm } },
   });
 }
 
@@ -227,7 +227,7 @@ describe('MenuView', () => {
     const setInput = (selector: string, value: string) => {
       const input = document.body.querySelector(selector) as HTMLInputElement;
       input.value = value;
-      input.dispatchEvent(new Event('input', {bubbles: true}));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
     };
     setInput('#resource-code', 'demo:archive');
     setInput('#resource-name', '演示目录');

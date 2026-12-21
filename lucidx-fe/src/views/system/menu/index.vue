@@ -1,18 +1,18 @@
 <script lang="ts" setup>
-import {computed, onMounted, ref} from 'vue';
-import {createMenu, deleteMenu, getMenuTree, updateMenu} from '@/api/menu';
+import { computed, onMounted, ref } from 'vue';
+import { createMenu, deleteMenu, getMenuTree, updateMenu } from '@/api/menu';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxIcon from '@/components/ui/LxIcon.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxStatusTag from '@/components/ui/LxStatusTag.vue';
-import {LxDataTable, type LxColumn} from '@/components/data';
+import { LxDataTable, type LxColumn } from '@/components/data';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
-import {toast} from '@/composables/useToast';
-import type {Resource, ResourceCreateInput, ResourceUpdateInput} from '@/types/system';
+import { toast } from '@/composables/useToast';
+import type { Resource, ResourceCreateInput, ResourceUpdateInput } from '@/types/system';
 import MenuFormDialog from './components/MenuFormDialog.vue';
-import type {ResourceFormMode} from './menuForm';
+import type { ResourceFormMode } from './menuForm';
 import {
   RESOURCE_SCOPE_LABELS,
   RESOURCE_STATUS_OPTIONS,
@@ -30,17 +30,17 @@ import {
   type ResourceRow,
 } from './menuTree';
 
-defineOptions({name: 'MenuView'});
+defineOptions({ name: 'MenuView' });
 
 const TYPE_FILTER_OPTIONS = [
-  {value: '', label: '全部类型'},
-  {value: 'DIR', label: '目录'},
-  {value: 'MENU', label: '菜单'},
-  {value: 'BUTTON', label: '按钮'},
-  {value: 'API', label: '接口'},
+  { value: '', label: '全部类型' },
+  { value: 'DIR', label: '目录' },
+  { value: 'MENU', label: '菜单' },
+  { value: 'BUTTON', label: '按钮' },
+  { value: 'API', label: '接口' },
 ];
 
-const STATUS_FILTER_OPTIONS = [{value: '', label: '全部状态'}, ...RESOURCE_STATUS_OPTIONS];
+const STATUS_FILTER_OPTIONS = [{ value: '', label: '全部状态' }, ...RESOURCE_STATUS_OPTIONS];
 
 const TYPE_ICONS: Record<Resource['resourceType'], string> = {
   DIR: 'layers',
@@ -91,13 +91,13 @@ const emptyText = computed(() => {
 });
 
 const columns: LxColumn<ResourceRow>[] = [
-  {id: 'resourceName', header: '资源名称', key: 'resourceName', width: 228, slot: 'name'},
-  {id: 'resourceType', header: '类型', key: 'resourceType', width: 72, slot: 'type'},
-  {id: 'identity', header: '编码 / 权限标识', width: 232, slot: 'identity'},
-  {id: 'target', header: '路由 / 接口', width: 224, slot: 'target'},
-  {id: 'scope', header: '范围', key: 'scope', width: 60, slot: 'scope'},
-  {id: 'status', header: '状态', key: 'status', width: 78, slot: 'status'},
-  {id: 'actions', header: '操作', width: 184, slot: 'actions'},
+  { id: 'resourceName', header: '资源名称', key: 'resourceName', width: 228, slot: 'name' },
+  { id: 'resourceType', header: '类型', key: 'resourceType', width: 72, slot: 'type' },
+  { id: 'identity', header: '编码 / 权限标识', width: 232, slot: 'identity' },
+  { id: 'target', header: '路由 / 接口', width: 224, slot: 'target' },
+  { id: 'scope', header: '范围', key: 'scope', width: 60, slot: 'scope' },
+  { id: 'status', header: '状态', key: 'status', width: 78, slot: 'status' },
+  { id: 'actions', header: '操作', width: 184, slot: 'actions' },
 ];
 
 const formOpen = ref(false);
@@ -134,7 +134,7 @@ async function load(expandParentId?: string) {
     }
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '资源树加载失败，请稍后重试';
-    toast(loadError.value, {type: 'error'});
+    toast(loadError.value, { type: 'error' });
   } finally {
     loading.value = false;
   }
@@ -187,13 +187,13 @@ async function handleFormSubmit(payload: ResourceCreateInput | ResourceUpdateInp
     if (formMode.value === 'edit' && editingResource.value) {
       await updateMenu(payload as ResourceUpdateInput);
       formOpen.value = false;
-      toast('资源已更新', {type: 'success'});
+      toast('资源已更新', { type: 'success' });
       await load();
     } else {
       const createPayload = payload as ResourceCreateInput;
       await createMenu(createPayload);
       formOpen.value = false;
-      toast('资源已创建', {type: 'success'});
+      toast('资源已创建', { type: 'success' });
       await load(createPayload.parentId);
     }
   } catch (error) {
@@ -218,12 +218,12 @@ async function confirmDelete() {
   try {
     await deleteMenu(target.id);
     deleteOpen.value = false;
-    toast(`资源「${target.resourceName}」已删除`, {type: 'success'});
+    toast(`资源「${target.resourceName}」已删除`, { type: 'success' });
     await load();
   } catch (error) {
     const message = error instanceof Error ? error.message : '删除失败，请稍后重试';
     deleteError.value = message;
-    toast(message, {type: 'error'});
+    toast(message, { type: 'error' });
   } finally {
     deleting.value = false;
   }
@@ -240,9 +240,8 @@ onMounted(() => load());
     >
       <template #actions>
         <LxButton v-perm="'system:menu:create'" variant="primary" @click="openCreate()"
-        >新建资源
-        </LxButton
-        >
+          >新建资源
+        </LxButton>
       </template>
     </LxPageHeader>
 
@@ -256,12 +255,11 @@ onMounted(() => load());
             placeholder="搜索名称、编码、权限标识或路由"
           />
         </div>
-        <LxSelect v-model="typeFilter" :options="TYPE_FILTER_OPTIONS" label="资源类型"/>
-        <LxSelect v-model="statusFilter" :options="STATUS_FILTER_OPTIONS" label="资源状态"/>
+        <LxSelect v-model="typeFilter" :options="TYPE_FILTER_OPTIONS" label="资源类型" />
+        <LxSelect v-model="statusFilter" :options="STATUS_FILTER_OPTIONS" label="资源状态" />
         <LxButton v-if="filterActive" size="sm" variant="ghost" @click="resetFilters"
-        >重置筛选
-        </LxButton
-        >
+          >重置筛选
+        </LxButton>
       </div>
       <div class="resource-toolbar__meta">
         <LxButton
@@ -270,18 +268,16 @@ onMounted(() => load());
           size="sm"
           variant="ghost"
           @click="expandAll"
-        >展开全部
-        </LxButton
-        >
+          >展开全部
+        </LxButton>
         <LxButton
           :disabled="filterActive || expandedIds.size === 0"
           :title="filterActive ? '筛选时自动展开匹配路径' : undefined"
           size="sm"
           variant="ghost"
           @click="collapseAll"
-        >收起全部
-        </LxButton
-        >
+          >收起全部
+        </LxButton>
         <span class="resource-toolbar__count" data-testid="resource-count">{{ countText }}</span>
       </div>
     </div>
@@ -316,16 +312,16 @@ onMounted(() => load());
             type="button"
             @click.stop="toggleExpanded(row)"
           >
-            <LxIcon :name="expandedIds.has(row.id) ? 'chevronDown' : 'chevronRight'" :size="14"/>
+            <LxIcon :name="expandedIds.has(row.id) ? 'chevronDown' : 'chevronRight'" :size="14" />
           </button>
-          <span v-else aria-hidden="true" class="resource-tree-spacer"/>
+          <span v-else aria-hidden="true" class="resource-tree-spacer" />
           <button
             v-if="row.hasChildren && !filterActive"
             class="resource-name__button is-interactive"
             type="button"
             @click.stop="toggleExpanded(row)"
           >
-            <LxIcon :name="TYPE_ICONS[row.resourceType]" :size="15"/>
+            <LxIcon :name="TYPE_ICONS[row.resourceType]" :size="15" />
             <span class="resource-name__text">
               <template
                 v-for="(part, index) in highlightParts(row.resourceName, keyword)"
@@ -337,7 +333,7 @@ onMounted(() => load());
             </span>
           </button>
           <span v-else class="resource-name__button">
-            <LxIcon :name="TYPE_ICONS[row.resourceType]" :size="15"/>
+            <LxIcon :name="TYPE_ICONS[row.resourceType]" :size="15" />
             <span class="resource-name__text">
               <template
                 v-for="(part, index) in highlightParts(row.resourceName, keyword)"
@@ -349,10 +345,10 @@ onMounted(() => load());
             </span>
           </span>
           <span v-if="row.visible === false" class="resource-hidden-tag" title="导航中隐藏"
-          >隐藏</span
+            >隐藏</span
           >
           <span v-if="row.context" class="resource-context-tag" title="因下级命中而保留的路径"
-          >路径</span
+            >路径</span
           >
         </span>
       </template>
@@ -423,7 +419,7 @@ onMounted(() => load());
       </template>
 
       <template #status="{ row }">
-        <LxStatusTag :status="row.status"/>
+        <LxStatusTag :status="row.status" />
       </template>
 
       <template #actions="{ row }">
@@ -434,13 +430,11 @@ onMounted(() => load());
             size="sm"
             variant="ghost"
             @click="openCreate(row.id)"
-          >新增下级
-          </LxButton
-          >
+            >新增下级
+          </LxButton>
           <LxButton v-perm="'system:menu:update'" size="sm" variant="ghost" @click="openEdit(row)"
-          >编辑
-          </LxButton
-          >
+            >编辑
+          </LxButton>
           <LxButton
             v-perm="'system:menu:delete'"
             :aria-label="
@@ -451,9 +445,8 @@ onMounted(() => load());
             size="sm"
             variant="danger"
             @click="askDelete(row)"
-          >删除
-          </LxButton
-          >
+            >删除
+          </LxButton>
         </div>
       </template>
     </LxDataTable>
@@ -475,7 +468,7 @@ onMounted(() => load());
       <div class="resource-delete">
         <p class="resource-delete__text">
           确认删除资源「<strong>{{ deleteTarget?.resourceName }}</strong
-        >」？
+          >」？
         </p>
         <p v-if="deleteTarget" class="resource-delete__meta">
           <span class="resource-delete__code">{{ deleteTarget.resourceCode }}</span>

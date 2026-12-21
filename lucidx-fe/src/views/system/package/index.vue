@@ -1,6 +1,6 @@
 <script lang="ts" setup>
-import {computed, onMounted, reactive, ref} from 'vue';
-import {getMenuTree} from '@/api/menu';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { getMenuTree } from '@/api/menu';
 import {
   createPackage,
   deletePackage,
@@ -13,12 +13,12 @@ import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxSwitch from '@/components/ui/LxSwitch.vue';
-import {LxDataTable, type LxColumn} from '@/components/data';
+import { LxDataTable, type LxColumn } from '@/components/data';
 import LxFilterBar from '@/components/data/LxFilterBar.vue';
 import LxPagination from '@/components/data/LxPagination.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
-import {toast} from '@/composables/useToast';
-import {useTable} from '@/composables/useTable';
+import { toast } from '@/composables/useToast';
+import { useTable } from '@/composables/useTable';
 import type {
   ProductPackage,
   ProductPackageImpact,
@@ -37,10 +37,10 @@ import {
   togglePackageSelection,
 } from './packageTree';
 
-defineOptions({name: 'PackageView'});
+defineOptions({ name: 'PackageView' });
 
-const {rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort} =
-  useTable<ProductPackage>({fetchData: getPackagePage});
+const { rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort } =
+  useTable<ProductPackage>({ fetchData: getPackagePage });
 
 const keyword = ref('');
 const treeResources = ref<Resource[]>([]);
@@ -75,12 +75,12 @@ const pendingImpact = ref<ProductPackageImpact | null>(null);
 const pendingUpdate = ref<ProductPackageUpdateInput | null>(null);
 
 const columns: LxColumn<ProductPackage>[] = [
-  {id: 'packageName', header: '产品包名称', key: 'packageName', width: 'medium'},
-  {id: 'packageCode', header: '产品包编码', key: 'packageCode', width: 'medium'},
-  {id: 'remark', header: '备注', key: 'remark', width: 'wide', value: (row) => row.remark || '—'},
-  {id: 'resourceStats', header: '资源统计', width: 'medium', slot: 'resourceStats'},
-  {id: 'tenantCount', header: '绑定租户', key: 'tenantCount', width: 'short', align: 'right'},
-  {id: 'actions', header: '操作', width: 'wide', slot: 'actions'},
+  { id: 'packageName', header: '产品包名称', key: 'packageName', width: 'medium' },
+  { id: 'packageCode', header: '产品包编码', key: 'packageCode', width: 'medium' },
+  { id: 'remark', header: '备注', key: 'remark', width: 'wide', value: (row) => row.remark || '—' },
+  { id: 'resourceStats', header: '资源统计', width: 'medium', slot: 'resourceStats' },
+  { id: 'tenantCount', header: '绑定租户', key: 'tenantCount', width: 'short', align: 'right' },
+  { id: 'actions', header: '操作', width: 'wide', slot: 'actions' },
 ];
 
 function num(value: number | string | null | undefined): number {
@@ -126,7 +126,7 @@ async function openEdit(row: ProductPackage) {
     try {
       resourceIds = (await getPackage(row.id)).resourceIds ?? [];
     } catch {
-      toast('产品包详情加载失败', {type: 'error'});
+      toast('产品包详情加载失败', { type: 'error' });
       return;
     }
   }
@@ -216,7 +216,7 @@ async function save() {
         remark: form.remark.trim(),
         resourceIds: [...form.resourceIds],
       });
-      toast('产品包已创建', {type: 'success'});
+      toast('产品包已创建', { type: 'success' });
       dialogOpen.value = false;
       await load();
     }
@@ -231,7 +231,7 @@ async function applyUpdate(payload: ProductPackageUpdateInput) {
   const result = await updatePackage(payload);
   const suffix =
     num(result.affectedTenants) > 0 ? `，已同步 ${num(result.affectedTenants)} 个租户` : '';
-  toast(`产品包已保存${suffix}`, {type: 'success'});
+  toast(`产品包已保存${suffix}`, { type: 'success' });
   impactOpen.value = false;
   dialogOpen.value = false;
   await load();
@@ -255,10 +255,10 @@ async function remove(row: ProductPackage) {
   if (!window.confirm(`确认删除产品包「${row.packageName}」？`)) return;
   try {
     await deletePackage(row.id);
-    toast('产品包已删除', {type: 'success'});
+    toast('产品包已删除', { type: 'success' });
     await load();
   } catch (error) {
-    toast(error instanceof Error ? error.message : '删除失败', {type: 'error'});
+    toast(error instanceof Error ? error.message : '删除失败', { type: 'error' });
   }
 }
 
@@ -276,9 +276,8 @@ onMounted(() => {
     >
       <template #actions>
         <LxButton v-perm="'system:package:create'" variant="primary" @click="openCreate"
-        >新建产品包
-        </LxButton
-        >
+          >新建产品包
+        </LxButton>
       </template>
     </LxPageHeader>
 
@@ -290,7 +289,7 @@ onMounted(() => {
       "
       @search="applyFilters({ keyword })"
     >
-      <LxInput v-model="keyword" aria-label="产品包关键字" placeholder="产品包名称或编码"/>
+      <LxInput v-model="keyword" aria-label="产品包关键字" placeholder="产品包名称或编码" />
     </LxFilterBar>
 
     <div v-if="error" class="page-error" role="alert">
@@ -320,9 +319,8 @@ onMounted(() => {
             size="sm"
             variant="ghost"
             @click="openEdit(row)"
-          >编辑
-          </LxButton
-          >
+            >编辑
+          </LxButton>
           <LxButton
             v-perm="'system:package:delete'"
             :aria-label="
@@ -335,13 +333,12 @@ onMounted(() => {
             size="sm"
             variant="danger"
             @click="remove(row)"
-          >删除
-          </LxButton
-          >
+            >删除
+          </LxButton>
         </div>
       </template>
     </LxDataTable>
-    <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load"/>
+    <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load" />
 
     <LxDialog
       v-model:open="dialogOpen"
@@ -391,9 +388,9 @@ onMounted(() => {
             <div class="tree-toolbar__actions">
               <LxButton size="sm" variant="ghost" @click="expandAll">展开全部</LxButton>
               <LxButton size="sm" variant="ghost" @click="collapseAll">收起全部</LxButton>
-              <span aria-hidden="true" class="tree-toolbar__divider"/>
+              <span aria-hidden="true" class="tree-toolbar__divider" />
               <label class="linkage-switch">
-                <LxSwitch v-model="linked" label="节点联动"/>
+                <LxSwitch v-model="linked" label="节点联动" />
                 <span>节点联动</span>
               </label>
               <LxButton size="sm" variant="secondary" @click="selectAll">全选</LxButton>
@@ -472,9 +469,8 @@ onMounted(() => {
       <template #footer>
         <LxButton variant="ghost" @click="impactOpen = false">取消</LxButton>
         <LxButton :loading="impactSaving" variant="primary" @click="confirmImpactSave"
-        >确认同步并保存
-        </LxButton
-        >
+          >确认同步并保存
+        </LxButton>
       </template>
     </LxDialog>
   </div>

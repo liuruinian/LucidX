@@ -1,5 +1,5 @@
-import {defineStore} from 'pinia';
-import {ref} from 'vue';
+import { defineStore } from 'pinia';
+import { ref } from 'vue';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -47,5 +47,5 @@ export const useAppearanceStore = defineStore('appearance', () => {
     setTheme(prefersDark ? 'dark' : 'light');
   }
 
-  return {theme, setTheme, toggleTheme, initAppearance};
+  return { theme, setTheme, toggleTheme, initAppearance };
 });

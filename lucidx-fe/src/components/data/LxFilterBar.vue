@@ -16,16 +16,16 @@ withDefaults(
 
 const emit = defineEmits<{ search: []; reset: [] }>();
 
-defineOptions({name: 'LxFilterBar'});
+defineOptions({ name: 'LxFilterBar' });
 </script>
 
 <template>
   <form aria-label="列表筛选" class="lx-filter-bar" @submit.prevent="emit('search')">
     <div class="lx-filter-bar__fields">
-      <slot/>
+      <slot />
     </div>
     <div class="lx-filter-bar__actions">
-      <slot name="actions"/>
+      <slot name="actions" />
       <LxButton :loading="loading" type="submit" variant="primary">{{ submitText }}</LxButton>
       <LxButton :disabled="loading" type="button" variant="ghost" @click="emit('reset')">
         {{ resetText }}

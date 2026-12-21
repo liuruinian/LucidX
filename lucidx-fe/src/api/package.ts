@@ -6,8 +6,8 @@ import type {
   ProductPackageUpdateInput,
   SystemPageQuery,
 } from '@/types/system';
-import {getPage} from './system';
-import {http} from './http';
+import { getPage } from './system';
+import { http } from './http';
 
 export function getPackagePage(query: SystemPageQuery) {
   return getPage<ProductPackage>('/system/package/page', query);

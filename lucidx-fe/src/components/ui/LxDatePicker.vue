@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import {computed, ref} from 'vue';
+import { computed, ref } from 'vue';
 
 const props = withDefaults(
   defineProps<{
@@ -18,11 +18,11 @@ const props = withDefaults(
   },
 );
 
-const model = defineModel<string>({default: ''});
+const model = defineModel<string>({ default: '' });
 const input = ref<HTMLInputElement>();
 const canClear = computed(() => props.clearable && model.value.length > 0 && !props.disabled);
 
-defineOptions({name: 'LxDatePicker', inheritAttrs: false});
+defineOptions({ name: 'LxDatePicker', inheritAttrs: false });
 
 function update(event: Event) {
   model.value = (event.target as HTMLInputElement).value;
@@ -33,7 +33,7 @@ function clear() {
   input.value?.focus();
 }
 
-defineExpose({focus: () => input.value?.focus()});
+defineExpose({ focus: () => input.value?.focus() });
 </script>
 
 <template>

@@ -1,9 +1,9 @@
 <script lang="ts" setup>
-import {computed, reactive, ref, watch} from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
-import type {ApiKeyCreateInput, ApiKeyItem, ApiKeyUpdateInput} from '@/types/apikey';
+import type { ApiKeyCreateInput, ApiKeyItem, ApiKeyUpdateInput } from '@/types/apikey';
 
 const props = withDefaults(
   defineProps<{
@@ -12,14 +12,14 @@ const props = withDefaults(
     saving?: boolean;
     serverError?: string;
   }>(),
-  {initial: null, saving: false, serverError: ''},
+  { initial: null, saving: false, serverError: '' },
 );
 
 const emit = defineEmits<{
   submit: [payload: ApiKeyCreateInput | ApiKeyUpdateInput];
 }>();
 
-const open = defineModel<boolean>('open', {default: false});
+const open = defineModel<boolean>('open', { default: false });
 const formError = ref('');
 const form = reactive({
   customerCode: '',
@@ -53,7 +53,7 @@ watch(
       extJson: source?.extJson ?? '',
     });
   },
-  {immediate: true},
+  { immediate: true },
 );
 
 function submit() {
@@ -90,15 +90,15 @@ function submit() {
     extJson: form.extJson.trim() || undefined,
   };
   if (isEdit.value && props.initial) {
-    const {customerCode: _customerCode, ...rest} = base;
+    const { customerCode: _customerCode, ...rest } = base;
     void _customerCode;
-    emit('submit', {...rest, id: props.initial.id});
+    emit('submit', { ...rest, id: props.initial.id });
   } else {
     emit('submit', base);
   }
 }
 
-defineOptions({name: 'ApiKeyFormDialog'});
+defineOptions({ name: 'ApiKeyFormDialog' });
 </script>
 
 <template>
@@ -127,31 +127,31 @@ defineOptions({name: 'ApiKeyFormDialog'});
         </label>
         <label class="ak-field">
           <span>客户名称 <i>*</i></span>
-          <LxInput v-model="form.customerName" autocomplete="off" placeholder="客户或企业名称"/>
+          <LxInput v-model="form.customerName" autocomplete="off" placeholder="客户或企业名称" />
         </label>
         <label class="ak-field">
           <span>客户类型</span>
-          <LxInput v-model="form.customerType" placeholder="ENTERPRISE / PARTNER"/>
+          <LxInput v-model="form.customerType" placeholder="ENTERPRISE / PARTNER" />
         </label>
         <label class="ak-field">
           <span>联系人</span>
-          <LxInput v-model="form.contactPerson" placeholder="联系人姓名"/>
+          <LxInput v-model="form.contactPerson" placeholder="联系人姓名" />
         </label>
         <label class="ak-field">
           <span>联系电话</span>
-          <LxInput v-model="form.contactPhone" placeholder="手机或座机"/>
+          <LxInput v-model="form.contactPhone" placeholder="手机或座机" />
         </label>
         <label class="ak-field">
           <span>联系邮箱</span>
-          <LxInput v-model="form.contactEmail" placeholder="name@example.com" type="email"/>
+          <LxInput v-model="form.contactEmail" placeholder="name@example.com" type="email" />
         </label>
         <label class="ak-field">
           <span>所属区域</span>
-          <LxInput v-model="form.region" placeholder="如 华东"/>
+          <LxInput v-model="form.region" placeholder="如 华东" />
         </label>
         <label class="ak-field ak-field--full">
           <span>备注</span>
-          <LxInput v-model="form.remark" placeholder="用途、归属项目或注意事项"/>
+          <LxInput v-model="form.remark" placeholder="用途、归属项目或注意事项" />
         </label>
         <label class="ak-field ak-field--full">
           <span>扩展 JSON（可选，对象，≤ 8192 字节）</span>

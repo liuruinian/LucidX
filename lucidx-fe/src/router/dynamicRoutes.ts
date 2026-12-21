@@ -1,7 +1,7 @@
-import type {Router} from 'vue-router';
-import type {useMenuStore} from '@/stores/menu';
-import type {NavNode} from '@/types/navigation';
-import {resolveRouteComponent} from './componentRegistry';
+import type { Router } from 'vue-router';
+import type { useMenuStore } from '@/stores/menu';
+import type { NavNode } from '@/types/navigation';
+import { resolveRouteComponent } from './componentRegistry';
 
 type MenuStore = ReturnType<typeof useMenuStore>;
 type NavigationLoader = () => Promise<NavNode[]>;

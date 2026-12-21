@@ -1,9 +1,9 @@
 <script lang="ts" setup>
-import {computed} from 'vue';
-import type {Resource} from '@/types/system';
-import {PACKAGE_RESOURCE_TYPE_LABELS} from '../packageTree';
+import { computed } from 'vue';
+import type { Resource } from '@/types/system';
+import { PACKAGE_RESOURCE_TYPE_LABELS } from '../packageTree';
 
-defineOptions({name: 'PackageMenuTree'});
+defineOptions({ name: 'PackageMenuTree' });
 
 const props = withDefaults(
   defineProps<{
@@ -12,7 +12,7 @@ const props = withDefaults(
     expandedIds?: string[];
     depth?: number;
   }>(),
-  {modelValue: () => [], expandedIds: () => [], depth: 0},
+  { modelValue: () => [], expandedIds: () => [], depth: 0 },
 );
 
 const emit = defineEmits<{
@@ -76,7 +76,7 @@ function statActive(node: Resource) {
         >
           {{ expanded.has(node.id) ? '▾' : '▸' }}
         </button>
-        <span v-else aria-hidden="true" class="package-menu-tree__spacer"/>
+        <span v-else aria-hidden="true" class="package-menu-tree__spacer" />
         <label class="package-menu-tree__label">
           <input
             :aria-label="`${node.resourceName}（${node.resourceCode}）`"
@@ -89,7 +89,7 @@ function statActive(node: Resource) {
             v-if="isGranularNode(node)"
             :class="`is-${node.resourceType.toLowerCase()}`"
             class="package-menu-tree__type"
-          >{{ PACKAGE_RESOURCE_TYPE_LABELS[node.resourceType] }}</span
+            >{{ PACKAGE_RESOURCE_TYPE_LABELS[node.resourceType] }}</span
           >
           <span class="package-menu-tree__code">{{ node.resourceCode }}</span>
         </label>
@@ -97,7 +97,7 @@ function statActive(node: Resource) {
           v-if="node.children?.length"
           :class="{ 'is-active': statActive(node) }"
           class="package-menu-tree__stat"
-        >{{ statText(node) }}</span
+          >{{ statText(node) }}</span
         >
       </div>
       <PackageMenuTree

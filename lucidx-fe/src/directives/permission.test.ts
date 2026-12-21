@@ -1,9 +1,9 @@
-import {createPinia, setActivePinia} from 'pinia';
-import {mount} from '@vue/test-utils';
-import {beforeEach, describe, expect, it} from 'vitest';
-import {defineComponent} from 'vue';
-import {useAuthStore} from '@/stores/auth';
-import {vPerm} from './permission';
+import { createPinia, setActivePinia } from 'pinia';
+import { mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { defineComponent } from 'vue';
+import { useAuthStore } from '@/stores/auth';
+import { vPerm } from './permission';
 
 const TestComponent = defineComponent({
   template: `
@@ -34,7 +34,7 @@ describe('v-perm', () => {
     };
 
     const wrapper = mount(TestComponent, {
-      global: {plugins: [pinia], directives: {perm: vPerm}},
+      global: { plugins: [pinia], directives: { perm: vPerm } },
     });
 
     expect(wrapper.text()).toContain('创建');

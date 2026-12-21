@@ -1,7 +1,7 @@
-import {enableAutoUnmount, mount} from '@vue/test-utils';
-import {SelectRoot} from 'reka-ui';
-import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
-import {nextTick} from 'vue';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { SelectRoot } from 'reka-ui';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import LxButton from './LxButton.vue';
 import LxDatePicker from './LxDatePicker.vue';
 import LxDialog from './LxDialog.vue';
@@ -28,8 +28,8 @@ beforeAll(() => {
 describe('LxButton', () => {
   it('renders its slot and semantic variant', () => {
     const wrapper = mount(LxButton, {
-      props: {variant: 'primary'},
-      slots: {default: '保存'},
+      props: { variant: 'primary' },
+      slots: { default: '保存' },
     });
 
     expect(wrapper.text()).toBe('保存');
@@ -38,8 +38,8 @@ describe('LxButton', () => {
 
   it('disables the native button while loading', () => {
     const wrapper = mount(LxButton, {
-      props: {loading: true},
-      slots: {default: '提交'},
+      props: { loading: true },
+      slots: { default: '提交' },
     });
     const button = wrapper.get('button');
 
@@ -52,7 +52,7 @@ describe('LxButton', () => {
 describe('LxInput', () => {
   it('updates the model and clears the value', async () => {
     const wrapper = mount(LxInput, {
-      props: {modelValue: 'abc', clearable: true},
+      props: { modelValue: 'abc', clearable: true },
     });
     const input = wrapper.get('input');
 
@@ -65,7 +65,7 @@ describe('LxInput', () => {
 
   it('toggles password visibility', async () => {
     const wrapper = mount(LxInput, {
-      props: {modelValue: 'secret', type: 'password'},
+      props: { modelValue: 'secret', type: 'password' },
     });
     const input = wrapper.get('input');
 
@@ -78,7 +78,7 @@ describe('LxInput', () => {
 describe('LxInputNumber', () => {
   it('emits numbers, null for empty input, and clamps on change', async () => {
     const wrapper = mount(LxInputNumber, {
-      props: {modelValue: 5, min: 0, max: 10},
+      props: { modelValue: 5, min: 0, max: 10 },
     });
     const input = wrapper.get('input');
 
@@ -101,8 +101,8 @@ describe('LxSelect', () => {
       props: {
         modelValue: '',
         options: [
-          {value: '', label: '全部'},
-          {value: 'a', label: '选项 A'},
+          { value: '', label: '全部' },
+          { value: 'a', label: '选项 A' },
         ],
       },
       attachTo: document.body,
@@ -122,8 +122,8 @@ describe('LxSelect', () => {
 describe('LxDialog', () => {
   it('renders title, body and footer, then emits close', async () => {
     const wrapper = mount(LxDialog, {
-      props: {open: true, title: '编辑用户', description: '维护用户基础资料'},
-      slots: {default: '表单内容', footer: '操作按钮'},
+      props: { open: true, title: '编辑用户', description: '维护用户基础资料' },
+      slots: { default: '表单内容', footer: '操作按钮' },
       attachTo: document.body,
     });
     await nextTick();
@@ -143,8 +143,8 @@ describe('LxDialog', () => {
 describe('LxDrawer', () => {
   it('uses the right-side dialog surface', async () => {
     mount(LxDrawer, {
-      props: {open: true, title: '租户详情'},
-      slots: {default: '详情内容'},
+      props: { open: true, title: '租户详情' },
+      slots: { default: '详情内容' },
       attachTo: document.body,
     });
     await nextTick();
@@ -158,7 +158,7 @@ describe('LxDrawer', () => {
 describe('LxSwitch', () => {
   it('emits the checked value from the accessible switch', async () => {
     const wrapper = mount(LxSwitch, {
-      props: {label: '启用租户', modelValue: false},
+      props: { label: '启用租户', modelValue: false },
     });
     const toggle = wrapper.get('[role="switch"]');
 
@@ -171,7 +171,7 @@ describe('LxSwitch', () => {
 describe('LxDatePicker', () => {
   it('updates and clears an ISO date string', async () => {
     const wrapper = mount(LxDatePicker, {
-      props: {modelValue: '2026-12-15', clearable: true},
+      props: { modelValue: '2026-12-15', clearable: true },
     });
     const input = wrapper.get('input');
 

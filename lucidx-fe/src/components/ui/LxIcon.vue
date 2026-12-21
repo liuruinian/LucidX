@@ -5,7 +5,7 @@ withDefaults(
     size?: number | string;
     strokeWidth?: number;
   }>(),
-  {size: 16, strokeWidth: 1.7},
+  { size: 16, strokeWidth: 1.7 },
 );
 
 const paths: Record<string, string[]> = {
@@ -105,7 +105,7 @@ function resolvedName(name: string) {
     stroke-linejoin="round"
     viewBox="0 0 24 24"
   >
-    <path v-for="(path, index) in paths[resolvedName(name)]" :key="index" :d="path"/>
+    <path v-for="(path, index) in paths[resolvedName(name)]" :key="index" :d="path" />
   </svg>
 </template>
 

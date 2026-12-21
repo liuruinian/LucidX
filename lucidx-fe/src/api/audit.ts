@@ -1,6 +1,6 @@
-import type {AuditFilterParams, AuditPageParams, AuditRecord} from '@/types/audit';
-import type {LxTablePage} from '@/types/table';
-import {http} from './http';
+import type { AuditFilterParams, AuditPageParams, AuditRecord } from '@/types/audit';
+import type { LxTablePage } from '@/types/table';
+import { http } from './http';
 
 function filterParams(query: AuditPageParams): AuditFilterParams {
   return {
@@ -15,7 +15,7 @@ function filterParams(query: AuditPageParams): AuditFilterParams {
 
 export async function getAuditPage(query: AuditPageParams): Promise<LxTablePage<AuditRecord>> {
   const response = await http.get<LxTablePage<AuditRecord>>('/system/audit/page', {
-    params: {pageNum: query.pageNum, pageSize: query.pageSize, ...filterParams(query)},
+    params: { pageNum: query.pageNum, pageSize: query.pageSize, ...filterParams(query) },
   });
   return response as unknown as LxTablePage<AuditRecord>;
 }

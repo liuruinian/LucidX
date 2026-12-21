@@ -1,15 +1,15 @@
 <script lang="ts" setup>
-import {ref} from 'vue';
-import {RouterLink, useRoute} from 'vue-router';
+import { ref } from 'vue';
+import { RouterLink, useRoute } from 'vue-router';
 import LxIcon from '@/components/ui/LxIcon.vue';
-import type {NavNode} from '@/types/navigation';
+import type { NavNode } from '@/types/navigation';
 
 const props = withDefaults(
   defineProps<{
     items: NavNode[];
     depth?: number;
   }>(),
-  {depth: 0},
+  { depth: 0 },
 );
 
 const route = useRoute();
@@ -37,7 +37,7 @@ function isActive(item: NavNode) {
           type="button"
           @click="toggle(item)"
         >
-          <LxIcon :name="item.icon || 'grid'" :size="17"/>
+          <LxIcon :name="item.icon || 'grid'" :size="17" />
           <span class="sidebar-menu__label">{{ item.resourceName }}</span>
           <LxIcon
             :class="{ 'is-open': openKeys.has(item.resourceCode) }"
@@ -47,7 +47,7 @@ function isActive(item: NavNode) {
           />
         </button>
         <div v-show="openKeys.has(item.resourceCode)" class="sidebar-menu__children">
-          <SidebarMenu :depth="depth + 1" :items="item.children"/>
+          <SidebarMenu :depth="depth + 1" :items="item.children" />
         </div>
       </div>
       <RouterLink
@@ -57,7 +57,7 @@ function isActive(item: NavNode) {
         :to="item.routePath || '/404'"
         class="sidebar-menu__link"
       >
-        <LxIcon :name="item.icon || 'grid'" :size="17"/>
+        <LxIcon :name="item.icon || 'grid'" :size="17" />
         <span class="sidebar-menu__label">{{ item.resourceName }}</span>
       </RouterLink>
     </template>
@@ -85,8 +85,9 @@ function isActive(item: NavNode) {
     text-align: left;
     text-decoration: none;
     cursor: pointer;
-    transition: background-color var(--c-dur-fast) var(--c-ease),
-    color var(--c-dur-fast) var(--c-ease);
+    transition:
+      background-color var(--c-dur-fast) var(--c-ease),
+      color var(--c-dur-fast) var(--c-ease);
   }
 
   &__trigger:hover,

@@ -1,6 +1,6 @@
-import {describe, expect, it} from 'vitest';
+import { describe, expect, it } from 'vitest';
 import RoutePlaceholder from '@/views/RoutePlaceholder.vue';
-import {resolveRouteComponent} from './componentRegistry';
+import { resolveRouteComponent } from './componentRegistry';
 
 describe('componentRegistry', () => {
   it('resolves backend component paths to real view modules', () => {

@@ -1,5 +1,5 @@
-import {computed, ref, shallowRef} from 'vue';
-import type {LxSort, LxTablePage, LxTableQuery} from '@/types/table';
+import { computed, ref, shallowRef } from 'vue';
+import type { LxSort, LxTablePage, LxTableQuery } from '@/types/table';
 
 export interface UseTableOptions<T> {
   pageNum?: number;
@@ -12,7 +12,7 @@ export function useTable<T>(options: UseTableOptions<T>) {
   const pageNum = ref(Math.max(1, Math.floor(options.pageNum ?? 1)));
   const pageSize = ref(Math.max(1, Math.floor(options.pageSize ?? 10)));
   const sorts = ref<LxSort[]>([]);
-  const filters = ref<Record<string, unknown>>({...options.filters});
+  const filters = ref<Record<string, unknown>>({ ...options.filters });
   const rows = shallowRef<T[]>([]);
   const total = ref<number | string>(0);
   const loading = ref(false);
@@ -26,7 +26,7 @@ export function useTable<T>(options: UseTableOptions<T>) {
       pageSize: pageSize.value,
       orderBy: firstSort?.field,
       orderDirection: firstSort?.direction.toUpperCase() as 'ASC' | 'DESC' | undefined,
-      filters: {...filters.value},
+      filters: { ...filters.value },
     };
   });
 
@@ -38,7 +38,7 @@ export function useTable<T>(options: UseTableOptions<T>) {
     try {
       const result = await options.fetchData({
         ...query.value,
-        filters: {...query.value.filters},
+        filters: { ...query.value.filters },
       });
       if (currentRequest !== requestId) return undefined;
 
@@ -69,19 +69,19 @@ export function useTable<T>(options: UseTableOptions<T>) {
   }
 
   async function changeSort(value: LxSort[]) {
-    sorts.value = value.map((sort) => ({...sort}));
+    sorts.value = value.map((sort) => ({ ...sort }));
     pageNum.value = 1;
     return load();
   }
 
   async function applyFilters(value: Record<string, unknown>) {
-    filters.value = {...value};
+    filters.value = { ...value };
     pageNum.value = 1;
     return load();
   }
 
   async function resetFilters(value: Record<string, unknown> = {}) {
-    filters.value = {...value};
+    filters.value = { ...value };
     pageNum.value = 1;
     return load();
   }

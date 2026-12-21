@@ -20,7 +20,7 @@ withDefaults(
   },
 );
 
-defineOptions({name: 'LxButton'});
+defineOptions({ name: 'LxButton' });
 </script>
 
 <template>
@@ -37,8 +37,8 @@ defineOptions({name: 'LxButton'});
     :type="type"
     class="lx-button"
   >
-    <span v-if="loading" aria-hidden="true" class="lx-button__progress"/>
-    <slot/>
+    <span v-if="loading" aria-hidden="true" class="lx-button__progress" />
+    <slot />
   </button>
 </template>
 
@@ -58,9 +58,10 @@ defineOptions({name: 'LxButton'});
   font-size: var(--c-text-md);
   font-weight: 500;
   cursor: pointer;
-  transition: background-color var(--c-dur-fast) var(--c-ease),
-  border-color var(--c-dur-fast) var(--c-ease),
-  color var(--c-dur-fast) var(--c-ease);
+  transition:
+    background-color var(--c-dur-fast) var(--c-ease),
+    border-color var(--c-dur-fast) var(--c-ease),
+    color var(--c-dur-fast) var(--c-ease);
 
   &:focus-visible {
     outline: 2px solid var(--c-brand-500);

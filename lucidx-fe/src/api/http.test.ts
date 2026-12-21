@@ -1,13 +1,13 @@
-import {AxiosError} from 'axios';
-import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {configureHttp, http, resetHttpStateForTests} from './http';
+import { AxiosError } from 'axios';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { configureHttp, http, resetHttpStateForTests } from './http';
 
 function unauthorized(config: unknown, sessionExpired = false) {
   return new AxiosError('expired', 'ERR_BAD_REQUEST', config as never, null, {
     status: 401,
-    data: {code: 401, msg: '凭证已失效'},
+    data: { code: 401, msg: '凭证已失效' },
     statusText: 'Unauthorized',
-    headers: sessionExpired ? {'x-lx-session-expired': 'true'} : {},
+    headers: sessionExpired ? { 'x-lx-session-expired': 'true' } : {},
     config: config as never,
   });
 }
@@ -29,7 +29,7 @@ describe('http interceptors', () => {
   it('refreshes once for three concurrent 401 responses and retries all requests', async () => {
     const refresh = vi.fn(async () => undefined);
     const clearSession = vi.fn();
-    configureHttp(adapter({refresh, clearSession}));
+    configureHttp(adapter({ refresh, clearSession }));
 
     let firstAttempt = true;
     http.defaults.adapter = async (config) => {
@@ -38,7 +38,7 @@ describe('http interceptors', () => {
         throw unauthorized(config);
       }
       return {
-        data: {code: 0, msg: '成功', data: config.url},
+        data: { code: 0, msg: '成功', data: config.url },
         status: 200,
         statusText: 'OK',
         headers: {},
@@ -63,7 +63,7 @@ describe('http interceptors', () => {
         authorization: config.headers.get('Authorization'),
       });
       return {
-        data: {code: 0, msg: '成功', data: null},
+        data: { code: 0, msg: '成功', data: null },
         status: 200,
         statusText: 'OK',
         headers: {},
@@ -72,16 +72,16 @@ describe('http interceptors', () => {
     };
 
     await http.get('/one');
-    await http.post('/two', {value: 1});
+    await http.post('/two', { value: 1 });
 
-    expect(seen[0]).toMatchObject({method: 'get', csrf: undefined, authorization: undefined});
-    expect(seen[1]).toMatchObject({method: 'post', csrf: 'csrf-token', authorization: undefined});
+    expect(seen[0]).toMatchObject({ method: 'get', csrf: undefined, authorization: undefined });
+    expect(seen[1]).toMatchObject({ method: 'post', csrf: 'csrf-token', authorization: undefined });
   });
 
   it('rejects non-zero R envelopes as ApiError', async () => {
     configureHttp(adapter());
     http.defaults.adapter = async (config) => ({
-      data: {code: 1003, msg: '数据冲突', traceId: 'trace-1'},
+      data: { code: 1003, msg: '数据冲突', traceId: 'trace-1' },
       status: 200,
       statusText: 'OK',
       headers: {},
@@ -98,11 +98,11 @@ describe('http interceptors', () => {
 
   it('routes 403 responses to the forbidden handler', async () => {
     const onForbidden = vi.fn();
-    configureHttp(adapter(), {onForbidden});
+    configureHttp(adapter(), { onForbidden });
     http.defaults.adapter = async (config) => {
       throw new AxiosError('forbidden', 'ERR_BAD_REQUEST', config, null, {
         status: 403,
-        data: {code: 403, msg: '无访问权限'},
+        data: { code: 403, msg: '无访问权限' },
         statusText: 'Forbidden',
         headers: {},
         config,
@@ -117,7 +117,7 @@ describe('http interceptors', () => {
     const refresh = vi.fn(async () => undefined);
     const clearSession = vi.fn();
     const onUnauthorized = vi.fn();
-    configureHttp(adapter({refresh, clearSession}), {onUnauthorized});
+    configureHttp(adapter({ refresh, clearSession }), { onUnauthorized });
     http.defaults.adapter = async (config) => {
       throw unauthorized(config, true);
     };
@@ -138,7 +138,7 @@ describe('http interceptors', () => {
         }),
         clearSession,
       }),
-      {onUnauthorized},
+      { onUnauthorized },
     );
     http.defaults.adapter = async (config) => {
       throw unauthorized(config);

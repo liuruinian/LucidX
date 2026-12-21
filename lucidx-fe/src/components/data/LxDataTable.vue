@@ -1,5 +1,5 @@
 <script generic="T extends object" lang="ts" setup>
-import {computed, ref} from 'vue';
+import { computed, ref } from 'vue';
 import {
   type ColumnDef,
   getCoreRowModel,
@@ -8,9 +8,9 @@ import {
   type SortingState,
   useVueTable,
 } from '@tanstack/vue-table';
-import type {LxSort} from '@/types/table';
+import type { LxSort } from '@/types/table';
 import LxIcon from '@/components/ui/LxIcon.vue';
-import type {LxColumn} from './tableTypes';
+import type { LxColumn } from './tableTypes';
 
 const props = withDefaults(
   defineProps<{
@@ -147,10 +147,10 @@ defineExpose({
     selection.value = Object.fromEntries(ids.map((id) => [id, true]));
   },
   getBodyElement: () => body.value,
-  scrollToStart: () => scroll.value?.scrollTo({top: 0}),
+  scrollToStart: () => scroll.value?.scrollTo({ top: 0 }),
 });
 
-defineOptions({name: 'LxDataTable'});
+defineOptions({ name: 'LxDataTable' });
 </script>
 
 <template>
@@ -167,101 +167,101 @@ defineOptions({name: 'LxDataTable'});
         class="lx-data-table__table"
       >
         <thead>
-        <tr>
-          <th v-if="selectable" class="lx-data-table__selection">
-            <input
-              :checked="allSelected"
-              :indeterminate.prop="someSelected"
-              aria-label="选择全部行"
-              type="checkbox"
-              @change="toggleAll"
-            />
-          </th>
-          <th
-            v-for="column in columns"
-            :key="column.id"
-            :aria-sort="column.sortable ? sortState(column) : undefined"
-            :data-align="column.align || 'left'"
-            :style="{ width: `${widthOf(column)}px`, minWidth: `${widthOf(column)}px` }"
-          >
-            <button
-              v-if="column.sortable"
-              class="lx-data-table__sort"
-              type="button"
-              @click="table.getColumn(column.id)?.toggleSorting()"
-            >
-              {{ column.header }}
-              <span
-                :data-direction="table.getColumn(column.id)?.getIsSorted() || 'none'"
-                aria-hidden="true"
-                class="lx-data-table__sort-indicator"
+          <tr>
+            <th v-if="selectable" class="lx-data-table__selection">
+              <input
+                :checked="allSelected"
+                :indeterminate.prop="someSelected"
+                aria-label="选择全部行"
+                type="checkbox"
+                @change="toggleAll"
               />
-            </button>
-            <span v-else>{{ column.header }}</span>
-          </th>
-        </tr>
+            </th>
+            <th
+              v-for="column in columns"
+              :key="column.id"
+              :aria-sort="column.sortable ? sortState(column) : undefined"
+              :data-align="column.align || 'left'"
+              :style="{ width: `${widthOf(column)}px`, minWidth: `${widthOf(column)}px` }"
+            >
+              <button
+                v-if="column.sortable"
+                class="lx-data-table__sort"
+                type="button"
+                @click="table.getColumn(column.id)?.toggleSorting()"
+              >
+                {{ column.header }}
+                <span
+                  :data-direction="table.getColumn(column.id)?.getIsSorted() || 'none'"
+                  aria-hidden="true"
+                  class="lx-data-table__sort-indicator"
+                />
+              </button>
+              <span v-else>{{ column.header }}</span>
+            </th>
+          </tr>
         </thead>
         <tbody ref="body">
-        <tr
-          v-for="row in loading ? [] : tableRows"
-          :key="row.id"
-          :data-selected="row.getIsSelected() || undefined"
-          @click="clickRow(row.original, $event)"
-        >
-          <td v-if="selectable" class="lx-data-table__selection">
-            <input
-              :aria-label="`选择第 ${row.index + 1} 行`"
-              :checked="row.getIsSelected()"
-              :disabled="!row.getCanSelect()"
-              type="checkbox"
-              @change="row.toggleSelected()"
-              @click.stop
-            />
-          </td>
-          <td
-            v-for="column in columns"
-            :key="column.id"
-            :data-align="column.align || 'left'"
-            :data-mono="column.mono || undefined"
+          <tr
+            v-for="row in loading ? [] : tableRows"
+            :key="row.id"
+            :data-selected="row.getIsSelected() || undefined"
+            @click="clickRow(row.original, $event)"
           >
-            <slot
-              v-if="column.slot"
-              :name="column.slot"
-              :row="row.original"
-              :value="valueOf(row.original, column)"
-            />
-            <span v-else :title="String(valueOf(row.original, column))">{{
+            <td v-if="selectable" class="lx-data-table__selection">
+              <input
+                :aria-label="`选择第 ${row.index + 1} 行`"
+                :checked="row.getIsSelected()"
+                :disabled="!row.getCanSelect()"
+                type="checkbox"
+                @change="row.toggleSelected()"
+                @click.stop
+              />
+            </td>
+            <td
+              v-for="column in columns"
+              :key="column.id"
+              :data-align="column.align || 'left'"
+              :data-mono="column.mono || undefined"
+            >
+              <slot
+                v-if="column.slot"
+                :name="column.slot"
+                :row="row.original"
+                :value="valueOf(row.original, column)"
+              />
+              <span v-else :title="String(valueOf(row.original, column))">{{
                 valueOf(row.original, column)
               }}</span>
-          </td>
-        </tr>
-        <tr
-          v-for="rowIndex in loading ? 6 : []"
-          :key="`skeleton-${rowIndex}`"
-          class="lx-data-table__skeleton-row"
-        >
-          <td v-if="selectable" class="lx-data-table__selection">
-            <span class="lx-data-table__skeleton lx-data-table__skeleton--check"/>
-          </td>
-          <td v-for="(column, columnIndex) in columns" :key="column.id">
+            </td>
+          </tr>
+          <tr
+            v-for="rowIndex in loading ? 6 : []"
+            :key="`skeleton-${rowIndex}`"
+            class="lx-data-table__skeleton-row"
+          >
+            <td v-if="selectable" class="lx-data-table__selection">
+              <span class="lx-data-table__skeleton lx-data-table__skeleton--check" />
+            </td>
+            <td v-for="(column, columnIndex) in columns" :key="column.id">
               <span
                 :style="{ width: `${54 + ((columnIndex * 13 + rowIndex * 7) % 34)}%` }"
                 class="lx-data-table__skeleton"
               />
-          </td>
-        </tr>
-        <tr v-if="!loading && tableRows.length === 0">
-          <td :colspan="columns.length + (selectable ? 1 : 0)" class="lx-data-table__state">
-            <slot name="empty">
-              <div class="lx-data-table__empty">
+            </td>
+          </tr>
+          <tr v-if="!loading && tableRows.length === 0">
+            <td :colspan="columns.length + (selectable ? 1 : 0)" class="lx-data-table__state">
+              <slot name="empty">
+                <div class="lx-data-table__empty">
                   <span aria-hidden="true" class="lx-data-table__empty-icon">
-                    <LxIcon :size="18" name="search"/>
+                    <LxIcon :size="18" name="search" />
                   </span>
-                <span>{{ emptyText }}</span>
-              </div>
-            </slot>
-          </td>
-        </tr>
+                  <span>{{ emptyText }}</span>
+                </div>
+              </slot>
+            </td>
+          </tr>
         </tbody>
       </table>
     </div>

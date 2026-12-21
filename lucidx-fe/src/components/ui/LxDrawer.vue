@@ -17,9 +17,9 @@ withDefaults(
   },
 );
 
-const open = defineModel<boolean>('open', {default: false});
+const open = defineModel<boolean>('open', { default: false });
 
-defineOptions({name: 'LxDrawer'});
+defineOptions({ name: 'LxDrawer' });
 </script>
 
 <template>
@@ -32,9 +32,9 @@ defineOptions({name: 'LxDrawer'});
     :width="width"
     placement="right"
   >
-    <slot/>
+    <slot />
     <template v-if="$slots.footer" #footer>
-      <slot name="footer"/>
+      <slot name="footer" />
     </template>
   </LxDialog>
 </template>

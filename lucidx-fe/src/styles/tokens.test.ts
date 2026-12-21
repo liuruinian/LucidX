@@ -1,7 +1,7 @@
-import {readdirSync, readFileSync, statSync} from 'node:fs';
-import {extname, join, resolve} from 'node:path';
-import {cwd} from 'node:process';
-import {describe, expect, it} from 'vitest';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+import { cwd } from 'node:process';
+import { describe, expect, it } from 'vitest';
 
 const srcRoot = resolve(cwd(), 'src');
 const tokenRoot = join(srcRoot, 'styles', 'tokens');

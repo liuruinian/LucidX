@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import {computed, reactive, ref, watch} from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import {
   createDepartment,
   createOrganization,
@@ -14,9 +14,9 @@ import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxInputNumber from '@/components/ui/LxInputNumber.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
-import type {Department, Organization} from '@/types/organization';
-import {type DirectoryKind, directoryLabels, type DirectoryRow} from '../organizationModel';
-import {parentOptions} from '../organizationTree';
+import type { Department, Organization } from '@/types/organization';
+import { type DirectoryKind, directoryLabels, type DirectoryRow } from '../organizationModel';
+import { parentOptions } from '../organizationTree';
 
 const props = defineProps<{
   kind: DirectoryKind;
@@ -24,7 +24,7 @@ const props = defineProps<{
   organizations: Organization[];
   organizationId?: string;
 }>();
-const open = defineModel<boolean>('open', {default: false});
+const open = defineModel<boolean>('open', { default: false });
 const emit = defineEmits<{ saved: [] }>();
 const label = computed(() => directoryLabels[props.kind]);
 const saving = ref(false);
@@ -66,7 +66,7 @@ watch(
       status: props.row?.status ?? 'ACTIVE',
     });
   },
-  {flush: 'sync'},
+  { flush: 'sync' },
 );
 watch([open, () => form.organizationId], async ([value, id]) => {
   const current = ++parentRequest;
@@ -119,7 +119,7 @@ async function save() {
           sortNo,
           status: form.status,
         });
-      else await createOrganization({organizationCode: code, organizationName: name, sortNo});
+      else await createOrganization({ organizationCode: code, organizationName: name, sortNo });
     } else if (props.kind === 'department') {
       if (props.row)
         await updateDepartment({
@@ -139,7 +139,7 @@ async function save() {
         });
     } else {
       if (props.row)
-        await updatePost({id: props.row.id, postName: name, sortNo, status: form.status});
+        await updatePost({ id: props.row.id, postName: name, sortNo, status: form.status });
       else
         await createPost({
           organizationId: form.organizationId,
@@ -157,7 +157,7 @@ async function save() {
   }
 }
 
-defineOptions({name: 'OrganizationUnitForm'});
+defineOptions({ name: 'OrganizationUnitForm' });
 </script>
 
 <template>
@@ -171,7 +171,7 @@ defineOptions({name: 'OrganizationUnitForm'});
     <form class="directory-form" @submit.prevent="save">
       <div v-if="error" class="directory-form__error" role="alert">{{ error }}</div>
       <label v-if="kind !== 'organization'"
-      >所属组织
+        >所属组织
         <LxSelect
           v-model="form.organizationId"
           :disabled="!!row"
@@ -181,7 +181,7 @@ defineOptions({name: 'OrganizationUnitForm'});
         />
       </label>
       <label
-      >{{ label }}编码
+        >{{ label }}编码
         <LxInput
           v-model="form.code"
           :aria-label="`${label}编码`"
@@ -190,11 +190,11 @@ defineOptions({name: 'OrganizationUnitForm'});
         />
       </label>
       <label
-      >{{ label }}名称
-        <LxInput v-model="form.name" :aria-label="`${label}名称`" maxlength="128"/>
+        >{{ label }}名称
+        <LxInput v-model="form.name" :aria-label="`${label}名称`" maxlength="128" />
       </label>
       <label v-if="kind === 'department'"
-      >上级部门
+        >上级部门
         <LxSelect
           v-model="form.parentId"
           :disabled="parentLoading"
@@ -204,11 +204,11 @@ defineOptions({name: 'OrganizationUnitForm'});
         />
       </label>
       <label
-      >排序
-        <LxInputNumber v-model="form.sortNo" :max="2147483647" :min="0" aria-label="排序"/>
+        >排序
+        <LxInputNumber v-model="form.sortNo" :max="2147483647" :min="0" aria-label="排序" />
       </label>
       <label v-if="row"
-      >状态
+        >状态
         <LxSelect
           v-model="form.status"
           :options="[
@@ -220,14 +220,14 @@ defineOptions({name: 'OrganizationUnitForm'});
       </label>
       <p class="directory-form__hint">
         编码{{
-        kind !== 'organization' ? '与所属组织' : ''
+          kind !== 'organization' ? '与所属组织' : ''
         }}创建后不可修改。层级或状态变化会更新会话版本，可能需要重新登录。
       </p>
     </form>
     <template #footer>
       <LxButton :disabled="saving" variant="ghost" @click="open = false">取消</LxButton>
       <LxButton :disabled="parentLoading" :loading="saving" variant="primary" @click="save"
-      >保存
+        >保存
       </LxButton>
     </template>
   </LxDialog>

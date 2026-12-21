@@ -1,10 +1,10 @@
-import {createPinia} from 'pinia';
-import {enableAutoUnmount, flushPromises, mount} from '@vue/test-utils';
-import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
-import {exportAudits, getAuditPage} from '@/api/audit';
-import {vPerm} from '@/directives/permission';
-import {useAuthStore} from '@/stores/auth';
-import type {AuditRecord} from '@/types/audit';
+import { createPinia } from 'pinia';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { exportAudits, getAuditPage } from '@/api/audit';
+import { vPerm } from '@/directives/permission';
+import { useAuthStore } from '@/stores/auth';
+import type { AuditRecord } from '@/types/audit';
 import AuditView from './index.vue';
 
 vi.mock('@/api/audit', () => ({
@@ -17,7 +17,7 @@ enableAutoUnmount(afterEach);
 beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',
-    vi.fn(() => ({observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn()})),
+    vi.fn(() => ({ observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() })),
   );
   Element.prototype.scrollIntoView = vi.fn();
   URL.createObjectURL = vi.fn(() => 'blob:audit');
@@ -67,7 +67,7 @@ function setupPinia() {
 function mountView() {
   return mount(AuditView, {
     attachTo: document.body,
-    global: {plugins: [setupPinia()], directives: {perm: vPerm}},
+    global: { plugins: [setupPinia()], directives: { perm: vPerm } },
   });
 }
 
@@ -86,14 +86,14 @@ describe('AuditView', () => {
       pageNum: 1,
       pageSize: 10,
     });
-    vi.mocked(exportAudits).mockResolvedValue(new Blob(['eventId\n'], {type: 'text/csv'}));
+    vi.mocked(exportAudits).mockResolvedValue(new Blob(['eventId\n'], { type: 'text/csv' }));
   });
 
   it('loads records and shows full detail with safe metadata', async () => {
     const wrapper = mountView();
     await flushPromises();
 
-    expect(getAuditPage).toHaveBeenCalledWith({pageNum: 1, pageSize: 10});
+    expect(getAuditPage).toHaveBeenCalledWith({ pageNum: 1, pageSize: 10 });
     expect(wrapper.text()).toContain('system:user:create');
     expect(wrapper.text()).toContain('失败');
     expect(wrapper.text()).toContain('USER #3100');
@@ -173,7 +173,7 @@ describe('AuditView', () => {
       'value',
       '',
     );
-    expect(getAuditPage).toHaveBeenLastCalledWith({pageNum: 1, pageSize: 10});
+    expect(getAuditPage).toHaveBeenLastCalledWith({ pageNum: 1, pageSize: 10 });
 
     const exportButton = wrapper.findAll('button').find((button) => button.text() === '导出审计');
     await exportButton?.trigger('click');

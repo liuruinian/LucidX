@@ -1,7 +1,7 @@
 <script lang="ts" setup>
-import {computed, onMounted, reactive, ref} from 'vue';
-import {exportDictCsv, getDictPage, importDictCsv} from '@/api/dict';
-import {LxDataTable, type LxColumn} from '@/components/data';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { exportDictCsv, getDictPage, importDictCsv } from '@/api/dict';
+import { LxDataTable, type LxColumn } from '@/components/data';
 import LxPagination from '@/components/data/LxPagination.vue';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
@@ -11,13 +11,13 @@ import LxInputNumber from '@/components/ui/LxInputNumber.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxStatusTag from '@/components/ui/LxStatusTag.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
-import {useTable} from '@/composables/useTable';
-import {toast} from '@/composables/useToast';
-import {useDictStore} from '@/stores/dict';
-import {useAuthStore} from '@/stores/auth';
-import type {DictItem, DictImportResult, DictType} from '@/types/system';
+import { useTable } from '@/composables/useTable';
+import { toast } from '@/composables/useToast';
+import { useDictStore } from '@/stores/dict';
+import { useAuthStore } from '@/stores/auth';
+import type { DictItem, DictImportResult, DictType } from '@/types/system';
 
-defineOptions({name: 'DictView'});
+defineOptions({ name: 'DictView' });
 
 const dictStore = useDictStore();
 const authStore = useAuthStore();
@@ -34,7 +34,7 @@ const selectedIds = ref<string[]>([]);
 const tableRef = ref<{ clearSelection?: () => void }>();
 
 const table = useTable<DictItem>({
-  filters: {typeCode: '', keyword: '', status: ''},
+  filters: { typeCode: '', keyword: '', status: '' },
   fetchData: (query) =>
     getDictPage({
       ...query,
@@ -59,12 +59,12 @@ const selectedType = computed(
 );
 
 const columns: LxColumn<DictItem>[] = [
-  {id: 'label', header: '标签', key: 'label', width: 'medium', slot: 'label'},
-  {id: 'value', header: '值', key: 'value', width: 'medium', mono: true},
-  {id: 'sortNo', header: '排序', key: 'sortNo', width: 'short', align: 'right'},
-  {id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status'},
-  {id: 'remark', header: '备注', key: 'remark', width: 'medium'},
-  {id: 'actions', header: '操作', width: 'medium', slot: 'actions'},
+  { id: 'label', header: '标签', key: 'label', width: 'medium', slot: 'label' },
+  { id: 'value', header: '值', key: 'value', width: 'medium', mono: true },
+  { id: 'sortNo', header: '排序', key: 'sortNo', width: 'short', align: 'right' },
+  { id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status' },
+  { id: 'remark', header: '备注', key: 'remark', width: 'medium' },
+  { id: 'actions', header: '操作', width: 'medium', slot: 'actions' },
 ];
 
 const typeDialogOpen = ref(false);
@@ -116,7 +116,7 @@ async function loadTypes(force = true) {
       await selectType(dictStore.types[0].typeCode);
     }
   } catch (error) {
-    toast(error instanceof Error ? error.message : '字典类型加载失败', {type: 'error'});
+    toast(error instanceof Error ? error.message : '字典类型加载失败', { type: 'error' });
   }
 }
 
@@ -138,13 +138,13 @@ async function reloadItems() {
       status: status.value,
     });
   } catch (error) {
-    toast(error instanceof Error ? error.message : '字典项加载失败', {type: 'error'});
+    toast(error instanceof Error ? error.message : '字典项加载失败', { type: 'error' });
   }
 }
 
 function openTypeCreate() {
   editingTypeId.value = null;
-  Object.assign(typeForm, {typeCode: '', typeName: '', description: '', status: 'ACTIVE'});
+  Object.assign(typeForm, { typeCode: '', typeName: '', description: '', status: 'ACTIVE' });
   typeFormError.value = '';
   typeDialogOpen.value = true;
 }
@@ -176,7 +176,7 @@ async function saveType() {
         description: typeForm.description,
         status: typeForm.status,
       });
-      toast('字典类型已更新', {type: 'success'});
+      toast('字典类型已更新', { type: 'success' });
     } else {
       await dictStore.createType({
         typeCode: typeForm.typeCode,
@@ -184,7 +184,7 @@ async function saveType() {
         description: typeForm.description,
       });
       selectedTypeCode.value = typeForm.typeCode;
-      toast('字典类型已创建', {type: 'success'});
+      toast('字典类型已创建', { type: 'success' });
     }
     typeDialogOpen.value = false;
     await loadTypes(true);
@@ -245,7 +245,7 @@ async function saveItem() {
         },
         itemForm.typeCode,
       );
-      toast('字典项已更新', {type: 'success'});
+      toast('字典项已更新', { type: 'success' });
     } else {
       await dictStore.createItem({
         typeCode: itemForm.typeCode,
@@ -254,7 +254,7 @@ async function saveItem() {
         sortNo: itemForm.sortNo,
         remark: itemForm.remark,
       });
-      toast('字典项已创建', {type: 'success'});
+      toast('字典项已创建', { type: 'success' });
     }
     itemDialogOpen.value = false;
     await dictStore.loadTypes(true);
@@ -277,7 +277,7 @@ function removeType(type: DictType) {
   askConfirm('删除字典类型', `确认删除「${type.typeName}」？删除后不可恢复。`, async () => {
     await dictStore.removeType(type.id);
     if (selectedTypeCode.value === type.typeCode) selectedTypeCode.value = '';
-    toast('字典类型已删除', {type: 'success'});
+    toast('字典类型已删除', { type: 'success' });
     await loadTypes(true);
   });
 }
@@ -287,7 +287,7 @@ function removeItem(row: DictItem) {
     await dictStore.removeItem(row.id, row.typeCode);
     selectedIds.value = [];
     tableRef.value?.clearSelection?.();
-    toast('字典项已删除', {type: 'success'});
+    toast('字典项已删除', { type: 'success' });
     await dictStore.loadTypes(true);
     await reloadItems();
   });
@@ -300,11 +300,11 @@ async function batchChangeStatus(nextStatus: DictItem['status']) {
     await dictStore.changeStatus(selectedIds.value, nextStatus, selectedTypeCode.value);
     selectedIds.value = [];
     tableRef.value?.clearSelection?.();
-    toast(`已${nextStatus === 'ACTIVE' ? '启用' : '停用'} ${count} 项`, {type: 'success'});
+    toast(`已${nextStatus === 'ACTIVE' ? '启用' : '停用'} ${count} 项`, { type: 'success' });
     await dictStore.loadTypes(true);
     await reloadItems();
   } catch (error) {
-    toast(error instanceof Error ? error.message : '批量操作失败', {type: 'error'});
+    toast(error instanceof Error ? error.message : '批量操作失败', { type: 'error' });
   }
 }
 
@@ -315,7 +315,7 @@ function batchDelete() {
     await dictStore.batchRemove(selectedIds.value, selectedTypeCode.value);
     selectedIds.value = [];
     tableRef.value?.clearSelection?.();
-    toast(`已删除 ${count} 个字典项`, {type: 'success'});
+    toast(`已删除 ${count} 个字典项`, { type: 'success' });
     await dictStore.loadTypes(true);
     await reloadItems();
   });
@@ -328,7 +328,7 @@ async function runConfirm() {
     await confirmAction.value();
     confirmOpen.value = false;
   } catch (error) {
-    toast(error instanceof Error ? error.message : '操作失败', {type: 'error'});
+    toast(error instanceof Error ? error.message : '操作失败', { type: 'error' });
   } finally {
     confirming.value = false;
   }
@@ -351,9 +351,9 @@ async function exportCsv() {
       status: status.value || undefined,
     });
     downloadBlob(blob, `dict-${selectedTypeCode.value || 'all'}-${Date.now()}.csv`);
-    toast('字典已导出', {type: 'success'});
+    toast('字典已导出', { type: 'success' });
   } catch (error) {
-    toast(error instanceof Error ? error.message : '导出失败', {type: 'error'});
+    toast(error instanceof Error ? error.message : '导出失败', { type: 'error' });
   }
 }
 
@@ -380,7 +380,7 @@ async function submitImport() {
       await reloadItems();
     }
   } catch (error) {
-    toast(error instanceof Error ? error.message : '导入失败', {type: 'error'});
+    toast(error instanceof Error ? error.message : '导入失败', { type: 'error' });
   } finally {
     importing.value = false;
   }
@@ -395,9 +395,8 @@ onMounted(() => loadTypes(true));
       <template #actions>
         <LxButton v-if="canImport" variant="secondary" @click="openImport">导入 CSV</LxButton>
         <LxButton v-perm="'system:dict:create'" variant="secondary" @click="openTypeCreate"
-        >新建类型
-        </LxButton
-        >
+          >新建类型
+        </LxButton>
         <LxButton
           v-perm="'system:dict:create'"
           :disabled="!selectedType"
@@ -424,7 +423,7 @@ onMounted(() => loadTypes(true));
             variant="ghost"
             @click="openTypeCreate"
           >
-            <LxIcon :size="16" name="plus"/>
+            <LxIcon :size="16" name="plus" />
           </LxButton>
         </div>
         <div class="dict-sidebar__filters">
@@ -453,7 +452,7 @@ onMounted(() => loadTypes(true));
             type="button"
             @click="selectType(type.typeCode)"
           >
-            <span class="dict-type__icon"><LxIcon :name="typeIcon(type)" :size="17"/></span>
+            <span class="dict-type__icon"><LxIcon :name="typeIcon(type)" :size="17" /></span>
             <span class="dict-type__text">
               <strong>{{ type.typeName }}</strong>
               <small>{{ type.typeCode }}</small>
@@ -471,7 +470,7 @@ onMounted(() => loadTypes(true));
             <div>
               <div class="dict-main__title">
                 <h2>{{ selectedType.typeName }}</h2>
-                <LxStatusTag :status="selectedType.status"/>
+                <LxStatusTag :status="selectedType.status" />
                 <span v-if="selectedType.systemFlag" class="system-badge">系统内置</span>
               </div>
               <p>{{ selectedType.description || '暂无类型说明' }}</p>
@@ -483,18 +482,16 @@ onMounted(() => loadTypes(true));
                 size="sm"
                 variant="ghost"
                 @click="openTypeEdit(selectedType)"
-              >编辑类型
-              </LxButton
-              >
+                >编辑类型
+              </LxButton>
               <LxButton
                 v-if="!selectedType.systemFlag"
                 v-perm="'system:dict:delete'"
                 size="sm"
                 variant="danger"
                 @click="removeType(selectedType)"
-              >删除类型
-              </LxButton
-              >
+                >删除类型
+              </LxButton>
             </div>
           </header>
 
@@ -517,9 +514,8 @@ onMounted(() => loadTypes(true));
               label="字典项状态"
             />
             <LxButton :loading="table.loading.value" variant="secondary" @click="reloadItems"
-            >查询
-            </LxButton
-            >
+              >查询
+            </LxButton>
             <LxButton
               :disabled="table.loading.value"
               variant="ghost"
@@ -528,9 +524,8 @@ onMounted(() => loadTypes(true));
                 status = '';
                 reloadItems();
               "
-            >重置
-            </LxButton
-            >
+              >重置
+            </LxButton>
             <span class="dict-toolbar__count">共 {{ table.total.value }} 项</span>
           </div>
 
@@ -541,25 +536,21 @@ onMounted(() => loadTypes(true));
               size="sm"
               variant="secondary"
               @click="batchChangeStatus('ACTIVE')"
-            >批量启用
-            </LxButton
-            >
+              >批量启用
+            </LxButton>
             <LxButton
               v-perm="'system:dict:update'"
               size="sm"
               variant="secondary"
               @click="batchChangeStatus('DISABLED')"
-            >批量停用
-            </LxButton
-            >
+              >批量停用
+            </LxButton>
             <LxButton v-perm="'system:dict:delete'" size="sm" variant="danger" @click="batchDelete"
-            >批量删除
-            </LxButton
-            >
+              >批量删除
+            </LxButton>
             <LxButton v-perm="'system:dict:list'" size="sm" variant="ghost" @click="exportCsv"
-            >导出所选范围
-            </LxButton
-            >
+              >导出所选范围
+            </LxButton>
           </div>
 
           <div v-if="table.error.value" class="dict-error">
@@ -586,12 +577,12 @@ onMounted(() => loadTypes(true));
           >
             <template #label="{ row }">
               <span class="dict-label">
-                <LxIcon v-if="row.systemFlag" :size="14" name="key"/>
+                <LxIcon v-if="row.systemFlag" :size="14" name="key" />
                 <strong>{{ row.label }}</strong>
               </span>
             </template>
             <template #status="{ row }">
-              <LxStatusTag :status="row.status"/>
+              <LxStatusTag :status="row.status" />
             </template>
             <template #actions="{ row }">
               <div class="table-actions">
@@ -600,18 +591,16 @@ onMounted(() => loadTypes(true));
                   size="sm"
                   variant="ghost"
                   @click="openItemEdit(row)"
-                >编辑
-                </LxButton
-                >
+                  >编辑
+                </LxButton>
                 <LxButton
                   v-if="!row.systemFlag"
                   v-perm="'system:dict:delete'"
                   size="sm"
                   variant="danger"
                   @click="removeItem(row)"
-                >删除
-                </LxButton
-                >
+                  >删除
+                </LxButton>
               </div>
             </template>
           </LxDataTable>
@@ -623,13 +612,12 @@ onMounted(() => loadTypes(true));
           />
         </template>
         <div v-else class="dict-main__empty">
-          <LxIcon :size="28" name="book"/>
+          <LxIcon :size="28" name="book" />
           <h3>还没有字典类型</h3>
           <p>先创建一个字典类型，再添加字典项。</p>
           <LxButton v-perm="'system:dict:create'" variant="primary" @click="openTypeCreate"
-          >新建字典类型
-          </LxButton
-          >
+            >新建字典类型
+          </LxButton>
         </div>
       </section>
     </div>
@@ -642,20 +630,20 @@ onMounted(() => loadTypes(true));
     >
       <form class="form-grid" @submit.prevent="saveType">
         <label
-        >类型编码
+          >类型编码
           <LxInput
             v-model="typeForm.typeCode"
             :disabled="!!editingTypeId"
             placeholder="如 order_status"
           />
         </label>
-        <label>类型名称
-          <LxInput v-model="typeForm.typeName" placeholder="如 订单状态"/>
+        <label
+          >类型名称
+          <LxInput v-model="typeForm.typeName" placeholder="如 订单状态" />
         </label>
         <label class="form-grid__full"
-        >说明
-          <LxInput v-model="typeForm.description" placeholder="可选"
-          />
+          >说明
+          <LxInput v-model="typeForm.description" placeholder="可选" />
         </label>
         <label v-if="editingTypeId">
           状态
@@ -687,21 +675,23 @@ onMounted(() => loadTypes(true));
       <form class="form-grid" @submit.prevent="saveItem">
         <label class="form-grid__full">
           字典类型
-          <LxInput v-model="itemForm.typeCode" disabled/>
-        </label>
-        <label>标签
-          <LxInput v-model="itemForm.label" placeholder="如 待支付"/>
+          <LxInput v-model="itemForm.typeCode" disabled />
         </label>
         <label
-        >值
+          >标签
+          <LxInput v-model="itemForm.label" placeholder="如 待支付" />
+        </label>
+        <label
+          >值
           <LxInput
             v-model="itemForm.value"
             :disabled="!!editingItemId && selectedType?.systemFlag"
             placeholder="如 PENDING"
           />
         </label>
-        <label>排序
-          <LxInputNumber v-model="itemForm.sortNo" :min="0"/>
+        <label
+          >排序
+          <LxInputNumber v-model="itemForm.sortNo" :min="0" />
         </label>
         <label>
           状态
@@ -715,9 +705,8 @@ onMounted(() => loadTypes(true));
           />
         </label>
         <label class="form-grid__full"
-        >备注
-          <LxInput v-model="itemForm.remark" placeholder="可选"
-          />
+          >备注
+          <LxInput v-model="itemForm.remark" placeholder="可选" />
         </label>
         <p v-if="selectedType?.systemFlag" class="form-hint form-grid__full">
           系统内置字典项不允许修改值或删除。
@@ -780,9 +769,8 @@ onMounted(() => loadTypes(true));
           :loading="importing"
           variant="primary"
           @click="submitImport"
-        >开始导入
-        </LxButton
-        >
+          >开始导入
+        </LxButton>
       </template>
     </LxDialog>
 

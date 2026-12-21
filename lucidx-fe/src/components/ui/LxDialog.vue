@@ -28,7 +28,7 @@ const props = withDefaults(
   },
 );
 
-const open = defineModel<boolean>('open', {default: false});
+const open = defineModel<boolean>('open', { default: false });
 
 function guardDismiss(event: Event) {
   if (!props.dismissible) event.preventDefault();
@@ -38,13 +38,13 @@ function guardOutside(event: Event) {
   if (!props.dismissible || !props.closeOnOutside) event.preventDefault();
 }
 
-defineOptions({name: 'LxDialog'});
+defineOptions({ name: 'LxDialog' });
 </script>
 
 <template>
   <DialogRoot v-model:open="open" :modal="modal">
     <DialogPortal>
-      <DialogOverlay v-if="open && modal" class="lx-dialog__overlay"/>
+      <DialogOverlay v-if="open && modal" class="lx-dialog__overlay" />
       <DialogContent
         v-if="open"
         :class="`lx-dialog--${props.placement}`"
@@ -74,10 +74,10 @@ defineOptions({name: 'LxDialog'});
           </button>
         </header>
         <div v-if="$slots.default" class="lx-dialog__body">
-          <slot/>
+          <slot />
         </div>
         <footer v-if="$slots.footer" class="lx-dialog__footer">
-          <slot name="footer"/>
+          <slot name="footer" />
         </footer>
       </DialogContent>
     </DialogPortal>

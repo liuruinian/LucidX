@@ -1,16 +1,16 @@
 <script lang="ts" setup>
-import {computed, reactive, ref, watch} from 'vue';
-import {debugApiKeyRequest} from '@/api/apikey';
-import {createApisixHmacHeaders, type ApiKeySignedHeaders} from '@/composables/useApiKeySign';
-import {toast} from '@/composables/useToast';
+import { computed, reactive, ref, watch } from 'vue';
+import { debugApiKeyRequest } from '@/api/apikey';
+import { createApisixHmacHeaders, type ApiKeySignedHeaders } from '@/composables/useApiKeySign';
+import { toast } from '@/composables/useToast';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
-import type {ApiKeyDebugResult, ApiKeyItem} from '@/types/apikey';
+import type { ApiKeyDebugResult, ApiKeyItem } from '@/types/apikey';
 
-const props = withDefaults(defineProps<{ item?: ApiKeyItem | null }>(), {item: null});
-const open = defineModel<boolean>('open', {default: false});
+const props = withDefaults(defineProps<{ item?: ApiKeyItem | null }>(), { item: null });
+const open = defineModel<boolean>('open', { default: false });
 
 const form = reactive({
   secret: '',
@@ -34,12 +34,12 @@ watch(
   () => open.value,
   (value) => {
     if (!value) return;
-    Object.assign(form, {secret: '', method: 'GET', path: '/', body: ''});
+    Object.assign(form, { secret: '', method: 'GET', path: '/', body: '' });
     error.value = '';
     signed.value = null;
     result.value = null;
   },
-  {immediate: true},
+  { immediate: true },
 );
 
 function validate() {
@@ -70,7 +70,7 @@ async function generateHeaders(showToast = true) {
       path: form.path.trim(),
     });
     signed.value = headers;
-    if (showToast) toast('签名头已生成，5 分钟内有效', {type: 'success'});
+    if (showToast) toast('签名头已生成，5 分钟内有效', { type: 'success' });
     return headers;
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '签名生成失败';
@@ -89,7 +89,7 @@ async function sendRequest() {
     result.value = await debugApiKeyRequest({
       method: form.method,
       path: form.path.trim(),
-      headers: {Date: headers.Date, Authorization: headers.Authorization},
+      headers: { Date: headers.Date, Authorization: headers.Authorization },
       body: form.method === 'GET' || form.method === 'HEAD' ? undefined : form.body,
     });
   } catch (cause) {
@@ -102,9 +102,9 @@ async function sendRequest() {
 async function copy(text: string, label: string) {
   try {
     await navigator.clipboard.writeText(text);
-    toast(`${label}已复制`, {type: 'success'});
+    toast(`${label}已复制`, { type: 'success' });
   } catch {
-    toast('复制失败，请手动选择文本复制', {type: 'error'});
+    toast('复制失败，请手动选择文本复制', { type: 'error' });
   }
 }
 
@@ -114,7 +114,7 @@ function prettyHeaders(headers: Record<string, string[]>) {
     .join('\n');
 }
 
-defineOptions({name: 'ApiKeyDebugDialog'});
+defineOptions({ name: 'ApiKeyDebugDialog' });
 </script>
 
 <template>
@@ -131,7 +131,7 @@ defineOptions({name: 'ApiKeyDebugDialog'});
         <div class="debug__grid">
           <label class="debug-field debug-field--full">
             <span>AppKey</span>
-            <LxInput :model-value="appKey" disabled/>
+            <LxInput :model-value="appKey" disabled />
           </label>
           <label class="debug-field debug-field--full">
             <span>Secret（仅浏览器内存，不落库）</span>
@@ -145,11 +145,11 @@ defineOptions({name: 'ApiKeyDebugDialog'});
           </label>
           <div class="debug-field">
             <span>Method</span>
-            <LxSelect v-model="form.method" :options="methodOptions" label="请求方法"/>
+            <LxSelect v-model="form.method" :options="methodOptions" label="请求方法" />
           </div>
           <label class="debug-field">
             <span>Path</span>
-            <LxInput v-model="form.path" placeholder="/system/user/page"/>
+            <LxInput v-model="form.path" placeholder="/system/user/page" />
           </label>
           <label class="debug-field debug-field--full">
             <span>Body（GET/HEAD 会忽略）</span>
@@ -164,13 +164,11 @@ defineOptions({name: 'ApiKeyDebugDialog'});
         <p v-if="error" class="debug__error" role="alert">{{ error }}</p>
         <div class="debug__buttons">
           <LxButton :loading="signing" variant="secondary" @click="generateHeaders(true)"
-          >生成签名头
-          </LxButton
-          >
+            >生成签名头
+          </LxButton>
           <LxButton :loading="sending" variant="primary" @click="sendRequest"
-          >发送调试请求
-          </LxButton
-          >
+            >发送调试请求
+          </LxButton>
         </div>
       </section>
 
@@ -178,9 +176,8 @@ defineOptions({name: 'ApiKeyDebugDialog'});
         <div class="debug__section-header">
           <h3>2. 签名结果</h3>
           <LxButton size="sm" variant="ghost" @click="copy(signed.curl, 'curl 命令')"
-          >复制 curl
-          </LxButton
-          >
+            >复制 curl
+          </LxButton>
         </div>
         <div class="debug__code">
           <div class="debug__code-row">
@@ -192,9 +189,8 @@ defineOptions({name: 'ApiKeyDebugDialog'});
             <span>Authorization</span>
             <code>{{ signed.Authorization }}</code>
             <LxButton size="sm" variant="ghost" @click="copy(signed.Authorization, 'Authorization')"
-            >复制
-            </LxButton
-            >
+              >复制
+            </LxButton>
           </div>
           <pre class="debug__pre">{{ signed.curl }}</pre>
         </div>

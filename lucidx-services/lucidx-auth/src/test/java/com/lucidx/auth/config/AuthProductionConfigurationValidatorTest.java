@@ -1,6 +1,7 @@
 package com.lucidx.auth.config;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +28,7 @@ class AuthProductionConfigurationValidatorTest {
 		this.bff.setClientSecret(UUID.randomUUID().toString());
 		this.bff.setGrantTypes(List.of("authorization_code", "refresh_token"));
 		this.bff.setRedirectUris(List.of("https://app.example.org/bff/callback"));
-		this.config.getClients().put("bff", this.bff);
+		this.config.setClients(Map.of("bff", this.bff));
 	}
 
 	private void validate() {
@@ -56,7 +57,7 @@ class AuthProductionConfigurationValidatorTest {
 		validate();
 		this.bff.setClientSecret("local-only");
 		assertThatIllegalStateException().isThrownBy(this::validate);
-		this.config.getClients().clear();
+		this.config.setClients(Map.of());
 		assertThatIllegalStateException().isThrownBy(this::validate);
 	}
 

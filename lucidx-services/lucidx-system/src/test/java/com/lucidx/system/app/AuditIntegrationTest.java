@@ -37,6 +37,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -57,20 +58,34 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
 	private static final LxTenant CONTEXT_B = LxTenant.of(TENANT_B, "audit-b", IsolationMode.ROW, 0L);
 	private static final LxTenant PLATFORM = LxTenant.platformWide(1L, "platform", 0L);
 
+	private final AuditService auditService;
+	private final AuditGateway auditGateway;
+	private final AuditProperties auditProperties;
+	private final AuditAspect auditAspect;
+	private final AuditActorProvider auditActorProvider;
+	private final UserCommandService userCommandService;
+	private final PlatformTransactionManager transactions;
+
 	@Autowired
-	AuditService auditService;
-	@Autowired
-	AuditGateway auditGateway;
-	@Autowired
-	AuditProperties auditProperties;
-	@Autowired
-	AuditAspect auditAspect;
-	@Autowired
-	AuditActorProvider auditActorProvider;
-	@Autowired
-	UserCommandService userCommandService;
-	@Autowired
-	PlatformTransactionManager transactions;
+	AuditIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		AuditService auditService,
+		AuditGateway auditGateway,
+		AuditProperties auditProperties,
+		AuditAspect auditAspect,
+		AuditActorProvider auditActorProvider,
+		UserCommandService userCommandService,
+		PlatformTransactionManager transactions
+	) {
+		super(jdbcTemplate);
+		this.auditService = auditService;
+		this.auditGateway = auditGateway;
+		this.auditProperties = auditProperties;
+		this.auditAspect = auditAspect;
+		this.auditActorProvider = auditActorProvider;
+		this.userCommandService = userCommandService;
+		this.transactions = transactions;
+	}
 
 	private static UserCreateCmd userCmd(String username, String password) {
 		UserCreateCmd cmd = new UserCreateCmd();

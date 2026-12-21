@@ -13,6 +13,7 @@ import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.core.constant.LxConstants;
 import com.lucidx.common.permission.DataScopePolicy;
 import com.lucidx.common.permission.FieldPolicySnapshot;
+import com.lucidx.common.security.property.InternalTokenProperties;
 import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
@@ -43,7 +44,8 @@ class [=entity]PoliciesTest {
 	@Test
 	void forwardsInternalCredentialsOnlyForRegisteredSystemPolicyCalls() {
 		String token = UUID.randomUUID().toString();
-		var interceptor = new [=entity]Policies().systemToken(token, new MockEnvironment());
+		var interceptor = new [=entity]Policies().systemToken(
+			new InternalTokenProperties(token), new MockEnvironment());
 		var scope = target(RemoteDataScopeService.class, "lucidx-system", "data-scope");
 		var fields = target(RemoteFieldPolicyService.class, "lucidx-system", "field-policy");
 

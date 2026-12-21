@@ -2,14 +2,15 @@ package com.lucidx.system.infrastructure.gateway.impl;
 
 import java.util.List;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.system.domain.model.entity.OpenApiRoute;
 import com.lucidx.system.domain.model.value.UpstreamNode;
 import com.lucidx.system.infrastructure.dataobject.OpenApiRouteDO;
+import org.jspecify.annotations.Nullable;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.stereotype.Component;
 
@@ -25,7 +26,7 @@ public class OpenApiRouteConverter {
 	private static final TypeReference<List<UpstreamNode>> NODE_LIST = new TypeReference<>() {
 	};
 
-	public OpenApiRoute toDomain(OpenApiRouteDO data) {
+	public @Nullable OpenApiRoute toDomain(@Nullable OpenApiRouteDO data) {
 		if (data == null) {
 			return null;
 		}
@@ -61,15 +62,15 @@ public class OpenApiRouteConverter {
 		return data;
 	}
 
-	private String writeHosts(List<String> values) {
+	private @Nullable String writeHosts(@Nullable List<String> values) {
 		if (values == null || values.isEmpty()) {
 			return null;
 		}
 		try {
 			return OBJECT_MAPPER.writeValueAsString(values);
 		}
-		catch (JsonProcessingException failure) {
-			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "路由 hosts 序列化失败");
+		catch (JacksonException failure) {
+			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "路由 hosts 序列化失败", failure);
 		}
 	}
 
@@ -77,32 +78,34 @@ public class OpenApiRouteConverter {
 		try {
 			return OBJECT_MAPPER.writeValueAsString(nodes);
 		}
-		catch (JsonProcessingException failure) {
-			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "上游节点序列化失败");
+		catch (JacksonException failure) {
+			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "上游节点序列化失败", failure);
 		}
 	}
 
-	private List<String> readHosts(String json) {
+	private List<String> readHosts(@Nullable String json) {
 		if (json == null || json.isBlank()) {
 			return List.of();
 		}
 		try {
-			return OBJECT_MAPPER.readValue(json, STRING_LIST);
+			List<String> values = OBJECT_MAPPER.readValue(json, STRING_LIST);
+			return values == null ? List.of() : List.copyOf(values);
 		}
-		catch (JsonProcessingException failure) {
-			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "路由 hosts 解析失败");
+		catch (JacksonException failure) {
+			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "路由 hosts 解析失败", failure);
 		}
 	}
 
-	private List<UpstreamNode> readNodes(String json) {
+	private List<UpstreamNode> readNodes(@Nullable String json) {
 		if (json == null || json.isBlank()) {
 			return List.of();
 		}
 		try {
-			return OBJECT_MAPPER.readValue(json, NODE_LIST);
+			List<UpstreamNode> values = OBJECT_MAPPER.readValue(json, NODE_LIST);
+			return values == null ? List.of() : List.copyOf(values);
 		}
-		catch (JsonProcessingException failure) {
-			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "上游节点解析失败");
+		catch (JacksonException failure) {
+			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "上游节点解析失败", failure);
 		}
 	}
 }

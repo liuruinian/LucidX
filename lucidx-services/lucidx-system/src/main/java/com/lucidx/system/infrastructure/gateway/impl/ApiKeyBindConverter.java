@@ -3,6 +3,7 @@ package com.lucidx.system.infrastructure.gateway.impl;
 import com.lucidx.system.domain.model.entity.ApiKeyBind;
 import com.lucidx.system.infrastructure.dataobject.ApiKeyBindDO;
 import com.lucidx.system.infrastructure.dataobject.ApiKeyBindRow;
+import org.jspecify.annotations.Nullable;
 
 /**
  * API-Key 绑定 DO/投影与领域对象互转。
@@ -12,7 +13,7 @@ public final class ApiKeyBindConverter {
 	private ApiKeyBindConverter() {
 	}
 
-	public static ApiKeyBind toDomain(ApiKeyBindRow row) {
+	public static @Nullable ApiKeyBind toDomain(@Nullable ApiKeyBindRow row) {
 		if (row == null) {
 			return null;
 		}

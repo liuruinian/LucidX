@@ -1,7 +1,10 @@
 package com.lucidx.common.orm.autoconfigure;
 
+import jakarta.validation.constraints.Min;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.validation.annotation.Validated;
 
 /** 启动时按每个副本的池上限计算最坏占用，额外副本涵盖发布与未退出的旧实例。 */
 public record ConnectionBudget(
@@ -25,11 +28,12 @@ public record ConnectionBudget(
 		return new ConnectionBudget(available, required, limit);
 	}
 
+	@Validated
 	@ConfigurationProperties("lucidx.orm.budget")
 	public record Settings(
-		@DefaultValue("1") int maxReplicas,
-		@DefaultValue("1") int extraReplicas,
-		@DefaultValue("10") int otherConnections
+		@DefaultValue("1") @Min(1) int maxReplicas,
+		@DefaultValue("1") @Min(0) int extraReplicas,
+		@DefaultValue("10") @Min(0) int otherConnections
 	) {
 		public Settings {
 			if (maxReplicas <= 0 || extraReplicas < 0 || otherConnections < 0) {

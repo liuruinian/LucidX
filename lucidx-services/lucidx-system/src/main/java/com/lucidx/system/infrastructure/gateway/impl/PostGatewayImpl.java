@@ -78,7 +78,7 @@ public class PostGatewayImpl implements PostGateway {
 			this.mapper.insert(data);
 		}
 		catch (DuplicateKeyException error) {
-			throw new ServiceException(ErrorCode.CONFLICT, "同组织岗位编码已存在");
+			throw new ServiceException(ErrorCode.CONFLICT, "同组织岗位编码已存在", error);
 		}
 	}
 

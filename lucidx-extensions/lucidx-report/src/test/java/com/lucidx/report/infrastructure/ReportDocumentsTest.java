@@ -69,4 +69,12 @@ class ReportDocumentsTest {
 		ReportDocuments missing = new ReportDocuments("missing-font.ttf");
 		assertThatThrownBy(() -> missing.write(Format.PDF, this.report)).isInstanceOf(ServiceException.class);
 	}
+
+	@Test
+	void isFontPathValidPermitsDefaultAndRejectsParentTraversal() {
+		assertThat(new ReportProperties("").isFontPathValid()).isTrue();
+		assertThat(new ReportProperties("fonts/demo.ttf").isFontPathValid()).isTrue();
+		assertThat(new ReportProperties("fonts/../demo.ttf").isFontPathValid()).isFalse();
+		assertThat(new ReportProperties("../demo.ttf").isFontPathValid()).isFalse();
+	}
 }

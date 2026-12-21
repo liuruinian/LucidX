@@ -1,6 +1,5 @@
 package com.lucidx.common.security.autoconfigure;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.security.handler.LxJsonAccessDeniedHandler;
 import com.lucidx.common.security.handler.LxJsonAuthenticationEntryPoint;
 import com.lucidx.common.security.jwt.LxJwtAuthenticationConverter;
@@ -8,6 +7,7 @@ import com.lucidx.common.security.tenant.LxTenantResolver;
 import com.lucidx.common.security.tenant.TenantContextFilter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;

@@ -20,6 +20,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -44,14 +45,24 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
 			1810L, 1811L, 1812L, 1813L, 1814L, 1815L, 1816L, 1917L, 1918L, 1919L,
 			1206L, 1207L, 1208L, 1209L, 1210L, 1211L, 1212L, 1920L, 1921L);
 
-	@Autowired
-	private ResourceCommandService resourceCommandService;
+	private final ResourceCommandService resourceCommandService;
+
+	private final ResourceQueryService resourceQueryService;
+
+	private final TenantResourceService tenantResourceService;
 
 	@Autowired
-	private ResourceQueryService resourceQueryService;
-
-	@Autowired
-	private TenantResourceService tenantResourceService;
+	ResourceServiceIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		ResourceCommandService resourceCommandService,
+		ResourceQueryService resourceQueryService,
+		TenantResourceService tenantResourceService
+	) {
+		super(jdbcTemplate);
+		this.resourceCommandService = resourceCommandService;
+		this.resourceQueryService = resourceQueryService;
+		this.tenantResourceService = tenantResourceService;
+	}
 
 	private static List<Long> flattenIds(List<ResourceVO> nodes) {
 		return nodes.stream()

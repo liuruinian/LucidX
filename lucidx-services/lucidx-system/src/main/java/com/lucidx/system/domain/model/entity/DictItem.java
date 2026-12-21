@@ -5,6 +5,7 @@ import java.util.Objects;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.core.constant.LxConstants;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 字典项实体。
@@ -53,7 +54,8 @@ public class DictItem {
 		return normalized;
 	}
 
-	private static String normalizeText(String value, String field, int maxLength, boolean allowEmpty) {
+	private static @Nullable String normalizeText(
+			@Nullable String value, String field, int maxLength, boolean allowEmpty) {
 		if (value == null) {
 			if (allowEmpty) {
 				return null;
@@ -77,7 +79,7 @@ public class DictItem {
 		return sortNo;
 	}
 
-	private static String normalizeRemark(String remark) {
+	private static @Nullable String normalizeRemark(@Nullable String remark) {
 		if (remark == null) {
 			return null;
 		}

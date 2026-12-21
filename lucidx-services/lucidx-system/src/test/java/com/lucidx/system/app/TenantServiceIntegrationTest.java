@@ -64,12 +64,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("租户域端到端")
 class TenantServiceIntegrationTest {
 
+	private final TenantCommandService tenantCommandService;
+	private final TenantQueryService tenantQueryService;
+	private final JdbcTemplate jdbcTemplate;
+
 	@Autowired
-	private TenantCommandService tenantCommandService;
-	@Autowired
-	private TenantQueryService tenantQueryService;
-	@Autowired
-	private JdbcTemplate jdbcTemplate;
+	TenantServiceIntegrationTest(
+		TenantCommandService tenantCommandService,
+		TenantQueryService tenantQueryService,
+		JdbcTemplate jdbcTemplate
+	) {
+		this.tenantCommandService = tenantCommandService;
+		this.tenantQueryService = tenantQueryService;
+		this.jdbcTemplate = jdbcTemplate;
+	}
 
 	@DynamicPropertySource
 	static void datasource(DynamicPropertyRegistry registry) {

@@ -1,21 +1,28 @@
 package com.lucidx.common.web.property;
 
-import java.util.ArrayList;
 import java.util.List;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+
 import com.lucidx.common.core.constant.LxConstants;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
 /**
  * web starter 配置项，前缀 {@code lucidx.web}。
  *
  * <p>默认值一律写在字段上，不在 yaml 里给——否则 Nacos 刷新会把代码兜底覆盖成空值。</p>
  */
+@Validated
 @ConfigurationProperties(prefix = "lucidx.web")
 public class LxWebProperties {
 
+	@Valid
 	private final Trace trace = new Trace();
+	@Valid
 	private final Xss xss = new Xss();
 	private final Jackson jackson = new Jackson();
 	/**
@@ -56,6 +63,7 @@ public class LxWebProperties {
 		/**
 		 * 透传用的请求头 / 响应头名
 		 */
+		@NotBlank
 		private String header = LxConstants.HEADER_TRACE_ID;
 
 		public boolean isEnabled() {
@@ -91,7 +99,7 @@ public class LxWebProperties {
 		/**
 		 * 跳过的路径（Ant 风格），常用于文件上传、富文本接口
 		 */
-		private List<String> ignoreUrls = new ArrayList<>(List.of("/actuator/**"));
+		private List<@NotBlank String> ignoreUrls = List.of("/actuator/**");
 
 		public boolean isEnabled() {
 			return this.enabled;
@@ -105,8 +113,8 @@ public class LxWebProperties {
 			return this.ignoreUrls;
 		}
 
-		public void setIgnoreUrls(List<String> ignoreUrls) {
-			this.ignoreUrls = ignoreUrls;
+		public void setIgnoreUrls(@Nullable List<String> ignoreUrls) {
+			this.ignoreUrls = ignoreUrls == null ? List.of() : List.copyOf(ignoreUrls);
 		}
 	}
 

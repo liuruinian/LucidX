@@ -1,11 +1,11 @@
 package com.lucidx.common.web.autoconfigure;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.web.exception.GlobalExceptionHandler;
 import com.lucidx.common.web.filter.TraceIdFilter;
 import com.lucidx.common.web.filter.XssFilter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -29,7 +29,7 @@ class LxWebAutoConfigurationTest {
 			assertThat(context).hasSingleBean(TraceIdFilter.class);
 			assertThat(context).hasSingleBean(XssFilter.class);
 			assertThat(context).hasSingleBean(GlobalExceptionHandler.class);
-			assertThat(context).hasSingleBean(ObjectMapper.class);
+			assertThat(context).hasSingleBean(JsonMapper.class);
 			assertThat(context).hasSingleBean(com.lucidx.common.web.jackson.LxJacksonCustomizer.class);
 		});
 	}

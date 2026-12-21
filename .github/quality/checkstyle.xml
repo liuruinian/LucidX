@@ -21,6 +21,13 @@
     </module>
     <module name="TreeWalker">
         <module name="AvoidStarImport"/>
+        <module name="IllegalImport">
+            <property name="illegalClasses" value="org.springframework.beans.factory.annotation.Value"/>
+        </module>
+        <module name="MatchXpath">
+            <property name="query" value="//VARIABLE_DEF[MODIFIERS/ANNOTATION/IDENT[@text=('Autowired','Inject','Resource')]]"/>
+            <message key="matchxpath.match" value="通过构造器注入依赖，禁止字段注入"/>
+        </module>
         <module name="UnusedImports"/>
         <module name="RedundantImport"/>
         <module name="ImportOrder">
@@ -35,6 +42,18 @@
             <property name="option" value="alone"/>
         </module>
         <module name="OneTopLevelClass"/>
+        <module name="LocalVariableName">
+            <property name="format" value="^[a-z][a-zA-Z0-9_]+$"/>
+        </module>
+        <module name="ParameterName">
+            <property name="format" value="^[a-z][a-zA-Z0-9_]+$"/>
+        </module>
+        <module name="LambdaParameterName">
+            <property name="format" value="^[a-z][a-zA-Z0-9_]+$"/>
+        </module>
+        <module name="CatchParameterName">
+            <property name="format" value="^[a-z][a-zA-Z0-9_]+$"/>
+        </module>
         <module name="RequireThis">
             <property name="checkMethods" value="false"/>
             <property name="validateOnlyOverlapping" value="false"/>

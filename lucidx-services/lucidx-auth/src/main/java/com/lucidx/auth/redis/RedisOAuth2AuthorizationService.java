@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 import com.lucidx.auth.audit.ConditionalAuthorizationStore;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -86,7 +87,7 @@ public class RedisOAuth2AuthorizationService implements ConditionalAuthorization
 	}
 
 	@Override
-	public OAuth2Authorization findById(String id) {
+	public @Nullable OAuth2Authorization findById(String id) {
 		if (!StringUtils.hasText(id)) {
 			return null;
 		}
@@ -111,7 +112,7 @@ public class RedisOAuth2AuthorizationService implements ConditionalAuthorization
 	}
 
 	@Override
-	public OAuth2Authorization findByToken(String token, OAuth2TokenType type) {
+	public @Nullable OAuth2Authorization findByToken(String token, @Nullable OAuth2TokenType type) {
 		if (!StringUtils.hasText(token)) {
 			return null;
 		}

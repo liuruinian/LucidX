@@ -39,6 +39,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -53,26 +54,40 @@ class PolicySnapshotIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 	private static final long USER = 70912L;
 
-	@Autowired
-	private UserCommandService users;
+	private final UserCommandService users;
+
+	private final PermissionQueryService permissions;
+
+	private final DataScopeQueryService scopes;
+
+	private final FieldPolicyQueryService fields;
+
+	private final RoleGateway roles;
+
+	private final TenantGateway tenants;
+
+	private final Statements statements;
 
 	@Autowired
-	private PermissionQueryService permissions;
-
-	@Autowired
-	private DataScopeQueryService scopes;
-
-	@Autowired
-	private FieldPolicyQueryService fields;
-
-	@Autowired
-	private RoleGateway roles;
-
-	@Autowired
-	private TenantGateway tenants;
-
-	@Autowired
-	private Statements statements;
+	PolicySnapshotIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		UserCommandService users,
+		PermissionQueryService permissions,
+		DataScopeQueryService scopes,
+		FieldPolicyQueryService fields,
+		RoleGateway roles,
+		TenantGateway tenants,
+		Statements statements
+	) {
+		super(jdbcTemplate);
+		this.users = users;
+		this.permissions = permissions;
+		this.scopes = scopes;
+		this.fields = fields;
+		this.roles = roles;
+		this.tenants = tenants;
+		this.statements = statements;
+	}
 
 	@BeforeEach
 	void prepare() {

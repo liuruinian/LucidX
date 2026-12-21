@@ -33,11 +33,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringJUnitConfig(AuditWindowWebTest.Config.class)
 class AuditWindowWebTest {
-	@Autowired
-	private AuditController controller;
+	private final AuditController controller;
+
+	private final AuditService service;
 
 	@Autowired
-	private AuditService service;
+	AuditWindowWebTest(AuditController controller, AuditService service) {
+		this.controller = controller;
+		this.service = service;
+	}
 
 	@AfterEach
 	void cleanup() {

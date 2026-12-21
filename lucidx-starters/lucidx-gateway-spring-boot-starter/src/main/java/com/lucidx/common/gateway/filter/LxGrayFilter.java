@@ -2,6 +2,7 @@ package com.lucidx.common.gateway.filter;
 
 import com.lucidx.common.gateway.property.LxGatewayProperties;
 import com.lucidx.common.gateway.ratelimit.LxTenantKeyResolver;
+import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Mono;
 
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -56,7 +57,7 @@ public class LxGrayFilter implements GlobalFilter, Ordered {
 	 *
 	 * <p>顺序：显式租户映射 &gt; 百分比（按租户哈希稳定分配，同一租户不会忽灰忽白）。</p>
 	 */
-	String resolveTag(LxGatewayProperties.Gray gray, String tenant) {
+	@Nullable String resolveTag(LxGatewayProperties.Gray gray, @Nullable String tenant) {
 		if (tenant == null || tenant.isBlank()) {
 			return null;
 		}

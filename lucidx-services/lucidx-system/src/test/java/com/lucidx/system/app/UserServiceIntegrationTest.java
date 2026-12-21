@@ -23,6 +23,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,14 +38,24 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 	private static final LxTenant TENANT_A = LxTenant.of(9001L, "tenant-a", IsolationMode.ROW, 0L);
 	private static final LxTenant TENANT_B = LxTenant.of(9002L, "tenant-b", IsolationMode.ROW, 0L);
 
-	@Autowired
-	private UserCommandService userCommandService;
+	private final UserCommandService userCommandService;
+
+	private final UserQueryService userQueryService;
+
+	private final PasswordEncoder passwordEncoder;
 
 	@Autowired
-	private UserQueryService userQueryService;
-
-	@Autowired
-	private PasswordEncoder passwordEncoder;
+	UserServiceIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		UserCommandService userCommandService,
+		UserQueryService userQueryService,
+		PasswordEncoder passwordEncoder
+	) {
+		super(jdbcTemplate);
+		this.userCommandService = userCommandService;
+		this.userQueryService = userQueryService;
+		this.passwordEncoder = passwordEncoder;
+	}
 
 	private static <T> T as(LxTenant tenant, Supplier<T> action) {
 		return TenantContextHolder.callWith(tenant, action);

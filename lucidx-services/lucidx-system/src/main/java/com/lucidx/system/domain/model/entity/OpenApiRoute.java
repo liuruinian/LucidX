@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.system.domain.model.value.UpstreamNode;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 全局 OpenAPI 路由配置。
@@ -173,7 +174,7 @@ public class OpenApiRoute {
 		return normalized;
 	}
 
-	private static String normalizeSyncMessage(String value) {
+	private static @Nullable String normalizeSyncMessage(@Nullable String value) {
 		if (value == null || value.isBlank()) {
 			return null;
 		}

@@ -23,6 +23,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -33,20 +34,32 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("字典域端到端")
 class DictServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 
-	@Autowired
-	private DictTypeCommandService dictTypeCommandService;
+	private final DictTypeCommandService dictTypeCommandService;
+
+	private final DictTypeQueryService dictTypeQueryService;
+
+	private final DictItemCommandService dictItemCommandService;
+
+	private final DictItemQueryService dictItemQueryService;
+
+	private final DictImportService dictImportService;
 
 	@Autowired
-	private DictTypeQueryService dictTypeQueryService;
-
-	@Autowired
-	private DictItemCommandService dictItemCommandService;
-
-	@Autowired
-	private DictItemQueryService dictItemQueryService;
-
-	@Autowired
-	private DictImportService dictImportService;
+	DictServiceIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		DictTypeCommandService dictTypeCommandService,
+		DictTypeQueryService dictTypeQueryService,
+		DictItemCommandService dictItemCommandService,
+		DictItemQueryService dictItemQueryService,
+		DictImportService dictImportService
+	) {
+		super(jdbcTemplate);
+		this.dictTypeCommandService = dictTypeCommandService;
+		this.dictTypeQueryService = dictTypeQueryService;
+		this.dictItemCommandService = dictItemCommandService;
+		this.dictItemQueryService = dictItemQueryService;
+		this.dictImportService = dictImportService;
+	}
 
 	private static DictTypeCreateCmd typeCmd(String code, String name) {
 		DictTypeCreateCmd cmd = new DictTypeCreateCmd();

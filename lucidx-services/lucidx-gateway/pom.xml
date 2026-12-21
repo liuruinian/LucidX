@@ -30,6 +30,10 @@
     </dependencyManagement>
 
     <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
         <!-- 网关能力本体：SCG + 净化/灰度/限流 key -->
         <dependency>
             <groupId>com.lucidx</groupId>

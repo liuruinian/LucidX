@@ -15,6 +15,7 @@ import com.lucidx.common.audit.Audited;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -113,7 +114,7 @@ public class AuditAspect {
 					metadata);
 	}
 
-	private String identifier(Object value, String property) {
+	private @Nullable String identifier(@Nullable Object value, String property) {
 		if (value == null) {
 			return null;
 		}

@@ -2,7 +2,6 @@ package com.lucidx.codegen;
 
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -22,18 +21,30 @@ public final class CodegenCli {
 	}
 
 	public static void main(String[] args) {
-		System.exit(run(new PrintWriter(System.out, true, StandardCharsets.UTF_8), args));
+		CommandLine cli = new CommandLine(new CodegenCli());
+		System.exit(run(cli, cli.getOut(), args));
 	}
 
 	static int run(PrintWriter output, String... args) {
-		CommandLine cli = new CommandLine(new CodegenCli());
+		return run(new CommandLine(new CodegenCli()), output, args);
+	}
+
+	private static int run(CommandLine cli, PrintWriter output, String... args) {
 		for (String action : new String[]{"validate", "plan", "generate", "check"}) {
 			cli.addSubcommand(action, new Operation(action));
 		}
 		cli.setOut(output);
 		cli.setErr(output);
 		cli.setExecutionExceptionHandler((failure, command, parsed) -> {
-			output.println("生成失败 · " + failure.getMessage());
+			if (failure instanceof IOException) {
+				output.println("生成失败 · 请核对清单、输出目录和文件读写权限");
+			}
+			else if (failure instanceof IllegalArgumentException) {
+				output.println("生成失败 · 请核对清单格式、资源预留与文件归属");
+			}
+			else {
+				output.println("生成失败 · 生成器内部处理失败");
+			}
 			return 1;
 		});
 		return cli.execute(args);

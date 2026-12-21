@@ -25,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -61,12 +62,14 @@ class TenantProvisioningIntegrationTest extends AbstractPersistenceIntegrationTe
 
 	@Autowired
 	TenantProvisioningIntegrationTest(
+		JdbcTemplate jdbcTemplate,
 		TenantProvisioningService service,
 		PermissionQueryService permissions,
 		NotificationDispatcher dispatcher,
 		PasswordEncoder encoder,
 		NoticePublisher publisher
 	) {
+		super(jdbcTemplate);
 		this.service = service;
 		this.permissions = permissions;
 		this.dispatcher = dispatcher;

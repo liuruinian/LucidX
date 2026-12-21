@@ -3,18 +3,18 @@ package com.lucidx.system.infrastructure.gateway.impl;
 import java.util.List;
 import java.util.Map;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.core.ServiceException;
+import com.lucidx.system.config.ApiKeyProperties;
 import com.lucidx.system.domain.model.value.ApisixRouteSpec;
 import com.lucidx.system.domain.model.value.GatewayDebugResponse;
 import com.lucidx.system.domain.model.value.UpstreamNode;
-import com.lucidx.system.infrastructure.config.ApiKeyProperties;
 import com.lucidx.system.support.ApisixAdminStub;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -63,16 +63,16 @@ class ApisixAdminClientTest {
 
 		assertThat(consumer.path()).isEqualTo("/apisix/admin/consumers");
 		JsonNode consumerBody = this.objectMapper.readTree(consumer.body());
-		assertThat(consumerBody.path("username").asText()).isEqualTo("ak_demo");
-		assertThat(consumerBody.path("labels").path("ak_routes").asText()).isEqualTo("user_list");
+		assertThat(consumerBody.path("username").asString()).isEqualTo("ak_demo");
+		assertThat(consumerBody.path("labels").path("ak_routes").asString()).isEqualTo("user_list");
 
 		ApisixAdminStub.RecordedRequest credential = this.stub.last("PUT",
 			"/apisix/admin/consumers/ak_demo/credentials/lucidx-hmac-ak_demo");
 		assertThat(credential).isNotNull();
 		JsonNode credentialBody = this.objectMapper.readTree(credential.body());
-		assertThat(credentialBody.path("plugins").path("hmac-auth").path("key_id").asText())
+		assertThat(credentialBody.path("plugins").path("hmac-auth").path("key_id").asString())
 			.isEqualTo("ak_demo");
-		assertThat(credentialBody.path("plugins").path("hmac-auth").path("secret_key").asText())
+		assertThat(credentialBody.path("plugins").path("hmac-auth").path("secret_key").asString())
 			.isEqualTo("sk_secret");
 	}
 
@@ -89,17 +89,17 @@ class ApisixAdminClientTest {
 			"/apisix/admin/routes/lucidx_user_list");
 		assertThat(request).isNotNull();
 		JsonNode body = this.objectMapper.readTree(request.body());
-		assertThat(body.path("uri").asText()).isEqualTo("/system/user/page");
-		assertThat(body.path("methods").get(0).asText()).isEqualTo("GET");
+		assertThat(body.path("uri").asString()).isEqualTo("/system/user/page");
+		assertThat(body.path("methods").get(0).asString()).isEqualTo("GET");
 		assertThat(body.path("status").asInt()).isEqualTo(1);
 		assertThat(body.path("plugins").has("hmac-auth")).isTrue();
-		assertThat(body.path("plugins").path("acl").path("allow_labels").path("ak_routes").get(0).asText())
+		assertThat(body.path("plugins").path("acl").path("allow_labels").path("ak_routes").get(0).asString())
 			.isEqualTo("user_list");
 		assertThat(body.path("plugins").path("acl").path("rejected_code").asInt()).isEqualTo(403);
 		assertThat(body.path("upstream").path("nodes").path("demo-app:5678").asInt()).isEqualTo(1);
-		assertThat(body.path("upstream").path("upstream_host").asText()).isEqualTo("upstream.local");
-		assertThat(body.path("labels").path("lucidx-managed").asText()).isEqualTo("true");
-		assertThat(body.path("labels").path("lucidx-route-key").asText()).isEqualTo("user_list");
+		assertThat(body.path("upstream").path("upstream_host").asString()).isEqualTo("upstream.local");
+		assertThat(body.path("labels").path("lucidx-managed").asString()).isEqualTo("true");
+		assertThat(body.path("labels").path("lucidx-route-key").asString()).isEqualTo("user_list");
 	}
 
 	@Test

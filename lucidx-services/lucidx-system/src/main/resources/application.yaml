@@ -11,6 +11,12 @@ server:
   shutdown: graceful
 
 spring:
+  # 通知、文件清理、API-Key 对账、审计收集和保留清理各有一个固定延迟触发器。
+  task:
+    scheduling:
+      pool:
+        size: 5
+      thread-name-prefix: lx-system-scheduler-
   servlet:
     multipart:
       max-file-size: 4MB

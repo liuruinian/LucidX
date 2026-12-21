@@ -1,10 +1,12 @@
 package com.lucidx.common.orm.property;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
 /**
  * orm starter 配置，前缀 {@code lucidx.orm}。
  */
+@Validated
 @ConfigurationProperties(prefix = "lucidx.orm")
 public class LxOrmProperties {
 

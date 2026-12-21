@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,11 +24,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ExtensionLifecycleIntegrationTest extends AbstractPersistenceIntegrationTest {
 	private static final LxTenant TENANT = LxTenant.of(9096L, "extension-fixture", IsolationMode.ROW, 0L);
 
-	@Autowired
-	private ResourceQueryService resources;
+	private final ResourceQueryService resources;
+
+	private final PermissionQueryService permissions;
 
 	@Autowired
-	private PermissionQueryService permissions;
+	ExtensionLifecycleIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		ResourceQueryService resources,
+		PermissionQueryService permissions
+	) {
+		super(jdbcTemplate);
+		this.resources = resources;
+		this.permissions = permissions;
+	}
 
 	@AfterEach
 	void clearIdentity() {

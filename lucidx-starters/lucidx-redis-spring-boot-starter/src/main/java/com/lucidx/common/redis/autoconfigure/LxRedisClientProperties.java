@@ -3,18 +3,23 @@ package com.lucidx.common.redis.autoconfigure;
 import java.time.Duration;
 import java.util.List;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
+import org.springframework.validation.annotation.Validated;
 
 /** 拓扑和账号仅使用 spring.data.redis，客户端补充参数在这里统一限界。 */
+@Validated
 @ConfigurationProperties("lucidx.redis.client")
 public record LxRedisClientProperties(
-	@DefaultValue("4") int ioThreads,
-	@DefaultValue("4") int computationThreads,
-	@DefaultValue("1024") int queueCapacity,
+	@DefaultValue("4") @Min(2) @Max(64) int ioThreads,
+	@DefaultValue("4") @Min(2) @Max(64) int computationThreads,
+	@DefaultValue("1024") @Min(1) @Max(65536) int queueCapacity,
 	@DefaultValue("100ms") Duration reconnectMin,
 	@DefaultValue("5s") Duration reconnectMax
 ) {

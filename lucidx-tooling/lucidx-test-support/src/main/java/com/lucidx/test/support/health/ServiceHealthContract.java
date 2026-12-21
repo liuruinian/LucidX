@@ -11,7 +11,7 @@ import com.lucidx.test.support.container.LxPostgresContainer;
 import com.lucidx.test.support.container.LxRedisCluster;
 import org.junit.jupiter.api.Test;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -23,11 +23,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public abstract class ServiceHealthContract {
 	private static final String METRICS_TOKEN = java.util.UUID.randomUUID().toString();
 
-	@Value("${local.server.port}")
-	private int port;
+	private final int port;
 
-	@Value("${spring.application.name}")
-	private String service;
+	private final String service;
+
+	protected ServiceHealthContract(Environment environment) {
+		this.port = environment.getRequiredProperty("local.server.port", Integer.class);
+		this.service = environment.getRequiredProperty("spring.application.name");
+	}
 
 	@DynamicPropertySource
 	static void common(DynamicPropertyRegistry registry) {

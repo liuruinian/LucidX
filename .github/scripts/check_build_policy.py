@@ -16,6 +16,15 @@ NS = {"m": "http://maven.apache.org/POM/4.0.0"}
 ET.register_namespace("", NS["m"])
 DEFAULT_ROOT = Path(__file__).resolve().parents[2]
 
+# 仅记录现存兼容读写器，非公司豁免。下线一个兼容格式时同步删除对应路径。
+JACKSON2_READERS = frozenset({
+    "lucidx-services/lucidx-auth/src/main/java/com/lucidx/auth/redis/AuthorizationCodec.java",
+    "lucidx-starters/lucidx-audit-spring-boot-starter/src/main/java/com/lucidx/common/audit/AuditJson.java",
+    "lucidx-starters/lucidx-redis-spring-boot-starter/src/main/java/com/lucidx/common/redis/"
+    "autoconfigure/LxRedisAutoConfiguration.java",
+    "lucidx-tooling/lucidx-codegen/src/main/java/com/lucidx/codegen/Manifest.java",
+})
+
 
 @dataclass
 class MavenModule:
@@ -78,22 +87,24 @@ def framework_dependency(group: str, artifact: str) -> bool:
 STARTER_BASE = {
     "org.springframework.boot:spring-boot-autoconfigure",
     "org.springframework.boot:spring-boot-starter",
-    "com.fasterxml.jackson.core:jackson-databind",
-    "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
 }
 OWN_CAPABILITIES = {
-    "web": {"org.springframework.boot:spring-boot-starter-web",
+    "web": {"org.springframework.boot:spring-boot-starter-webmvc",
             "org.springframework.boot:spring-boot-starter-validation",
             "org.springframework.security:spring-security-core"},
-    "audit": {"org.springframework:spring-aop", "org.springframework:spring-tx",
+    "audit": {"com.fasterxml.jackson.core:jackson-databind",
+              "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
+              "org.springframework:spring-aop", "org.springframework:spring-tx",
               "org.aspectj:aspectjweaver"},
     "gateway": {"org.springframework.cloud:spring-cloud-starter-gateway-server-webflux"},
-    "logging": {"org.zalando:logbook-core", "org.zalando:logbook-servlet",
+    "logging": {"tools.jackson.core:jackson-databind", "org.zalando:logbook-core", "org.zalando:logbook-servlet",
                 "net.logstash.logback:logstash-logback-encoder"},
     "orm": {"com.baomidou:mybatis-plus-spring-boot4-starter", "com.baomidou:mybatis-plus-jsqlparser"},
-    "redis": {"org.springframework.boot:spring-boot-starter-data-redis", "org.redisson:redisson"},
+    "redis": {"com.fasterxml.jackson.core:jackson-databind",
+              "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
+              "org.springframework.boot:spring-boot-starter-data-redis", "org.redisson:redisson"},
     "resource-server": {"org.springframework.boot:spring-boot-starter-oauth2-resource-server",
-                        "org.springframework.boot:spring-boot-starter-web"},
+                        "org.springframework.boot:spring-boot-starter-webmvc"},
 }
 
 
@@ -139,14 +150,21 @@ def check_policy(root: Path) -> list[str]:
                 problems.append(f"R6：{label}")
 
         source = root / module.path / "src/main/java"
-        if module.kind != "service" and source.exists():
+        if source.exists():
             for file in source.rglob("*.java"):
                 body = re.sub(
                     r'//[^\n]*|/\*.*?\*/|""".*?"""|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
                     "", file.read_text(encoding="utf-8"), flags=re.DOTALL,
                 )
-                if re.search(r"@(?:org\.springframework\.boot\.autoconfigure\.)?SpringBootApplication\b", body):
-                    problems.append(f"R5：启动类必须属于服务模块，{file.relative_to(root).as_posix()}")
+                relative = file.relative_to(root).as_posix()
+                if module.kind != "service" and re.search(
+                        r"@(?:org\.springframework\.boot\.autoconfigure\.)?SpringBootApplication\b", body):
+                    problems.append(f"R5：启动类必须属于服务模块，{relative}")
+                if re.search(r"\bvar\s+[\w$]+\s*(?:=|:|,|\))", body):
+                    problems.append(f"生产代码禁止使用 var，{relative}")
+                if relative not in JACKSON2_READERS and re.search(
+                        r"\bcom\.fasterxml\.jackson\.(?!annotation\.)", body):
+                    problems.append(f"新增 JSON 实现使用 Jackson 3，{relative}")
     return problems
 
 

@@ -2,6 +2,7 @@ package com.lucidx.test.support.arch;
 
 import com.lucidx.common.core.fixture.BadFrameworkCommon;
 import com.lucidx.common.demo.autoconfigure.DemoAutoConfiguration;
+import com.lucidx.test.support.fixture.arch.bad.domain.BadPersistenceDomain;
 import com.lucidx.test.support.fixture.arch.bad.domain.BadWebDomain;
 import com.lucidx.test.support.fixture.autoconfig.WrongAutoConfiguration;
 import com.lucidx.test.support.fixture.mapper.BadMapper;
@@ -101,5 +102,15 @@ class LxArchitectureRulesTest {
 	@DisplayName("规则集数量与顺序稳定（避免有人悄悄删规则）")
 	void allRulesShouldBeExposed() {
 		org.assertj.core.api.Assertions.assertThat(LxArchitectureRules.all()).hasSize(5);
+	}
+
+	@Test
+	void domainDependingOnSpringJdbcShouldFail() {
+		JavaClasses classes = IMPORTER.importClasses(BadPersistenceDomain.class);
+
+		assertThatThrownBy(() -> LxArchitectureRules.DOMAIN_MUST_NOT_DEPEND_ON_WEB.check(classes))
+			.isInstanceOf(AssertionError.class)
+			.hasMessageContaining("BadPersistenceDomain")
+			.hasMessageContaining("JdbcTemplate");
 	}
 }

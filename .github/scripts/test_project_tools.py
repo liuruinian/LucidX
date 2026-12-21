@@ -34,14 +34,34 @@ class ProjectToolsTest(unittest.TestCase):
             self.assertEqual(plugin.findtext("{*}configuration/{*}failOnViolation"), "true")
             self.assertEqual(plugin.findtext("{*}executions/{*}execution/{*}goals/{*}goal"), "check")
             self.assertEqual(plugin.findtext("{*}executions/{*}execution/{*}phase"), "validate")
+        sources = {"lucidx-*/**/src/main/java/**/*.java", "lucidx-*/**/src/test/java/**/*.java"}
+        includes = "{*}configuration/{*}includes"
+        self.assertEqual(sources, set(plugins["maven-checkstyle-plugin"].findtext(includes).split(",")))
+        self.assertEqual(sources, {item.text for item in plugins["maven-pmd-plugin"].findall(includes + "/{*}include")})
         checks = {node.get("name") for node in ET.parse(tools / "checkstyle.xml").iter("module")}
         self.assertLessEqual({"AvoidStarImport", "UnusedImports", "ImportOrder", "LineLength",
-                              "NeedBraces", "RightCurly", "RequireThis", "NewlineAtEndOfFile"}, checks)
+                              "NeedBraces", "RightCurly", "RequireThis", "NewlineAtEndOfFile",
+                              "MatchXpath", "IllegalImport", "LocalVariableName", "ParameterName",
+                              "LambdaParameterName", "CatchParameterName"}, checks)
         pmd = {node.get("ref") for node in ET.parse(tools / "pmd.xml").findall("{*}rule")}
         self.assertIn("category/java/errorprone.xml/BrokenNullCheck", pmd)
         self.assertIn("category/java/security.xml", pmd)
+        self.assertIn("category/java/bestpractices.xml/MissingOverride", pmd)
         workflow = (ROOT / ".github/workflows/ci.yml").read_text("utf-8")
         self.assertIn("-f .github/quality/pom.xml validate", workflow)
+
+    def test_web_modules_use_modular_boot_starters_and_binding_validation(self):
+        for path in ROOT.glob("lucidx-*/lucidx-*/pom.xml"):
+            dependencies = ET.parse(path).findall("./{*}dependencies/{*}dependency")
+            names = {node.findtext("{*}artifactId") for node in dependencies
+                     if node.findtext("{*}groupId") == "org.springframework.boot"}
+            with self.subTest(module=path.parent.name):
+                self.assertNotIn("spring-boot-starter-web", names)
+                if "spring-boot-starter-webmvc" in names:
+                    self.assertIn("spring-boot-starter-webmvc-test", names)
+                if path.parent.name in ("lucidx-gateway", "lucidx-bff"):
+                    self.assertIn("spring-boot-starter-validation", names)
+                    self.assertIn("spring-boot-starter-webflux-test", names)
 
     def test_wrapper_has_pinned_distribution_and_checksum(self):
         path = ROOT / ".mvn/wrapper/maven-wrapper.properties"

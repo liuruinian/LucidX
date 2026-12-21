@@ -1,5 +1,7 @@
 package com.lucidx.common.orm.handler;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * 审计主体提供者：ORM 层不知道「当前登录人是谁」，由接入方实现并注入。
  *
@@ -12,5 +14,5 @@ public interface LxAuditorProvider {
 	/**
 	 * @return 审计主体；返回 {@code null} 表示当前没有主体（如定时任务），此时不写审计字段
 	 */
-	String currentAuditor();
+	@Nullable String currentAuditor();
 }

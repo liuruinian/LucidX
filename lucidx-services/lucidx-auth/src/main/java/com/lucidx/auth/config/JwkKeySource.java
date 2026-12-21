@@ -92,9 +92,18 @@ public final class JwkKeySource implements JWKSource<SecurityContext> {
 			return new JwkKeySource(read(Path.of(file)), kid);
 		}
 		catch (Exception failure) {
-			// Never include a filesystem path or parser/crypto exception that can expose key data.
-			throw new IllegalStateException("JWK 无效。检查 AUTH_JWK_FILE、AUTH_ACTIVE_KID 和唯一 RS256 签名私钥");
+			throw new IllegalStateException("JWK 无效。检查 AUTH_JWK_FILE、AUTH_ACTIVE_KID 和唯一 RS256 签名私钥",
+				diagnosticCause(failure));
 		}
+	}
+
+	/**
+	 * 启动失败和离线工具都会打印异常链。只保留原始类型与位置，丢弃可能包含密钥和路径的解析消息。
+	 */
+	static IllegalStateException diagnosticCause(Exception original) {
+		IllegalStateException safe = new IllegalStateException(original.getClass().getSimpleName());
+		safe.setStackTrace(original.getStackTrace());
+		return safe;
 	}
 
 	static List<JWK> read(Path path) throws Exception {

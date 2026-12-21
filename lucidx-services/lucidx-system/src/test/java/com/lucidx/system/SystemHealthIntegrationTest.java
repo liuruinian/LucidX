@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.env.Environment;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -46,7 +48,13 @@ class SystemHealthIntegrationTest extends ServiceHealthContract {
 	private final MeterRegistry metrics;
 
 	@Autowired
-	SystemHealthIntegrationTest(OrganizationController organizations, DataSource database, MeterRegistry metrics) {
+	SystemHealthIntegrationTest(
+		Environment environment,
+		OrganizationController organizations,
+		DataSource database,
+		MeterRegistry metrics
+	) {
+		super(environment);
 		this.organizations = organizations;
 		this.database = database;
 		this.metrics = metrics;
@@ -100,5 +108,10 @@ class SystemHealthIntegrationTest extends ServiceHealthContract {
 	@DynamicPropertySource
 	static void configure(DynamicPropertyRegistry registry) {
 		postgres(registry);
+	}
+
+	@Test
+	void schedulerProvidesCapacityForAllFiveFixedDelayJobs(@Autowired ThreadPoolTaskScheduler scheduler) {
+		assertThat(scheduler.getScheduledThreadPoolExecutor().getCorePoolSize()).isEqualTo(5);
 	}
 }

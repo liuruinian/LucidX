@@ -96,7 +96,7 @@ public class DictImportServiceImpl implements DictImportService {
 			sortNo = sortText.isEmpty() ? 0 : Integer.parseInt(sortText);
 		}
 		catch (NumberFormatException failure) {
-			throw new ServiceException(ErrorCode.PARAM_INVALID, "排序必须是整数");
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "排序必须是整数", failure);
 		}
 		String normalizedStatus = status.isEmpty() ? LxConstants.STATUS_ACTIVE : status.toUpperCase();
 		if (!LxConstants.STATUS_ACTIVE.equals(normalizedStatus)

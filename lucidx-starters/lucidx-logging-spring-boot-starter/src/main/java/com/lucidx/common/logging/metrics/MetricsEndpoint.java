@@ -6,11 +6,11 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
+import com.lucidx.common.logging.property.MetricsProperties;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -32,16 +32,13 @@ public final class MetricsEndpoint implements AutoCloseable {
 
 	public MetricsEndpoint(PrometheusMeterRegistry registry, String address,
 		int port, String token) throws IOException {
-		if (!Set.of("127.0.0.1", "0.0.0.0", "::1").contains(address) || port < 0 || port > 65535) {
-			throw new IllegalArgumentException("指标监听地址或端口不合法");
-		}
-		if (token == null || !token.matches("[A-Za-z0-9._~+/=-]{32,512}")) {
-			throw new IllegalArgumentException("启用指标监听必须提供独立的随机凭据，长度 32 至 512");
-		}
+		this(registry, new MetricsProperties(address, port, token));
+	}
 
+	public MetricsEndpoint(PrometheusMeterRegistry registry, MetricsProperties properties) throws IOException {
 		this.registry = registry;
-		this.authorization = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
-		this.server = HttpServer.create(new InetSocketAddress(address, port), 8);
+		this.authorization = ("Bearer " + properties.token()).getBytes(StandardCharsets.UTF_8);
+		this.server = HttpServer.create(new InetSocketAddress(properties.address(), properties.port()), 8);
 		this.workers = new ThreadPoolExecutor(
 			2, 2, 0, TimeUnit.SECONDS,
 			new ArrayBlockingQueue<>(8),

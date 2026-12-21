@@ -16,7 +16,8 @@
 - [架构规范](docs/DDD-COLA架构编程规范.md) 约束模块依赖。服务间只依赖 API 契约。System 复杂用例遵循
   Adapter → App → Domain ← Infrastructure，领域层与中间件解耦。操作授权、租户、数据范围及字段权限分层验证。
   共享组件不能反向引用服务实现。可选扩展单独测试，默认关闭。
-- 新增 Web JSON 使用 Jackson 3。历史兼容代码涉及授权持久化和 JSON 契约，迁移须验证新旧数据并给出回退窗口。
+- Web MVC、资源服务器和通用 JSON 读写使用 Jackson 3。授权持久化、Redis 类型缓存、审计摘要与生成器清单仍有
+  [存量兼容代码](docs/standards/java-compliance-2026-12-21.md#待处理的兼容问题)。迁移须验证新旧数据并给出回退窗口。
   生成文件按 [代码生成说明](docs/codegen/README.md) 区分所有权，模板产物通过生成器更新。
 - 本地演练只连接新建的隔离服务。真实环境需要另行授权。测试和交付证据不得保存密钥、会话、完整日志或生产数据。
 
@@ -52,11 +53,12 @@ PowerShell 7 需要可用的 JDK 21、Python 3.11+、Docker 和 Node.js 22.12+�
   无测试、缺套件、集成跳过与覆盖率不足均阻断验收。
 - 格式化使用 [.editorconfig](.editorconfig) 仅作用于修改范围。Java 使用 UTF-8、LF、Tab 和 120 字符硬上限。
   [Checkstyle](https://maven.apache.org/plugins/maven-checkstyle-plugin/check-mojo.html)
-  覆盖本轮新建的 Java 文件，以及容错 Starter、BFF 会话、鉴权、代理、Gateway 准入、API-Key 和 APISIX 等本轮接入文件。
-  [确切范围](.github/quality/pom.xml) 同时匹配生产和测试，新增范围不得移除原检查。
+  和 PMD 的[扫描范围](.github/quality/pom.xml)覆盖所有 `lucidx-*` 模块下的 `src/main/java` 与 `src/test/java`。
+  新的 Java 文件自动纳入。模板改动同时核对内嵌模块与独立服务生成结果，按所有权保留人工文件。
   [PMD](https://maven.apache.org/plugins/maven-pmd-plugin/pmd-mojo.html)
   对全部模块的生产及测试源执行[安全、并发和错误检查](https://docs.pmd-code.org/latest/pmd_rules_java.html)。
-  存量文件需随所属模块迁移，局部格式通过不代表全仓合规。
+  [模块策略脚本](.github/scripts/check_build_policy.py)还检查生产代码的 `var` 和新增的 Jackson 2 核心引用。
+  [规范核对记录](docs/standards/java-compliance-2026-12-21.md)列出已覆盖规则、待审批事项和回归顺序。
 - 前端在 `lucidx-fe` 按顺序执行 `npm.cmd run type-check`、`npm.cmd run lint`、`npm.cmd run test:unit`、
   `npm.cmd run format:check`、`npm.cmd run build` 与 `npm.cmd run test:e2e:fixtures`。隔离验证须使用空闲回环端口。
 - 安全扫描结果必须人工确认。工作区秘密与静态规则检查不能替代依赖、镜像、IaC 扫描及正式安全评审。

@@ -17,6 +17,7 @@ import com.lucidx.common.permission.DataScopePolicy;
 import com.lucidx.common.permission.DataScopePolicyProvider;
 import com.lucidx.common.permission.FieldPolicyProvider;
 import com.lucidx.common.permission.FieldPolicySnapshot;
+import com.lucidx.common.security.property.InternalTokenProperties;
 import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
@@ -24,7 +25,6 @@ import feign.RequestInterceptor;
 import feign.RequestTemplate;
 import feign.Target;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -36,8 +36,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 @Configuration(proxyBeanMethods = false)
 public class [=entity]Policies {
 	@Bean
-	RequestInterceptor systemToken(@Value("${INTERNAL_API_TOKEN}") String token, Environment environment) {
-		ProductionSettings.secret("INTERNAL_API_TOKEN", token);
+	RequestInterceptor systemToken(InternalTokenProperties settings, Environment environment) {
 		if (ProductionSettings.production(environment.getActiveProfiles(), environment.getDefaultProfiles())) {
 			ProductionSettings.marker(
 				"lucidx-[=domain]",
@@ -50,7 +49,7 @@ public class [=entity]Policies {
 		}
 		return template -> {
 			if (isPolicyRequest(template)) {
-				template.header(LxConstants.HEADER_INTERNAL_TOKEN, token);
+				template.header(LxConstants.HEADER_INTERNAL_TOKEN, settings.token());
 			}
 		};
 	}

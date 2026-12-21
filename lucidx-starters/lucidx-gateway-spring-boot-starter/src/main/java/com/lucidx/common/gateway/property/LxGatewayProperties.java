@@ -1,14 +1,22 @@
 package com.lucidx.common.gateway.property;
 
 import java.net.InetAddress;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+
 import com.lucidx.common.core.constant.LxConstants;
 import io.netty.util.NetUtil;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
 /**
  * 网关 starter 配置，前缀 {@code lucidx.gateway}。
@@ -16,10 +24,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * <p>路由定义不在这里：走 SCG 标准的 {@code spring.cloud.gateway.routes[...]}，
  * 由 Nacos 配置下发并通过 {@code RefreshRoutesEvent} 热更新。</p>
  */
+@Validated
 @ConfigurationProperties(prefix = "lucidx.gateway")
 public class LxGatewayProperties {
 
 	private final Sanitize sanitize = new Sanitize();
+	@Valid
 	private final Gray gray = new Gray();
 	/**
 	 * 总开关
@@ -28,6 +38,7 @@ public class LxGatewayProperties {
 	/**
 	 * 保留给下游授权校验的代管请求头
 	 */
+	@NotBlank
 	private String tenantHeader = LxConstants.HEADER_TENANT_ID;
 
 	private List<String> trustedProxies = List.of();
@@ -104,16 +115,19 @@ public class LxGatewayProperties {
 		/**
 		 * 下发的灰度标记头
 		 */
+		@NotBlank
 		private String header = "X-Lx-Gray";
 
 		/**
 		 * 显式指定某些租户的灰度标记
 		 */
-		private Map<String, String> tenantTags = new LinkedHashMap<>();
+		private Map<String, String> tenantTags = Map.of();
 
 		/**
 		 * 未显式指定时按租户哈希分配的百分比（0=关闭，100=全量）
 		 */
+		@Min(0)
+		@Max(100)
 		private int percentage = 0;
 
 		/**
@@ -141,8 +155,9 @@ public class LxGatewayProperties {
 			return this.tenantTags;
 		}
 
-		public void setTenantTags(Map<String, String> tenantTags) {
-			this.tenantTags = tenantTags == null ? new LinkedHashMap<>() : tenantTags;
+		public void setTenantTags(@Nullable Map<String, String> tenantTags) {
+			this.tenantTags = tenantTags == null
+				? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(tenantTags));
 		}
 
 		public int getPercentage() {

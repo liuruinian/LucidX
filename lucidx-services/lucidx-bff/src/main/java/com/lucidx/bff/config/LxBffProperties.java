@@ -3,6 +3,13 @@ package com.lucidx.bff.config;
 import java.time.Duration;
 import java.util.List;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+
 import lombok.Getter;
 import lombok.Setter;
 import org.jspecify.annotations.Nullable;
@@ -18,6 +25,8 @@ public class LxBffProperties {
 
 	private boolean enabled = true;
 	private boolean cookieSecure;
+	@NotBlank
+	@Pattern(regexp = "[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 	private String sessionCookieName = "lx_session";
 	private Duration idleTimeout = Duration.ofMinutes(30);
 
@@ -26,9 +35,22 @@ public class LxBffProperties {
 	private Duration absoluteTimeout = Duration.ofHours(12);
 	private List<String> allowedOrigins = List.of();
 	private List<String> trustedProxies = List.of();
+	@NotNull
+	@Valid
 	private Auth auth = new Auth();
+	@NotNull
+	@Valid
 	private Gateway gateway = new Gateway();
+	@NotNull
+	@Valid
 	private RateLimit rateLimit = new RateLimit();
+
+	@AssertTrue(message = "会话超时至少一秒，空闲期限不得超过绝对期限，续期间隔至少一毫秒")
+	public boolean isSessionTimingValid() {
+		return this.idleTimeout != null && this.idleTimeout.compareTo(Duration.ofSeconds(1)) >= 0
+			&& this.absoluteTimeout != null && this.absoluteTimeout.compareTo(this.idleTimeout) >= 0
+			&& this.renewalInterval != null && this.renewalInterval.compareTo(Duration.ofMillis(1)) >= 0;
+	}
 
 	public void setAllowedOrigins(@Nullable List<String> origins) {
 		this.allowedOrigins = origins == null ? List.of() : List.copyOf(origins);
@@ -78,8 +100,16 @@ public class LxBffProperties {
 	@Setter
 	public static class RateLimit {
 		private Duration ipWindow = Duration.ofMinutes(5);
+		@Positive
 		private int ipMaxAttempts = 30;
 		private Duration accountWindow = Duration.ofMinutes(5);
+		@Positive
 		private int accountMaxAttempts = 5;
+
+		@AssertTrue(message = "登录限流时间窗口至少一毫秒")
+		public boolean isWindowValid() {
+			return this.ipWindow != null && this.ipWindow.compareTo(Duration.ofMillis(1)) >= 0
+				&& this.accountWindow != null && this.accountWindow.compareTo(Duration.ofMillis(1)) >= 0;
+		}
 	}
 }

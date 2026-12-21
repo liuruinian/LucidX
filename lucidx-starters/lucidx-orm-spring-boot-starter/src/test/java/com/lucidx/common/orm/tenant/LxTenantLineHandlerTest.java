@@ -1,5 +1,6 @@
 package com.lucidx.common.orm.tenant;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.lucidx.common.core.ErrorCode;
@@ -95,5 +96,15 @@ class LxTenantLineHandlerTest {
 		LxTenantProperties properties = new LxTenantProperties();
 		properties.setIgnoreTables(List.of(ignoreTables));
 		return new LxTenantLineHandler(properties);
+	}
+
+	@Test
+	void setIgnoreTablesProtectsTheIsolationRulesFromLaterChanges() {
+		LxTenantProperties settings = new LxTenantProperties();
+		List<String> tables = new ArrayList<>(List.of("lx_sys_resource"));
+		settings.setIgnoreTables(tables);
+		tables.add("lx_sys_user");
+		assertThat(settings.getIgnoreTables()).containsExactly("lx_sys_resource");
+		assertThatThrownBy(settings.getIgnoreTables()::clear).isInstanceOf(UnsupportedOperationException.class);
 	}
 }

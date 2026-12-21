@@ -66,4 +66,11 @@ class RTest {
 		assertThat(origin.traceId()).isNull();
 		assertThat(traced.data()).isEqualTo(origin.data());
 	}
+
+	@Test
+	void toStringDoesNotExposeResponseDataOrUserSuppliedText() {
+		assertThat(R.ok("private-data").withTraceId("unsafe-trace").toString())
+			.doesNotContain("private-data", "unsafe-trace");
+		assertThat(R.fail(400, "private-message").toString()).contains("400").doesNotContain("private-message");
+	}
 }

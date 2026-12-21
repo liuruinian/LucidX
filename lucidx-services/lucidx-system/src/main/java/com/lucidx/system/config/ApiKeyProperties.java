@@ -1,9 +1,11 @@
-package com.lucidx.system.infrastructure.config;
+package com.lucidx.system.config;
 
 import java.net.URI;
 import java.net.URISyntaxException;
 
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
@@ -22,6 +24,50 @@ public class ApiKeyProperties {
 	private String apisixGatewayUrl = "http://localhost:9080";
 
 	private boolean reconcileEnabled = true;
+
+	private String masterKey = "";
+
+	@Min(1)
+	private long reconcileIntervalMs = 60_000;
+
+	@Min(0)
+	private long reconcileInitialDelayMs = 30_000;
+
+	@Min(1)
+	@Max(1000)
+	private int reconcileBatchSize = 100;
+
+	public String getMasterKey() {
+		return this.masterKey;
+	}
+
+	public void setMasterKey(String masterKey) {
+		this.masterKey = masterKey;
+	}
+
+	public long getReconcileIntervalMs() {
+		return this.reconcileIntervalMs;
+	}
+
+	public void setReconcileIntervalMs(long reconcileIntervalMs) {
+		this.reconcileIntervalMs = reconcileIntervalMs;
+	}
+
+	public long getReconcileInitialDelayMs() {
+		return this.reconcileInitialDelayMs;
+	}
+
+	public void setReconcileInitialDelayMs(long reconcileInitialDelayMs) {
+		this.reconcileInitialDelayMs = reconcileInitialDelayMs;
+	}
+
+	public int getReconcileBatchSize() {
+		return this.reconcileBatchSize;
+	}
+
+	public void setReconcileBatchSize(int reconcileBatchSize) {
+		this.reconcileBatchSize = reconcileBatchSize;
+	}
 
 	public String getApisixAdminUrl() {
 		return this.apisixAdminUrl;

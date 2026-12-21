@@ -19,6 +19,7 @@ import org.springframework.cloud.client.circuitbreaker.CircuitBreaker;
 import org.springframework.cloud.openfeign.loadbalancer.FeignBlockingLoadBalancerClient;
 import org.springframework.cloud.openfeign.support.FeignHttpClientProperties;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.env.Environment;
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.connection.lettuce.LettucePoolingClientConfiguration;
@@ -30,6 +31,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(classes = LxAuthApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 	properties = {"spring.cloud.nacos.config.enabled=false", "spring.cloud.nacos.discovery.enabled=false"})
 class AuthHealthIntegrationTest extends ServiceHealthContract {
+
+	@Autowired
+	AuthHealthIntegrationTest(Environment environment) {
+		super(environment);
+	}
+
 	@DynamicPropertySource
 	static void configure(DynamicPropertyRegistry registry) {
 		redis(registry);

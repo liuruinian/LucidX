@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,10 +29,12 @@ class AssetIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 	@Autowired
 	AssetIntegrationTest(
+		JdbcTemplate jdbcTemplate,
 		AssetCommandService commands,
 		AssetQueryService queries,
 		PermissionQueryService permissions
 	) {
+		super(jdbcTemplate);
 		this.commands = commands;
 		this.queries = queries;
 		this.permissions = permissions;

@@ -3,9 +3,9 @@ package com.lucidx.common.security.it;
 import java.util.List;
 import java.util.Map;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -31,8 +31,8 @@ import org.springframework.web.bind.annotation.RestController;
 class LxSecurityTestApplication {
 
 	@Bean
-	ObjectMapper objectMapper() {
-		return new ObjectMapper();
+	JsonMapper objectMapper() {
+		return JsonMapper.builder().build();
 	}
 
 	private static Jwt jwt(String token, Map<String, Object> claims) {

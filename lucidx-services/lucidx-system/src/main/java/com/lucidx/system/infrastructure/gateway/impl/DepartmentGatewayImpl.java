@@ -72,7 +72,7 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
 			this.mapper.insert(data);
 		}
 		catch (DuplicateKeyException error) {
-			throw new ServiceException(ErrorCode.CONFLICT, "同组织部门编码已存在");
+			throw new ServiceException(ErrorCode.CONFLICT, "同组织部门编码已存在", error);
 		}
 	}
 

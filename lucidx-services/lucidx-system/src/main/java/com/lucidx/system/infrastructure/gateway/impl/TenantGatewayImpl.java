@@ -106,7 +106,7 @@ public class TenantGatewayImpl implements TenantGateway {
 			this.tenantMapper.insert(TenantConverter.toDataObject(tenant));
 		}
 		catch (DuplicateKeyException failure) {
-			throw new ServiceException(ErrorCode.CONFLICT, "租户编码已存在: " + tenant.getTenantCode());
+			throw new ServiceException(ErrorCode.CONFLICT, "租户编码已存在: " + tenant.getTenantCode(), failure);
 		}
 	}
 

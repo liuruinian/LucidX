@@ -34,12 +34,20 @@ import static org.mockito.Mockito.when;
  */
 @SpringJUnitConfig(RoleDataScopeAuthorizationTest.Config.class)
 class RoleDataScopeAuthorizationTest {
+	private final RoleController controller;
+	private final RoleCommandService commands;
+	private final OrganizationQueryService organizations;
+
 	@Autowired
-	RoleController controller;
-	@Autowired
-	RoleCommandService commands;
-	@Autowired
-	OrganizationQueryService organizations;
+	RoleDataScopeAuthorizationTest(
+		RoleController controller,
+		RoleCommandService commands,
+		OrganizationQueryService organizations
+	) {
+		this.controller = controller;
+		this.commands = commands;
+		this.organizations = organizations;
+	}
 
 	@BeforeEach
 	void before() {

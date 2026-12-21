@@ -1,8 +1,8 @@
 package com.lucidx.system.infrastructure.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.system.infrastructure.security.InternalApiProperties;
 import com.lucidx.system.infrastructure.security.InternalTokenFilter;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -26,7 +26,6 @@ public class SystemInternalApiConfiguration {
 			new FilterRegistrationBean<>(new InternalTokenFilter(properties, objectMapper));
 		registration.setOrder(InternalTokenFilter.ORDER);
 		registration.addUrlPatterns("/internal/*");
-		registration.setEnabled(properties.isEnabled());
 		return registration;
 	}
 }

@@ -1,12 +1,18 @@
 package com.lucidx.common.audit.property;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 import com.lucidx.common.audit.AuditEvent;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
+@Validated
 @ConfigurationProperties(prefix = "lucidx.audit")
 public class AuditProperties {
 	private boolean enabled = true;
+	@NotNull
 	private AuditEvent.Source source = AuditEvent.Source.SYSTEM;
 	private boolean durabilityConfirmed;
 	private int maxPending = 50_000;
@@ -15,6 +21,7 @@ public class AuditProperties {
 	private int maxAttempts = 10;
 
 	private int retentionDays = 90;
+	@NotBlank
 	private String baseUrl = "http://127.0.0.1:8082";
 	private String internalToken = "";
 

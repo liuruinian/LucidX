@@ -1,44 +1,60 @@
 package com.lucidx.auth.config;
 
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+
+import org.jspecify.annotations.Nullable;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
 /**
  * 授权服务配置，前缀 {@code lucidx.auth}。
  */
+@Validated
 @ConfigurationProperties(prefix = "lucidx.auth")
 public class LxAuthProperties {
 
 	/**
 	 * 令牌签发者（issuer）。显式配置：反代/网关下不能依赖从请求 Host 推断
 	 */
+	@NotBlank
 	private String issuer = "http://127.0.0.1:8081";
 
 	/**
 	 * 调用 system 内部契约的共享令牌（X-Lx-Internal-Token）
 	 */
-	private String internalToken;
-	private String jwkFile;
-	private String activeKid;
+	private @Nullable String internalToken;
+	private @Nullable String jwkFile;
+	private @Nullable String activeKid;
 	private boolean passwordGrantEnabled;
 
-	public String getJwkFile() {
+	/**
+	 * 注册客户端（v0.1 用配置装配内存仓库；后续可换 JDBC 仓库而保持同一构建方式）。
+	 * key 仅用于日志与 bean 装配，业务标识用 {@code clientId}。
+	 */
+	@Valid
+	private Map<String, Client> clients = Map.of();
+
+	public @Nullable String getJwkFile() {
 		return this.jwkFile;
 	}
 
-	public void setJwkFile(String value) {
+	public void setJwkFile(@Nullable String value) {
 		this.jwkFile = value;
 	}
 
-	public String getActiveKid() {
+	public @Nullable String getActiveKid() {
 		return this.activeKid;
 	}
 
-	public void setActiveKid(String value) {
+	public void setActiveKid(@Nullable String value) {
 		this.activeKid = value;
 	}
 
@@ -50,12 +66,6 @@ public class LxAuthProperties {
 		this.passwordGrantEnabled = value;
 	}
 
-	/**
-	 * 注册客户端（v0.1 用配置装配内存仓库；后续可换 JDBC 仓库而保持同一构建方式）。
-	 * key 仅用于日志与 bean 装配，业务标识用 {@code clientId}。
-	 */
-	private Map<String, Client> clients = new LinkedHashMap<>();
-
 	public String getIssuer() {
 		return this.issuer;
 	}
@@ -64,11 +74,11 @@ public class LxAuthProperties {
 		this.issuer = issuer;
 	}
 
-	public String getInternalToken() {
+	public @Nullable String getInternalToken() {
 		return this.internalToken;
 	}
 
-	public void setInternalToken(String internalToken) {
+	public void setInternalToken(@Nullable String internalToken) {
 		this.internalToken = internalToken;
 	}
 
@@ -76,8 +86,8 @@ public class LxAuthProperties {
 		return this.clients;
 	}
 
-	public void setClients(Map<String, Client> clients) {
-		this.clients = clients == null ? new LinkedHashMap<>() : clients;
+	public void setClients(@Nullable Map<String, Client> clients) {
+		this.clients = clients == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(clients));
 	}
 
 	/**
@@ -85,6 +95,7 @@ public class LxAuthProperties {
 	 */
 	public static class Client {
 
+		@NotBlank
 		private String clientId;
 
 		/**
@@ -95,13 +106,14 @@ public class LxAuthProperties {
 		/**
 		 * 支持：authorization_code / refresh_token / client_credentials / password
 		 */
-		private List<String> grantTypes = new ArrayList<>();
+		@NotEmpty
+		private List<@NotBlank String> grantTypes = List.of();
 
-		private List<String> redirectUris = new ArrayList<>();
+		private List<String> redirectUris = List.of();
 
-		private List<String> postLogoutRedirectUris = new ArrayList<>();
+		private List<String> postLogoutRedirectUris = List.of();
 
-		private List<String> scopes = new ArrayList<>();
+		private List<String> scopes = List.of();
 
 		/**
 		 * 授权码流是否强制 PKCE；默认开启
@@ -128,32 +140,33 @@ public class LxAuthProperties {
 			return this.grantTypes;
 		}
 
-		public void setGrantTypes(List<String> grantTypes) {
-			this.grantTypes = grantTypes == null ? new ArrayList<>() : grantTypes;
+		public void setGrantTypes(@Nullable List<String> grantTypes) {
+			this.grantTypes = grantTypes == null ? List.of() : List.copyOf(grantTypes);
 		}
 
 		public List<String> getRedirectUris() {
 			return this.redirectUris;
 		}
 
-		public void setRedirectUris(List<String> redirectUris) {
-			this.redirectUris = redirectUris == null ? new ArrayList<>() : redirectUris;
+		public void setRedirectUris(@Nullable List<String> redirectUris) {
+			this.redirectUris = redirectUris == null ? List.of() : List.copyOf(redirectUris);
 		}
 
 		public List<String> getPostLogoutRedirectUris() {
 			return this.postLogoutRedirectUris;
 		}
 
-		public void setPostLogoutRedirectUris(List<String> postLogoutRedirectUris) {
-			this.postLogoutRedirectUris = postLogoutRedirectUris == null ? new ArrayList<>() : postLogoutRedirectUris;
+		public void setPostLogoutRedirectUris(@Nullable List<String> postLogoutRedirectUris) {
+			this.postLogoutRedirectUris = postLogoutRedirectUris == null
+				? List.of() : List.copyOf(postLogoutRedirectUris);
 		}
 
 		public List<String> getScopes() {
 			return this.scopes;
 		}
 
-		public void setScopes(List<String> scopes) {
-			this.scopes = scopes == null ? new ArrayList<>() : scopes;
+		public void setScopes(@Nullable List<String> scopes) {
+			this.scopes = scopes == null ? List.of() : List.copyOf(scopes);
 		}
 
 		public boolean isRequireProofKey() {

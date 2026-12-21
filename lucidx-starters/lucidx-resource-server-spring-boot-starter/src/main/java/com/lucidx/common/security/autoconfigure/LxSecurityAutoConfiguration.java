@@ -2,7 +2,6 @@ package com.lucidx.common.security.autoconfigure;
 
 import java.util.List;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.security.handler.LxJsonAccessDeniedHandler;
 import com.lucidx.common.security.handler.LxJsonAuthenticationEntryPoint;
 import com.lucidx.common.security.jwt.LxJwtAuthenticationConverter;
@@ -10,6 +9,7 @@ import com.lucidx.common.security.property.LxSecurityProperties;
 import com.lucidx.common.security.tenant.ClaimBasedTenantResolver;
 import com.lucidx.common.security.tenant.LxTenantResolver;
 import com.lucidx.common.security.tenant.TenantContextFilter;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;

@@ -5,13 +5,13 @@ import java.util.Optional;
 import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
+import com.lucidx.system.config.ApiKeyProperties;
 import com.lucidx.system.domain.gateway.ApiKeyBindGateway;
 import com.lucidx.system.domain.model.value.ApiKeyBindRef;
 import com.lucidx.system.domain.model.value.ApiKeySyncLease;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -38,20 +38,17 @@ public class ApiKeyReconciler {
 		ApiKeyBindGateway bindings,
 		ApiKeySyncService sync,
 		PlatformTransactionManager transactions,
-		@Value("${lucidx.apikey.reconcile-enabled:true}") boolean enabled,
-		@Value("${lucidx.apikey.apisix-admin-key:}") String adminKey,
-		@Value("${lucidx.apikey.reconcile-interval-ms:60000}") long intervalMillis,
-		@Value("${lucidx.apikey.reconcile-batch-size:100}") int batchSize
+		ApiKeyProperties settings
 	) {
-		if (batchSize < 1 || batchSize > 1000 || intervalMillis < 1) {
-			throw new IllegalArgumentException("API-Key 对账周期或批次无效");
-		}
 		this.bindings = bindings;
 		this.sync = sync;
 		this.transaction = new TransactionTemplate(transactions);
-		this.enabled = enabled && !adminKey.isBlank();
-		this.intervalMillis = intervalMillis;
-		this.batchSize = batchSize;
+		this.enabled = settings.isReconcileEnabled() && !settings.getApisixAdminKey().isBlank();
+		this.intervalMillis = settings.getReconcileIntervalMs();
+		this.batchSize = settings.getReconcileBatchSize();
+		if (this.batchSize < 1 || this.batchSize > 1000 || this.intervalMillis < 1) {
+			throw new IllegalArgumentException("API-Key 对账周期或批次无效");
+		}
 	}
 
 	@Scheduled(

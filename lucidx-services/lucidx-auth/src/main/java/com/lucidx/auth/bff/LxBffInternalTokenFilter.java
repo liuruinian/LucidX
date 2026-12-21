@@ -2,19 +2,22 @@ package com.lucidx.auth.bff;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.auth.config.LxAuthProperties;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
+import com.lucidx.common.core.constant.LxConstants;
+import com.lucidx.common.core.security.InternalCredential;
+import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.http.MediaType;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -24,8 +27,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class LxBffInternalTokenFilter extends OncePerRequestFilter {
 
-	private static final String HEADER = "X-Lx-Internal-Token";
-	private final String expectedToken;
+	private static final PathPatternRequestMatcher INTERNAL =
+		PathPatternRequestMatcher.pathPattern("/internal/bff/**");
+
+	private final @Nullable String expectedToken;
 	private final ObjectMapper objectMapper;
 
 	public LxBffInternalTokenFilter(LxAuthProperties properties, ObjectMapper objectMapper) {
@@ -35,14 +40,13 @@ public class LxBffInternalTokenFilter extends OncePerRequestFilter {
 
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
-		return !request.getRequestURI().startsWith("/internal/bff/");
+		return !INTERNAL.matches(request);
 	}
 
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 		throws ServletException, IOException {
-		String provided = request.getHeader(HEADER);
-		if (!isValid(provided)) {
+		if (!InternalCredential.matches(this.expectedToken, request.getHeaders(LxConstants.HEADER_INTERNAL_TOKEN))) {
 			response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 			response.setContentType(MediaType.APPLICATION_JSON_VALUE);
 			response.setCharacterEncoding(StandardCharsets.UTF_8.name());
@@ -50,14 +54,5 @@ public class LxBffInternalTokenFilter extends OncePerRequestFilter {
 			return;
 		}
 		chain.doFilter(request, response);
-	}
-
-	private boolean isValid(String provided) {
-		if (this.expectedToken == null || this.expectedToken.isBlank() || provided == null || provided.isBlank()) {
-			return false;
-		}
-		return MessageDigest.isEqual(
-			this.expectedToken.getBytes(StandardCharsets.UTF_8),
-			provided.getBytes(StandardCharsets.UTF_8));
 	}
 }

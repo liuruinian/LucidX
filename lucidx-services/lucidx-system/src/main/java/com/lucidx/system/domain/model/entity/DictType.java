@@ -5,6 +5,7 @@ import java.util.Objects;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.core.constant.LxConstants;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 字典类型聚合根。
@@ -59,7 +60,7 @@ public class DictType {
 		return typeName.trim();
 	}
 
-	private static String normalizeDescription(String description) {
+	private static @Nullable String normalizeDescription(@Nullable String description) {
 		if (description == null) {
 			return null;
 		}

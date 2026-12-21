@@ -42,7 +42,7 @@ public class OidcBindingGatewayImpl implements OidcBindingGateway {
 			this.mapper.insert(tenantId, userId, issuer, subject);
 		}
 		catch (DuplicateKeyException error) {
-			throw new ServiceException(ErrorCode.CONFLICT, "该企业身份已绑定本租户用户，请先解绑原绑定");
+			throw new ServiceException(ErrorCode.CONFLICT, "该企业身份已绑定本租户用户，请先解绑原绑定", error);
 		}
 	}
 

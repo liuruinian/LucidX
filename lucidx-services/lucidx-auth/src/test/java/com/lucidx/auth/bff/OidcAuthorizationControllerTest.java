@@ -197,4 +197,16 @@ class OidcAuthorizationControllerTest {
 		ResponseEntity<R<Void>> fallback = this.controller.handleBadRequest(new IllegalArgumentException());
 		assertThat(fallback.getBody().msg()).isEqualTo("企业登录请求无效");
 	}
+
+	@Test
+	void callbackDoesNotExposeProtocolValuesOrProviderDiagnostics() {
+		String marker = java.util.UUID.randomUUID().toString();
+		OidcAuthorizationController.Start start = new OidcAuthorizationController.Start(marker, marker, marker, marker);
+		OidcAuthorizationController.Callback callback =
+			new OidcAuthorizationController.Callback(null, marker, marker, marker);
+		assertThat(start.toString()).doesNotContain(marker);
+		assertThat(callback.toString()).doesNotContain(marker);
+		assertThat(this.controller.handleBadRequest(new IllegalArgumentException(marker)).getBody().msg())
+			.isEqualTo("企业登录请求无效");
+	}
 }

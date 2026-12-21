@@ -72,4 +72,24 @@ class NotifyAutoConfigurationTest {
 			"lucidx.notify.webhook.token=" + UUID.randomUUID()
 		).run(context -> assertThat(context.getBeansOfType(NotificationTransport.class)).hasSize(2));
 	}
+
+	@Test
+	void bindRejectsUnboundedAttemptsAndProtectsChannelCredentials() {
+		this.jdbc.withPropertyValues("lucidx.notify.max-attempts=11")
+			.run(context -> assertThat(context).hasFailed());
+		String secret = UUID.randomUUID().toString();
+		this.jdbc.withPropertyValues(
+			"lucidx.notify.smtp.enabled=true",
+			"lucidx.notify.smtp.host=smtp.example.invalid",
+			"lucidx.notify.smtp.sender=sender@example.invalid",
+			"lucidx.notify.smtp.username=" + secret,
+			"lucidx.notify.smtp.password=" + secret,
+			"lucidx.notify.webhook.enabled=true",
+			"lucidx.notify.webhook.endpoint=https://example.invalid/notify",
+			"lucidx.notify.webhook.token=" + secret
+		).run(context -> {
+			assertThat(context.getBean(NotifyProperties.Smtp.class).toString()).doesNotContain(secret);
+			assertThat(context.getBean(NotifyProperties.Webhook.class).toString()).doesNotContain(secret);
+		});
+	}
 }

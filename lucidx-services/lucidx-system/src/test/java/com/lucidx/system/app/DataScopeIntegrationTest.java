@@ -53,6 +53,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -74,26 +75,43 @@ class DataScopeIntegrationTest extends AbstractPersistenceIntegrationTest {
 	private static final long PRIMARY = 9821, CHILD = 9822, PART_TIME = 9823;
 	private static final LxTenant CONTEXT_A = LxTenant.of(TENANT, "scope-a", IsolationMode.ROW, 0);
 	private static final RSAKey KEY = key();
+	private final UserCommandService users;
+	private final RoleCommandService roles;
+	private final RoleQueryService roleQueries;
+	private final PermissionQueryService permissions;
+	private final DataScopeQueryService scopes;
+	private final UserMembershipService memberships;
+	private final TenantResourceService pools;
+	private final DataScopeDocumentMapper documents;
+	private final MybatisPlusInterceptor interceptor;
+	private final PlatformTransactionManager transactions;
+
 	@Autowired
-	UserCommandService users;
-	@Autowired
-	RoleCommandService roles;
-	@Autowired
-	RoleQueryService roleQueries;
-	@Autowired
-	PermissionQueryService permissions;
-	@Autowired
-	DataScopeQueryService scopes;
-	@Autowired
-	UserMembershipService memberships;
-	@Autowired
-	TenantResourceService pools;
-	@Autowired
-	DataScopeDocumentMapper documents;
-	@Autowired
-	MybatisPlusInterceptor interceptor;
-	@Autowired
-	PlatformTransactionManager transactions;
+	DataScopeIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		UserCommandService users,
+		RoleCommandService roles,
+		RoleQueryService roleQueries,
+		PermissionQueryService permissions,
+		DataScopeQueryService scopes,
+		UserMembershipService memberships,
+		TenantResourceService pools,
+		DataScopeDocumentMapper documents,
+		MybatisPlusInterceptor interceptor,
+		PlatformTransactionManager transactions
+	) {
+		super(jdbcTemplate);
+		this.users = users;
+		this.roles = roles;
+		this.roleQueries = roleQueries;
+		this.permissions = permissions;
+		this.scopes = scopes;
+		this.memberships = memberships;
+		this.pools = pools;
+		this.documents = documents;
+		this.interceptor = interceptor;
+		this.transactions = transactions;
+	}
 	private long userId, roleId;
 
 	private static UserCreateCmd user(String name) {

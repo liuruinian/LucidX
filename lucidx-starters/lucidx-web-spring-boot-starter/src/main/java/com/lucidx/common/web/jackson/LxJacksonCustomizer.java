@@ -2,12 +2,12 @@ package com.lucidx.common.web.jackson;
 
 import java.math.BigDecimal;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.module.SimpleModule;
-import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.lucidx.common.web.property.LxWebProperties;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.ser.std.ToStringSerializer;
 
 /**
  * 统一 JSON 序列化口径：
@@ -25,11 +25,11 @@ public class LxJacksonCustomizer {
 		this.properties = properties;
 	}
 
-	public void customize(ObjectMapper mapper) {
-		mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
-			DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE);
-		mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS,
-			SerializationFeature.WRITE_DATES_WITH_CONTEXT_TIME_ZONE);
+	public void customize(JsonMapper.Builder builder) {
+		builder.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+		builder.disable(DateTimeFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE);
+		builder.disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS,
+			DateTimeFeature.WRITE_DATES_WITH_CONTEXT_TIME_ZONE);
 		SimpleModule module = new SimpleModule("lucidx-json-format");
 		if (this.properties.isLongAsString()) {
 			module.addSerializer(Long.class, ToStringSerializer.instance)
@@ -39,7 +39,7 @@ public class LxJacksonCustomizer {
 			module.addSerializer(BigDecimal.class, ToStringSerializer.instance);
 		}
 		if (this.properties.isLongAsString() || this.properties.isBigDecimalAsString()) {
-			mapper.registerModule(module);
+			builder.addModule(module);
 		}
 	}
 }

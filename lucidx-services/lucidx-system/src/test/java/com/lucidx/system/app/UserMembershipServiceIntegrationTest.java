@@ -29,6 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,14 +37,25 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class UserMembershipServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 	private static final LxTenant CONTEXT_A = LxTenant.of(9701L, "member-a", IsolationMode.ROW, 0L);
 	private static final LxTenant CONTEXT_B = LxTenant.of(9702L, "member-b", IsolationMode.ROW, 0L);
+	private final OrganizationCommandService directory;
+	private final UserCommandService users;
+	private final UserQueryService userQueries;
+	private final UserMembershipService memberships;
+
 	@Autowired
-	private OrganizationCommandService directory;
-	@Autowired
-	private UserCommandService users;
-	@Autowired
-	private UserQueryService userQueries;
-	@Autowired
-	private UserMembershipService memberships;
+	UserMembershipServiceIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		OrganizationCommandService directory,
+		UserCommandService users,
+		UserQueryService userQueries,
+		UserMembershipService memberships
+	) {
+		super(jdbcTemplate);
+		this.directory = directory;
+		this.users = users;
+		this.userQueries = userQueries;
+		this.memberships = memberships;
+	}
 
 	private static <T> T as(LxTenant tenant, Supplier<T> operation) {
 		return TenantContextHolder.callWith(tenant, operation);

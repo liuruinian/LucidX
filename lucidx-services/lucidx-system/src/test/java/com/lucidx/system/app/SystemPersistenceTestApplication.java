@@ -1,6 +1,6 @@
 package com.lucidx.system.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Bean;
 public class SystemPersistenceTestApplication {
 
 	@Bean
-	ObjectMapper objectMapper() {
-		return new ObjectMapper();
+	JsonMapper objectMapper() {
+		return JsonMapper.builder().build();
 	}
 }

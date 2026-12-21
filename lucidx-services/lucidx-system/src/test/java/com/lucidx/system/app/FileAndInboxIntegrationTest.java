@@ -31,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
@@ -67,6 +68,7 @@ class FileAndInboxIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 	@Autowired
 	FileAndInboxIntegrationTest(
+		JdbcTemplate jdbcTemplate,
 		FileService files,
 		FileCleanupGateway cleanup,
 		ObjectStore store,
@@ -75,6 +77,7 @@ class FileAndInboxIntegrationTest extends AbstractPersistenceIntegrationTest {
 		NoticePublisher publisher,
 		NotificationDispatcher dispatcher
 	) {
+		super(jdbcTemplate);
 		this.files = files;
 		this.cleanup = cleanup;
 		this.store = store;

@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.JWK;
@@ -59,7 +60,12 @@ class JwkKeySourceTest {
 		assertThat(config.jwtDecoder(next).decode(sign(old).getTokenValue()).getSubject()).isEqualTo("123");
 		assertThatThrownBy(() -> config.jwtDecoder(retired).decode(sign(old).getTokenValue()))
 			.isInstanceOf(org.springframework.security.oauth2.jwt.JwtException.class);
-		assertThatIllegalStateException().isThrownBy(() -> SigningKeyBundle.create(first, current));
+		assertThatThrownBy(() -> SigningKeyBundle.create(first, current))
+			.isInstanceOf(IllegalStateException.class)
+			.hasCauseInstanceOf(IllegalStateException.class)
+			.hasStackTraceContaining("IllegalArgumentException")
+			.hasStackTraceContaining("SigningKeyBundle.create")
+			.hasMessageNotContaining(first.toString());
 		assertThat(Files.readString(current)).isEqualTo(saved);
 	}
 
@@ -126,7 +132,7 @@ class JwkKeySourceTest {
 		client.setGrantTypes(List.of("authorization_code", "refresh_token"));
 		client.setRedirectUris(List.of("https://app.example.org/bff/callback"));
 		LxAuthProperties properties = new LxAuthProperties();
-		properties.getClients().put("browser", client);
+		properties.setClients(Map.of("browser", client));
 		LxAuthorizationServerConfiguration config = new LxAuthorizationServerConfiguration();
 
 		RegisteredClientRepository repository = config.registeredClientRepository(properties, config.passwordEncoder());
@@ -141,11 +147,20 @@ class JwkKeySourceTest {
 		client.setClientSecret(java.util.UUID.randomUUID().toString());
 		client.setGrantTypes(List.of("client_credentials"));
 		LxAuthProperties properties = new LxAuthProperties();
-		properties.getClients().put("service", client);
+		properties.setClients(Map.of("service", client));
 		LxAuthorizationServerConfiguration config = new LxAuthorizationServerConfiguration();
 		RegisteredClientRepository one = config.registeredClientRepository(properties, config.passwordEncoder());
 		RegisteredClientRepository two = config.registeredClientRepository(properties, config.passwordEncoder());
 		String id = one.findByClientId("service").getId();
 		assertThat(two.findById(id)).isNotNull();
+	}
+
+	@Test
+	void keyFailuresKeepDiagnosticLocationWithoutRawInput() {
+		IllegalArgumentException original = new IllegalArgumentException("private-marker");
+		Throwable safe = JwkKeySource.diagnosticCause(original);
+
+		assertThat(safe).hasMessage("IllegalArgumentException").hasNoCause();
+		assertThat(safe.getStackTrace()).containsExactly(original.getStackTrace());
 	}
 }

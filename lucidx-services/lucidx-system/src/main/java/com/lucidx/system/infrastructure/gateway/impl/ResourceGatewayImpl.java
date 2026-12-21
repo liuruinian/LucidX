@@ -78,7 +78,7 @@ public class ResourceGatewayImpl implements ResourceGateway {
 			this.resourceMapper.insert(ResourceConverter.toDataObject(resource));
 		}
 		catch (DuplicateKeyException failure) {
-			throw new ServiceException(ErrorCode.CONFLICT, "资源编码已存在: " + resource.getResourceCode());
+			throw new ServiceException(ErrorCode.CONFLICT, "资源编码已存在: " + resource.getResourceCode(), failure);
 		}
 	}
 

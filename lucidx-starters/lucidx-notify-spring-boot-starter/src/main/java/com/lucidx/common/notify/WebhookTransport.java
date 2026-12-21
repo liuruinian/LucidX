@@ -8,10 +8,11 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.core.config.ProductionSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 单一受控目的地址。透传投递编号供接收方防重，不自动跳转，不将服务端响应写入日志。
@@ -86,7 +87,7 @@ public final class WebhookTransport implements NotificationTransport, AutoClosea
 			log.warn("WEBHOOK_INTERRUPTED deliveryId={}", notice.deliveryId());
 			return DeliveryResult.UNKNOWN;
 		}
-		catch (IOException error) {
+		catch (IOException | JacksonException error) {
 			log.warn("WEBHOOK_UNCONFIRMED deliveryId={} errorType={}", notice.deliveryId(),
 					error.getClass().getSimpleName());
 			return DeliveryResult.UNKNOWN;

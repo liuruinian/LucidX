@@ -10,7 +10,6 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.api.system.dto.PermissionSnapshotDTO;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.datascope.FieldGuard;
@@ -48,13 +47,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.converter.ByteArrayHttpMessageConverter;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -80,23 +81,39 @@ class FieldProtectionIntegrationTest extends AbstractPersistenceIntegrationTest 
 	private static final LxTenant CONTEXT_A = LxTenant.of(TENANT, "field-a", IsolationMode.ROW, 0);
 	private static final String EMAIL = "private@example.org", MOBILE = "13800001234";
 	private static final RSAKey KEY = key();
-	private final ObjectMapper mapper = new ObjectMapper().registerModule(new FieldProtectionModule());
+	private final JsonMapper mapper = JsonMapper.builder()
+		.addModule(new FieldProtectionModule()).build();
+	private final UserCommandService commands;
+	private final UserQueryService queries;
+	private final RoleCommandService roles;
+	private final PermissionQueryService permissions;
+	private final FieldPolicyQueryService policies;
+	private final TenantResourceService pools;
+	private final UserController controller;
+	private final FieldGuard guard;
+
 	@Autowired
-	UserCommandService commands;
-	@Autowired
-	UserQueryService queries;
-	@Autowired
-	RoleCommandService roles;
-	@Autowired
-	PermissionQueryService permissions;
-	@Autowired
-	FieldPolicyQueryService policies;
-	@Autowired
-	TenantResourceService pools;
-	@Autowired
-	UserController controller;
-	@Autowired
-	FieldGuard guard;
+	FieldProtectionIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		UserCommandService commands,
+		UserQueryService queries,
+		RoleCommandService roles,
+		PermissionQueryService permissions,
+		FieldPolicyQueryService policies,
+		TenantResourceService pools,
+		UserController controller,
+		FieldGuard guard
+	) {
+		super(jdbcTemplate);
+		this.commands = commands;
+		this.queries = queries;
+		this.roles = roles;
+		this.permissions = permissions;
+		this.policies = policies;
+		this.pools = pools;
+		this.controller = controller;
+		this.guard = guard;
+	}
 	private MockMvc mvc;
 	private long actor, target, foreign, role;
 
@@ -141,7 +158,7 @@ class FieldProtectionIntegrationTest extends AbstractPersistenceIntegrationTest 
 		LxSecurityProperties properties = new LxSecurityProperties();
 		this.mvc = MockMvcBuilders.standaloneSetup(this.controller).setControllerAdvice(new GlobalExceptionHandler())
 			.setMessageConverters(new ByteArrayHttpMessageConverter(),
-				new MappingJackson2HttpMessageConverter(this.mapper))
+				new JacksonJsonHttpMessageConverter(this.mapper))
 			.addFilters(new TenantContextFilter(new ClaimBasedTenantResolver(properties), properties)).build();
 	}
 
@@ -166,7 +183,7 @@ class FieldProtectionIntegrationTest extends AbstractPersistenceIntegrationTest 
 		assertThat(detail.getResponse().getStatus()).isEqualTo(200);
 		assertThat(json(detail).path("data").has("email")).isFalse();
 		assertThat(json(detail).path("data").has("mobile")).isFalse();
-		assertThat(json(detail).path("data").path("fieldAccess").path("email").path("read").asText())
+		assertThat(json(detail).path("data").path("fieldAccess").path("email").path("read").asString())
 				.isEqualTo("HIDDEN");
 		assertThat(body(http(get("/system/user/page")))).doesNotContain(EMAIL, MOBILE);
 	}
@@ -437,7 +454,7 @@ class FieldProtectionIntegrationTest extends AbstractPersistenceIntegrationTest 
 		}
 	}
 
-	private com.fasterxml.jackson.databind.JsonNode json(MvcResult result) {
+	private tools.jackson.databind.JsonNode json(MvcResult result) {
 		try {
 			return this.mapper.readTree(body(result));
 		}

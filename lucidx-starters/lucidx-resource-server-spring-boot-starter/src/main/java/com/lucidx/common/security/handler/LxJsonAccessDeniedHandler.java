@@ -6,10 +6,10 @@ import java.nio.charset.StandardCharsets;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
 import com.lucidx.common.core.context.TraceContext;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;

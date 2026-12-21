@@ -98,7 +98,7 @@ public class ProductPackageGatewayImpl implements ProductPackageGateway {
 			this.productPackageMapper.insert(ProductPackageConverter.toDataObject(productPackage));
 		}
 		catch (DuplicateKeyException failure) {
-			throw new ServiceException(ErrorCode.CONFLICT, "产品包编码或名称已存在: " + productPackage.getPackageCode());
+			throw new ServiceException(ErrorCode.CONFLICT, "产品包编码或名称已存在: " + productPackage.getPackageCode(), failure);
 		}
 	}
 

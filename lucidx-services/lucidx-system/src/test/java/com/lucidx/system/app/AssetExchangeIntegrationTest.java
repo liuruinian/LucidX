@@ -20,6 +20,7 @@ import com.lucidx.system.app.service.PermissionQueryService;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,7 +38,12 @@ class AssetExchangeIntegrationTest extends AbstractPersistenceIntegrationTest {
 	private final AssetExchangeService exchange;
 
 	@Autowired
-	AssetExchangeIntegrationTest(PermissionQueryService permissions, AssetExchangeService exchange) {
+	AssetExchangeIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		PermissionQueryService permissions,
+		AssetExchangeService exchange
+	) {
+		super(jdbcTemplate);
 		this.permissions = permissions;
 		this.exchange = exchange;
 	}

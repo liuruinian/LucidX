@@ -45,15 +45,22 @@ class LxRedisIntegrationTest {
 	private static final LxTenant TENANT_A = LxTenant.of(1L, "tenant-a", IsolationMode.ROW, 0L);
 	private static final LxTenant TENANT_B = LxTenant.of(2L, "tenant-b", IsolationMode.ROW, 0L);
 
-	@Autowired
-	@Qualifier(LxRedisAutoConfiguration.TEMPLATE_BEAN_NAME)
-	private RedisTemplate<String, Object> template;
+	private final RedisTemplate<String, Object> template;
+
+	private final LxLock lock;
+
+	private final RedissonClient redissonClient;
 
 	@Autowired
-	private LxLock lock;
-
-	@Autowired
-	private RedissonClient redissonClient;
+	LxRedisIntegrationTest(
+		@Qualifier(LxRedisAutoConfiguration.TEMPLATE_BEAN_NAME) RedisTemplate<String, Object> template,
+		LxLock lock,
+		RedissonClient redissonClient
+	) {
+		this.template = template;
+		this.lock = lock;
+		this.redissonClient = redissonClient;
+	}
 
 	@DynamicPropertySource
 	static void redisProperties(DynamicPropertyRegistry registry) {

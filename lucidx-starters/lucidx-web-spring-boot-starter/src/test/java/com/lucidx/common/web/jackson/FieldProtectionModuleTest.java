@@ -2,8 +2,6 @@ package com.lucidx.common.web.jackson;
 
 import java.util.Map;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.permission.FieldAccess;
@@ -11,6 +9,8 @@ import com.lucidx.common.permission.FieldPolicyCarrier;
 import com.lucidx.common.permission.SensitiveField;
 import com.lucidx.common.web.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindException;
@@ -19,14 +19,15 @@ import org.springframework.validation.FieldError;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class FieldProtectionModuleTest {
-	private final ObjectMapper mapper = new ObjectMapper().registerModule(new FieldProtectionModule());
+	private final JsonMapper mapper = JsonMapper.builder()
+		.addModule(new FieldProtectionModule()).build();
 
 	@Test
 	void missingPolicyOmitsSensitiveFieldsEvenIfRawValueWasFilled() throws Exception {
 		JsonNode json = this.mapper
 				.readTree(this.mapper.writeValueAsString(new Sample("private@example.org", "用户", Map.of())));
 		assertThat(json.has("email")).isFalse();
-		assertThat(json.get("name").asText()).isEqualTo("用户");
+		assertThat(json.get("name").asString()).isEqualTo("用户");
 	}
 
 	@Test
@@ -74,5 +75,15 @@ class FieldProtectionModuleTest {
 
 	record WithoutCarrier(@SensitiveField(value = "email", mask = SensitiveField.Mask.EMAIL) String email,
 			String name) {
+	}
+
+	@Test
+	void handleServiceExceptionKeepsDiagnosticDetailsOutOfServerErrors() {
+		IllegalStateException cause = new IllegalStateException("private-cause");
+		ServiceException failure = new ServiceException(ErrorCode.SYSTEM_ERROR, "private-message", cause);
+
+		assertThat(failure.getCause()).isSameAs(cause);
+		assertThat(new GlobalExceptionHandler().handleServiceException(failure).getBody().msg())
+			.isEqualTo(ErrorCode.SYSTEM_ERROR.getMessage());
 	}
 }

@@ -1,17 +1,27 @@
 package com.lucidx.common.logging.property;
 
-import java.util.ArrayList;
 import java.util.List;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+
+import org.jspecify.annotations.Nullable;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
 /**
  * 日志 starter 配置，前缀 {@code lucidx.logging}。
  */
+@Validated
 @ConfigurationProperties(prefix = "lucidx.logging")
 public class LxLoggingProperties {
 
+	@Valid
 	private final Logbook logbook = new Logbook();
+
+	private final Trace trace = new Trace();
+
 	/**
 	 * 总开关
 	 */
@@ -23,6 +33,10 @@ public class LxLoggingProperties {
 
 	public void setEnabled(boolean enabled) {
 		this.enabled = enabled;
+	}
+
+	public Trace getTrace() {
+		return this.trace;
 	}
 
 	public Logbook getLogbook() {
@@ -47,11 +61,11 @@ public class LxLoggingProperties {
 		/**
 		 * 不记录日志的路径（Ant 风格）：健康检查、探活、接口文档
 		 */
-		private List<String> excludePaths = new ArrayList<>(List.of(
+		private List<@NotBlank String> excludePaths = List.of(
 			"/actuator/**",
 			"/v3/api-docs/**",
 			"/swagger-ui/**",
-			"/favicon.ico"));
+			"/favicon.ico");
 
 		public boolean isEnabled() {
 			return this.enabled;
@@ -73,8 +87,20 @@ public class LxLoggingProperties {
 			return this.excludePaths;
 		}
 
-		public void setExcludePaths(List<String> excludePaths) {
-			this.excludePaths = excludePaths == null ? new ArrayList<>() : excludePaths;
+		public void setExcludePaths(@Nullable List<String> excludePaths) {
+			this.excludePaths = excludePaths == null ? List.of() : List.copyOf(excludePaths);
+		}
+	}
+
+	public static class Trace {
+		private boolean acceptTraceparent;
+
+		public boolean isAcceptTraceparent() {
+			return this.acceptTraceparent;
+		}
+
+		public void setAcceptTraceparent(boolean acceptTraceparent) {
+			this.acceptTraceparent = acceptTraceparent;
 		}
 	}
 }

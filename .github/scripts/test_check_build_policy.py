@@ -70,10 +70,14 @@ class BuildPolicyTest(unittest.TestCase):
             with self.subTest(declaration=extra):
                 self.write_pom("lucidx-starters/web", "lucidx-web-spring-boot-starter",
                                "<dependencies><dependency><groupId>org.springframework.boot</groupId>"
-                               "<artifactId>spring-boot-starter-web</artifactId></dependency>"
+                               "<artifactId>spring-boot-starter-webmvc</artifactId></dependency>"
                                "<dependency><groupId>org.example</groupId>"
                                f"<artifactId>new-client</artifactId>{extra}</dependency></dependencies>")
                 self.assertEqual([], check_policy(self.root))
+
+    def test_only_legacy_storage_adapters_may_export_jackson_two(self):
+        self.dependency("lucidx-starters/web", "com.fasterxml.jackson.core", "jackson-databind")
+        self.assertTrue(any("R3" in error for error in check_policy(self.root)))
 
     def test_starter_profiles_and_unrecognized_capabilities_are_also_checked(self):
         self.write_pom("lucidx-starters/web", "lucidx-web-spring-boot-starter",
@@ -132,6 +136,19 @@ class BuildPolicyTest(unittest.TestCase):
         file.write_text('/* @SpringBootApplication */ class Good { String text = "@SpringBootApplication"; }',
                         encoding="utf-8")
         self.assertEqual([], check_policy(self.root))
+
+    def test_java_source_guard_covers_service_modules_and_ignores_comments_and_literals(self):
+        source = self.root / "lucidx-services/system/src/main/java/Example.java"
+        source.parent.mkdir(parents=True)
+        source.write_text('import com.fasterxml.jackson.annotation.JsonIgnore; '
+                          'class Example { String text = "var x = 1"; /* com.fasterxml.jackson.databind */ }',
+                          encoding="utf-8")
+        self.assertEqual([], check_policy(self.root))
+        source.write_text('import com.fasterxml.jackson.databind.ObjectMapper; '
+                          'class Example { void run() { var value = 42; } }', encoding="utf-8")
+        findings = check_policy(self.root)
+        self.assertTrue(any("Jackson 3" in problem for problem in findings))
+        self.assertTrue(any("var" in problem for problem in findings))
 
     def test_nested_aggregator_is_discovered(self):
         self.write_pom("lucidx-tooling/codegen", "codegen", "<packaging>pom</packaging><modules><module>core</module></modules>")

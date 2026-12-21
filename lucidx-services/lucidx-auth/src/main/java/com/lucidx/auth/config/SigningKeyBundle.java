@@ -14,6 +14,7 @@ import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 离线运维入口，仅在全新受限目录生成文件，不触碰运行实例或覆盖原件。
@@ -22,7 +23,7 @@ public final class SigningKeyBundle {
 	private SigningKeyBundle() {
 	}
 
-	public static void create(Path directory, Path previous) {
+	public static void create(Path directory, @Nullable Path previous) {
 		try {
 			if (Files.exists(directory)) {
 				throw new IllegalArgumentException();
@@ -51,7 +52,8 @@ public final class SigningKeyBundle {
 			write(directory.resolve("active.jwks"), active);
 		}
 		catch (Exception ex) {
-			throw new IllegalStateException("签名文件生成失败。检查原件、权限及新目录，勿使用不完整的输出");
+			throw new IllegalStateException("签名文件生成失败。检查原件、权限及新目录，勿使用不完整的输出",
+				JwkKeySource.diagnosticCause(ex));
 		}
 	}
 

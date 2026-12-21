@@ -24,17 +24,17 @@
 
 ## 本机前置条件
 
-- JDK 21、Maven ≥ 3.8.2、Node ≥ 22.12、npm、Python 3.13、PowerShell 7、Docker。运行真实栈前确认 `docker info` 可用。
+- JDK 21、Maven Wrapper 3.3.4（固定 Maven 3.9.16）、Node ≥ 22.12、npm、Python 3.13、PowerShell 7、Docker。运行真实栈前确认 `docker info` 可用。
 - Spring Boot 4.1.3、Spring Cloud 2025.1.5、Spring Cloud Alibaba 2025.1.0.0、SAS 7.1.3、MyBatis-Plus 3.5.17、Nacos 3.2.4。Redis Cluster 用于会话、授权、限流和审计投递。
-- 以下命令在仓库根目录运行。Windows 上如遇脚本执行策略问题可用 `npm.cmd`。运行 `npm ci` 前先关闭占用同一份 `node_modules` 的 Vite 进程。
+- 以下命令在仓库根目录运行。PowerShell 用 `.\mvnw.cmd` 替换 `sh ./mvnw`，遇到脚本执行策略问题可用 `npm.cmd`。运行 `npm ci` 前先关闭占用同一份 `node_modules` 的 Vite 进程。
 
 ## 从干净克隆验证登录
 
 ```sh
 python -m pip install -r .github/requirements.txt
-mvn -B -ntp -N install -f lucidx-parent/pom.xml
-mvn -B -ntp -N install -f lucidx-dependencies/pom.xml
-mvn -B -ntp -Punit-tests clean install
+sh ./mvnw -B -ntp -N install -f lucidx-parent/pom.xml
+sh ./mvnw -B -ntp -N install -f lucidx-dependencies/pom.xml
+sh ./mvnw -B -ntp -Punit-tests clean install
 npm --prefix lucidx-fe ci
 cd lucidx-fe
 npx playwright install chromium
@@ -54,14 +54,20 @@ python lucidx-deploy/scripts/run_local_stack.py smoke
 
 ## 测试与门禁
 
+[项目补充规范](AGENTS.PROJECT.md)列出 Windows 命令和覆盖率要求。
+[Java 规范核对记录](docs/standards/java-compliance-2026-12-21.md)单列机械改动、兼容问题和待回归项。
+独立的质量工程对所有模块的生产与测试源码执行 Checkstyle 和 PMD。
+
 ```sh
 python -m pip install -r .github/requirements.txt
 python -m unittest discover -s .github/scripts -p "test_*.py"
 python .github/scripts/check_baseline.py
+python .github/scripts/check_secrets.py
+sh ./mvnw -B -ntp -f .github/quality/pom.xml validate
 python .github/scripts/check_build_policy.py --exercise-enforcer
-mvn -B -ntp -Punit-tests clean install
+sh ./mvnw -B -ntp -Punit-tests clean install
 python .github/scripts/check_test_reports.py --mode unit
-mvn -B -ntp clean verify "-Dlucidx.testcontainers=true"
+sh ./mvnw -B -ntp clean verify "-Dlucidx.testcontainers=true"
 python .github/scripts/check_test_reports.py --mode integration --coverage --base HEAD
 npm --prefix lucidx-fe run type-check
 npm --prefix lucidx-fe run lint

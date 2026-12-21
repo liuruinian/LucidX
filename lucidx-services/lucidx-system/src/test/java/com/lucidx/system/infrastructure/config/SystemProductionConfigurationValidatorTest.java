@@ -3,6 +3,7 @@ package com.lucidx.system.infrastructure.config;
 import java.util.Base64;
 import java.util.UUID;
 
+import com.lucidx.system.config.ApiKeyProperties;
 import com.lucidx.system.infrastructure.security.InternalApiProperties;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +29,7 @@ class SystemProductionConfigurationValidatorTest {
 		assertThatIllegalStateException().isThrownBy(guard::afterPropertiesSet);
 		byte[] bytes = new byte[32];
 		new java.security.SecureRandom().nextBytes(bytes);
-		env.setProperty("lucidx.apikey.master-key", Base64.getEncoder().encodeToString(bytes));
+		keys.setMasterKey(Base64.getEncoder().encodeToString(bytes));
 		env.setProperty("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
 			"https://auth.example.org/oauth2/jwks");
 		env.setProperty("spring.security.oauth2.resourceserver.jwt.issuer-uri", "https://auth.example.org");

@@ -1,8 +1,6 @@
 // [=marker]
 package [=pkg].adapter.internal;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.List;
 
 <#list [entity + "Summary", "Remote" + entity + "Service"]?sort as contract>
@@ -12,8 +10,10 @@ import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.core.constant.LxConstants;
+import com.lucidx.common.core.security.InternalCredential;
+import com.lucidx.common.security.property.InternalTokenProperties;
+import org.jspecify.annotations.Nullable;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -26,18 +26,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class Internal[=entity]Controller implements Remote[=entity]Service {
 	private final String expected;
 
-	public Internal[=entity]Controller(@Value("${INTERNAL_API_TOKEN}") String expected) {
-		this.expected = expected;
+	public Internal[=entity]Controller(InternalTokenProperties settings) {
+		this.expected = settings.token();
 	}
 
 	@Override
 	@GetMapping("/capabilities")
 	public R<[=entity]Summary> capabilities(
-		@RequestHeader(name = LxConstants.HEADER_INTERNAL_TOKEN, required = false) String token
+		@RequestHeader(name = LxConstants.HEADER_INTERNAL_TOKEN, required = false) @Nullable String token
 	) {
-		if (this.expected == null || this.expected.isBlank() || token == null
-			|| !MessageDigest.isEqual(this.expected.getBytes(StandardCharsets.UTF_8),
-					token.getBytes(StandardCharsets.UTF_8))) {
+		if (!InternalCredential.matchesValue(this.expected, token)) {
 			throw new ServiceException(ErrorCode.UNAUTHORIZED);
 		}
 		return R.ok(new [=entity]Summary("[=domain]", 1, List.of("list", "create", "update", "delete")));

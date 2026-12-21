@@ -231,8 +231,19 @@ class CodegenCliTest {
 		assertThat(find("RemoteAssetService.java")).content().contains("@FeignClient", "/internal/asset");
 		assertThat(find("RemoteAssetServiceFallbackFactory.java")).content().contains("R.fail");
 		assertThat(find("AssetPolicies.java")).content().contains("RemoteFieldPolicyService", "RemoteDataScopeService");
-		assertThat(find("InternalAssetController.java")).content().contains("HEADER_INTERNAL_TOKEN");
+		assertThat(find("InternalAssetController.java")).content()
+			.contains("HEADER_INTERNAL_TOKEN", "InternalCredential.matchesValue").doesNotContain("@Value(");
+		assertThat(find("AssetPolicies.java")).content().contains("InternalTokenProperties").doesNotContain("@Value(");
+		assertThat(this.root.resolve("lucidx-services/lucidx-asset/pom.xml")).content()
+			.contains("spring-boot-starter-webmvc", "spring-boot-starter-webmvc-test");
 		assertThat(this.root.resolve("pom.xml")).hasContent("<project/>");
+	}
+
+	@Test
+	void generateWhenManifestIsUnavailableKeepsAbsolutePathPrivate() throws Exception {
+		this.manifest = this.root.resolve("not-installed.json");
+		assertThat(run("generate")).isNotZero();
+		assertThat(this.output.toString()).doesNotContain(this.root.toString(), this.manifest.toString());
 	}
 
 	private int run(String operation, String... flags) {

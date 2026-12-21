@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.gateway.config.HttpClientProperties;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.env.Environment;
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.connection.lettuce.LettucePoolingClientConfiguration;
@@ -23,6 +24,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(classes = LxGatewayApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 	properties = {"spring.cloud.nacos.config.enabled=false", "spring.cloud.nacos.discovery.enabled=false"})
 class GatewayHealthIntegrationTest extends ServiceHealthContract {
+
+	@Autowired
+	GatewayHealthIntegrationTest(Environment environment) {
+		super(environment);
+	}
+
 	@DynamicPropertySource
 	static void configure(DynamicPropertyRegistry registry) {
 		redis(registry);

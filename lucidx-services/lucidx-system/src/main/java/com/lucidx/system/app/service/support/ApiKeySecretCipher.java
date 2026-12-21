@@ -10,8 +10,10 @@ import javax.crypto.spec.SecretKeySpec;
 
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
+import com.lucidx.system.config.ApiKeyProperties;
+import org.jspecify.annotations.Nullable;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -30,10 +32,15 @@ public class ApiKeySecretCipher {
 	private static final int KEY_BYTES = 32;
 	private static final SecureRandom RANDOM = new SecureRandom();
 
-	private final byte[] masterKey;
-	private final String configError;
+	private final byte @Nullable [] masterKey;
+	private final @Nullable String configError;
 
-	public ApiKeySecretCipher(@Value("${lucidx.apikey.master-key:}") String masterKeyBase64) {
+	@Autowired
+	public ApiKeySecretCipher(ApiKeyProperties settings) {
+		this(settings.getMasterKey());
+	}
+
+	public ApiKeySecretCipher(@Nullable String masterKeyBase64) {
 		byte[] decoded = null;
 		String error = null;
 		if (masterKeyBase64 == null || masterKeyBase64.isBlank()) {
@@ -76,7 +83,7 @@ public class ApiKeySecretCipher {
 			return PREFIX + Base64.getEncoder().encodeToString(payload);
 		}
 		catch (Exception failure) {
-			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "Secret 加密失败");
+			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "Secret 加密失败", failure);
 		}
 	}
 
@@ -99,7 +106,7 @@ public class ApiKeySecretCipher {
 			return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
 		}
 		catch (Exception failure) {
-			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "Secret 解密失败，请检查主密钥是否正确");
+			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "Secret 解密失败，请检查主密钥是否正确", failure);
 		}
 	}
 

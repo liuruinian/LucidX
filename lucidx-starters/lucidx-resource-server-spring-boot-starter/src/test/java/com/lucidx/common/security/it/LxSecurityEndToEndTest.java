@@ -28,8 +28,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("资源服务器端到端鉴权")
 class LxSecurityEndToEndTest {
 
+	private final MockMvc mockMvc;
+
 	@Autowired
-	private MockMvc mockMvc;
+	LxSecurityEndToEndTest(MockMvc mockMvc) {
+		this.mockMvc = mockMvc;
+	}
 
 	@Test
 	@DisplayName("免认证路径匿名可访问")

@@ -35,20 +35,32 @@ import static org.mockito.Mockito.verifyNoInteractions;
  */
 @SpringJUnitConfig(OrganizationAuthorizationTest.Config.class)
 class OrganizationAuthorizationTest {
+	private final OrganizationController organizations;
+	private final DepartmentController departments;
+	private final PostController posts;
+	private final UserMembershipController memberships;
+	private final OrganizationCommandService commands;
+	private final OrganizationQueryService queries;
+	private final UserMembershipService membershipService;
+
 	@Autowired
-	private OrganizationController organizations;
-	@Autowired
-	private DepartmentController departments;
-	@Autowired
-	private PostController posts;
-	@Autowired
-	private UserMembershipController memberships;
-	@Autowired
-	private OrganizationCommandService commands;
-	@Autowired
-	private OrganizationQueryService queries;
-	@Autowired
-	private UserMembershipService membershipService;
+	OrganizationAuthorizationTest(
+		OrganizationController organizations,
+		DepartmentController departments,
+		PostController posts,
+		UserMembershipController memberships,
+		OrganizationCommandService commands,
+		OrganizationQueryService queries,
+		UserMembershipService membershipService
+	) {
+		this.organizations = organizations;
+		this.departments = departments;
+		this.posts = posts;
+		this.memberships = memberships;
+		this.commands = commands;
+		this.queries = queries;
+		this.membershipService = membershipService;
+	}
 
 	@BeforeEach
 	void before() {

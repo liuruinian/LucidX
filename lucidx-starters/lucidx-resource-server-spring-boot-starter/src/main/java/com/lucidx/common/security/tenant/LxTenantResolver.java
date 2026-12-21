@@ -1,6 +1,7 @@
 package com.lucidx.common.security.tenant;
 
 import com.lucidx.common.tenant.LxTenant;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
@@ -21,5 +22,5 @@ public interface LxTenantResolver {
 	 * @param authentication     已验签的认证对象
 	 * @param targetTenantHeader 超管代入时携带的目标租户请求头（可能为 null）
 	 */
-	LxTenant resolve(JwtAuthenticationToken authentication, String targetTenantHeader);
+	@Nullable LxTenant resolve(JwtAuthenticationToken authentication, @Nullable String targetTenantHeader);
 }

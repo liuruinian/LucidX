@@ -16,6 +16,7 @@ import com.lucidx.system.domain.gateway.DictItemGateway;
 import com.lucidx.system.domain.model.entity.DictItem;
 import com.lucidx.system.infrastructure.dataobject.DictItemDO;
 import com.lucidx.system.infrastructure.mapper.DictItemMapper;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
@@ -109,7 +110,7 @@ public class DictItemGatewayImpl implements DictItemGateway {
 		}
 		catch (DuplicateKeyException failure) {
 			throw new ServiceException(ErrorCode.CONFLICT,
-				"字典项值已存在: " + dictItem.getTypeCode() + "=" + dictItem.getValue());
+				"字典项值已存在: " + dictItem.getTypeCode() + "=" + dictItem.getValue(), failure);
 		}
 	}
 
@@ -173,7 +174,7 @@ public class DictItemGatewayImpl implements DictItemGateway {
 		}
 	}
 
-	private Object firstPresent(Map<String, Object> row, String... keys) {
+	private @Nullable Object firstPresent(Map<String, Object> row, String... keys) {
 		for (String key : keys) {
 			if (row.containsKey(key)) {
 				return row.get(key);

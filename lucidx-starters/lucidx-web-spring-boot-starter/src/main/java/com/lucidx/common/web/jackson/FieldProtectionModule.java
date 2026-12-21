@@ -2,17 +2,17 @@ package com.lucidx.common.web.jackson;
 
 import java.util.List;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.BeanDescription;
-import com.fasterxml.jackson.databind.SerializationConfig;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.module.SimpleModule;
-import com.fasterxml.jackson.databind.ser.BeanPropertyWriter;
-import com.fasterxml.jackson.databind.ser.BeanSerializerModifier;
 import com.lucidx.common.permission.FieldAccess;
 import com.lucidx.common.permission.FieldMasker;
 import com.lucidx.common.permission.FieldPolicyCarrier;
 import com.lucidx.common.permission.SensitiveField;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.BeanDescription;
+import tools.jackson.databind.SerializationConfig;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.ser.BeanPropertyWriter;
+import tools.jackson.databind.ser.ValueSerializerModifier;
 
 /**
  * 防御性序列化：应用层未投影的受保护 VO 也不会因漏接入而默认泄露原文。
@@ -22,9 +22,10 @@ public final class FieldProtectionModule extends SimpleModule {
 
 	public FieldProtectionModule() {
 		super("lucidx-field-protection");
-		setSerializerModifier(new BeanSerializerModifier() {
+		setSerializerModifier(new ValueSerializerModifier() {
 			@Override
-			public List<BeanPropertyWriter> changeProperties(SerializationConfig config, BeanDescription bean,
+			public List<BeanPropertyWriter> changeProperties(
+					SerializationConfig config, BeanDescription.Supplier bean,
 					List<BeanPropertyWriter> properties) {
 				return properties.stream().map(property -> {
 					SensitiveField annotation = property.getAnnotation(SensitiveField.class);
@@ -44,7 +45,7 @@ public final class FieldProtectionModule extends SimpleModule {
 		}
 
 		@Override
-		public void serializeAsField(Object bean, JsonGenerator generator, SerializerProvider provider)
+		public void serializeAsProperty(Object bean, JsonGenerator generator, SerializationContext provider)
 				throws Exception {
 			FieldAccess access = bean instanceof FieldPolicyCarrier carrier && carrier.fieldAccess() != null
 				? carrier.fieldAccess().getOrDefault(this.field.value(), FieldAccess.hidden()) : FieldAccess.hidden();
@@ -52,15 +53,14 @@ public final class FieldProtectionModule extends SimpleModule {
 				return;
 			}
 			if (access.read() == FieldAccess.Read.RAW) {
-				super.serializeAsField(bean, generator, provider);
+				super.serializeAsProperty(bean, generator, provider);
 				return;
 			}
 			Object value = FieldMasker.protect(get(bean), access, this.field.mask());
 			if (value == null) {
 				return;
 			}
-			generator.writeFieldName(getName());
-			provider.defaultSerializeValue(value, generator);
+			provider.defaultSerializeProperty(getName(), value, generator);
 		}
 	}
 }

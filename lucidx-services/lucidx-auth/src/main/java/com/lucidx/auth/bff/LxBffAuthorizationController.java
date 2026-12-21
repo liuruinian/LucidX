@@ -159,7 +159,7 @@ public class LxBffAuthorizationController {
 
 	@ExceptionHandler(IllegalArgumentException.class)
 	public ResponseEntity<R<Void>> handleBadRequest(IllegalArgumentException error) {
-		return ResponseEntity.badRequest().body(R.fail(ErrorCode.PARAM_INVALID, error.getMessage()));
+		return ResponseEntity.badRequest().body(R.fail(ErrorCode.PARAM_INVALID, "登录请求参数无效"));
 	}
 
 	public record AuthorizationCodeRequest(
@@ -175,8 +175,16 @@ public class LxBffAuthorizationController {
 		String codeChallenge,
 		String codeChallengeMethod
 	) {
+		@Override
+		public String toString() {
+			return "AuthorizationCodeRequest[redacted]";
+		}
 	}
 
 	public record AuthorizationCodeResponse(String code, String redirectUri, String username) {
+		@Override
+		public String toString() {
+			return "AuthorizationCodeResponse[redacted]";
+		}
 	}
 }

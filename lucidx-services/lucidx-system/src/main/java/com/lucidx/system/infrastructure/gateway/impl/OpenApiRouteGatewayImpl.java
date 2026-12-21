@@ -86,7 +86,7 @@ public class OpenApiRouteGatewayImpl implements OpenApiRouteGateway {
 			this.routeMapper.insert(this.converter.toDataObject(route));
 		}
 		catch (DuplicateKeyException failure) {
-			throw new ServiceException(ErrorCode.CONFLICT, "路由标识已存在: " + route.getRouteKey());
+			throw new ServiceException(ErrorCode.CONFLICT, "路由标识已存在: " + route.getRouteKey(), failure);
 		}
 	}
 

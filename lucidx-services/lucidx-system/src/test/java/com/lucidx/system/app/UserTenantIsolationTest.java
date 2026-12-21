@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * 用户域租户隔离三断言：直接复用框架固定模板，只实现四个钩子。
@@ -20,8 +21,13 @@ class UserTenantIsolationTest extends AbstractPersistenceIntegrationTest {
 
 	private static final String FAKE_HASH = "$2a$10$abcdefghijklmnopqrstuv";
 
+	private final UserGateway userGateway;
+
 	@Autowired
-	private UserGateway userGateway;
+	UserTenantIsolationTest(JdbcTemplate jdbcTemplate, UserGateway userGateway) {
+		super(jdbcTemplate);
+		this.userGateway = userGateway;
+	}
 
 	@BeforeEach
 	void cleanUp() {

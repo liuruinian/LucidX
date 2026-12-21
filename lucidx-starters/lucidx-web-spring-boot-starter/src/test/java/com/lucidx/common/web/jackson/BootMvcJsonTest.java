@@ -3,6 +3,7 @@ package com.lucidx.common.web.jackson;
 import com.lucidx.common.core.R;
 import com.lucidx.common.permission.SensitiveField;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -52,5 +54,11 @@ class BootMvcJsonTest {
 	void bootMvcHidesSensitiveFieldsWithoutPolicy(@Autowired WebApplicationContext context) throws Exception {
 		MockMvcBuilders.webAppContextSetup(context).build().perform(get("/sample"))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.data.email").doesNotHaveJsonPath());
+	}
+
+	@Test
+	void defaultMapperAlsoHidesFieldsWithoutPolicy(@Autowired JsonMapper mapper) {
+		String json = mapper.writeValueAsString(new Sample(42L, 52L, "private@example.org"));
+		assertThat(json).doesNotContain("email", "private@example.org");
 	}
 }

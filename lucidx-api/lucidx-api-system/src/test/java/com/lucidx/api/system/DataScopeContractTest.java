@@ -2,12 +2,12 @@ package com.lucidx.api.system;
 
 import java.util.Set;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.api.system.fallback.RemoteDataScopeServiceFallbackFactory;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
 import com.lucidx.common.permission.DataScopePolicy;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.cloud.openfeign.FeignClient;
 

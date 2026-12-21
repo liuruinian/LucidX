@@ -46,7 +46,7 @@ public final class DataScopeResolver {
 				type = DataScopeType.valueOf(role.getDataScope());
 			}
 			catch (RuntimeException ex) {
-				throw new ServiceException(ErrorCode.FORBIDDEN, "角色数据策略无效");
+				throw new ServiceException(ErrorCode.FORBIDDEN, "角色数据策略无效", ex);
 			}
 			switch (type) {
 				case ALL -> all = true;

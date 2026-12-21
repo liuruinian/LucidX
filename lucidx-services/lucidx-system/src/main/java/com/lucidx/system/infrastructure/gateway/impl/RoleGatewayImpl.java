@@ -89,7 +89,7 @@ public class RoleGatewayImpl implements RoleGateway {
 			this.roleMapper.insert(RoleConverter.toDataObject(role));
 		}
 		catch (DuplicateKeyException failure) {
-			throw new ServiceException(ErrorCode.CONFLICT, "角色编码已存在: " + role.getRoleCode());
+			throw new ServiceException(ErrorCode.CONFLICT, "角色编码已存在: " + role.getRoleCode(), failure);
 		}
 	}
 

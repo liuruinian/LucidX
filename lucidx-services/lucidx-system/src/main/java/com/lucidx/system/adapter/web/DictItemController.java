@@ -119,7 +119,7 @@ public class DictItemController {
 			return R.ok(this.dictImportService.importCsv(file.getBytes(), upsert));
 		}
 		catch (IOException failure) {
-			throw new ServiceException(ErrorCode.PARAM_INVALID, "读取 CSV 文件失败");
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "读取 CSV 文件失败", failure);
 		}
 	}
 

@@ -1,5 +1,6 @@
 package com.lucidx.system.app;
 
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -8,8 +9,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.common.tenant.IsolationMode;
@@ -43,8 +42,11 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -64,25 +66,17 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 	private static final LxTenant TENANT_B = LxTenant.of(9002L, "tenant-b", IsolationMode.ROW, 0L);
 	private static final long USER_A = 9101L;
 	private static final long USER_B = 9102L;
-	private static final String MASTER_KEY = Base64.getEncoder().encodeToString(
-		"0123456789abcdef0123456789abcdef".getBytes());
+	private static final String MASTER_KEY = temporaryKey();
 	private static final ApisixAdminStub APISIX = ApisixAdminStub.start();
 	private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
-	@Autowired
-	private ApiKeyCommandService commandService;
-	@Autowired
-	private ApiKeyQueryService queryService;
-	@Autowired
-	private OpenApiRouteService routeService;
-	@Autowired
-	private ApiKeySyncService syncService;
-	@Autowired
-	private ApiKeyBindGateway bindGateway;
-	@Autowired
-	private OpenApiRouteGateway routeGateway;
-	@Autowired
-	private UserCommandService userCommandService;
+	private final ApiKeyCommandService commandService;
+	private final ApiKeyQueryService queryService;
+	private final OpenApiRouteService routeService;
+	private final ApiKeySyncService syncService;
+	private final ApiKeyBindGateway bindGateway;
+	private final OpenApiRouteGateway routeGateway;
+	private final UserCommandService userCommandService;
 
 	@DynamicPropertySource
 	static void apisixProperties(DynamicPropertyRegistry registry) {
@@ -114,11 +108,34 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 		APISIX.clear();
 	}
 
-	@Autowired
-	private ApiKeyReconciler reconciler;
+	private final ApiKeyReconciler reconciler;
+
+	private final PolicySnapshotIntegrationTest.Statements statements;
 
 	@Autowired
-	private PolicySnapshotIntegrationTest.Statements statements;
+	ApiKeyServiceIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		ApiKeyCommandService commandService,
+		ApiKeyQueryService queryService,
+		OpenApiRouteService routeService,
+		ApiKeySyncService syncService,
+		ApiKeyBindGateway bindGateway,
+		OpenApiRouteGateway routeGateway,
+		UserCommandService userCommandService,
+		ApiKeyReconciler reconciler,
+		PolicySnapshotIntegrationTest.Statements statements
+	) {
+		super(jdbcTemplate);
+		this.commandService = commandService;
+		this.queryService = queryService;
+		this.routeService = routeService;
+		this.syncService = syncService;
+		this.bindGateway = bindGateway;
+		this.routeGateway = routeGateway;
+		this.userCommandService = userCommandService;
+		this.reconciler = reconciler;
+		this.statements = statements;
+	}
 
 	@Test
 	void listingUserAndRouteInformationUsesAConstantNumberOfReads() {
@@ -375,14 +392,14 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 		ApisixAdminStub.RecordedRequest consumer = APISIX.lastExact("PUT", "/apisix/admin/consumers");
 		assertThat(consumer).isNotNull();
 		JsonNode consumerBody = OBJECT_MAPPER.readTree(consumer.body());
-		assertThat(consumerBody.path("username").asText()).isEqualTo(secret.getAppKey());
-		assertThat(consumerBody.path("labels").path("ak_routes").asText()).isEqualTo("__none__");
+		assertThat(consumerBody.path("username").asString()).isEqualTo(secret.getAppKey());
+		assertThat(consumerBody.path("labels").path("ak_routes").asString()).isEqualTo("__none__");
 
 		ApisixAdminStub.RecordedRequest credential = APISIX.last("PUT",
 			"/apisix/admin/consumers/" + secret.getAppKey() + "/credentials/lucidx-hmac-" + secret.getAppKey());
 		assertThat(credential).isNotNull();
 		assertThat(OBJECT_MAPPER.readTree(credential.body()).path("plugins").path("hmac-auth")
-			.path("secret_key").asText()).isEqualTo(secret.getSecret());
+			.path("secret_key").asString()).isEqualTo(secret.getSecret());
 
 		PageResult<ApiKeyVO> pageA = TenantContextHolder.callWith(TENANT_A,
 			() -> this.queryService.page(new ApiKeyPageQuery()));
@@ -408,7 +425,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 		bindCmd.setUserId(USER_A);
 		TenantContextHolder.runWith(TENANT_A, () -> this.commandService.bind(secret.getId(), bindCmd));
 		JsonNode afterBind = OBJECT_MAPPER.readTree(APISIX.lastExact("PUT", "/apisix/admin/consumers").body());
-		assertThat(afterBind.path("labels").path("ak_routes").asText()).isEqualTo("__none__");
+		assertThat(afterBind.path("labels").path("ak_routes").asString()).isEqualTo("__none__");
 
 		ApiKeyAuthorizeCmd authorizeCmd = new ApiKeyAuthorizeCmd();
 		authorizeCmd.setRouteIds(List.of(routeId));
@@ -416,7 +433,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 			() -> this.commandService.saveRoutes(secret.getId(), authorizeCmd));
 		assertThat(syncResult.getEffectiveRoutes()).containsExactly("user_page");
 		JsonNode afterAuth = OBJECT_MAPPER.readTree(APISIX.lastExact("PUT", "/apisix/admin/consumers").body());
-		assertThat(afterAuth.path("labels").path("ak_routes").asText()).isEqualTo("user_page");
+		assertThat(afterAuth.path("labels").path("ak_routes").asString()).isEqualTo("user_page");
 
 		// 跨租户用户不能绑定
 		ApiKeyBindCmd crossTenant = new ApiKeyBindCmd();
@@ -432,7 +449,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 		TenantContextHolder.runWith(TENANT_A, () -> this.userCommandService.update(userUpdate));
 
 		JsonNode afterDisable = OBJECT_MAPPER.readTree(APISIX.lastExact("PUT", "/apisix/admin/consumers").body());
-		assertThat(afterDisable.path("labels").path("ak_routes").asText()).isEqualTo("__none__");
+		assertThat(afterDisable.path("labels").path("ak_routes").asString()).isEqualTo("__none__");
 		ApiKeyBind bind = TenantContextHolder.callWith(TENANT_A,
 			() -> this.bindGateway.findById(secret.getId()).orElseThrow());
 		List<String> effective = TenantContextHolder.callWith(TENANT_A,
@@ -454,7 +471,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 			"/apisix/admin/consumers/" + created.getAppKey() + "/credentials/lucidx-hmac-" + created.getAppKey());
 		assertThat(credential).isNotNull();
 		assertThat(OBJECT_MAPPER.readTree(credential.body()).path("plugins").path("hmac-auth")
-			.path("secret_key").asText()).isEqualTo(rotated.getSecret());
+			.path("secret_key").asString()).isEqualTo(rotated.getSecret());
 	}
 
 	@Test
@@ -496,7 +513,7 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 		assertThat(put).isNotNull();
 		JsonNode body = OBJECT_MAPPER.readTree(put.body());
 		assertThat(body.path("plugins").has("hmac-auth")).isTrue();
-		assertThat(body.path("plugins").path("acl").path("allow_labels").path("ak_routes").get(0).asText())
+		assertThat(body.path("plugins").path("acl").path("allow_labels").path("ak_routes").get(0).asString())
 			.isEqualTo("order_query");
 
 		Long routeId = TenantContextHolder.callWith(TENANT_A, () -> this.routeGateway.listActive().get(0).getId());
@@ -532,5 +549,11 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 		cmd.setUpstreamNodes(List.of(new UpstreamNode("demo-app", 5678, 1)));
 		cmd.setAclEnabled(true);
 		return cmd;
+	}
+
+	private static String temporaryKey() {
+		byte[] material = new byte[32];
+		new SecureRandom().nextBytes(material);
+		return Base64.getEncoder().encodeToString(material);
 	}
 }

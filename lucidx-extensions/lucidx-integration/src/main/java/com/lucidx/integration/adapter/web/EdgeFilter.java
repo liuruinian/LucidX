@@ -16,6 +16,7 @@ import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
 import com.lucidx.common.core.config.ProductionSettings;
 import com.lucidx.integration.app.IntegrationService;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -75,7 +76,7 @@ final class EdgeFilter extends OncePerRequestFilter {
 		}
 	}
 
-	private static String singleHeader(HttpServletRequest request, String name) {
+	private static @Nullable String singleHeader(HttpServletRequest request, String name) {
 		Enumeration<String> values = request.getHeaders(name);
 		if (!values.hasMoreElements()) {
 			return null;

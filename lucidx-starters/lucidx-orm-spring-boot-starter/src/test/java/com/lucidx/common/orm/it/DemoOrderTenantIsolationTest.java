@@ -49,11 +49,15 @@ class DemoOrderTenantIsolationTest extends TenantIsolationTestSupport {
 		)
 		""";
 
-	@Autowired
-	private DemoOrderMapper demoOrderMapper;
+	private final DemoOrderMapper demoOrderMapper;
+
+	private final JdbcTemplate jdbcTemplate;
 
 	@Autowired
-	private JdbcTemplate jdbcTemplate;
+	DemoOrderTenantIsolationTest(DemoOrderMapper demoOrderMapper, JdbcTemplate jdbcTemplate) {
+		this.demoOrderMapper = demoOrderMapper;
+		this.jdbcTemplate = jdbcTemplate;
+	}
 
 	@DynamicPropertySource
 	static void postgresProperties(DynamicPropertyRegistry registry) {

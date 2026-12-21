@@ -128,6 +128,20 @@ class LxBffAuthorizationControllerTest {
 		assertThat(response.getBody().msg()).doesNotContain("内部细节");
 	}
 
+	@Test
+	void authorizationDoesNotExposePrivateCredentialsOrExceptionText() {
+		String marker = java.util.UUID.randomUUID().toString();
+		LxBffAuthorizationController.AuthorizationCodeRequest input = request(marker, marker);
+		LxBffAuthorizationController.AuthorizationCodeResponse result =
+			new LxBffAuthorizationController.AuthorizationCodeResponse(marker, marker, marker);
+		assertThat(input.toString()).doesNotContain(marker, input.password(), input.username());
+		assertThat(result.toString()).doesNotContain(marker);
+
+		ResponseEntity<R<Void>> response = this.controller.handleBadRequest(new IllegalArgumentException(marker));
+		assertThat(response.getStatusCode().value()).isEqualTo(400);
+		assertThat(response.getBody().msg()).doesNotContain(marker);
+	}
+
 	private LxBffAuthorizationController.AuthorizationCodeRequest request(String challenge) {
 		return request(challenge, "bff-secret");
 	}
@@ -137,5 +151,14 @@ class LxBffAuthorizationControllerTest {
 			"platform", "admin", "Passw0rd!", "lucidx-bff", secret,
 			"http://localhost:3001/bff/callback", "openid profile api",
 			"state-1", "nonce-1", challenge, "S256");
+	}
+
+	@Test
+	void authenticateReturnsReadOnlyClaimsAndHidesTheUserSnapshot() {
+		LxCredentialAuthenticator.AuthenticatedCredential credential =
+			this.authenticator.authenticate("platform", "admin", java.util.UUID.randomUUID().toString());
+
+		assertThat(credential.toString()).doesNotContain("platform", "admin", "permissions");
+		assertThatThrownBy(credential.claims()::clear).isInstanceOf(UnsupportedOperationException.class);
 	}
 }

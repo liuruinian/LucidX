@@ -79,13 +79,11 @@ public class GlobalExceptionHandler {
 			default -> HttpStatus.OK;
 		};
 		if (status.is5xxServerError()) {
-			log.error("业务异常(5xx) code={} msg={} traceId={} location={}", failure.getCode(),
-				SensitiveLogSanitizer.message(failure.getMessage()), TraceContext.get(),
-					SensitiveLogSanitizer.exceptionSummary(failure));
+			log.error("业务异常(5xx) code={} traceId={} location={}", failure.getCode(), TraceContext.get(),
+				SensitiveLogSanitizer.exceptionSummary(failure));
+			return ResponseEntity.status(status).body(withTrace(R.<Void>fail(ErrorCode.SYSTEM_ERROR)));
 		}
-		else {
-			log.debug("业务异常 code={} msg={}", failure.getCode(), SensitiveLogSanitizer.message(failure.getMessage()));
-		}
+		log.debug("业务异常 code={} msg={}", failure.getCode(), SensitiveLogSanitizer.message(failure.getMessage()));
 		return ResponseEntity.status(status)
 				.body(withTrace(R.<Void>fail(failure.getCode(), SensitiveLogSanitizer.message(failure.getMessage()))));
 	}

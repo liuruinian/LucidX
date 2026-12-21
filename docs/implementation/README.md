@@ -2,6 +2,11 @@
 
 起点为 `083e9db`，基线修复分别对应 `41b077d`、`f9cb2f6`。已提交部分可用 `git show --stat <提交>` 查看。经用户授权，按验证时保存的源码快照分别提交安全加固 `7889546`、生成器 `b2890e8`、SaaS 公共能力 `1df87b5` 和可选扩展 `b28927c`。阶段 5 单独保存进度，性能验收尚未完成。各阶段本地证据目录 `.tmp/verification/s<阶段>-workspace/` 保存 `files.txt`、`changes.diff`、源码摘要和本次验证结果，不包含用户新增的工作准则文件。这里记录实际执行的验证，CI 配置和待执行项目不作为验收结果。当前商业发布判定为 **No-Go**。
 
+## 公司 Java 规范核对
+
+2026-12-21 的[静态核对与待回归清单](../standards/java-compliance-2026-12-21.md)记录本次增量。
+MVC 字段保护已迁往 Jackson 3，历史验证结果仅适用于当时版本。改后回归、兼容性验证和真实客户验收仍待完成。
+
 ## 基线修复
 
 - 前端恢复路由依赖注入，修正会话版本断言并按已有 Prettier 规则格式化。原检出因 Vite 占用原生二进制导致 npm ci 失败，改在相同 commit 的干净副本执行。类型检查、lint、155 个单测、格式、构建和 14 个 UI 夹具通过。
@@ -18,7 +23,7 @@
 - 回退时共同恢复旧版本服务和对应的 Nacos 配置，保留原分组直到兼容窗口结束。注意旧版本在真实 MVC 链路存在长整数精度和字段保护问题。
 - 真实浏览器里会话版本和有效期按十进制字符串输出。兼容旧 BFF 的前端仍可解析数字。OAuth 协议自己的 `expires_in` 保持数字。套餐编辑等待菜单加载，重试时保留已有授权。权限变化触发 `1103` 且必须重新登录。当前的角色和用户用例使用隔离企业账号，平台账号另验证新建租户。自动为新租户交付管理员在阶段 3 验收。
 - Maven 发布改为显式启用 `deploy-internal`。镜像构建移除了跳过测试选项。APISIX 本机演示集群的 Admin、Dashboard、Grafana 凭据改由 `inject_secrets.py` 通过标准输入供应。设置方式见 [APISIX 部署说明](../../lucidx-deploy/apisix-cluster/README.md)。已提交过的凭据仍须持有人轮换。未改动历史提交，未连接现有集群，模板验证不代表在线发布。
-- Web Starter 暂用 Spring 仍支持的 Jackson 2 MVC 转换器对接现有字段保护模块，后续升级移除该转换器前必须迁移模块并重跑真实 MVC 隐藏字段用例。
+- 该阶段 Web Starter 暂用 Jackson 2 MVC 转换器对接字段保护模块。后续迁移需要重新验证真实 MVC 隐藏字段用例。
 - 验证命令见 [README 测试清单](../../README.md#测试与门禁)。`python -m unittest discover -s .github/scripts -p "test_*.py"` 通过 44 项。基线和构建策略检查、真实 Enforcer 正反场景及镜像 `-Plan` 通过。`mvn -B -ntp -T 4 -Punit-tests clean install` 通过 503 项，`mvn -B -ntp -T 4 clean verify -Dlucidx.testcontainers=true` 通过 680 项，均无跳过。相比起点的增量行覆盖率 77.3%，相比阶段起点 100%。前端类型、lint、157 个单测、格式、构建与 14 个夹具通过。隔离四服务 `run_local_stack.py stack` 全部 9 项通过。并行执行另一轮 Maven 时曾出现套餐预览超时，浏览器自动重试通过。将浏览器任务和 Maven 重负载拆开复验。
 - 先前并发时也发生过浏览器初始化超时。已设置 CI 禁止 `only` 且重试才通过仍报错。严格模式下隔离复验 14 个夹具和 9 个四服务用例全部首轮通过，无未处理会话异常。
 - 用 `git checkout-index --all --prefix=.tmp/s0clone/` 复制暂存源文件并同步严格模式的 Playwright 配置。独立目录从 `npm ci --prefer-offline`、安装父 POM 和 BOM、串行 `mvn -B -ntp -Punit-tests clean install` 至四服务 9 项 E2E 结束约 6 分 36 秒，其中 Maven 全模块耗时 4 分 23 秒。已缓存第三方依赖、浏览器与 Docker 镜像。这里采用真实 PostgreSQL 和单节点全槽 Redis Cluster，配置来源为本地 YAML，未验证公网冷缓存、Nacos 服务端或多节点故障切换。

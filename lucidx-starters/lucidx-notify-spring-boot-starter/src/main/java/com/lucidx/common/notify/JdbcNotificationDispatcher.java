@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.lucidx.common.core.util.IdGenerator;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -82,7 +83,7 @@ public final class JdbcNotificationDispatcher implements NotificationDispatcher 
 		return processed;
 	}
 
-	private Claim claim() {
+	private @Nullable Claim claim() {
 		List<JdbcNotificationDispatcher.Claim> jobs = this.claims.query("""
 			select * from lx_notify_outbox
 			where channel in (:channels) and state in ('READY', 'SENDING') and available_at <= clock_timestamp()

@@ -71,14 +71,27 @@ public class OidcAuthorizationController {
 
 	@ExceptionHandler(IllegalArgumentException.class)
 	public ResponseEntity<R<Void>> handleBadRequest(IllegalArgumentException error) {
-		return ResponseEntity.badRequest()
-			.body(R.fail(ErrorCode.PARAM_INVALID, error.getMessage() == null ? "企业登录请求无效" : error.getMessage()));
+		String message = switch (String.valueOf(error.getMessage())) {
+			case "企业身份令牌无效" -> "企业身份令牌无效";
+			case "此租户未启用企业登录" -> "此租户未启用企业登录";
+			case "企业登录回调参数无效" -> "企业登录回调参数无效";
+			default -> "企业登录请求无效";
+		};
+		return ResponseEntity.badRequest().body(R.fail(ErrorCode.PARAM_INVALID, message));
 	}
 
 	public record Start(String tenantCode, String state, String nonce, String challenge) {
+		@Override
+		public String toString() {
+			return "Start[redacted]";
+		}
 	}
 
 	public record Callback(LxBffAuthorizationController.AuthorizationCodeRequest local,
 			String code, String verifier, String nonce) {
+		@Override
+		public String toString() {
+			return "Callback[redacted]";
+		}
 	}
 }

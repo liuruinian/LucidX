@@ -1,5 +1,7 @@
 package com.lucidx.common.tenant;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * 租户隔离策略 SPI。
  *
@@ -26,10 +28,10 @@ public interface IsolationStrategy {
 	/**
 	 * SCHEMA 模式下的 schema 名；非 SCHEMA 模式返回 null。
 	 */
-	String resolveSchema(TenantDescriptor tenant);
+	@Nullable String resolveSchema(TenantDescriptor tenant);
 
 	/**
 	 * DATASOURCE 模式下的数据源 key；非 DATASOURCE 模式返回 null。
 	 */
-	String resolveDataSourceKey(TenantDescriptor tenant);
+	@Nullable String resolveDataSourceKey(TenantDescriptor tenant);
 }

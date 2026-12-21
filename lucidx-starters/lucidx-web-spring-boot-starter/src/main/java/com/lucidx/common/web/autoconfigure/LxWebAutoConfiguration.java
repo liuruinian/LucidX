@@ -1,12 +1,12 @@
 package com.lucidx.common.web.autoconfigure;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.web.exception.GlobalExceptionHandler;
 import com.lucidx.common.web.filter.TraceIdFilter;
 import com.lucidx.common.web.filter.XssFilter;
 import com.lucidx.common.web.jackson.FieldProtectionModule;
 import com.lucidx.common.web.jackson.LxJacksonCustomizer;
 import com.lucidx.common.web.property.LxWebProperties;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -14,9 +14,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.converter.HttpMessageConverters;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.DispatcherServlet;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -27,7 +28,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * <p>三条守门条件缺一不可：servlet web 环境、类路径有 Spring MVC、开关未关闭。
  * 装配类固定在本包，绝不落到 {@code com.lucidx.system.*} 这类会被业务扫描的包。</p>
  */
-@AutoConfiguration
+@AutoConfiguration(after = JacksonAutoConfiguration.class)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnClass({DispatcherServlet.class, OncePerRequestFilter.class})
 @ConditionalOnProperty(prefix = "lucidx.web", name = "enabled", matchIfMissing = true)
@@ -56,29 +57,27 @@ public class LxWebAutoConfiguration {
 
 	@Bean
 	@ConditionalOnMissingBean
-	public ObjectMapper lxObjectMapper(LxJacksonCustomizer customizer,
-			FieldProtectionModule fieldProtectionModule) {
-		ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
-		customizer.customize(mapper);
-		mapper.registerModule(fieldProtectionModule);
-		return mapper;
+	public JsonMapper lxObjectMapper(LxJacksonCustomizer customizer, FieldProtectionModule protection) {
+		JsonMapper.Builder builder = JsonMapper.builder();
+		customizer.customize(builder);
+		return builder.addModule(protection).build();
 	}
 
 	/**
-	 * Boot 4 默认 MVC 转换器不会消费 Jackson 2 ObjectMapper。仅替换 JSON 转换器，
-	 * 保留字节流、表单、文件等内置转换器。外部自定义 mapper 也应用字段保护。
+	 * 从应用的 Jackson 3 映射器派生 MVC 转换器，为自定义映射器同样补齐字段保护。
+	 * ID 与金额的展示格式只用于 MVC，保留业务客户端原有的数值类型。
 	 */
 	@Bean
 	@ConditionalOnMissingBean(name = "lxMvcJsonConfigurer")
-	public WebMvcConfigurer lxMvcJsonConfigurer(ObjectMapper mapper, LxJacksonCustomizer customizer,
+	public WebMvcConfigurer lxMvcJsonConfigurer(JsonMapper mapper, LxJacksonCustomizer customizer,
 			FieldProtectionModule protection) {
-		ObjectMapper http = mapper.copy();
-		customizer.customize(http);
-		http.registerModule(protection);
+		JsonMapper.Builder json = mapper.rebuild();
+		customizer.customize(json);
+		JsonMapper http = json.addModule(protection).build();
 		return new WebMvcConfigurer() {
 			@Override
 			public void configureMessageConverters(HttpMessageConverters.ServerBuilder builder) {
-				builder.withJsonConverter(new MappingJackson2HttpMessageConverter(http));
+				builder.withJsonConverter(new JacksonJsonHttpMessageConverter(http));
 			}
 		};
 	}

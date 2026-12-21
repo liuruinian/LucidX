@@ -20,6 +20,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -49,11 +50,20 @@ class RoleServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 	private static final Set<Long> ROLE_MENU_CLOSURE =
 		Set.of(1300L, 1301L, 1302L, 1303L, 1304L, 1820L, 1821L, 1822L, 1823L, 1824L, 1825L, 1826L, 1827L);
 
-	@Autowired
-	private RoleCommandService roleCommandService;
+	private final RoleCommandService roleCommandService;
+
+	private final RoleQueryService roleQueryService;
 
 	@Autowired
-	private RoleQueryService roleQueryService;
+	RoleServiceIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		RoleCommandService roleCommandService,
+		RoleQueryService roleQueryService
+	) {
+		super(jdbcTemplate);
+		this.roleCommandService = roleCommandService;
+		this.roleQueryService = roleQueryService;
+	}
 
 	private static <T> T as(LxTenant tenant, Supplier<T> action) {
 		return TenantContextHolder.callWith(tenant, action);

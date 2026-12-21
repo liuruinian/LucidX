@@ -46,7 +46,7 @@ public class OidcBindingService {
 			uri = URI.create(issuer);
 		}
 		catch (IllegalArgumentException error) {
-			throw new ServiceException(ErrorCode.PARAM_INVALID, "issuer 格式无效");
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "issuer 格式无效", error);
 		}
 		if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
 			|| uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null) {

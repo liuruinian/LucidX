@@ -7,8 +7,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
@@ -140,28 +141,28 @@ public class OidcProviderClient {
 					new HttpEntity<>(form, headers), String.class);
 			response = responseBody == null ? null : JSON.readTree(responseBody);
 		}
-		catch (com.fasterxml.jackson.core.JsonProcessingException error) {
+		catch (JacksonException error) {
 			throw new IllegalArgumentException("企业身份令牌缺失", error);
 		}
 		catch (RestClientException error) {
 			throw new UpstreamUnavailable("企业身份服务暂不可用", error);
 		}
-		if (response == null || !response.path("id_token").isTextual()
-			|| response.path("id_token").textValue().isBlank()
-			|| response.path("id_token").textValue().length() > 16384) {
+		if (response == null || !response.path("id_token").isString()
+			|| response.path("id_token").asString().isBlank()
+			|| response.path("id_token").asString().length() > 16384) {
 			throw new IllegalArgumentException("企业身份令牌缺失");
 		}
 
 		Jwt jwt;
 		try {
 			JwtDecoder decoder = this.decoders.computeIfAbsent(tenant, ignored -> createDecoder(providerConfig));
-			jwt = decoder.decode(response.get("id_token").textValue());
+			jwt = decoder.decode(response.get("id_token").asString());
 		}
 		catch (JwtException error) {
 			if (upstreamCause(error)) {
 				throw new UpstreamUnavailable("企业身份服务暂不可用", error);
 			}
-			throw new IllegalArgumentException("企业身份令牌无效");
+			throw new IllegalArgumentException("企业身份令牌无效", error);
 		}
 		return validatedSubject(jwt, providerConfig.clientId(), nonce, Instant.now());
 	}

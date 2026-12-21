@@ -18,6 +18,7 @@ import com.lucidx.system.domain.gateway.TenantGateway;
 import com.lucidx.system.domain.gateway.TenantResourceGateway;
 import com.lucidx.system.domain.model.entity.ProductPackage;
 import com.lucidx.system.domain.model.entity.Tenant;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -115,7 +116,7 @@ public class TenantPackageServiceImpl implements TenantPackageService {
 		return toPreviewVO(tenantId, targetPackage, packageResources, change);
 	}
 
-	private ProductPackage resolvePackage(Long packageId) {
+	private @Nullable ProductPackage resolvePackage(@Nullable Long packageId) {
 		if (packageId == null) {
 			return null;
 		}

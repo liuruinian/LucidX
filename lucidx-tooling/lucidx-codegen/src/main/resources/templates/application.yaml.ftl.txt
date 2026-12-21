@@ -33,6 +33,8 @@ spring:
           jwk-set-uri: ${JWT_JWK_SET_URI}
 
 lucidx:
+  internal:
+    token: ${INTERNAL_API_TOKEN:}
   business:
     [=domain]:
       enabled: ${BUSINESS_ENABLED:false}

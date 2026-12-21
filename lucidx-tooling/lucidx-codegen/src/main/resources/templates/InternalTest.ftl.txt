@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.lucidx.api.[=domain].fallback.Remote[=entity]ServiceFallbackFactory;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
+import com.lucidx.common.security.property.InternalTokenProperties;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,12 +16,15 @@ class Internal[=entity]Test {
 	@Test
 	void rejectsMissingBlankAndMismatchedInternalCredentialsAndRemoteFailures() {
 		String credential = UUID.randomUUID().toString();
-		var controller = new Internal[=entity]Controller(credential);
+		var settings = new InternalTokenProperties(credential);
+		assertThat(settings.toString()).doesNotContain(credential);
+		var controller = new Internal[=entity]Controller(settings);
 
 		assertThatThrownBy(() -> controller.capabilities(null)).isInstanceOf(ServiceException.class);
 		assertThatThrownBy(() -> controller.capabilities("wrong")).isInstanceOf(ServiceException.class);
-		assertThatThrownBy(() -> new Internal[=entity]Controller("").capabilities(""))
-				.isInstanceOf(ServiceException.class);
+		assertThatThrownBy(() -> new InternalTokenProperties("")).isInstanceOf(IllegalStateException.class);
+		assertThatThrownBy(() -> controller.capabilities(credential + "," + credential))
+			.isInstanceOf(ServiceException.class);
 		assertThat(controller.capabilities(credential).data().domain()).isEqualTo("[=domain]");
 
 		var fallback = new Remote[=entity]ServiceFallbackFactory().create(new IllegalStateException());

@@ -12,6 +12,7 @@ import com.lucidx.common.permission.DataScopeTable;
 import net.sf.jsqlparser.JSQLParserException;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.statement.Statement;
+import org.jspecify.annotations.Nullable;
 
 /** 只复用简单 SELECT 的不可变结构。租户插件已写入的等值条件只存在于本次调用中。 */
 final class DataScopeQueryPlans {
@@ -62,7 +63,7 @@ final class DataScopeQueryPlans {
 		return prefix + this.rewriter.conditionSql(template.alias(), mapping, policy) + template.afterScope();
 	}
 
-	private Query normalize(String sql, DataScopeTable mapping) {
+	private @Nullable Query normalize(String sql, DataScopeTable mapping) {
 		if (sql.length() > MAX_LENGTH) {
 			return null;
 		}

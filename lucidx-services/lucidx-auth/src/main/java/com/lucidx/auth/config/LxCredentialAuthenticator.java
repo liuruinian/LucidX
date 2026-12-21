@@ -186,5 +186,13 @@ public class LxCredentialAuthenticator {
 		PermissionSnapshotDTO snapshot,
 		Map<String, Object> claims
 	) {
+		public AuthenticatedCredential {
+			claims = Map.copyOf(claims);
+		}
+
+		@Override
+		public String toString() {
+			return "AuthenticatedCredential[redacted]";
+		}
 	}
 }

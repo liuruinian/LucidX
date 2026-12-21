@@ -73,7 +73,7 @@ public class OrganizationGatewayImpl implements OrganizationGateway {
 			this.mapper.insert(data);
 		}
 		catch (DuplicateKeyException error) {
-			throw new ServiceException(ErrorCode.CONFLICT, "组织编码已存在");
+			throw new ServiceException(ErrorCode.CONFLICT, "组织编码已存在", error);
 		}
 	}
 

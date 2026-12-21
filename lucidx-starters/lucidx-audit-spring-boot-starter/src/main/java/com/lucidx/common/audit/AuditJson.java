@@ -2,8 +2,10 @@ package com.lucidx.common.audit;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -22,8 +24,8 @@ public final class AuditJson {
 		try {
 			return MAPPER.writeValueAsString(event);
 		}
-		catch (Exception error) {
-			throw new IllegalArgumentException("审计事件编码失败");
+		catch (JsonProcessingException error) {
+			throw new IllegalArgumentException("审计事件编码失败", error);
 		}
 	}
 
@@ -34,8 +36,8 @@ public final class AuditJson {
 		try {
 			return MAPPER.readValue(value, AuditEvent.class);
 		}
-		catch (Exception error) {
-			throw new IllegalArgumentException("审计事件格式不正确");
+		catch (JsonProcessingException error) {
+			throw new IllegalArgumentException("审计事件格式不正确", error);
 		}
 	}
 
@@ -48,8 +50,8 @@ public final class AuditJson {
 			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
 					.digest((value == null ? "" : value).getBytes(StandardCharsets.UTF_8)));
 		}
-		catch (Exception error) {
-			throw new IllegalStateException("摘要算法不可用");
+		catch (NoSuchAlgorithmException error) {
+			throw new IllegalStateException("摘要算法不可用", error);
 		}
 	}
 }

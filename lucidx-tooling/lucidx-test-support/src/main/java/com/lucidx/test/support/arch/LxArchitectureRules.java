@@ -81,12 +81,16 @@ public final class LxArchitectureRules {
 			"jakarta.servlet..")
 		.because("common 要被代码生成器、SDK、批处理复用，拖入框架就失去复用价值（R6）");
 	/**
-	 * 领域层不得依赖 Web 层。
+	 * 领域层保持框架无关。保留原规则名，避免破坏已有模块的 ArchUnit 注册。
 	 */
 	public static final ArchRule DOMAIN_MUST_NOT_DEPEND_ON_WEB = noClasses()
 		.that().resideInAPackage("..domain..")
-		.should().dependOnClassesThat().resideInAnyPackage("org.springframework.web..", "jakarta.servlet..")
-		.because("领域层是唯一值得写单元测试的地方，不能被 Web 类型污染")
+		.should().dependOnClassesThat().resideInAnyPackage(
+			"org.springframework..", "jakarta.servlet..", "javax.servlet..",
+			"jakarta.persistence..", "javax.persistence..", "org.hibernate..",
+			"org.apache.ibatis..", "com.baomidou..", "tools.jackson..", "com.fasterxml.jackson..",
+			"jakarta.jms..", "javax.jms..", "org.apache.kafka..", "org.apache.rocketmq..", "com.rabbitmq..")
+		.because("领域对象不能依赖 Web、持久化、序列化或消息中间件")
 		.allowEmptyShould(true);
 
 	private LxArchitectureRules() {

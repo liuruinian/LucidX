@@ -31,6 +31,20 @@
     </dependencyManagement>
 
     <dependencies>
+        <!-- 既有授权记录或缓存的带类型 JSON，兼容性验证后再切换持久化格式。 -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>com.lucidx</groupId>
             <artifactId>lucidx-core</artifactId>

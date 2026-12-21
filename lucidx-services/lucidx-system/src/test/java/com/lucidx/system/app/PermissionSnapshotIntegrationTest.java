@@ -21,6 +21,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -35,17 +36,28 @@ class PermissionSnapshotIntegrationTest extends AbstractPersistenceIntegrationTe
 
 	private static final LxTenant TENANT_A = LxTenant.of(9001L, "tenant-a", IsolationMode.ROW, 0L);
 
-	@Autowired
-	private UserCommandService userCommandService;
+	private final UserCommandService userCommandService;
+
+	private final RoleCommandService roleCommandService;
+
+	private final TenantResourceService tenantResourceService;
+
+	private final PermissionQueryService permissionQueryService;
 
 	@Autowired
-	private RoleCommandService roleCommandService;
-
-	@Autowired
-	private TenantResourceService tenantResourceService;
-
-	@Autowired
-	private PermissionQueryService permissionQueryService;
+	PermissionSnapshotIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		UserCommandService userCommandService,
+		RoleCommandService roleCommandService,
+		TenantResourceService tenantResourceService,
+		PermissionQueryService permissionQueryService
+	) {
+		super(jdbcTemplate);
+		this.userCommandService = userCommandService;
+		this.roleCommandService = roleCommandService;
+		this.tenantResourceService = tenantResourceService;
+		this.permissionQueryService = permissionQueryService;
+	}
 
 	private static <T> T as(LxTenant tenant, Supplier<T> action) {
 		return TenantContextHolder.callWith(tenant, action);

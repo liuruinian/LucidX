@@ -4,18 +4,18 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.core.R;
 import com.lucidx.common.web.autoconfigure.LxWebAutoConfiguration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.http.MediaType;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,7 +40,7 @@ class LxJsonHttpContractTest {
 		this.runner.run(context -> {
 			assertThat(context).hasNotFailed();
 			ContractController controller = new ContractController();
-			MockMvc mvc = mvc(context.getBean(ObjectMapper.class), controller);
+			MockMvc mvc = mvc(context.getBean(JsonMapper.class), controller);
 
 			mvc.perform(post("/contract").contentType(MediaType.APPLICATION_JSON).content("""
 					{
@@ -70,7 +70,7 @@ class LxJsonHttpContractTest {
 	@DisplayName("旧数字请求仍兼容，响应升级为精确字符串")
 	void legacyNumbersShouldRemainAccepted() {
 		this.runner.run(context -> {
-			MockMvc mvc = mvc(context.getBean(ObjectMapper.class), new ContractController());
+			MockMvc mvc = mvc(context.getBean(JsonMapper.class), new ContractController());
 			mvc.perform(post("/contract").contentType(MediaType.APPLICATION_JSON).content("""
 					{"id":1234567890123456789,"sequence":42,"amount":9007199254740993.0100}
 					"""))
@@ -86,7 +86,7 @@ class LxJsonHttpContractTest {
 	@DisplayName("非整小时时区不被 UTC 上下文归一化")
 	void unusualOffsetsShouldStayUnchanged(String time) {
 		this.runner.run(context -> {
-			MockMvc mvc = mvc(context.getBean(ObjectMapper.class), new ContractController());
+			MockMvc mvc = mvc(context.getBean(JsonMapper.class), new ContractController());
 			mvc.perform(post("/contract").contentType(MediaType.APPLICATION_JSON)
 					.content("{\"id\":\"1\",\"amount\":\"1.00\",\"occurredAt\":\"" + time + "\"}"))
 				.andExpect(status().isOk())
@@ -98,7 +98,7 @@ class LxJsonHttpContractTest {
 	@DisplayName("配置绑定可关闭十进制字符串响应，不关闭 Long 契约")
 	void decimalCompatibilitySwitchShouldBindThroughAutoConfiguration() {
 		this.runner.withPropertyValues("lucidx.web.jackson.big-decimal-as-string=false").run(context -> {
-			MockMvc mvc = mvc(context.getBean(ObjectMapper.class), new ContractController());
+			MockMvc mvc = mvc(context.getBean(JsonMapper.class), new ContractController());
 			mvc.perform(post("/contract").contentType(MediaType.APPLICATION_JSON)
 					.content("{\"id\":\"42\",\"amount\":\"12.0100\"}"))
 				.andExpect(status().isOk())
@@ -112,7 +112,7 @@ class LxJsonHttpContractTest {
 	void invalidDecimalShouldBeRejected() {
 		this.runner.run(context -> {
 			ContractController controller = new ContractController();
-			MockMvc mvc = mvc(context.getBean(ObjectMapper.class), controller);
+			MockMvc mvc = mvc(context.getBean(JsonMapper.class), controller);
 			mvc.perform(post("/contract").contentType(MediaType.APPLICATION_JSON)
 					.content("{\"id\":\"1\",\"amount\":\"invalid\"}"))
 				.andExpect(status().isBadRequest());
@@ -120,9 +120,9 @@ class LxJsonHttpContractTest {
 		});
 	}
 
-	private MockMvc mvc(ObjectMapper mapper, ContractController controller) {
+	private MockMvc mvc(JsonMapper mapper, ContractController controller) {
 		return MockMvcBuilders.standaloneSetup(controller)
-			.setMessageConverters(new MappingJackson2HttpMessageConverter(mapper))
+			.setMessageConverters(new JacksonJsonHttpMessageConverter(mapper))
 			.build();
 	}
 

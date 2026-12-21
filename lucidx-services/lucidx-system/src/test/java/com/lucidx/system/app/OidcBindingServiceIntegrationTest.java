@@ -19,6 +19,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,10 +37,19 @@ class OidcBindingServiceIntegrationTest extends AbstractPersistenceIntegrationTe
 	private static final LxTenant CONTEXT_B = LxTenant.of(TENANT_B, "oidc-b", IsolationMode.ROW, 0L);
 	private static final LxTenant PLATFORM = LxTenant.platformWide(1L, "platform", 0L);
 
+	private final OidcBindingService bindings;
+	private final UserCommandService users;
+
 	@Autowired
-	OidcBindingService bindings;
-	@Autowired
-	UserCommandService users;
+	OidcBindingServiceIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		OidcBindingService bindings,
+		UserCommandService users
+	) {
+		super(jdbcTemplate);
+		this.bindings = bindings;
+		this.users = users;
+	}
 
 	private static OidcBindingCmd cmd(String issuer, String subject) {
 		OidcBindingCmd cmd = new OidcBindingCmd();

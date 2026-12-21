@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,8 +20,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** DDL 在测试事务中运行，回滚后不影响共享容器内其他迁移用例。 */
 @Transactional
 class AuditPartitionIntegrationTest extends AbstractPersistenceIntegrationTest {
+	private final AuditService service;
+
 	@Autowired
-	private AuditService service;
+	AuditPartitionIntegrationTest(JdbcTemplate jdbcTemplate, AuditService service) {
+		super(jdbcTemplate);
+		this.service = service;
+	}
 
 	@Test
 	void explicitMaintenanceKeepsHistoryAndReceiptsThenRoutesFutureMonths() {

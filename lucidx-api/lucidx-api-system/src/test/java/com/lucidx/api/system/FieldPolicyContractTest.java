@@ -1,11 +1,11 @@
 package com.lucidx.api.system;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.api.system.fallback.RemoteFieldPolicyServiceFallbackFactory;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
 import com.lucidx.common.permission.FieldPolicySnapshot;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

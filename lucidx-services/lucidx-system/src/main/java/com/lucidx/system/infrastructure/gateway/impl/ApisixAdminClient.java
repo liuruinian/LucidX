@@ -12,11 +12,11 @@ import java.util.regex.Pattern;
 
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
+import com.lucidx.system.config.ApiKeyProperties;
 import com.lucidx.system.domain.gateway.ApisixAdminPort;
 import com.lucidx.system.domain.model.value.ApisixManagedRoute;
 import com.lucidx.system.domain.model.value.ApisixRouteSpec;
 import com.lucidx.system.domain.model.value.UpstreamNode;
-import com.lucidx.system.infrastructure.config.ApiKeyProperties;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;

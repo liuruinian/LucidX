@@ -5,14 +5,12 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.TenantDescriptor;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -115,10 +113,9 @@ class SnapshotDtoTest {
 	@DisplayName("JSON 往返不丢字段：OffsetDateTime 带偏移、Empty List 保持空集合")
 	void jsonRoundTripShouldPreservePayload() throws Exception {
 		// 与 LxJacksonCustomizer 的配置保持一致：不做时区归一化，否则 +08:00 会被改成 Z
-		ObjectMapper mapper = new ObjectMapper()
-			.registerModule(new JavaTimeModule())
-			.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-			.disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE);
+		JsonMapper mapper = JsonMapper.builder()
+			.disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+			.disable(DateTimeFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE).build();
 
 		TenantInfoDTO tenant = tenant("ROW", "ACTIVE", NOW.plusDays(7));
 		PermissionSnapshotDTO permission = new PermissionSnapshotDTO(5L, 6L, "T006",

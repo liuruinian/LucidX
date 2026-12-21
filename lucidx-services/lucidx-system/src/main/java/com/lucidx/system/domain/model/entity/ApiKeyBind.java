@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
+import org.jspecify.annotations.Nullable;
 
 /**
  * API-Key 客户身份绑定聚合根。
@@ -171,7 +172,7 @@ public class ApiKeyBind {
 		return normalized;
 	}
 
-	private static String normalizeExtJson(String value) {
+	private static @Nullable String normalizeExtJson(@Nullable String value) {
 		if (value == null || value.isBlank()) {
 			return null;
 		}
@@ -191,7 +192,7 @@ public class ApiKeyBind {
 		}
 	}
 
-	private static String normalizeSyncMessage(String value) {
+	private static @Nullable String normalizeSyncMessage(@Nullable String value) {
 		if (value == null || value.isBlank()) {
 			return null;
 		}

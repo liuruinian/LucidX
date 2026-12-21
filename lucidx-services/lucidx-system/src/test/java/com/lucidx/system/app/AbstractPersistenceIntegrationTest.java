@@ -4,7 +4,6 @@ import com.lucidx.test.support.container.LxPostgresContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -39,8 +38,11 @@ import org.springframework.test.context.DynamicPropertySource;
 @Testcontainers(disabledWithoutDocker = true)
 public abstract class AbstractPersistenceIntegrationTest {
 
-	@Autowired
-	protected JdbcTemplate jdbcTemplate;
+	protected final JdbcTemplate jdbcTemplate;
+
+	protected AbstractPersistenceIntegrationTest(JdbcTemplate jdbcTemplate) {
+		this.jdbcTemplate = jdbcTemplate;
+	}
 
 	@DynamicPropertySource
 	static void datasource(DynamicPropertyRegistry registry) {

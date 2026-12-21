@@ -27,6 +27,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -57,23 +58,36 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
 		1500L, 1501L, 1502L, 1503L,
 		1840L, 1841L, 1842L, 1843L, 1844L, 1845L, 1846L, 1847L, 1848L, 1849L, 1850L, 1851L, 1852L);
 
-	@Autowired
-	private ProductPackageCommandService productPackageCommandService;
+	private final ProductPackageCommandService productPackageCommandService;
+
+	private final ProductPackageQueryService productPackageQueryService;
+
+	private final TenantPackageService tenantPackageService;
+
+	private final TenantResourceService tenantResourceService;
+
+	private final TenantQueryService tenantQueryService;
+
+	private final ResourceCommandService resourceCommandService;
 
 	@Autowired
-	private ProductPackageQueryService productPackageQueryService;
-
-	@Autowired
-	private TenantPackageService tenantPackageService;
-
-	@Autowired
-	private TenantResourceService tenantResourceService;
-
-	@Autowired
-	private TenantQueryService tenantQueryService;
-
-	@Autowired
-	private ResourceCommandService resourceCommandService;
+	ProductPackageServiceIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		ProductPackageCommandService productPackageCommandService,
+		ProductPackageQueryService productPackageQueryService,
+		TenantPackageService tenantPackageService,
+		TenantResourceService tenantResourceService,
+		TenantQueryService tenantQueryService,
+		ResourceCommandService resourceCommandService
+	) {
+		super(jdbcTemplate);
+		this.productPackageCommandService = productPackageCommandService;
+		this.productPackageQueryService = productPackageQueryService;
+		this.tenantPackageService = tenantPackageService;
+		this.tenantResourceService = tenantResourceService;
+		this.tenantQueryService = tenantQueryService;
+		this.resourceCommandService = resourceCommandService;
+	}
 
 	private static TenantPackageBindCmd bindCmd(Long packageId) {
 		TenantPackageBindCmd cmd = new TenantPackageBindCmd();

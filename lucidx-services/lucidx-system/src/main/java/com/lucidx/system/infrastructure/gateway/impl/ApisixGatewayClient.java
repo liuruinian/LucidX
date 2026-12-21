@@ -11,9 +11,9 @@ import java.util.concurrent.TimeUnit;
 
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
+import com.lucidx.system.config.ApiKeyProperties;
 import com.lucidx.system.domain.gateway.ApisixGatewayPort;
 import com.lucidx.system.domain.model.value.GatewayDebugResponse;
-import com.lucidx.system.infrastructure.config.ApiKeyProperties;
 import org.jspecify.annotations.Nullable;
 
 import org.springframework.http.HttpMethod;

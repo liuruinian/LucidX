@@ -235,7 +235,7 @@ public class AuditGatewayImpl implements AuditGateway {
 			id = UUID.fromString(eventId);
 		}
 		catch (RuntimeException error) {
-			throw new ServiceException(ErrorCode.PARAM_INVALID, "审计事件 ID 无效");
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "审计事件 ID 无效", error);
 		}
 		List<Object> args = new ArrayList<Object>();
 		args.add(id);

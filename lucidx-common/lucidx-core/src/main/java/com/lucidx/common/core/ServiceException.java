@@ -2,6 +2,8 @@ package com.lucidx.common.core;
 
 import java.text.MessageFormat;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * 业务异常：可预期的失败（参数错误、租户停用、权限不足等），由 GlobalExceptionHandler 转成 {@link R}。
  *
@@ -13,12 +15,12 @@ public class ServiceException extends RuntimeException {
 
 	private final int code;
 
-	public ServiceException(int code, String message) {
+	public ServiceException(int code, @Nullable String message) {
 		super(message);
 		this.code = code;
 	}
 
-	public ServiceException(int code, String message, Throwable cause) {
+	public ServiceException(int code, @Nullable String message, Throwable cause) {
 		super(message, cause);
 		this.code = code;
 	}
@@ -27,11 +29,11 @@ public class ServiceException extends RuntimeException {
 		this(errorCode.getCode(), errorCode.getMessage());
 	}
 
-	public ServiceException(ErrorCode errorCode, String message) {
+	public ServiceException(ErrorCode errorCode, @Nullable String message) {
 		this(errorCode.getCode(), message);
 	}
 
-	public ServiceException(ErrorCode errorCode, String message, Throwable cause) {
+	public ServiceException(ErrorCode errorCode, @Nullable String message, Throwable cause) {
 		this(errorCode.getCode(), message, cause);
 	}
 
@@ -42,7 +44,7 @@ public class ServiceException extends RuntimeException {
 		return new ServiceException(errorCode.getCode(), MessageFormat.format(errorCode.getMessage(), args));
 	}
 
-	public static ServiceException paramInvalid(String message) {
+	public static ServiceException paramInvalid(@Nullable String message) {
 		return new ServiceException(ErrorCode.PARAM_INVALID, message);
 	}
 

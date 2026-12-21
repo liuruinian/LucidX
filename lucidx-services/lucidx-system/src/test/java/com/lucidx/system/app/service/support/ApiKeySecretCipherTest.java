@@ -1,5 +1,6 @@
 package com.lucidx.system.app.service.support;
 
+import java.security.SecureRandom;
 import java.util.Base64;
 
 import com.lucidx.common.core.ServiceException;
@@ -12,9 +13,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("API-Key Secret AES-GCM 加解密")
 class ApiKeySecretCipherTest {
 
-	private static final String KEY = Base64.getEncoder().encodeToString(new byte[32]);
-	private static final String OTHER_KEY = Base64.getEncoder().encodeToString(
-		"0123456789abcdef0123456789abcdef".getBytes());
+	private static final String KEY = temporaryKey();
+	private static final String OTHER_KEY = temporaryKey();
 
 	@Test
 	@DisplayName("加密后带 AK:v1: 前缀且可解密还原")
@@ -46,7 +46,9 @@ class ApiKeySecretCipherTest {
 		ApiKeySecretCipher other = new ApiKeySecretCipher(OTHER_KEY);
 
 		assertThatThrownBy(() -> other.decrypt(encrypted))
-			.isInstanceOf(ServiceException.class);
+			.isInstanceOf(ServiceException.class)
+			.hasCauseInstanceOf(java.security.GeneralSecurityException.class)
+			.hasMessageNotContaining(encrypted).hasMessageNotContaining(KEY).hasMessageNotContaining(OTHER_KEY);
 	}
 
 	@Test
@@ -68,5 +70,11 @@ class ApiKeySecretCipherTest {
 
 		assertThat(appKey).matches("^[A-Za-z0-9._:@-]{1,128}$").startsWith("ak_");
 		assertThat(secret).startsWith("sk_").hasSizeGreaterThan(30);
+	}
+
+	private static String temporaryKey() {
+		byte[] material = new byte[32];
+		new SecureRandom().nextBytes(material);
+		return Base64.getEncoder().encodeToString(material);
 	}
 }

@@ -18,11 +18,11 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -63,8 +63,8 @@ class NotificationTransportTest {
 			assertThat(payloads).allMatch(value -> value.equals(payloads.getFirst()));
 			JsonNode payload = new ObjectMapper().readTree(payloads.getFirst());
 			assertThat(payload.get("tenantId").isTextual()).isTrue();
-			assertThat(payload.get("recipientId").asText()).isEqualTo("87");
-			assertThat(payload.get("body").asText()).isEqualTo("消息");
+			assertThat(payload.get("recipientId").asString()).isEqualTo("87");
+			assertThat(payload.get("body").asString()).isEqualTo("消息");
 		}
 		finally {
 			server.stop(0);

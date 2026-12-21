@@ -124,4 +124,12 @@ class AuditEventTest {
 		assertThatThrownBy(() -> AuditJson.decode("x".repeat(8193))).isInstanceOf(IllegalArgumentException.class);
 		assertThatThrownBy(() -> AuditJson.decode(null)).isInstanceOf(IllegalArgumentException.class);
 	}
+
+	@Test
+	void decodeRetainsParsingCauseAndReturnsAFixedMessage() {
+		assertThatThrownBy(() -> AuditJson.decode("{invalid-marker"))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasCauseInstanceOf(java.io.IOException.class)
+			.hasMessage("审计事件格式不正确");
+	}
 }

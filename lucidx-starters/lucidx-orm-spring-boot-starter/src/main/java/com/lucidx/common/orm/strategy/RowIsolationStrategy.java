@@ -3,6 +3,7 @@ package com.lucidx.common.orm.strategy;
 import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.IsolationStrategy;
 import com.lucidx.common.tenant.TenantDescriptor;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 行级隔离策略（v0.1 唯一实现）：数据全部同库同表，靠 {@code tenant_id} 过滤。
@@ -29,12 +30,12 @@ public class RowIsolationStrategy implements IsolationStrategy {
 	}
 
 	@Override
-	public String resolveSchema(TenantDescriptor tenant) {
+	public @Nullable String resolveSchema(TenantDescriptor tenant) {
 		return null;
 	}
 
 	@Override
-	public String resolveDataSourceKey(TenantDescriptor tenant) {
+	public @Nullable String resolveDataSourceKey(TenantDescriptor tenant) {
 		return null;
 	}
 }

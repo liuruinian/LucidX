@@ -25,6 +25,6 @@
   "lucidx-services/lucidx-system/src/main/java/com/lucidx/system/infrastructure/gateway/impl/AssetGatewayImpl.java": "6487da3c51955bca3f767a0c5c10dfd46f48bf57bc11a8f252ee22f75b004708",
   "lucidx-services/lucidx-system/src/main/java/com/lucidx/system/infrastructure/mapper/AssetMapper.java": "b9dabfdba56c154cbc000c37b8285ff2db1864ef08f4ecd3ca92dfa232760817",
   "lucidx-services/lucidx-system/src/test/java/com/lucidx/system/adapter/web/AssetAuthorizationTest.java": "184898b805fd49bf6d9a044288077b13c09172c820fa20e17eaca6d3b47a1ed4",
-  "lucidx-services/lucidx-system/src/test/java/com/lucidx/system/app/AssetIntegrationTest.java": "a4a8184615a3a11e716a9152079c6d0ca9dc86508d75aeaa3cb1321d56ca4f24",
+  "lucidx-services/lucidx-system/src/test/java/com/lucidx/system/app/AssetIntegrationTest.java": "4357d593127f576d522079eb08b1268033e83864dea61f231b5ef1d0ed028bf0",
   "lucidx-services/lucidx-system/src/test/java/com/lucidx/system/domain/model/entity/AssetTest.java": "6048488333ae9a1d9033f4f8b4fcfa808971ffc150445348786e433d551bf7d4"
 }

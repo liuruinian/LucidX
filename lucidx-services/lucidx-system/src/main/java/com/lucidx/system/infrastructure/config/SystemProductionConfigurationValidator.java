@@ -1,6 +1,7 @@
 package com.lucidx.system.infrastructure.config;
 
 import com.lucidx.common.core.config.ProductionSettings;
+import com.lucidx.system.config.ApiKeyProperties;
 import com.lucidx.system.infrastructure.security.InternalApiProperties;
 
 import org.springframework.beans.factory.InitializingBean;
@@ -39,7 +40,7 @@ public final class SystemProductionConfigurationValidator implements Initializin
 		}
 		ProductionSettings.https("APISIX_ADMIN_URL", this.api.getApisixAdminUrl());
 		ProductionSettings.https("APISIX_GATEWAY_URL", this.api.getApisixGatewayUrl());
-		ProductionSettings.masterKey(this.environment.getProperty("lucidx.apikey.master-key"));
+		ProductionSettings.masterKey(this.api.getMasterKey());
 		ProductionSettings.https("AUTH_ISSUER",
 			this.environment.getProperty("spring.security.oauth2.resourceserver.jwt.issuer-uri"));
 		ProductionSettings.https("JWT_JWK_SET_URI",

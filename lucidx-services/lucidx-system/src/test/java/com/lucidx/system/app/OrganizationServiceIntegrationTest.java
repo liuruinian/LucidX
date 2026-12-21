@@ -27,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,12 +35,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class OrganizationServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 	private static final LxTenant CONTEXT_A = LxTenant.of(9601L, "org-a", IsolationMode.ROW, 0L);
 	private static final LxTenant CONTEXT_B = LxTenant.of(9602L, "org-b", IsolationMode.ROW, 0L);
+	private final OrganizationCommandService commands;
+	private final OrganizationQueryService queries;
+	private final TenantCommandService tenants;
+
 	@Autowired
-	private OrganizationCommandService commands;
-	@Autowired
-	private OrganizationQueryService queries;
-	@Autowired
-	private TenantCommandService tenants;
+	OrganizationServiceIntegrationTest(
+		JdbcTemplate jdbcTemplate,
+		OrganizationCommandService commands,
+		OrganizationQueryService queries,
+		TenantCommandService tenants
+	) {
+		super(jdbcTemplate);
+		this.commands = commands;
+		this.queries = queries;
+		this.tenants = tenants;
+	}
 
 	private static <T> T as(LxTenant tenant, Supplier<T> operation) {
 		return TenantContextHolder.callWith(tenant, operation);

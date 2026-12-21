@@ -5,6 +5,7 @@ import java.util.function.Supplier;
 
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 租户上下文：ThreadLocal 承载 {@link LxTenant}，并提供跨线程的显式传递装饰。
@@ -41,7 +42,7 @@ public final class TenantContextHolder {
 		return tenant;
 	}
 
-	public static LxTenant getOrNull() {
+	public static @Nullable LxTenant getOrNull() {
 		return HOLDER.get();
 	}
 

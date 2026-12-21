@@ -1,11 +1,11 @@
 package com.lucidx.system.infrastructure.security;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucidx.common.core.context.TraceContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -117,6 +117,26 @@ class InternalTokenFilterTest {
 		finally {
 			TraceContext.clear();
 		}
+	}
+
+	@Test
+	void filterWhenCredentialIsRepeatedDeniesAccessWithoutEchoingIt() throws Exception {
+		MockHttpServletRequest request = internalRequest("/internal/system/permission/snapshot", TOKEN);
+		request.addHeader("X-Lx-Internal-Token", TOKEN);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MockFilterChain chain = new MockFilterChain();
+
+		this.filter.doFilter(request, response, chain);
+
+		assertThat(chain.getRequest()).isNull();
+		assertThat(response.getStatus()).isEqualTo(401);
+		assertThat(response.getContentAsString()).doesNotContain(TOKEN);
+	}
+
+	@Test
+	void filterWhenConfiguredPrefixDriftsStillProtectsInternalRoutes() throws Exception {
+		this.properties.setPathPrefix("/custom/");
+		assertThat(invoke("/internal/system/tenant/by-code", null).getStatus()).isEqualTo(401);
 	}
 
 	private MockHttpServletResponse invoke(String uri, String token) throws Exception {

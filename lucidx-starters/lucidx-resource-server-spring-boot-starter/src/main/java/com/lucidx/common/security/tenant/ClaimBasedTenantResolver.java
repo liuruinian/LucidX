@@ -9,6 +9,7 @@ import com.lucidx.common.core.constant.LxConstants;
 import com.lucidx.common.security.property.LxSecurityProperties;
 import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.LxTenant;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -44,7 +45,7 @@ public class ClaimBasedTenantResolver implements LxTenantResolver {
 	}
 
 	@Override
-	public LxTenant resolve(JwtAuthenticationToken authentication, String targetTenantHeader) {
+	public @Nullable LxTenant resolve(JwtAuthenticationToken authentication, @Nullable String targetTenantHeader) {
 		Jwt jwt = authentication.getToken();
 		Long tenantId = readLong(jwt, this.properties.getTenantIdClaim());
 		String tenantCode = jwt.getClaimAsString(this.properties.getTenantCodeClaim());
@@ -82,7 +83,7 @@ public class ClaimBasedTenantResolver implements LxTenantResolver {
 			.anyMatch(role -> role.equalsIgnoreCase(platformAdmin));
 	}
 
-	private Long readLong(Jwt jwt, String claimName) {
+	private @Nullable Long readLong(Jwt jwt, String claimName) {
 		Object value = jwt.getClaim(claimName);
 		if (value instanceof Number number) {
 			return number.longValue();

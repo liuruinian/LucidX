@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
@@ -32,7 +33,7 @@ public class PackageResourceClosureService {
 		this.resourceGateway = resourceGateway;
 	}
 
-	public LinkedHashSet<Long> resolveSelected(Collection<Long> selectedIds) {
+	public Set<Long> resolveSelected(Collection<Long> selectedIds) {
 		if (selectedIds == null || selectedIds.isEmpty()) {
 			throw new ServiceException(ErrorCode.PARAM_INVALID, "请至少选择一个资源");
 		}
@@ -42,7 +43,7 @@ public class PackageResourceClosureService {
 			byId.put(node.getId(), node);
 		}
 
-		LinkedHashSet<Long> selected = new LinkedHashSet<>();
+		Set<Long> selected = new LinkedHashSet<>();
 		for (Long selectedId : selectedIds) {
 			if (selectedId == null || !byId.containsKey(selectedId)) {
 				throw new ServiceException(ErrorCode.PARAM_INVALID, "资源不存在: " + selectedId);

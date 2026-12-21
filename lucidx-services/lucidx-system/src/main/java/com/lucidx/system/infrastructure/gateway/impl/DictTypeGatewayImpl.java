@@ -66,7 +66,7 @@ public class DictTypeGatewayImpl implements DictTypeGateway {
 			this.dictTypeMapper.insert(DictTypeConverter.toDataObject(dictType));
 		}
 		catch (DuplicateKeyException failure) {
-			throw new ServiceException(ErrorCode.CONFLICT, "字典类型编码已存在: " + dictType.getTypeCode());
+			throw new ServiceException(ErrorCode.CONFLICT, "字典类型编码已存在: " + dictType.getTypeCode(), failure);
 		}
 	}
 

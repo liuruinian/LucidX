@@ -1,5 +1,6 @@
 package com.lucidx.common.gateway.filter;
 
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.lucidx.common.gateway.property.LxGatewayProperties;
@@ -90,7 +91,7 @@ class LxGatewayFilterTest {
 	@DisplayName("灰度：显式租户映射优先于百分比")
 	void grayShouldPreferTenantMapping() {
 		LxGatewayProperties properties = new LxGatewayProperties();
-		properties.getGray().getTenantTags().put("tenant-a", "v2");
+		properties.getGray().setTenantTags(Map.of("tenant-a", "v2"));
 		properties.getGray().setPercentage(100);
 		properties.getGray().setDefaultTag("v3");
 
@@ -119,7 +120,7 @@ class LxGatewayFilterTest {
 	@DisplayName("净化 + 灰度串联：客户端伪造的灰度标记被服务端值覆盖")
 	void sanitizeThenGrayShouldOverrideForgedTag() {
 		LxGatewayProperties properties = new LxGatewayProperties();
-		properties.getGray().getTenantTags().put("tenant-a", "v2");
+		properties.getGray().setTenantTags(Map.of("tenant-a", "v2"));
 
 		ServerWebExchange seen = runChain(new LxHeaderSanitizeFilter(properties), new LxGrayFilter(properties),
 			MockServerHttpRequest.get("/demo")

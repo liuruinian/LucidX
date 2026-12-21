@@ -1,6 +1,9 @@
 package com.lucidx.system.infrastructure.config;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.config.GlobalConfig;
+import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
+import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.mybatis.spring.SqlSessionTemplate;
@@ -10,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import com.zaxxer.hikari.HikariDataSource;
 
 import javax.sql.DataSource;
 
@@ -28,18 +32,30 @@ public class SystemPersistenceConfiguration {
         @Value("${spring.datasource.url}") String url,
         @Value("${spring.datasource.username}") String username,
         @Value("${spring.datasource.password}") String password,
-        @Value("${spring.datasource.driver-class-name:org.postgresql.Driver}") String driver) {
-        return DataSourceBuilder.create().driverClassName(driver).url(url).username(username).password(password).build();
+        @Value("${spring.datasource.driver-class-name:org.postgresql.Driver}") String driver,
+        @Value("${spring.datasource.hikari.schema:}") String schema) {
+        DataSource dataSource = DataSourceBuilder.create().driverClassName(driver).url(url)
+            .username(username).password(password).build();
+        if (dataSource instanceof HikariDataSource hikari && schema != null && !schema.isBlank()) {
+            hikari.setSchema(schema);
+        }
+        return dataSource;
     }
 
     @Bean
-    SqlSessionFactory sqlSessionFactory(DataSource dataSource) throws Exception {
+    SqlSessionFactory sqlSessionFactory(DataSource dataSource,
+                                       MybatisPlusInterceptor mybatisPlusInterceptor,
+                                       MetaObjectHandler metaObjectHandler) throws Exception {
         MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
         factory.setDataSource(dataSource);
         factory.setTypeAliasesPackage("com.lucidx.system.infrastructure.dataobject");
         MybatisConfiguration configuration = new MybatisConfiguration();
         configuration.setMapUnderscoreToCamelCase(true);
         factory.setConfiguration(configuration);
+        factory.setPlugins(mybatisPlusInterceptor);
+        GlobalConfig globalConfig = new GlobalConfig();
+        globalConfig.setMetaObjectHandler(metaObjectHandler);
+        factory.setGlobalConfig(globalConfig);
         return factory.getObject();
     }
 

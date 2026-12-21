@@ -1,6 +1,7 @@
 package com.lucidx.auth.bff;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -29,6 +30,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Service
 public class OidcProviderClient {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final OidcProperties config;
     private final RestTemplate http;
@@ -128,7 +131,10 @@ public class OidcProviderClient {
 
         JsonNode response;
         try {
-            response = http.postForObject(p.tokenUri(), new HttpEntity<>(form, headers), JsonNode.class);
+            String responseBody = http.postForObject(p.tokenUri(), new HttpEntity<>(form, headers), String.class);
+            response = responseBody == null ? null : JSON.readTree(responseBody);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException error) {
+            throw new IllegalArgumentException("企业身份令牌缺失", error);
         } catch (RestClientException error) {
             throw new UpstreamUnavailable("企业身份服务暂不可用", error);
         }

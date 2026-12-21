@@ -13,8 +13,10 @@ $services = @('lucidx-auth', 'lucidx-system', 'lucidx-bff', 'lucidx-gateway')
 
 Push-Location $repoRoot
 try {
-    $testArgs = if ($SkipTests) { @('-DskipTests') } else { @() }
-    & $Maven -B -ntp @testArgs package
+    $mavenArgs = @('-B', '-ntp')
+    if ($SkipTests) { $mavenArgs += '-DskipTests' }
+    $mavenArgs += 'package'
+    & $Maven @mavenArgs
     if ($LASTEXITCODE -ne 0) { throw "Maven package failed with exit code $LASTEXITCODE" }
 
     foreach ($service in $services) {

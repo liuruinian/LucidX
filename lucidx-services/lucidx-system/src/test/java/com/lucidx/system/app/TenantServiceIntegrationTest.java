@@ -45,8 +45,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         "spring.flyway.locations=classpath:db/migration",
         // 独立 schema：与其他容器用例（会 clean 整个 public schema）互不干扰
         "spring.flyway.schemas=lx_tenant_test",
+        "spring.flyway.default-schema=lx_tenant_test",
         "spring.flyway.create-schemas=true",
         "spring.datasource.hikari.maximum-pool-size=4",
+        "spring.datasource.hikari.schema=lx_tenant_test",
         // 不连真实 Nacos：容器用例只验证持久化链路，配置应该来自本注解
         "spring.cloud.nacos.config.enabled=false",
         "spring.cloud.nacos.discovery.enabled=false",

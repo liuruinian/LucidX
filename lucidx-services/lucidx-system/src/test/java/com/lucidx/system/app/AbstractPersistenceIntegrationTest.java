@@ -21,8 +21,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         "spring.flyway.enabled=true",
         "spring.flyway.locations=classpath:db/migration",
         "spring.flyway.schemas=lx_system_test",
+        "spring.flyway.default-schema=lx_system_test",
         "spring.flyway.create-schemas=true",
         "spring.datasource.hikari.maximum-pool-size=4",
+        "spring.datasource.hikari.schema=lx_system_test",
         // 不连真实 Nacos：测试配置由本注解与 DynamicPropertySource 提供
         "spring.cloud.nacos.config.enabled=false",
         "spring.cloud.nacos.discovery.enabled=false",

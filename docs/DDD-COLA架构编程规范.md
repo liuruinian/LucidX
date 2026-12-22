@@ -517,7 +517,7 @@ public record LxTenant(
 
 - 服务通过 `spring.config.import` 显式导入 Nacos Data ID（`optional:nacos:...`），关闭 SCA 重复校验（`spring.cloud.nacos.config.import-check.enabled=false`）。
 - `SystemBootstrapConfigTest` 必须守护：Nacos 导入项、permit-all 清单、ignore-tables 全量、内部令牌/JWT 地址来自环境变量、下划线转驼峰开启。新增配置文件或结构性项要同步该测试。
-- Nacos 配置发布使用 `lucidx-deploy/nacos/Publish-NacosConfig.ps1`：按 UTF-8 字节发送并用 `WebClient.Encoding = UTF8` 回读逐字节比对；脚本必须 ASCII。
+- Nacos 配置发布使用 ASCII 入口 `lucidx-deploy/nacos/Publish-NacosConfig.ps1`。它调用 `scripts/ops_nacos.py`，经 HTTPS 发送 UTF-8 内容，校验业务状态并逐项回读比对。更新前留存快照，按[配置操作手册](ops/README.md#nacos-配置)串行发布。
 
 ### 8.4 日志与 JSON 口径
 

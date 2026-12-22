@@ -72,7 +72,8 @@ def summarize_profile(raw):
     if not stacks:
         raise ValueError("JFR produced no execution samples")
     jackson = [stack for stack in stacks if "com.fasterxml.jackson." in stack or "tools.jackson." in stack]
-    sessions = [stack for stack in jackson if "com.lucidx.bff.auth.BffSessionService." in stack]
+    stores = ("com.lucidx.bff.auth.BffSessionService.", "com.lucidx.bff.auth.BffSessionHash.")
+    sessions = [stack for stack in jackson if any(store in stack for store in stores)]
     return {"sampled": len(stacks), "jackson": len(jackson), "sessionJson": len(sessions)}
 
 

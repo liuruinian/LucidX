@@ -1,0 +1,21 @@
+{
+  "seconds": 12.248,
+  "requests": 18000,
+  "profile": {
+    "sampled": 273,
+    "jackson": 29,
+    "sessionJson": 0
+  },
+  "redis": {
+    "set": 1,
+    "get": 3,
+    "hset": 0,
+    "hgetall": 0,
+    "hmget": 36000,
+    "pexpireat": 0,
+    "evalsha": 18004
+  },
+  "mode": "session",
+  "bff": "0b65ea4b7d8ce3ceb3baf8d11a6c2401aa4894962fe5f02d7cc2b78101bfeec0",
+  "script": "1cd82cbaa4179bd961632c2ea25c6a367daae5f31e13fadf4fbc1c7bed6b41da"
+}

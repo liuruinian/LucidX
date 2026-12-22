@@ -1,0 +1,369 @@
+{
+  "runId": "e05c99a275",
+  "scope": "instrumented local diagnostic only",
+  "method": "Tomcat start time and thread matched to intervals in System JFR. Threshold 1 ms. SQL and raw log contents excluded.",
+  "jfr": {
+    "jfr": {
+      "monitor": {
+        "n": 69,
+        "total": 249.33,
+        "p50": 1.65,
+        "p95": 21.0,
+        "p99": 21.6,
+        "peak": 21.6
+      },
+      "query": {
+        "n": 4876,
+        "total": 14620.81,
+        "p50": 2.97,
+        "p95": 3.77,
+        "p99": 5.01,
+        "peak": 22.9
+      },
+      "acquire": {
+        "n": 9,
+        "total": 133.18,
+        "p50": 6.03,
+        "p95": 38.2,
+        "p99": 38.2,
+        "peak": 38.2
+      },
+      "gc": {
+        "n": 204,
+        "total": 633.916,
+        "p50": 2.075,
+        "p95": 8.76,
+        "p99": 15.1,
+        "peak": 22.0
+      },
+      "commit": {
+        "n": 2926,
+        "total": 35130.01,
+        "p50": 5.115,
+        "p95": 62.1,
+        "p99": 92.0,
+        "peak": 168.0
+      }
+    },
+    "counts": {
+      "monitor": 69,
+      "query": 4876,
+      "acquire": 9,
+      "matched_monitor": 27,
+      "matched_query": 2592,
+      "matched_acquire": 6,
+      "commit": 2926,
+      "matched_commit": 841
+    },
+    "routes": {
+      "/system/audit/export": {
+        "tomcat": {
+          "n": 2160,
+          "total": 38608.176,
+          "p50": 9.555,
+          "p95": 69.6,
+          "p99": 97.937,
+          "peak": 171.074
+        },
+        "query": {
+          "n": 2160,
+          "total": 99.7,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 2.22,
+          "peak": 6.01
+        },
+        "commit": {
+          "n": 2160,
+          "total": 5680.71,
+          "p50": 0.0,
+          "p95": 10.2,
+          "p99": 45.1,
+          "peak": 138.0
+        },
+        "acquire": {
+          "n": 2160,
+          "total": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 0.0
+        },
+        "monitor": {
+          "n": 2160,
+          "total": 7.67,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 3.87
+        },
+        "over40": 262,
+        "over40By10Sec": {
+          "0": 7,
+          "3": 17,
+          "4": 8,
+          "5": 14,
+          "6": 48,
+          "7": 29,
+          "8": 52,
+          "9": 28,
+          "10": 42,
+          "11": 14,
+          "1": 3
+        },
+        "commitDominated": 28,
+        "acquireDominated": 0,
+        "remainderAfterCommit": {
+          "n": 2160,
+          "total": 32927.466,
+          "p50": 8.221,
+          "p95": 67.779,
+          "p99": 95.891,
+          "peak": 171.074
+        }
+      },
+      "/system/audit/page": {
+        "tomcat": {
+          "n": 2869,
+          "total": 22602.109,
+          "p50": 8.164,
+          "p95": 11.226,
+          "p99": 16.314,
+          "peak": 138.43
+        },
+        "query": {
+          "n": 2869,
+          "total": 7241.84,
+          "p50": 2.82,
+          "p95": 6.23,
+          "p99": 8.34,
+          "peak": 13.17
+        },
+        "commit": {
+          "n": 2869,
+          "total": 2.26,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 1.25
+        },
+        "acquire": {
+          "n": 2869,
+          "total": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 0.0
+        },
+        "monitor": {
+          "n": 2869,
+          "total": 6.26,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 1.67
+        },
+        "over40": 4,
+        "over40By10Sec": {
+          "0": 4
+        },
+        "commitDominated": 0,
+        "acquireDominated": 0,
+        "remainderAfterCommit": {
+          "n": 2869,
+          "total": 22599.849,
+          "p50": 8.163,
+          "p95": 11.226,
+          "p99": 16.314,
+          "peak": 138.43
+        }
+      },
+      "/system/role/page": {
+        "tomcat": {
+          "n": 2869,
+          "total": 7229.385,
+          "p50": 1.906,
+          "p95": 4.045,
+          "p99": 7.292,
+          "peak": 193.225
+        },
+        "query": {
+          "n": 2869,
+          "total": 29.63,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 5.66
+        },
+        "commit": {
+          "n": 2869,
+          "total": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 0.0
+        },
+        "acquire": {
+          "n": 2869,
+          "total": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 0.0
+        },
+        "monitor": {
+          "n": 2869,
+          "total": 138.46,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 35.87
+        },
+        "over40": 5,
+        "over40By10Sec": {
+          "0": 5
+        },
+        "commitDominated": 0,
+        "acquireDominated": 0,
+        "remainderAfterCommit": {
+          "n": 2869,
+          "total": 7229.385,
+          "p50": 1.906,
+          "p95": 4.045,
+          "p99": 7.292,
+          "peak": 193.225
+        }
+      },
+      "/system/user/export": {
+        "tomcat": {
+          "n": 720,
+          "total": 11286.005,
+          "p50": 10.835,
+          "p95": 54.554,
+          "p99": 89.877,
+          "peak": 139.95
+        },
+        "query": {
+          "n": 720,
+          "total": 88.62,
+          "p50": 0.0,
+          "p95": 1.11,
+          "p99": 2.59,
+          "peak": 11.6
+        },
+        "commit": {
+          "n": 720,
+          "total": 937.07,
+          "p50": 0.0,
+          "p95": 3.26,
+          "p99": 47.3,
+          "peak": 69.3
+        },
+        "acquire": {
+          "n": 720,
+          "total": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 0.0
+        },
+        "monitor": {
+          "n": 720,
+          "total": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 0.0
+        },
+        "over40": 48,
+        "over40By10Sec": {
+          "0": 16,
+          "4": 2,
+          "8": 9,
+          "11": 5,
+          "6": 6,
+          "9": 5,
+          "5": 1,
+          "10": 3,
+          "7": 1
+        },
+        "commitDominated": 11,
+        "acquireDominated": 0,
+        "remainderAfterCommit": {
+          "n": 720,
+          "total": 10348.935,
+          "p50": 10.457,
+          "p95": 39.177,
+          "p99": 81.172,
+          "peak": 138.48
+        }
+      },
+      "/system/user/page": {
+        "tomcat": {
+          "n": 2869,
+          "total": 26063.67,
+          "p50": 7.732,
+          "p95": 13.597,
+          "p99": 26.28,
+          "peak": 285.438
+        },
+        "query": {
+          "n": 2869,
+          "total": 131.23,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 1.1,
+          "peak": 29.16
+        },
+        "commit": {
+          "n": 2869,
+          "total": 12.6,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 6.31
+        },
+        "acquire": {
+          "n": 2869,
+          "total": 115.62,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 38.2
+        },
+        "monitor": {
+          "n": 2869,
+          "total": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 0.0
+        },
+        "over40": 6,
+        "over40By10Sec": {
+          "0": 6
+        },
+        "commitDominated": 0,
+        "acquireDominated": 0,
+        "remainderAfterCommit": {
+          "n": 2869,
+          "total": 26051.07,
+          "p50": 7.727,
+          "p95": 13.597,
+          "p99": 26.28,
+          "peak": 285.438
+        }
+      }
+    }
+  },
+  "postgresWal": {
+    "wal_records": 531652,
+    "wal_fpi": 1697,
+    "wal_bytes": 80871933,
+    "wal_buffers_full": 6910,
+    "wal_write": 9322,
+    "wal_sync": 1668,
+    "wal_write_time": 66.666,
+    "wal_sync_time": 10476.139
+  }
+}

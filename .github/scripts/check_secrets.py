@@ -19,6 +19,9 @@ ASSIGN = re.compile(
     r'(?P<value>"[^"\n]*"|\'[^\'\n]*\'|\$\{[^}]*\}|[^\s,#;}\]]+)')
 JWK = re.compile(r'(?i)"kty"\s*:\s*"(?:RSA|EC|OKP|oct)"')
 JWK_PRIVATE = re.compile(r'"(?:d|p|q|dp|dq|qi|k)"\s*:\s*"[^"]+"')
+WORKFLOW_REF = re.compile(
+    r"\s*[A-Z_][A-Z0-9_]*:\s*\$\{\{\s*(?:secrets\.[A-Z_][A-Z0-9_]*|github\.token)\s*\}\}\s*"
+)
 RULES = {
     'private-key': re.compile(r'-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----'),
     'access-token': re.compile(r'(?<![\w-])(?:gh[pousr]_[a-zA-Z0-9]{32,}|github_pat_[\w]{42,}|'
@@ -82,13 +85,15 @@ def findings(path, content):
     violations = []
     config = path.suffix.lower() in CONFIG or name.endswith("env")
     is_jwk = JWK.search(content) is not None
+    workflow = path.parent == Path(".github/workflows") and path.suffix in (".yml", ".yaml")
     for number, line in enumerate(content.splitlines(), 1):
         for label, pattern in RULES.items():
             if pattern.search(line):
                 violations.append((number, label))
         if is_jwk and JWK_PRIVATE.search(line):
             violations.append((number, "private-jwk"))
-        if any(literal(match, config) for match in ASSIGN.finditer(line)):
+        if (any(literal(match, config) for match in ASSIGN.finditer(line))
+                and not (workflow and WORKFLOW_REF.fullmatch(line))):
             violations.append((number, "credential"))
         schema_stamp = path == FLOWABLE_DDL and FLOWABLE_STAMP.fullmatch(line)
         if not schema_stamp and any(safe_address(match[1] or match[0]) is False for match in IP.finditer(line)):

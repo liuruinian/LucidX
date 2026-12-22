@@ -1,0 +1,171 @@
+{
+  "concurrent": 6,
+  "receivedMiB": 672.0,
+  "samples": [
+    {
+      "heapMiB": 67.1,
+      "threads": 44,
+      "directBytes": 7063559.0,
+      "jvm_threads_live_threads": 41.0,
+      "lucidx_audit_confirmed_total": 0.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 42.4,
+      "threads": 46,
+      "directBytes": 7596039.0,
+      "jvm_threads_live_threads": 42.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 1.0
+    },
+    {
+      "heapMiB": 44.2,
+      "threads": 46,
+      "directBytes": 7399431.0,
+      "jvm_threads_live_threads": 42.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 1.0
+    },
+    {
+      "heapMiB": 45.7,
+      "threads": 46,
+      "directBytes": 7530503.0,
+      "jvm_threads_live_threads": 42.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 1.0
+    },
+    {
+      "heapMiB": 47.2,
+      "threads": 46,
+      "directBytes": 7399431.0,
+      "jvm_threads_live_threads": 42.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 48.9,
+      "threads": 46,
+      "directBytes": 7792647.0,
+      "jvm_threads_live_threads": 42.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 50.8,
+      "threads": 45,
+      "directBytes": 7137287.0,
+      "jvm_threads_live_threads": 41.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 52.3,
+      "threads": 45,
+      "directBytes": 7661575.0,
+      "jvm_threads_live_threads": 41.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 53.8,
+      "threads": 45,
+      "directBytes": 7006215.0,
+      "jvm_threads_live_threads": 41.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 55.5,
+      "threads": 45,
+      "directBytes": 6612999.0,
+      "jvm_threads_live_threads": 41.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 57.1,
+      "threads": 45,
+      "directBytes": 7530503.0,
+      "jvm_threads_live_threads": 41.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 58.8,
+      "threads": 45,
+      "directBytes": 7661575.0,
+      "jvm_threads_live_threads": 41.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 60.2,
+      "threads": 45,
+      "directBytes": 6875143.0,
+      "jvm_threads_live_threads": 41.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 61.9,
+      "threads": 45,
+      "directBytes": 7137287.0,
+      "jvm_threads_live_threads": 41.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 63.5,
+      "threads": 45,
+      "directBytes": 7661575.0,
+      "jvm_threads_live_threads": 41.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 65.0,
+      "threads": 45,
+      "directBytes": 2091015.0,
+      "jvm_threads_live_threads": 41.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    }
+  ],
+  "cancelled": true,
+  "oversize": 502,
+  "mode": "stream",
+  "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4",
+  "script": "1cd82cbaa4179bd961632c2ea25c6a367daae5f31e13fadf4fbc1c7bed6b41da"
+}

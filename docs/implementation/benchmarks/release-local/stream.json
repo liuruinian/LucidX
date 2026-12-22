@@ -1,0 +1,161 @@
+{
+  "concurrent": 6,
+  "receivedMiB": 672.0,
+  "samples": [
+    {
+      "heapMiB": 69.1,
+      "threads": 42,
+      "directBytes": 7522311.0,
+      "jvm_threads_live_threads": 39.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 1.0
+    },
+    {
+      "heapMiB": 39.7,
+      "threads": 44,
+      "directBytes": 7202823.0,
+      "jvm_threads_live_threads": 40.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 1.0
+    },
+    {
+      "heapMiB": 41.4,
+      "threads": 44,
+      "directBytes": 7202823.0,
+      "jvm_threads_live_threads": 40.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 1.0
+    },
+    {
+      "heapMiB": 43.1,
+      "threads": 44,
+      "directBytes": 7333895.0,
+      "jvm_threads_live_threads": 40.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 44.9,
+      "threads": 44,
+      "directBytes": 7202823.0,
+      "jvm_threads_live_threads": 40.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 46.4,
+      "threads": 44,
+      "directBytes": 8120327.0,
+      "jvm_threads_live_threads": 40.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 48.2,
+      "threads": 44,
+      "directBytes": 7333895.0,
+      "jvm_threads_live_threads": 40.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 49.7,
+      "threads": 44,
+      "directBytes": 7464967.0,
+      "jvm_threads_live_threads": 40.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 51.3,
+      "threads": 44,
+      "directBytes": 8251399.0,
+      "jvm_threads_live_threads": 40.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 52.8,
+      "threads": 44,
+      "directBytes": 7333895.0,
+      "jvm_threads_live_threads": 40.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 54.7,
+      "threads": 44,
+      "directBytes": 7727111.0,
+      "jvm_threads_live_threads": 40.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 56.3,
+      "threads": 44,
+      "directBytes": 6940679.0,
+      "jvm_threads_live_threads": 40.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 57.8,
+      "threads": 44,
+      "directBytes": 7464967.0,
+      "jvm_threads_live_threads": 40.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 59.6,
+      "threads": 44,
+      "directBytes": 7202823.0,
+      "jvm_threads_live_threads": 40.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    },
+    {
+      "heapMiB": 61.0,
+      "threads": 44,
+      "directBytes": 2091015.0,
+      "jvm_threads_live_threads": 40.0,
+      "lucidx_audit_confirmed_total": 1.0,
+      "lucidx_audit_dead": 0.0,
+      "lucidx_audit_errors_total": 0.0,
+      "lucidx_audit_pending": 0.0
+    }
+  ],
+  "cancelled": true,
+  "oversize": 502,
+  "mode": "stream",
+  "bff": "0b65ea4b7d8ce3ceb3baf8d11a6c2401aa4894962fe5f02d7cc2b78101bfeec0",
+  "script": "1cd82cbaa4179bd961632c2ea25c6a367daae5f31e13fadf4fbc1c7bed6b41da"
+}

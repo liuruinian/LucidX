@@ -1,0 +1,272 @@
+{
+  "commit": "73be167ba91a566e4351e048ff4f6ae9a8405bd2",
+  "dirty": false,
+  "role": "reference",
+  "runtime": {
+    "postgres": "sha256:80f4c7a5e91618546dce5b4fe60cf03b14c0f9efa7e40157278d122772ced8d2",
+    "redis": "sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0",
+    "jdk": "sha256:7fcf02f512cc97e70dc27716f1d9ca76a084744851216fc78842ba250b72520f",
+    "k6": "sha256:6d08a99453a19788507ace498410a0a78ec1c00a6e710bb1b23cf49c4a9c084a"
+  },
+  "k6": "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+  "mode": "mixed",
+  "vus": 5,
+  "seconds": 120,
+  "inputs": {
+    "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+    "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+  },
+  "jars": {
+    "system": "c49e380966004365b4e353b3b39cf00a3d892c25f3c8320d084d684ea7e8ec53",
+    "auth": "43536a01ba9f0e313d9db504f79667a88494869edd16546f723759c3b8e4e577",
+    "gateway": "fd90b1401899bf0e92d415a1b28ef6db33f36bd1e06c5c47ad052c9f7e0a0384",
+    "bff": "e4fef3e72adcd77a373bd38d8ba46c19b4d3d6506efe13b1d6311d8110172776"
+  },
+  "config": {
+    "application-common.yaml": "8c15a8e98fc77779fab5e04ab845d143e00a0b009ca31ddc3773b52b61156d5f",
+    "shared-db.yaml": "393520ac4f961b81e5670d9c8d53ed3de0c8717b349fcb19ae82263dd9b033ac",
+    "lucidx-system.yaml": "c2b751e36b5e39df7bbe775e261c5d430bd984625382fe26ee5aae0230c51cfa",
+    "shared-redis.yaml": "96486109a8fcf121131e6b3d08c73c72fa441458485c2f2d410d202c229d7bb7",
+    "lucidx-auth.yaml": "bf6915c8efbb6983cc17978d17c5e40a9ef5b87ccd81e57bd9225950f0284975",
+    "lucidx-gateway.yaml": "10fb683b40e0fbf63ea22dc5ba4a2780cdb6a75cbb5a0728c346ee0ec20ab1db",
+    "lucidx-bff.yaml": "2ff66ac9b65d584d38f48fa5895cb9a9628eae12b9643ad76472bedfbea07927"
+  },
+  "poolMax": 10,
+  "samples": [
+    {
+      "elapsed": 0.0,
+      "services": {
+        "system": {
+          "heapMiB": 49.5,
+          "threads": 31
+        },
+        "auth": {
+          "heapMiB": 68.6,
+          "threads": 34
+        },
+        "gateway": {
+          "heapMiB": 46.8,
+          "threads": 25
+        },
+        "bff": {
+          "heapMiB": 34.7,
+          "threads": 25
+        }
+      },
+      "connections": 10,
+      "metrics": {
+        "system": {},
+        "auth": {},
+        "gateway": {},
+        "bff": {}
+      },
+      "redisClients": 7,
+      "redis": {
+        "get": 0,
+        "set": 0,
+        "hget": 0,
+        "hset": 0,
+        "evalsha": 0,
+        "expire": 0
+      }
+    },
+    {
+      "elapsed": 31.18,
+      "services": {
+        "system": {
+          "heapMiB": 163.6,
+          "threads": 33
+        },
+        "auth": {
+          "heapMiB": 94.1,
+          "threads": 43
+        },
+        "gateway": {
+          "heapMiB": 65.8,
+          "threads": 29
+        },
+        "bff": {
+          "heapMiB": 68.3,
+          "threads": 27
+        }
+      },
+      "connections": 10,
+      "metrics": {
+        "system": {},
+        "auth": {},
+        "gateway": {},
+        "bff": {}
+      },
+      "redisClients": 11,
+      "redis": {
+        "get": 5914,
+        "set": 2378,
+        "hget": 0,
+        "hset": 0,
+        "evalsha": 1852,
+        "expire": 0
+      }
+    },
+    {
+      "elapsed": 62.12,
+      "services": {
+        "system": {
+          "heapMiB": 112.7,
+          "threads": 36
+        },
+        "auth": {
+          "heapMiB": 71.9,
+          "threads": 42
+        },
+        "gateway": {
+          "heapMiB": 50.4,
+          "threads": 30
+        },
+        "bff": {
+          "heapMiB": 48.0,
+          "threads": 27
+        }
+      },
+      "connections": 10,
+      "metrics": {
+        "system": {},
+        "auth": {},
+        "gateway": {},
+        "bff": {}
+      },
+      "redisClients": 11,
+      "redis": {
+        "get": 12899,
+        "set": 5172,
+        "hget": 0,
+        "hset": 0,
+        "evalsha": 4033,
+        "expire": 0
+      }
+    },
+    {
+      "elapsed": 93.02,
+      "services": {
+        "system": {
+          "heapMiB": 54.2,
+          "threads": 35
+        },
+        "auth": {
+          "heapMiB": 72.5,
+          "threads": 42
+        },
+        "gateway": {
+          "heapMiB": 54.9,
+          "threads": 30
+        },
+        "bff": {
+          "heapMiB": 35.2,
+          "threads": 27
+        }
+      },
+      "connections": 10,
+      "metrics": {
+        "system": {},
+        "auth": {},
+        "gateway": {},
+        "bff": {}
+      },
+      "redisClients": 11,
+      "redis": {
+        "get": 20146,
+        "set": 8056,
+        "hget": 0,
+        "hset": 0,
+        "evalsha": 6293,
+        "expire": 0
+      }
+    },
+    {
+      "elapsed": 121.43,
+      "services": {
+        "system": {
+          "heapMiB": 76.0,
+          "threads": 35
+        },
+        "auth": {
+          "heapMiB": 65.7,
+          "threads": 40
+        },
+        "gateway": {
+          "heapMiB": 62.1,
+          "threads": 25
+        },
+        "bff": {
+          "heapMiB": 59.8,
+          "threads": 23
+        }
+      },
+      "connections": 10,
+      "metrics": {
+        "system": {},
+        "auth": {},
+        "gateway": {},
+        "bff": {}
+      },
+      "redisClients": 11,
+      "redis": {
+        "get": 26606,
+        "set": 10636,
+        "hget": 0,
+        "hset": 0,
+        "evalsha": 8313,
+        "expire": 0
+      }
+    }
+  ],
+  "failures": [],
+  "driverSha256": "47bc88d1a5e418b156294e3967c514916992df136392debc0eb9b426d2f97bf4",
+  "postgres": {
+    "fsync": "on",
+    "synchronous_commit": "on",
+    "wal_sync_method": "fdatasync",
+    "commit_delay": "372",
+    "commit_siblings": "1"
+  },
+  "exit": 0,
+  "failureRate": 0,
+  "httpFailureRate": 0,
+  "scenarios": {
+    "login": {
+      "p(95)": 1177.8276446000027,
+      "p(99)": 1281.07280688,
+      "count": 82
+    },
+    "session": {
+      "p(95)": 3.4377457,
+      "p(99)": 6.174919799999998,
+      "count": 1995
+    },
+    "list": {
+      "p(95)": 13.100758199999992,
+      "p(99)": 22.189605619999977,
+      "count": 1995
+    },
+    "permission": {
+      "p(95)": 99.7043411,
+      "p(99)": 175.90788437999998,
+      "count": 1995
+    },
+    "audit": {
+      "p(95)": 57.673969899999996,
+      "p(99)": 92.74974459999999,
+      "count": 1995
+    },
+    "audit_burst": {
+      "p(95)": 50.9070008,
+      "p(99)": 92.89563611999992,
+      "count": 1500
+    },
+    "export": {
+      "p(95)": 117.95156379999995,
+      "p(99)": 222.92647032999966,
+      "count": 500
+    }
+  },
+  "utc": "2026-12-22T05:56:57.656563+00:00"
+}

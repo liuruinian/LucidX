@@ -2,6 +2,7 @@ package com.lucidx.system.app.assembler;
 
 import com.lucidx.api.system.dto.TenantInfoDTO;
 import com.lucidx.system.app.vo.TenantVO;
+import com.lucidx.system.domain.gateway.TenantGateway;
 import com.lucidx.system.domain.model.entity.Tenant;
 
 /**
@@ -40,17 +41,9 @@ public final class TenantAssembler {
 		return vo;
 	}
 
-	public static TenantInfoDTO toInfoDTO(Tenant tenant) {
-		return new TenantInfoDTO(
-			tenant.getId(),
-			tenant.getTenantCode(),
-			tenant.getTenantName(),
-			tenant.getTenantType(),
-			tenant.getIsolationMode(),
-			tenant.getSchemaName(),
-			tenant.getDsKey(),
-			tenant.getStatus(),
-			tenant.getExpireAt(),
-			tenant.getSessionVersion());
+	public static TenantInfoDTO toInfoDTO(TenantGateway.AccessSnapshot current) {
+		return new TenantInfoDTO(current.tenantId(), current.tenantCode(), current.tenantName(),
+			current.tenantType(), current.isolationMode(), current.schemaName(), current.dsKey(),
+			current.status(), current.expireAt(), current.sessionVersion());
 	}
 }

@@ -3,6 +3,7 @@ param(
     [string] $Version,
     [string] $Registry = 'lucidx',
     [string] $Maven,
+    [string] $Revision,
     [switch] $Plan
 )
 
@@ -13,12 +14,22 @@ $repoRoot = Split-Path -Parent $deployRoot
 $services = @('lucidx-auth', 'lucidx-system', 'lucidx-bff', 'lucidx-gateway')
 $projectVersion = Get-LxProjectVersion -Root $repoRoot
 if (-not $Version) { $Version = $projectVersion }
-$executable = Resolve-LxMaven -Explicit $Maven
 
 Push-Location $repoRoot
 try {
     if (-not $Plan) {
-        & $executable -B -ntp package
+        if ($Maven) {
+            $executable = Resolve-LxMaven -Explicit $Maven
+        }
+        else {
+            $wrapper = if ($env:OS -eq 'Windows_NT') { 'mvnw.cmd' } else { 'mvnw' }
+            $executable = Join-Path $repoRoot $wrapper
+        }
+        foreach ($metadata in 'lucidx-parent/pom.xml', 'lucidx-dependencies/pom.xml') {
+            & $executable -B -ntp -N install -f $metadata
+            if ($LASTEXITCODE -ne 0) { throw "Metadata install failed for $metadata" }
+        }
+        & $executable -B -ntp clean package
         if ($LASTEXITCODE -ne 0) { throw "Maven package failed with exit code $LASTEXITCODE" }
     }
     foreach ($service in $services) {
@@ -29,10 +40,27 @@ try {
             continue
         }
         if (-not (Test-Path -LiteralPath $jar -PathType Leaf)) { throw "Jar not found: $jar" }
-        & docker build --file (Join-Path $deployRoot 'docker/Dockerfile.service') `
-            --build-arg "JAR_FILE=$jar" --tag $tag $repoRoot
-        if ($LASTEXITCODE -ne 0) { throw "Docker build failed for $service" }
-        Write-Host "Built $tag"
     }
+    if ($Plan) {
+        Write-Output "lucidx-fe/dist -> $Registry/frontend`:$Version"
+        return
+    }
+    if (-not $Revision) {
+        $Revision = (git rev-parse HEAD)
+        if ($LASTEXITCODE -ne 0) { throw 'Supply -Revision with the source archive.' }
+        if (git status --porcelain) { $Revision = "local-$Revision" }
+    }
+    & python .github/scripts/check_runtime_dependencies.py
+    if ($LASTEXITCODE -ne 0) { throw 'Packaged dependency check failed.' }
+    Push-Location (Join-Path $repoRoot 'lucidx-fe')
+    try {
+        & npm ci --no-fund --no-audit
+        if ($LASTEXITCODE -ne 0) { throw 'Frontend install failed.' }
+        & npm run build
+        if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
+    }
+    finally { Pop-Location }
+    & python (Join-Path $PSScriptRoot 'quickstart.py') images --registry $Registry --tag $Version --revision $Revision
+    if ($LASTEXITCODE -ne 0) { throw 'Image build failed.' }
 }
 finally { Pop-Location }

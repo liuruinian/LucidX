@@ -1,0 +1,68 @@
+{
+  "reports": {
+    "reference": "a536919b2b51bee684dcbe1fbdae63065751cb2706c7a8591003cae8f62dc29f",
+    "mixed": "3ce91a1d3453849808ca6f9a037e784af9e351a8a6e43e8111dd96ac5ebbc40d",
+    "rate": "fc932700b3743edd7199c2038541b46cffa64433264aafcef46914ba9a502f65",
+    "soak": "da5d5bcfe6e62ca59c6b336aea0f2bbed1014cd069c1b3f7334c8b3d73a2c082",
+    "control": "095662aa941f5b276003f20cd23ec02b19a9be40d2205087f627d07d54aba65d",
+    "session": "4144c90d8d1bb896a82ed39092cf1f0c002b682b82c33a9c5857fefebed81608",
+    "stream": "de45a10746657d9aaebcb50146629f410ebde54037a95fcfaba3e5630d6cf67c"
+  },
+  "baselineSha256": {
+    "original": "7aebe330bf880888239791c80c63ea5695dcee148f104ee913997663e29b7142",
+    "matched": "7566b0d87e76499611dc1f65cb86659346ede928f56f079dfbff2088e04b3281"
+  },
+  "jars": {
+    "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+    "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+    "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+    "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4"
+  },
+  "comparison": {
+    "sessionSetAndHsetPerSecond": [
+      1765.051970974701,
+      0.0
+    ],
+    "sessionJsonSampleShare": [
+      0.14743589743589744,
+      0.0
+    ]
+  },
+  "runs": {
+    "reference": {
+      "id": "10fd216a7f",
+      "rawSha256": "7566b0d87e76499611dc1f65cb86659346ede928f56f079dfbff2088e04b3281",
+      "exit": 0
+    },
+    "mixed": {
+      "id": "632ea4362a",
+      "rawSha256": "4b32093e86eee90a251618764122781199d1fe1f721dc79a83b593070232a383",
+      "exit": 0
+    },
+    "rate": {
+      "id": "07047406eb",
+      "rawSha256": "8596cbf69163821a14dca3672112a41aeca85e92921dec48b7005a3e67ea5a99",
+      "exit": 0
+    },
+    "soak": {
+      "id": "e8f8de91ba",
+      "rawSha256": "6dad57da907f389f646dafa575f117686fea6277553490767381e11f21c97a4a",
+      "exit": 0
+    },
+    "control": {
+      "id": "45af7e64fb",
+      "rawSha256": "2c114891e85055b5659632c3f8430fb1da59f2770fc8a89438b41f4a7bb7d307",
+      "exit": 0
+    },
+    "session": {
+      "id": "96796e9b77",
+      "rawSha256": "8b29d55e1d58b519087b3828c259a81094312118029f75ac451e29c8c531bf16",
+      "exit": 0
+    },
+    "stream": {
+      "id": "d650fedf5f",
+      "rawSha256": "6363b4a310f8e181f2461604e63b3ed0640ecff2551c03f125decedd69f549f0",
+      "exit": 0
+    }
+  }
+}

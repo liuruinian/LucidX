@@ -279,6 +279,10 @@ class TenantServiceIntegrationTest {
 		assertThat(this.tenantQueryService.snapshotById(id).tenantCode()).isEqualTo("acme");
 		assertThat(this.tenantQueryService.snapshotByCode("acme").sessionVersionOrZero()).isZero();
 
+		assertThatThrownBy(() -> this.tenantQueryService.snapshotByCode("  "))
+			.isInstanceOf(ServiceException.class)
+			.extracting(failure -> ((ServiceException) failure).getCode())
+			.isEqualTo(ErrorCode.NOT_FOUND.getCode());
 		assertThatThrownBy(() -> this.tenantQueryService.snapshotByCode("missing"))
 			.isInstanceOf(ServiceException.class)
 			.extracting(failure -> ((ServiceException) failure).getCode())

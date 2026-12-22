@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 
 import com.baomidou.mybatisplus.autoconfigure.ConfigurationCustomizer;
+import com.lucidx.api.system.dto.TenantInfoDTO;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.common.permission.FieldAccess;
@@ -36,6 +37,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -169,6 +173,28 @@ class PolicySnapshotIntegrationTest extends AbstractPersistenceIntegrationTest {
 		this.statements.expectSingleRead(() -> service.snapshotById(TENANT));
 		this.jdbcTemplate.update("update lx_sys_tenant set session_version = 1 where id = 70911");
 		assertThat(service.snapshotById(TENANT).sessionVersion()).isOne();
+	}
+
+	@Test
+	void startupChecksAccessMappingWithOneRead(
+			@Autowired @Qualifier("tenantAccessReadiness") ApplicationRunner readiness) {
+		this.statements.expectSingleRead(() -> {
+			try {
+				readiness.run(new DefaultApplicationArguments());
+			}
+			catch (Exception failure) {
+				throw new AssertionError(failure);
+			}
+		});
+	}
+
+	@Test
+	void loginReadsOnlyCurrentAccessFieldsByTenantCode(@Autowired TenantQueryService service) {
+		TenantInfoDTO expected = service.snapshotById(TENANT);
+		this.statements.expectSingleRead(() ->
+			assertThat(service.snapshotByCode("policy-test")).isEqualTo(expected));
+		this.jdbcTemplate.update("update lx_sys_tenant set session_version = 2 where id = 70911");
+		assertThat(service.snapshotByCode("policy-test").sessionVersion()).isEqualTo(2L);
 	}
 
 	@Test

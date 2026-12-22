@@ -39,6 +39,17 @@ jdk.ExecutionSample {
         with self.assertRaises(ValueError):
             summarize_profile("")
 
+    def test_jackson3_frames_in_session_hash_are_also_counted(self):
+        stack = """
+jdk.ExecutionSample {
+  stackTrace = [
+    tools.jackson.databind.json.JsonMapper.readValue(String)
+    com.lucidx.bff.auth.BffSessionHash.read()
+  ]
+}
+"""
+        self.assertEqual({"sampled": 1, "jackson": 1, "sessionJson": 1}, summarize_profile(stack))
+
     def test_bound_and_integrity_are_independent_of_a_successful_http_status(self):
         self.assertEqual(7, check_transfer(BytesIO(b"xxxxxxx"), 7))
         for content in (b"x", b"xxxxxxz", b"xxxxxxxx"):

@@ -1,5 +1,8 @@
 package com.lucidx.bff.auth;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +18,7 @@ import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Mono;
 
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.http.HttpStatus;
@@ -22,13 +26,13 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class BffSessionService implements MeterBinder {
-	private static final RedisScript<?> READ = RedisScript.of(
+	private static final RedisScript<?> READ = sessionScript(
 		new ClassPathResource("redis/session-read.lua"), List.class);
 
-	private static final RedisScript<Long> WRITE = RedisScript.of(
+	private static final RedisScript<Long> WRITE = sessionScript(
 		new ClassPathResource("redis/session-write.lua"), Long.class);
 
-	private static final RedisScript<Long> DELETE = RedisScript.of(
+	private static final RedisScript<Long> DELETE = sessionScript(
 		new ClassPathResource("redis/session-delete.lua"), Long.class);
 
 	private static final RedisScript<Long> UNLOCK = RedisScript.of("""
@@ -65,6 +69,16 @@ public class BffSessionService implements MeterBinder {
 		this.renewalMillis = Long.toString(Math.min(interval, idle / 10));
 	}
 
+	static <T> RedisScript<T> sessionScript(Resource source, Class<T> type) {
+		// 脚本随 JAR 版本固定。避免响应式请求在脚本锁内反复访问 JAR 的文件时间。
+		try {
+			return RedisScript.of(source.getContentAsString(StandardCharsets.UTF_8), type);
+		}
+		catch (IOException failure) {
+			throw new UncheckedIOException("无法读取内置会话脚本", failure);
+		}
+	}
+
 	@Override
 	public void bindTo(MeterRegistry registry) {
 		Map<String, LongAdder> counts = Map.of("read", this.reads, "renew", this.renewals,
@@ -85,6 +99,10 @@ public class BffSessionService implements MeterBinder {
 
 	public Mono<Boolean> exists(@Nullable String sessionId) {
 		return read(sessionId, "0", Projection.PROFILE).hasElement();
+	}
+
+	Mono<BffSession> bearer(@Nullable String sessionId) {
+		return read(sessionId, this.renewalMillis, Projection.BEARER);
 	}
 
 	Mono<BffSession> profile(@Nullable String sessionId) {

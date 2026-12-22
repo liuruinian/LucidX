@@ -8,6 +8,7 @@ import com.lucidx.common.core.R;
 import com.lucidx.common.permission.DataScopePolicy;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.exc.MismatchedInputException;
 
 import org.springframework.cloud.openfeign.FeignClient;
 
@@ -45,6 +46,9 @@ class DataScopeContractTest {
 	@Test
 	void invalidSnapshotCannotBeDeserializedAsAll() {
 		assertThatThrownBy(() -> new ObjectMapper().readValue("{\"all\":true}", DataScopePolicy.class))
+			.isInstanceOf(MismatchedInputException.class);
+		assertThatThrownBy(() -> new ObjectMapper().readValue(
+			"{\"all\":true,\"self\":false}", DataScopePolicy.class))
 			.hasRootCauseInstanceOf(IllegalArgumentException.class);
 		assertThat(DataScopePolicy.deny(1L, 2L, 3L, "order:read").departmentIds()).isEqualTo(Set.of());
 	}

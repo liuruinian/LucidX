@@ -10,6 +10,19 @@ import check_secrets as scan
 
 
 class SecretPolicyTest(unittest.TestCase):
+    def test_workflows_accept_direct_secret_references_without_literals_or_fallbacks(self):
+        workflow = Path(".github/workflows/delivery.yml")
+        prefix = "LX_PROBE_PASSWORD" + ": "
+        ref = "${{ secrets.LX_PROBE_PASSWORD }}"
+        self.assertEqual([], scan.findings(workflow, "  " + prefix + ref))
+        self.assertEqual([], scan.findings(workflow, "GH_TOKEN" + ": ${{ github.token }}"))
+        for value in (ref + "suffix", "prefix" + ref, ref.replace(" }}", " || 'fallback' }}"),
+                      "${{ vars.CREDENTIAL }}", "${{ inputs.VALUE }}", "${{ 'plain' }}", "sample", ref + " # extra"):
+            with self.subTest(value=value):
+                self.assertTrue(scan.findings(workflow, prefix + value))
+        for path in ("actions.yml", ".github/workflows/nested/other.yml", ".github/workflows/config.env"):
+            self.assertTrue(scan.findings(Path(path), prefix + ref))
+
     def test_apisix_environment_reference_requires_only_an_environment_variable_name(self):
         prefix = "X-Lx-Edge-Token: "
         path = Path("route.yaml")

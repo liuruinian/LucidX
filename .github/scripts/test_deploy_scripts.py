@@ -13,6 +13,32 @@ from check_build_policy import DEFAULT_ROOT
 
 
 class DeploymentTest(unittest.TestCase):
+    def test_image_entry_uses_project_wrapper_before_compiling_from_a_clean_copy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            scripts = root / "lucidx-deploy/scripts"
+            scripts.mkdir(parents=True)
+            entry = scripts / "Build-LxImages.ps1"
+            for name in ("Build-LxImages.ps1", "LxBuild.ps1"):
+                shutil.copy(DEFAULT_ROOT / "lucidx-deploy/scripts" / name, scripts)
+            shutil.copy(DEFAULT_ROOT / "pom.xml", root)
+            capture = root / "invoked.txt"
+            wrapper = root / ("mvnw.cmd" if os.name == "nt" else "mvnw")
+            wrapper.write_text("@echo %*>>invoked.txt\n@exit /b 0\n" if os.name == "nt" else
+                               '#!/bin/sh\nprintf "%s\\n" "$*" >> invoked.txt\n', encoding="ascii")
+            wrapper.chmod(0o755)
+            executable = shutil.which("pwsh")
+            result = subprocess.run([executable, "-NoProfile", "-NonInteractive", "-File", str(entry)],
+                                    cwd=root, env={**os.environ, "PATH": str(root), "MAVEN_HOME": ""},
+                                    capture_output=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0)  # Deliberately missing the four JARs.
+            self.assertTrue(capture.exists())
+            commands = capture.read_text(encoding="ascii").splitlines()
+            self.assertEqual(3, len(commands))
+            self.assertIn("lucidx-parent/pom.xml", commands[0])
+            self.assertIn("lucidx-dependencies/pom.xml", commands[1])
+            self.assertIn("clean package", commands[2])
+
     def run_script(self, script, *args, env=None):
         result = subprocess.run(
             ["pwsh", "-NoProfile", "-NonInteractive", "-File", str(script), *args],

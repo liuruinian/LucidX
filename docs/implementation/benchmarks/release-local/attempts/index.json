@@ -1,0 +1,155 @@
+{
+  "scope": "supplemental, excluded from the seven release roles",
+  "runs": {
+    "f2dae74967": {
+      "sha256": "c7ed56777a90301732c2e8d3865df04d399384a954dcc4ef2b4cba65f2bdeafd",
+      "rawSha256": "16d28b51489128c83732e596df7ce493c31997e2bf93a6405ea1ac386131612e",
+      "kind": "failed",
+      "mode": "mixed",
+      "runnerExit": 1,
+      "reasons": [
+        "matched audit_burst p(95) 67.95ms exceeds baseline 50.91ms by >10%"
+      ]
+    },
+    "e05c99a275": {
+      "sha256": "6a494a21d0904a10ba584c38eb746d5ca47675844bf6d5eba49a4b7f1b657ada",
+      "rawSha256": "2ee61c3209fa7c7a80c5cf9bf03df0912fa064f789c41ed0f5dd03d6431be8bf",
+      "kind": "diagnostic",
+      "mode": "mixed",
+      "runnerExit": 1,
+      "reasons": [
+        "matched login p(99) 1476.38ms exceeds baseline 1281.07ms by >10%",
+        "matched session p(99) 9.78ms exceeds baseline 6.17ms by >10%",
+        "matched audit_burst p(95) 75.42ms exceeds baseline 50.91ms by >10%",
+        "matched audit_burst p(99) 104.79ms exceeds baseline 92.90ms by >10%"
+      ],
+      "diagnosticSha256": "0e02489241e2f525a2623a844d458096a6942b739c81a0608fbfd9311d2aade1"
+    },
+    "7a19edffca": {
+      "sha256": "57cf49edcac750b531c2602804f24016da9e6fb74bc54fa361406c8be48bc4e5",
+      "rawSha256": "c1880b0ecc1010e8b4c3d067fb6b5280476c6d4fad594f043c87c4bdabe3aa70",
+      "kind": "repeat",
+      "mode": "mixed",
+      "runnerExit": 0,
+      "reasons": [],
+      "crossCheck": "pass"
+    },
+    "e418401903": {
+      "sha256": "490f8bcca34ec6cadd918fc114f4d339791d191a451270acce11be9e1ba93d22",
+      "rawSha256": "2837a305616dbdf5c5f21f1e7046d68b2d2ec486d15d3132200b44677a7fb960",
+      "kind": "failed",
+      "mode": "mixed",
+      "runnerExit": 1,
+      "reasons": [
+        "matched session p(99) 7.21ms exceeds baseline 6.17ms by >10%"
+      ]
+    },
+    "d0a3c66739": {
+      "sha256": "dfe0addd1308a0a4b8572676b4f30c2970fe3052880ba92d9d24116b5d634bed",
+      "rawSha256": "c6e0d6c9dd7283f6e5ac9e59285c03fee98a2752b7f7c5f74924cd473c580713",
+      "kind": "diagnostic",
+      "mode": "mixed",
+      "runnerExit": 1,
+      "reasons": [
+        "matched list p(95) 14.51ms exceeds baseline 13.10ms by >10%"
+      ],
+      "diagnosticSha256": "fa85fa9b853393f520a056acbe939a90475cf631f801f9faeb59b2ce89fc62bf"
+    },
+    "9b2a8d2d07": {
+      "sha256": "1cc532c607749a1388a712650ea0f08945f951eb89f6de83a383e43a62e37dcf",
+      "rawSha256": "fc5a3705083ba7280913f95d17e361a8bc5a006653aa77164684db3f97de12a4",
+      "kind": "diagnostic",
+      "mode": "mixed",
+      "runnerExit": 1,
+      "reasons": [
+        "matched audit_burst p(95) 61.37ms exceeds baseline 50.91ms by >10%"
+      ],
+      "diagnosticSha256": "42f680059e06906270fb64e6fa31b546faf61fe078c4e3c0825fd6713411f85b"
+    },
+    "952f4da0e6": {
+      "sha256": "0bb23f1cdc5e74d863efada3b384c67ec5098df2c84db0f3d5e3a1b1a8862fba",
+      "rawSha256": "b804a21991e91f74bc7820a96f30527747ea1e94b2e8d0c4fd0e6d8b52849f89",
+      "kind": "failed",
+      "mode": "mixed",
+      "runnerExit": 1,
+      "reasons": [
+        "matched audit_burst p(95) 71.80ms exceeds baseline 50.91ms by >10%"
+      ]
+    },
+    "4f5db191ab": {
+      "sha256": "5fd81ef6c0fd0b3a93e50ae53e0cb5e5bc70c4a79ecbbf4294f258cde4c5a9ef",
+      "rawSha256": "aaffc9c401185f15d24912264904ebcedd9f2bbf80a04ed510c604b29e1737eb",
+      "kind": "diagnostic",
+      "mode": "mixed",
+      "runnerExit": 1,
+      "reasons": [
+        "matched login p(99) 1428.22ms exceeds baseline 1281.07ms by >10%"
+      ],
+      "diagnosticSha256": "9396b2f54aa6f90ef9fb62d401c270c856ddd02c0421a50ec3de9fdd65cbd7a4"
+    },
+    "f4c5c797e2": {
+      "sha256": "bbea04645c7533617d47518312932a5d44147cdb9870f45104ad9ee17d97a107",
+      "rawSha256": "0be8aa5aa880d2ad543432ba52fa1cecd46c53c75d891e0e314ac1c56fd7e4b6",
+      "kind": "diagnostic",
+      "mode": "mixed",
+      "runnerExit": 1,
+      "reasons": [
+        "matched list p(99) 24.67ms exceeds baseline 22.19ms by >10%",
+        "matched audit_burst p(99) 111.84ms exceeds baseline 92.90ms by >10%"
+      ],
+      "diagnosticSha256": "57cc3f31bd9efb42ab159d82db809a4a4d659fab22662f03dc9282ada94fb236"
+    },
+    "12b3849564": {
+      "sha256": "dfa4e5d3a7deecc1c55700139ceee5cf4a551c56e42e0949e97135a4c87de964",
+      "rawSha256": "d758183ffb57159aa4e24943b260727ab8555692955d611f42ffd8f3dfaaf782",
+      "kind": "diagnostic",
+      "mode": "mixed",
+      "runnerExit": 1,
+      "reasons": [
+        "matched login p(99) 1423.17ms exceeds baseline 1281.07ms by >10%"
+      ],
+      "diagnosticSha256": "f13ce74a5767ab2e541cb305402cb4e9accdd1ae117722c86f5337d1fe8be6da"
+    },
+    "c7acb37cdd": {
+      "sha256": "5bfd656229313a85bd4aa721cec8157018534513736746271bd43612f057b471",
+      "rawSha256": "3aa313b29b139a9155be3baad5f8fbe689a08c48bc78ccad30c3c26781fdd04b",
+      "kind": "diagnostic",
+      "mode": "mixed",
+      "runnerExit": 1,
+      "reasons": [
+        "matched audit_burst p(99) 102.63ms exceeds baseline 92.90ms by >10%"
+      ],
+      "diagnosticSha256": "c9dad20d691d0bbfe281884a5d62953831ba32e19ea36da12478b24631f54d23"
+    }
+  },
+  "collectorAborts": {
+    "3b54fd4a15": {
+      "kind": "diagnostic incomplete",
+      "reason": "Redis INFO output parsing",
+      "runnerExit": 1,
+      "metricsSha256": "db1b0bcbd4b6ed6954377a372e561893b1d374a87e0d62b1c069e1da31171fd1",
+      "qualified": false
+    },
+    "e341b851bd": {
+      "kind": "diagnostic incomplete",
+      "reason": "JDK 21 timestamp unit parsing",
+      "runnerExit": 1,
+      "metricsSha256": "950bfde1c401d8697924f14a98efbd1aeb9710d027362559a6da110bf89a5e9c",
+      "qualified": false
+    },
+    "8530cf8123": {
+      "kind": "diagnostic incomplete",
+      "reason": "JVM safepoint log rotation",
+      "runnerExit": 1,
+      "metricsSha256": "30ecbb5adeaa32f1c5a9d315e64a71cd6e008305c1aa07d12c6b7132c4a8d394",
+      "qualified": false
+    },
+    "27c74d0d52": {
+      "kind": "diagnostic incomplete",
+      "reason": "jcmd log rotation confirmed",
+      "runnerExit": 1,
+      "metricsSha256": "43851f5d66c00a4b7bf9802404edc752e1e15b026db0dc8515d2fb7a24bb0860",
+      "qualified": false
+    }
+  }
+}

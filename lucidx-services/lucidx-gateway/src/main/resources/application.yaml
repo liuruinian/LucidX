@@ -14,6 +14,10 @@ spring:
     gateway:
       server:
         webflux:
+          # Nacos 使用隔离的 gRPC Netty。网关只转发 HTTP，不加载依赖另一套 Netty 的转码器。
+          filter:
+            json-to-grpc:
+              enabled: false
           httpclient:
             connect-timeout: ${lucidx.http.connect-timeout-ms:3000}
             response-timeout: ${lucidx.http.stream-timeout-ms:30000}ms

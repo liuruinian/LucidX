@@ -71,22 +71,19 @@ public class BffProxyController {
 	public Mono<Void> proxy(ServerWebExchange exchange) {
 		@Nullable String sessionId = BffCookies.sessionId(exchange, this.properties);
 		HttpMethod method = exchange.getRequest().getMethod();
-		Mono<BffAuthService.SessionHandle> current;
-		if (method == HttpMethod.GET || method == HttpMethod.HEAD || method == HttpMethod.OPTIONS) {
-			current = this.authService.refreshIfNeeded(sessionId);
+		boolean safe = method == HttpMethod.GET || method == HttpMethod.HEAD || method == HttpMethod.OPTIONS;
+		if (!safe && this.requestService.crossSite(exchange)) {
+			return Mono.error(new BffException(HttpStatus.FORBIDDEN, 403, "请求来源不受信任"));
 		}
-		else {
-			if (this.requestService.crossSite(exchange)) {
-				return Mono.error(new BffException(HttpStatus.FORBIDDEN, 403, "请求来源不受信任"));
-			}
-			// 本次请求携带的是轮换前的 CSRF。通过校验后才允许发起 OAuth 刷新。
-			current = this.authService.requireSession(sessionId)
-				.flatMap(handle -> {
+		return this.authService.requireProxySession(sessionId)
+			.flatMap(handle -> {
+				if (!safe) {
+					// 本次请求携带的是轮换前的 CSRF。通过校验后才允许发起 OAuth 刷新。
 					this.requestService.requireCsrf(exchange, handle.session().getCsrfToken());
-					return this.authService.refreshIfNeeded(handle);
-				});
-		}
-		return current.flatMap(handle -> forward(exchange, handle, sessionId));
+				}
+				return this.authService.refreshIfNeeded(handle);
+			})
+			.flatMap(handle -> forward(exchange, handle, sessionId));
 	}
 
 	private Mono<Void> forward(ServerWebExchange exchange, BffAuthService.SessionHandle handle,

@@ -18,6 +18,9 @@
     <description>唯一版本锁定点：外部依赖段 + 自有模块段，子模块一律不写版本号</description>
 
     <properties>
+        <tomcat.version>11.0.30</tomcat.version>
+        <guava.version>33.8.0-jre</guava.version>
+        <commons-io.version>2.22.0</commons-io.version>
         <nacos-client.version>3.2.4</nacos-client.version>
         <springdoc.version>2.8.6</springdoc.version>
         <knife4j.version>4.5.0</knife4j.version>
@@ -43,6 +46,37 @@
     <dependencyManagement>
         <dependencies>
             <!-- ========== 一、外部依赖版本段 ========== -->
+            <!-- 在 Boot 升级前统一 Servlet 容器补丁。 -->
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-core</artifactId>
+                <version>${tomcat.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-el</artifactId>
+                <version>${tomcat.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-websocket</artifactId>
+                <version>${tomcat.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-jasper</artifactId>
+                <version>${tomcat.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>commons-io</groupId>
+                <artifactId>commons-io</artifactId>
+                <version>${commons-io.version}</version>
+            </dependency>
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>
@@ -88,9 +122,43 @@
                 Nacos Client：SCA BOM 传递 3.0.3，长连接 token 过期后无法自愈（配置读取持续 403）。
                 必须显式覆盖到与服务端同代 3.2.4。
             -->
+            <!-- 官方 pure 变体配合 common/API，通过 BOM 管理原本内嵌的 Guava、gRPC 和 Protobuf。 -->
+            <dependency>
+                <groupId>com.alibaba.cloud</groupId>
+                <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
+                <version>${spring-cloud-alibaba.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>com.alibaba.nacos</groupId>
+                        <artifactId>nacos-client</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba.cloud</groupId>
+                <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+                <version>${spring-cloud-alibaba.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>com.alibaba.nacos</groupId>
+                        <artifactId>nacos-client</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
             <dependency>
                 <groupId>com.alibaba.nacos</groupId>
                 <artifactId>nacos-client</artifactId>
+                <version>${nacos-client.version}</version>
+                <classifier>pure</classifier>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba.nacos</groupId>
+                <artifactId>nacos-common</artifactId>
+                <version>${nacos-client.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba.nacos</groupId>
+                <artifactId>nacos-api</artifactId>
                 <version>${nacos-client.version}</version>
             </dependency>
 

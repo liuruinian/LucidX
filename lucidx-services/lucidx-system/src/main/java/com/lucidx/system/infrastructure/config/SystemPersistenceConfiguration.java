@@ -8,11 +8,15 @@ import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
+import com.lucidx.common.core.constant.LxConstants;
+import com.lucidx.common.orm.tenant.TenantIgnoreStatements;
+import com.lucidx.system.infrastructure.mapper.TenantMapper;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.mybatis.spring.annotation.MapperScan;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -54,5 +58,18 @@ public class SystemPersistenceConfiguration {
 	@Bean
 	DataSourceTransactionManager transactionManager(DataSource dataSource) {
 		return new DataSourceTransactionManager(dataSource);
+	}
+
+	/** 在服务就绪前检查鉴权列权限、全局表配置和结果映射。仅建表未初始化种子时允许空结果。 */
+	@Bean
+	ApplicationRunner tenantAccessReadiness(TenantMapper tenants) {
+		return args -> {
+			try {
+				tenants.selectAccessByCode(LxConstants.PLATFORM_TENANT_CODE);
+			}
+			finally {
+				TenantIgnoreStatements.unbind();
+			}
+		};
 	}
 }

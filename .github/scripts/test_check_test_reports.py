@@ -1,8 +1,11 @@
 """测试报告和覆盖率门禁的失败场景回归。"""
 
 from pathlib import Path
+import json
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from check_build_policy import DEFAULT_ROOT
 from check_test_reports import build_path, check_changed_coverage, check_reports, parse_junit, parse_patch, read_coverage
@@ -46,6 +49,48 @@ class TestReportGateTest(unittest.TestCase):
             '</sourcefile></package>'
             f'<counter type="LINE" covered="{covered}" missed="{missed}"/></report>', encoding="utf-8",
         )
+
+    def test_evidence_contains_only_relative_references_counts_and_digests(self):
+        import check_test_reports as gate
+
+        self.report(child="<system-out>private test output</system-out>")
+        self.report("PgTest")
+        self.coverage()
+        destination = self.root / "integration.json"
+        reports = check_reports(self.root, "integration", self.config)
+        gate.write_evidence(destination, self.root, "integration", "target", reports)
+        raw = destination.read_text(encoding="utf-8")
+        self.assertNotIn("private test output", raw)
+        self.assertNotIn(self.root.name, raw)
+        summary = json.loads(raw)
+        self.assertEqual(summary["mode"], "integration")
+        self.assertIs(summary["passed"], True)
+        self.assertEqual(summary["totals"]["tests"], 2)
+        self.assertEqual(summary["modules"][0]["coverage"]["counters"][0]["covered"], "7")
+        self.assertEqual(len(summary["suites"]), 2)
+        self.assertRegex(summary["suites"][0]["sha256"], r"^[0-9a-f]{64}$")
+        with self.assertRaises(FileExistsError):
+            gate.write_evidence(destination, self.root, "integration", "target", reports)
+        self.report("PgTest", child="<failure/>")
+        with self.assertRaises(ValueError):
+            gate.write_evidence(self.root / "changed.json", self.root, "integration", "target", reports)
+
+    def test_partial_failed_run_exports_counts_without_console_or_failure_details_and_exits_nonzero(self):
+        import check_test_reports as gate
+
+        (self.root / ".github").mkdir()
+        (self.root / ".github/test-gates.json").write_text(json.dumps(self.config), encoding="utf-8")
+        self.report(child="<failure>private exception detail</failure><system-err>private log</system-err>")
+        destination = self.root / "failed.json"
+        argv = ["check_test_reports.py", "--mode", "integration", "--root", str(self.root),
+                "--evidence", str(destination)]
+        with patch.object(sys, "argv", argv):
+            self.assertEqual(gate.main(), 1)
+        raw = destination.read_text(encoding="utf-8")
+        self.assertNotIn("private", raw)
+        summary = json.loads(raw)
+        self.assertIs(summary["passed"], False)
+        self.assertEqual(summary["totals"]["failures"], 1)
 
     def test_isolated_build_directory_is_used_for_reports_and_coverage(self):
         report = self.report()

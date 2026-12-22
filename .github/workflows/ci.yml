@@ -5,6 +5,11 @@ on:
   push:
     branches: [ main, master, 'feat/**', 'codex/**', 'release/**' ]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      baseline:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -23,8 +28,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - run: python .github/scripts/check_secrets.py --staged
@@ -35,16 +42,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: npm
@@ -73,13 +82,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: 验证门禁自身及模块策略
@@ -97,31 +108,33 @@ jobs:
       - name: 构建并执行不依赖容器的测试
         run: sh ./mvnw -B -ntp -Punit-tests clean install
       - name: 校验真实用例与 Enforcer 负向场景
+        if: always()
         run: |
-          python .github/scripts/check_test_reports.py --mode unit
+          python .github/scripts/check_test_reports.py --mode unit --evidence "$RUNNER_TEMP/unit.json"
           python .github/scripts/check_build_policy.py --exercise-enforcer
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: backend-unit-reports
-          path: |
-            **/target/surefire-reports/**
-            **/target/site/jacoco/**
+          path: ${{ runner.temp }}/unit.json
+          if-no-files-found: error
+          retention-days: 14
 
   backend_integration:
     name: 真实 PostgreSQL 与完整后端验收
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-java@v4
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: 验证 Docker 必需条件
@@ -132,18 +145,22 @@ jobs:
           sh ./mvnw -B -ntp -N install -f lucidx-dependencies/pom.xml
       - name: 执行完整真实数据库与 Redis 测试
         run: sh ./mvnw -B -ntp clean verify -Dlucidx.testcontainers=true
+      - run: python .github/scripts/check_runtime_dependencies.py
       - name: 禁止跳过测试并检查覆盖率
+        if: always()
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: python .github/scripts/check_test_reports.py --mode integration --coverage --base "$BASE_SHA"
-      - uses: actions/upload-artifact@v4
+          BASE_SHA: ${{ inputs.baseline || github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          python .github/scripts/check_test_reports.py --mode integration --coverage --base "$BASE_SHA" \
+            --evidence "$RUNNER_TEMP/integration.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stack-jars
           path: lucidx-services/*/target/lucidx-*.jar
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stack-extensions
           path: |
@@ -153,13 +170,13 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: backend-integration-reports
-          path: |
-            **/target/surefire-reports/**
-            **/target/site/jacoco/**
+          path: ${{ runner.temp }}/integration.json
+          if-no-files-found: error
+          retention-days: 14
 
   frontend:
     name: 前端类型、规范、单测与构建
@@ -169,8 +186,10 @@ jobs:
       run:
         working-directory: lucidx-fe
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: npm
@@ -187,8 +206,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: npm
@@ -198,14 +219,14 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: lucidx-fe
       - run: npm --prefix lucidx-fe run test:e2e:fixtures
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: frontend_fixtures-failure
           retention-days: 3
           path: |
-            lucidx-fe/playwright-report/
-            lucidx-fe/test-results/
+            lucidx-fe/test-results/**/*.png
+            lucidx-fe/test-results/**/error-context.md
 
   stack_smoke:
     name: 四服务与真实 PostgreSQL / Redis 登录及业务回归
@@ -213,25 +234,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: stack-jars
           path: lucidx-services
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: stack-extensions
           path: lucidx-extensions
       - run: python -m pip install -r .github/requirements.txt
       - run: docker info
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: npm
@@ -245,17 +268,15 @@ jobs:
       - run: python -u lucidx-deploy/scripts/verify_extensions.py matrix
       - run: python -u lucidx-deploy/scripts/verify_extensions.py e2e
       - run: python -u lucidx-deploy/scripts/verify_extension_edge.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: stack_smoke-failure
           retention-days: 3
-          # Network traces contain session cookies and request bodies. Keep only diagnostics.
-          include-hidden-files: true
+          # Never upload service logs, session traces or storage state.
           path: |
             lucidx-fe/test-results/**/error-context.md
             lucidx-fe/test-results/**/*.png
-            .tmp/local-stack/*/*.log
 
   a0_gate:
     name: A0 Gate

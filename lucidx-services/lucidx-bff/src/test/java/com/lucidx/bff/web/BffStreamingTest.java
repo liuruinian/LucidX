@@ -56,8 +56,9 @@ class BffStreamingTest {
 	void setUp() {
 		BffSession session = new BffSession();
 		session.setAccessToken("bearer");
-		when(this.auth.refreshIfNeeded("session"))
-			.thenReturn(Mono.just(new BffAuthService.SessionHandle("session", session)));
+		BffAuthService.SessionHandle active = new BffAuthService.SessionHandle("session", session);
+		when(this.auth.requireProxySession("session")).thenReturn(Mono.just(active));
+		when(this.auth.refreshIfNeeded(active)).thenReturn(Mono.just(active));
 	}
 
 	@Test
@@ -82,8 +83,9 @@ class BffStreamingTest {
 		session.setCsrfToken("csrf-private");
 		session.setLastSeenAt(java.time.Instant.parse("2099-01-01T00:00:00Z"));
 		session.setAbsoluteExpiresAt(java.time.Instant.parse("2099-01-01T00:00:00Z").plusSeconds(5000));
-		when(this.auth.refreshIfNeeded("session"))
-			.thenReturn(Mono.just(new BffAuthService.SessionHandle("rotated", session)));
+		BffAuthService.SessionHandle active = new BffAuthService.SessionHandle("rotated", session);
+		when(this.auth.requireProxySession("session")).thenReturn(Mono.just(active));
+		when(this.auth.refreshIfNeeded(active)).thenReturn(Mono.just(active));
 
 		controller(upstream).proxy(this.exchange).block(TIMEOUT);
 

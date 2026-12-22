@@ -11,7 +11,8 @@ from run_load import (measurements, compare, point_stats, command_counts, valida
 
 class LoadEvidenceTest(unittest.TestCase):
     def summary(self, p95=100, p99=200, failures=0):
-        metrics = {"business_failures": {"values": {"rate": failures, "passes": 0, "fails": 150}}}
+        metrics = {"business_failures": {"values": {"rate": failures, "passes": 0, "fails": 150}},
+                   "http_req_failed": {"values": {"rate": 0}}}
         for name in ("login", "session", "list", "permission", "audit", "audit_burst", "export"):
             metrics["lx_" + name] = {"values": {"p(95)": p95, "p(99)": p99, "count": 120}}
         return {"metrics": metrics}
@@ -46,6 +47,21 @@ class LoadEvidenceTest(unittest.TestCase):
         points[20]["elapsed"] = points[19]["elapsed"]
 
         self.assertTrue(verify_soak(points))
+
+    def test_require_real_http_evidence_and_complete_rate_probe(self):
+        sample = self.summary()
+        sample["metrics"]["http_req_failed"]["values"]["rate"] = 0.001
+        self.assertTrue(compare(measurements(self.summary()), measurements(sample)))
+        for invalid in (None, False, float("nan"), float("inf"), -1, 2):
+            sample["metrics"]["http_req_failed"]["values"]["rate"] = invalid
+            with self.assertRaises(ValueError):
+                measurements(sample)
+
+    def test_rate_probe_requires_exactly_eighteen_responses_and_both_outcomes(self):
+        from run_load import verify_rate
+        self.assertFalse(verify_rate({"rate_accepted": 3, "rate_limited": 15}))
+        for ok, rejected in ((0, 18), (18, 0), (2, 15), (3, 16), (True, 17), (1.5, 16.5)):
+            self.assertTrue(verify_rate({"rate_accepted": ok, "rate_limited": rejected}))
 
     def test_never_use_user_supplied_external_hosts(self):
         self.assertEqual("http://127.0.0.1:12345", validate_target(12345))
@@ -106,6 +122,26 @@ class LoadEvidenceTest(unittest.TestCase):
             self.assertTrue(verify_resources(growth), key)
         self.assertTrue(verify_resources([{**value, "redisClients": 8 + i} for i, value in enumerate(points)]))
         self.assertTrue(verify_resources([{}]))
+
+    def test_post_load_audit_requires_all_sources_and_exact_receipts(self):
+        from run_load import verify_audit
+
+        counts = {"login": 11, "audit_burst": 60, "export": 20}
+        scenarios = {name: {"count": count} for name, count in counts.items()}
+        totals = {"system": 80, "auth": 33, "bff": 11}
+        confirmed = {name: {"confirmed": total, "pending": 0, "dead": 0, "errors": 0}
+                     for name, total in totals.items()}
+        db = {**totals, "credentials": 11, "logins": 11, "bursts": 60, "exports": 20,
+              "unmatched": 0, "outbox": 0, "duplicates": 0}
+        self.assertEqual([], verify_audit(scenarios, db, confirmed))
+        for field in db:
+            with self.subTest(field=field):
+                self.assertTrue(verify_audit(scenarios, {**db, field: db[field] + 1}, confirmed))
+        for source, values in confirmed.items():
+            for field in values:
+                with self.subTest(source=source, field=field):
+                    changed = {**confirmed, source: {**values, field: values[field] + 1}}
+                    self.assertTrue(verify_audit(scenarios, db, changed))
 
     def test_soak_requires_duration_and_non_growing_resources(self):
         sample = {"connections": 12, "services": {name: {"heapMiB": 120, "threads": 42}

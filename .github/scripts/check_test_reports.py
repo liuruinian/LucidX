@@ -6,6 +6,7 @@ import argparse
 import ast
 from collections import defaultdict
 from dataclasses import dataclass
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -120,6 +121,55 @@ def check_reports(root: Path, mode: str, config: dict, directory: str = "target"
         if not matches or not any(suite.tests > suite.skipped for suite in matches):
             raise ValueError(f"必需测试未执行：{name}")
     return all_suites
+
+
+def write_evidence(destination: Path, root: Path, mode: str, directory: str, checked: list[Suite] | None) -> None:
+    """只保留计数、报告相对路径和摘要，不复制 XML 中的属性、环境和标准输出。"""
+    def reference(path):
+        if path.resolve() != path:
+            raise ValueError("测试报告不能引用外部文件")
+        with path.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        return {"path": path.relative_to(root).as_posix(), "sha256": digest}
+
+    def totals(items):
+        return {key: sum(getattr(item, key) for item in items) for key in ("tests", "skipped", "failures", "errors")}
+
+    modules, reports, observed = [], [], []
+    for module in read_modules(root):
+        if module.packaging == "pom":
+            continue
+        target = build_path(root, module.path, directory)
+        suites = []
+        for path in sorted((target / "surefire-reports").glob("TEST-*.xml")):
+            digest = reference(path)
+            entries = parse_junit(path)
+            if digest != reference(path):
+                raise ValueError("归档时测试报告已变更")
+            reports.append({**digest, **totals(entries)})
+            suites.extend(entries)
+        observed.extend(suites)
+        item = {"name": module.path.as_posix(), **totals(suites)}
+        jacoco = target / "site/jacoco/jacoco.xml"
+        if jacoco.is_file():
+            digest = reference(jacoco)
+            counters = []
+            for row in parse_xml(jacoco, True).findall("counter"):
+                if row.get("type") not in {"INSTRUCTION", "BRANCH", "LINE", "COMPLEXITY", "METHOD", "CLASS"}:
+                    raise ValueError("未知 JaCoCo 计数类型")
+                counters.append({"type": row.attrib["type"], "covered": str(number(row, "covered")),
+                                 "missed": str(number(row, "missed"))})
+            if digest != reference(jacoco):
+                raise ValueError("归档时覆盖率报告已变更")
+            item["coverage"] = {**digest, "counters": counters}
+        modules.append(item)
+    if checked is not None and (not observed or observed != checked):
+        raise ValueError("归档与已校验用例不符")
+    data = {"mode": mode, "passed": checked is not None, "modules": modules,
+            "suites": reports, "totals": totals(observed)}
+    with destination.open("x", encoding="utf-8", newline="\n") as stream:
+        json.dump(data, stream, indent=2, ensure_ascii=False)
+        stream.write("\n")
 
 
 def line_counter(element: ET.Element) -> tuple[int, int]:
@@ -253,6 +303,7 @@ def main() -> int:
     parser.add_argument("--coverage", action="store_true")
     parser.add_argument("--base", default="")
     parser.add_argument("--build-directory", default="target")
+    parser.add_argument("--evidence", type=Path, help="在指定的新文件保存脱敏 XML 摘要")
     args = parser.parse_args()
     try:
         root = args.root.resolve()
@@ -261,12 +312,19 @@ def main() -> int:
         if args.coverage:
             sources = read_coverage(root, config, args.build_directory)
             check_changed_coverage(changed_lines(root, args.base), sources, config["lineCoverage"]["changed"])
+        if args.evidence:
+            write_evidence(args.evidence, root, args.mode, args.build_directory, suites)
         total = sum(suite.tests for suite in suites)
         skipped = sum(suite.skipped for suite in suites)
         print(f"测试报告门禁通过：{total} 个用例，{skipped} 个跳过，模式 {args.mode}")
         return 0
     except (OSError, ValueError, KeyError, ET.ParseError, subprocess.SubprocessError) as error:
         print(f"测试报告门禁失败：{error}")
+        if args.evidence and not args.evidence.exists():
+            try:
+                write_evidence(args.evidence, args.root.resolve(), args.mode, args.build_directory, None)
+            except (OSError, ValueError, KeyError, ET.ParseError, subprocess.SubprocessError) as failure:
+                print(f"未生成完整的失败摘要：{type(failure).__name__}")
         return 1
 
 

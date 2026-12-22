@@ -111,6 +111,7 @@ final class BffSessionHash {
 
 	enum Projection {
 		PROFILE(13),
+		BEARER(15),
 		PROXY(15),
 		FULL(18);
 

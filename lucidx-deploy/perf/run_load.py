@@ -52,13 +52,23 @@ def measurements(summary):
         if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
             raise ValueError(f"Invalid measurement {name}/{stat}")
         return value
-    result = {"failureRate": number("business_failures", "rate"), "scenarios": {}}
+    result = {"failureRate": number("business_failures", "rate"),
+              "httpFailureRate": number("http_req_failed", "rate"), "scenarios": {}}
+    if result["httpFailureRate"] > 1 or result["failureRate"] > 1:
+        raise ValueError("Failure rates must be between zero and one")
     for name in SCENARIOS:
         values = {key: number("lx_" + name, key) for key in ("p(95)", "p(99)", "count")}
-        if not values["count"]:
+        if type(values["count"]) is not int or not values["count"]:
             raise ValueError(f"No requests for {name}")
         result["scenarios"][name] = values
     return result
+
+
+def verify_rate(counts):
+    outcomes = [counts.get(name) for name in ("rate_limited", "rate_accepted")]
+    if any(type(count) is not int or count <= 0 for count in outcomes) or sum(outcomes) != 18:
+        return ["Rate probe must account for all 18 requests, with both 200 and 429"]
+    return []
 
 
 def compare(baseline, current):
@@ -69,6 +79,8 @@ def compare(baseline, current):
             raise ValueError("Expected a valid failure rate")
     if baseline["failureRate"] >= 0.001:
         raise ValueError("Cannot use a failing benchmark as the baseline")
+    if current["httpFailureRate"] >= 0.001:
+        failures.append("HTTP failure rate is at least 0.1%")
     if current["failureRate"] >= 0.001:
         failures.append("Business failure rate is at least 0.1%")
     for name in SCENARIOS:
@@ -181,6 +193,63 @@ def verify_resources(points):
     return failures
 
 
+def verify_audit(scenarios, db, sources):
+    """Check isolated delivery, accounting separately for the two export operations."""
+    failures = []
+    for name, scenario in (("credentials", "login"), ("logins", "login"),
+                           ("bursts", "audit_burst"), ("exports", "export")):
+        if db[name] != scenarios[scenario]["count"]:
+            failures.append(f"Audit {name} did not match k6 {scenario}")
+    for name in ("unmatched", "outbox", "duplicates"):
+        if db[name]:
+            failures.append(f"Audit {name}: {db[name]}")
+    for service in ("system", "auth", "bff"):
+        source = sources[service]
+        if db[service] != source["confirmed"]:
+            failures.append(f"{service} event and confirmation counts disagree")
+        for key in ("pending", "dead", "errors"):
+            if source[key]:
+                failures.append(f"{service} audit {key}: {source[key]}")
+    return failures
+
+
+def drain_audit(pg, listeners, scenarios, *, read_metrics=scrape):
+    # This is a separate window after k6 and the last resource sample. Do not sample away saturation.
+    started = time.monotonic()
+    while True:
+        sources = {}
+        for name in ("system", "auth", "bff"):
+            values = read_metrics(name, listeners[name])
+            sources[name] = {key.removesuffix("_total"): values["lucidx_audit_" + key]
+                             for key in ("confirmed_total", "pending", "dead", "errors_total")}
+        db = json.loads(pg_sql(pg, """
+            WITH observed AS (
+              SELECT event_id, tenant_id, source, outcome, operation
+              FROM lx_sys_audit_event WHERE operation NOT IN ('bench.history', 'bench.burst')
+            )
+            SELECT json_build_object(
+              'credentials', count(*) FILTER (WHERE e.operation='auth:credential' AND e.outcome='SUCCESS'),
+              'logins', count(*) FILTER (WHERE e.operation='bff:login' AND e.outcome='SUCCESS'),
+              'bursts', count(*) FILTER (WHERE e.operation='system:audit:export' AND e.outcome='SUCCESS'),
+              'exports', count(*) FILTER (WHERE e.operation='system:user:export' AND e.outcome='SUCCESS'),
+              'system', count(*) FILTER (WHERE e.source='SYSTEM'),
+              'auth', count(*) FILTER (WHERE e.source='AUTH'),
+              'bff', count(*) FILTER (WHERE e.source='BFF'),
+              'unmatched', count(*) FILTER (WHERE e.event_id IS NULL OR r.event_id IS NULL
+                  OR e.source <> r.source OR e.tenant_id IS DISTINCT FROM r.tenant_id),
+              'duplicates', count(e.event_id) - count(DISTINCT e.event_id),
+              'outbox', (SELECT count(*) FROM lx_sys_audit_outbox)
+            ) FROM observed e FULL JOIN lx_sys_audit_receipt r ON e.event_id=r.event_id;
+        """))
+        failures = verify_audit(scenarios, db, sources)
+        elapsed = time.monotonic() - started
+        if elapsed >= 30:
+            failures.append("Audit did not reconcile within 30 seconds after load")
+        if not failures or elapsed >= 30:
+            return {"seconds": round(elapsed, 2), "db": db, "sources": sources}, failures
+        time.sleep(min(1, 30 - elapsed))
+
+
 def jvm_stats(process):
     if process.poll() is not None:
         raise RuntimeError("Service stopped under load")
@@ -194,11 +263,11 @@ def pg_sql(pg, statement):
                "-v", "ON_ERROR_STOP=1", input=statement, timeout=90)
 
 
-def sample(processes, pg, redis, start, listeners):
+def sample(processes, pg, redis, start, listeners, *, jvm=jvm_stats, read_metrics=scrape):
     elapsed = time.monotonic() - start
     with ThreadPoolExecutor(max_workers=4) as pool:
-        services = dict(zip(SERVICES, pool.map(jvm_stats, [processes[name] for name in SERVICES])))
-        results = pool.map(scrape, SERVICES, [listeners[name] for name in SERVICES])
+        services = dict(zip(SERVICES, pool.map(jvm, [processes[name] for name in SERVICES])))
+        results = pool.map(read_metrics, SERVICES, [listeners[name] for name in SERVICES])
         metrics = dict(zip(SERVICES, results))
     connections = int(pg_sql(pg, "SELECT count(*) FROM pg_stat_activity WHERE datname='lucidx' "
                                  "AND backend_type='client backend' AND pid <> pg_backend_pid();"))
@@ -250,7 +319,11 @@ def execute(args, executable):
                     break
                 except subprocess.TimeoutExpired:
                     points.append(sample(processes, pg, redis, start, listeners))
-                    print(f"Sample {len(points)} after {points[-1]['elapsed']}s", flush=True)
+                    system = points[-1]["metrics"]["system"]
+                    print(f"Sample {len(points)} after {points[-1]['elapsed']}s, "
+                          f"System pending={system['lucidx_audit_pending']:g}, "
+                          f"confirmed={system['lucidx_audit_confirmed_total']:g}, "
+                          f"DB waiters={system['hikaricp_connections_pending']:g}", flush=True)
                     if time.monotonic() - start > args.seconds + 120:
                         raise TimeoutError("k6 did not exit within its duration and grace period")
         finally:
@@ -269,8 +342,11 @@ def execute(args, executable):
         if args.mode == "rate":
             report["counts"] = {key: summary["metrics"][key]["values"]["count"]
                                 for key in ("rate_limited", "rate_accepted")}
+            report["failures"].extend(verify_rate(report["counts"]))
         else:
             report.update(measurements(summary))
+            report["auditDrain"], failures = drain_audit(pg, listeners, report["scenarios"])
+            report["failures"].extend(failures)
         if args.baseline:
             baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
             if (baseline["vus"] != args.vus or baseline["failures"] or baseline["exit"] != 0

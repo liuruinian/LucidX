@@ -72,10 +72,11 @@ public class TenantQueryServiceImpl implements TenantQueryService {
 	}
 
 	@Override
+	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
 	public TenantInfoDTO snapshotByCode(String tenantCode) {
 		// 认证链路区分「企业编码不存在」与「密码错误」：这里必须返回 NOT_FOUND，
 		// 不能抛 UNAUTHORIZED，否则用户永远不知道是编码输错了
-		return this.tenantGateway.findByCode(tenantCode)
+		return this.tenantGateway.findAccessByCode(tenantCode)
 			.map(TenantAssembler::toInfoDTO)
 			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在: " + tenantCode));
 	}
@@ -83,10 +84,8 @@ public class TenantQueryServiceImpl implements TenantQueryService {
 	@Override
 	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
 	public TenantInfoDTO snapshotById(long tenantId) {
-		TenantGateway.AccessSnapshot current = this.tenantGateway.findAccess(tenantId)
+		return this.tenantGateway.findAccess(tenantId)
+			.map(TenantAssembler::toInfoDTO)
 			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在"));
-		return new TenantInfoDTO(current.tenantId(), current.tenantCode(), current.tenantName(),
-			current.tenantType(), current.isolationMode(), current.schemaName(), current.dsKey(),
-			current.status(), current.expireAt(), current.sessionVersion());
 	}
 }

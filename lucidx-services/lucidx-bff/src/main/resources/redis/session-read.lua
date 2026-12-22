@@ -27,8 +27,18 @@ if renewed then
 end
 
 -- 与 BffSessionHash 的列顺序保持一致，不返回字段名、历史别名和锁信息。
-local result = redis.call('hmget', key, 'user', 'username', 'tenant', 'code', 'isolation',
-  'permissions', 'roles', 'version', 'csrf')
+local result
+if ARGV[4] == 'BEARER' then
+  -- 代理只需要已签名的访问令牌。保留完整性检查，不将权限和角色列表重复发给代理。
+  if redis.call('hexists', key, 'permissions') == 0 or redis.call('hexists', key, 'roles') == 0 then
+    return redis.error_reply('Invalid session data')
+  end
+  result = redis.call('hmget', key, 'user', 'username', 'tenant', 'code', 'isolation', 'version', 'csrf')
+  result[6], result[7], result[8], result[9] = '', '', result[6], result[7]
+else
+  result = redis.call('hmget', key, 'user', 'username', 'tenant', 'code', 'isolation',
+    'permissions', 'roles', 'version', 'csrf')
+end
 result[10] = state[1]
 result[11] = renewed and tostring(now) or state[4]
 result[12] = state[5]
@@ -38,7 +48,7 @@ if ARGV[4] == 'PROFILE' then
   if redis.call('hstrlen', key, 'access') == 0 then
     return redis.error_reply('Invalid session data')
   end
-elseif ARGV[4] == 'PROXY' then
+elseif ARGV[4] == 'BEARER' or ARGV[4] == 'PROXY' then
   local tokens = redis.call('hmget', key, 'access', 'accessAt')
   result[14] = tokens[1]
   result[15] = tokens[2]

@@ -1,7 +1,14 @@
 package com.lucidx.common.orm.it;
 
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
+import com.lucidx.common.orm.tenant.TenantIgnoreStatements;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
 import com.lucidx.test.support.container.LxPostgresContainer;
@@ -150,5 +157,39 @@ class DemoOrderTenantIsolationTest extends TenantIsolationTestSupport {
 		assertThat(tenantScopedCount)
 			.as("普通查询只能看到本租户 1 条")
 			.isEqualTo(1L);
+	}
+
+	@Test
+	void concurrentReadsUseTheCallingTenantEvenAfterReadingWithAnExemption() throws Exception {
+		writeAs(this.tenantA, 941_001L);
+		writeAs(this.tenantB, 941_002L);
+		try (ThreadPoolExecutor workers = new ThreadPoolExecutor(4, 4, 0L, TimeUnit.SECONDS,
+				new ArrayBlockingQueue<>(4), new ThreadPoolExecutor.AbortPolicy())) {
+			Callable<Boolean> check = () -> {
+				try {
+					for (int round = 0; round < 8; round++) {
+						assertThat(countVisiblePlatformWide()).isEqualTo(2);
+						assertThat(countVisibleAs(this.tenantA)).isOne();
+						assertThat(visibleTenant(this.tenantB, 941_001L)).isNull();
+						assertThat(visibleTenant(this.tenantA, 941_001L)).isEqualTo(this.tenantA.tenantId());
+						assertThat(visibleTenant(this.tenantB, 941_002L)).isEqualTo(this.tenantB.tenantId());
+						assertThat(visibleTenant(this.tenantA, 941_002L)).isNull();
+					}
+					return true;
+				}
+				finally {
+					TenantIgnoreStatements.unbind();
+				}
+			};
+			List<Future<Boolean>> results = workers.invokeAll(
+				List.of(check, check, check, check), 30, TimeUnit.SECONDS);
+			for (Future<Boolean> result : results) {
+				assertThat(result.get(1, TimeUnit.SECONDS)).isTrue();
+			}
+		}
+	}
+
+	private Long visibleTenant(LxTenant tenant, long id) {
+		return TenantContextHolder.callWith(tenant, () -> this.demoOrderMapper.selectTenantIdById(id));
 	}
 }

@@ -22,6 +22,8 @@ public interface TenantGateway {
 
 	Optional<AccessSnapshot> findAccess(long tenantId);
 
+	Optional<AccessSnapshot> findAccessByCode(String tenantCode);
+
 	/** 每次鉴权从当前事务读取，不缓存联系人、绑定域名等管理信息。 */
 	record AccessSnapshot(Long tenantId, String tenantCode, String tenantName,
 			String tenantType, String isolationMode, @Nullable String schemaName, @Nullable String dsKey,

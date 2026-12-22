@@ -1,97 +1,156 @@
-# 企业 SaaS 应用编排。PostgreSQL、Redis、Nacos 使用云端托管实例。
-# 先复制 cloud.env.example 为 .env.cloud 并注入真实密钥，再执行 Deploy-LxCloud.ps1。
+# Pre-published images and external managed infrastructure. Attach APISIX to the private entry network.
 name: lucidx-saas
+x-container: &container
+  read_only: true
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:rw,nosuid,nodev,size=256m,mode=1777"]
+  stop_grace_period: 60s
+  cpus: 2
+  mem_limit: 1g
+  pids_limit: 512
+  logging:
+    driver: local
+    options: {max-size: "20m", max-file: "5"}
+x-java: &java
+  <<: *container
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- -T 4 http://127.0.0.1:$$SERVER_PORT/actuator/health | grep -q UP"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 45s
+x-java-env: &java-env
+  SPRING_PROFILES_ACTIVE: cloud
+  SPRING_CONFIG_ADDITIONAL_LOCATION: configtree:/run/secrets/
+  SERVER_SHUTDOWN: graceful
+  SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 40s
+  # Nacos maintains the push-updated instance list. The extra 35s cache can outlive deregistration.
+  SPRING_CLOUD_LOADBALANCER_CACHE_ENABLED: "false"
+  SPRING_CLOUD_NACOS_DISCOVERY_GRACEFULSHUTDOWNWAITTIME: "10000"
+  NACOS_SERVER_ADDR: ${NACOS_SERVER_ADDR:?required}
+  NACOS_USERNAME: ${NACOS_USERNAME:?required}
+  NACOS_CONFIG_NAMESPACE: ${NACOS_CONFIG_NAMESPACE:?required}
+  NACOS_DISCOVERY_NAMESPACE: ${NACOS_DISCOVERY_NAMESPACE:?required}
+  NACOS_GROUP: ${NACOS_GROUP:?required}
+  AUTH_ISSUER: ${AUTH_ISSUER:?required}
+x-cache: &cache
+  REDIS_NODES: ${REDIS_NODES:?required}
+  REDIS_USERNAME: ${REDIS_USERNAME:?required}
+  REDIS_SSL: ${REDIS_SSL:?required}
+x-audit: &audit
+  AUDIT_REDIS_DURABILITY_CONFIRMED: ${AUDIT_REDIS_DURABILITY_CONFIRMED:?required}
+  AUDIT_SYSTEM_BASE_URL: ${AUDIT_SYSTEM_BASE_URL:?required}
 
 services:
-  lucidx-auth:
-    image: ${LUCIDX_REGISTRY:-lucidx}/lucidx-auth:${LUCIDX_VERSION:-latest}
-    restart: unless-stopped
-    env_file:
-      - ${LUCIDX_ENV_FILE:-.env.cloud}
+  lucidx-system:
+    <<: *java
+    image: ${LX_SYSTEM_REPO:?required}@sha256:${LX_SYSTEM_DIGEST:?required}
     environment:
+      <<: *java-env
+      SERVER_PORT: 8082
+      DB_HOST: ${DB_HOST:?required}
+      DB_PORT: ${DB_PORT:?required}
+      DB_NAME: ${DB_NAME:?required}
+      DB_USERNAME: ${DB_USERNAME:?required}
+      DB_POOL_MAX: 10
+      DB_MAX_REPLICAS: 1
+      DB_EXTRA_REPLICAS: 1
+      DB_OTHER_CONNECTIONS: 10
+      JWT_JWK_SET_URI: ${JWT_JWK_SET_URI:?required}
+      APISIX_ADMIN_URL: ${APISIX_ADMIN_URL:?required}
+      APISIX_GATEWAY_URL: ${APISIX_GATEWAY_URL:?required}
+      LUCIDX_APIKEY_RECONCILE_ENABLED: "true"
+    secrets: [NACOS_PASSWORD, INTERNAL_API_TOKEN, DB_PASSWORD, APISIX_ADMIN_KEY, LUCIDX_APIKEY_MASTER_KEY]
+
+  lucidx-auth:
+    <<: *java
+    image: ${LX_AUTH_REPO:?required}@sha256:${LX_AUTH_DIGEST:?required}
+    environment:
+      <<: [*java-env, *cache, *audit]
       SERVER_PORT: 8081
-      SPRING_PROFILES_ACTIVE: cloud
-      SPRING_APPLICATION_NAME: lucidx-auth
-      AUTH_JWK_FILE: /run/secrets/lucidx-auth.jwks
+      AUTH_JWK_FILE: /run/auth/lucidx-auth.jwks
+      AUTH_ACTIVE_KID: ${AUTH_ACTIVE_KID:?required}
+      AUTH_WEB_GRANT_TYPES: authorization_code,refresh_token
+      AUTH_PASSWORD_GRANT_ENABLED: "false"
+      AUTH_WEB_REDIRECT_URI: ${AUTH_WEB_REDIRECT_URI:?required}
+      AUTH_WEB_POST_LOGOUT_URI: ${AUTH_WEB_POST_LOGOUT_URI:?required}
+      BFF_AUTH_REDIRECT_URI: ${BFF_AUTH_REDIRECT_URI:?required}
     volumes:
       - type: bind
         source: ${AUTH_JWK_HOST_FILE:?provide a private JWK Set file}
-        target: /run/secrets/lucidx-auth.jwks
+        target: /run/auth/lucidx-auth.jwks
         read_only: true
         bind:
           create_host_path: false
-    ports:
-      - "${LUCIDX_AUTH_PORT:-8081}:8081"
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8081/actuator/health | grep -q 'UP'"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 30s
-
-  lucidx-system:
-    image: ${LUCIDX_REGISTRY:-lucidx}/lucidx-system:${LUCIDX_VERSION:-latest}
-    restart: unless-stopped
-    env_file:
-      - ${LUCIDX_ENV_FILE:-.env.cloud}
-    environment:
-      SERVER_PORT: 8082
-      SPRING_PROFILES_ACTIVE: cloud
-      SPRING_APPLICATION_NAME: lucidx-system
-    ports:
-      - "${LUCIDX_SYSTEM_PORT:-8082}:8082"
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8082/actuator/health | grep -q 'UP'"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 30s
-
-  lucidx-bff:
-    image: ${LUCIDX_REGISTRY:-lucidx}/lucidx-bff:${LUCIDX_VERSION:-latest}
-    restart: unless-stopped
-    env_file:
-      - ${LUCIDX_ENV_FILE:-.env.cloud}
-    environment:
-      SERVER_PORT: 8083
-      SPRING_PROFILES_ACTIVE: cloud
-      SPRING_APPLICATION_NAME: lucidx-bff
-    ports:
-      - "${LUCIDX_BFF_PORT:-8083}:8083"
-    depends_on:
-      lucidx-auth:
-        condition: service_healthy
-      lucidx-system:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8083/actuator/health | grep -q 'UP'"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 30s
+    secrets: [NACOS_PASSWORD, INTERNAL_API_TOKEN, REDIS_PASSWORD, AUTH_WEB_CLIENT_SECRET, AUTH_SERVICE_CLIENT_SECRET, BFF_AUTH_CLIENT_SECRET]
 
   lucidx-gateway:
-    image: ${LUCIDX_REGISTRY:-lucidx}/lucidx-gateway:${LUCIDX_VERSION:-latest}
-    restart: unless-stopped
-    env_file:
-      - ${LUCIDX_ENV_FILE:-.env.cloud}
+    <<: *java
+    image: ${LX_GATEWAY_REPO:?required}@sha256:${LX_GATEWAY_DIGEST:?required}
+    networks: [default, entry]
     environment:
+      <<: [*java-env, *cache]
       SERVER_PORT: 8080
-      SPRING_PROFILES_ACTIVE: cloud
-      SPRING_APPLICATION_NAME: lucidx-gateway
-    ports:
-      - "${LUCIDX_GATEWAY_PORT:-8080}:8080"
+      AUTH_JWKS_URI: ${AUTH_JWKS_URI:?required}
+      GATEWAY_TRUSTED_PROXIES: ${GATEWAY_TRUSTED_PROXIES:?required}
+    secrets: [NACOS_PASSWORD, INTERNAL_API_TOKEN, REDIS_PASSWORD]
+
+  lucidx-bff:
+    <<: *java
+    image: ${LX_BFF_REPO:?required}@sha256:${LX_BFF_DIGEST:?required}
+    environment:
+      <<: [*java-env, *cache, *audit]
+      SERVER_PORT: 8083
+      BFF_COOKIE_SECURE: "true"
+      BFF_SESSION_COOKIE_NAME: __Host-lx_session
+      BFF_ALLOWED_ORIGINS: ${BFF_ALLOWED_ORIGINS:?required}
+      BFF_TRUSTED_PROXIES: ${BFF_TRUSTED_PROXIES:?required}
+      BFF_AUTH_BASE_URL: ${BFF_AUTH_BASE_URL:?required}
+      BFF_AUTH_JWKS_URI: ${BFF_AUTH_JWKS_URI:?required}
+      BFF_AUTH_REDIRECT_URI: ${BFF_AUTH_REDIRECT_URI:?required}
+      BFF_GATEWAY_BASE_URL: ${BFF_GATEWAY_BASE_URL:?required}
+    secrets: [NACOS_PASSWORD, INTERNAL_API_TOKEN, REDIS_PASSWORD, BFF_AUTH_CLIENT_SECRET]
+
+  frontend:
+    <<: *container
+    image: ${LX_FRONTEND_REPO:?required}@sha256:${LX_FRONTEND_DIGEST:?required}
+    networks: [default, entry]
+    cpus: 1
+    mem_limit: 128m
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=32m,mode=1777"]
     depends_on:
-      lucidx-auth:
-        condition: service_healthy
-      lucidx-system:
-        condition: service_healthy
       lucidx-bff:
         condition: service_healthy
+        restart: true
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health | grep -q 'UP'"]
+      test: ["CMD-SHELL", "wget -qO- -T 4 http://127.0.0.1:8088/healthz | grep -q ok"]
       interval: 10s
       timeout: 5s
-      retries: 30
-      start_period: 30s
+      retries: 6
+      start_period: 5s
 
+networks:
+  entry:
+    external: true
+    name: ${LX_ENTRY_NETWORK:?provide a private APISIX network}
+secrets:
+  NACOS_PASSWORD:
+    file: ${NACOS_PASSWORD_FILE:?provide a secret file}
+  INTERNAL_API_TOKEN:
+    file: ${INTERNAL_API_TOKEN_FILE:?provide a secret file}
+  REDIS_PASSWORD:
+    file: ${REDIS_PASSWORD_FILE:?provide a secret file}
+  DB_PASSWORD:
+    file: ${DB_PASSWORD_FILE:?provide a secret file}
+  APISIX_ADMIN_KEY:
+    file: ${APISIX_ADMIN_KEY_FILE:?provide a secret file}
+  LUCIDX_APIKEY_MASTER_KEY:
+    file: ${LUCIDX_APIKEY_MASTER_KEY_FILE:?provide a secret file}
+  AUTH_WEB_CLIENT_SECRET:
+    file: ${AUTH_WEB_CLIENT_SECRET_FILE:?provide a secret file}
+  AUTH_SERVICE_CLIENT_SECRET:
+    file: ${AUTH_SERVICE_CLIENT_SECRET_FILE:?provide a secret file}
+  BFF_AUTH_CLIENT_SECRET:
+    file: ${BFF_AUTH_CLIENT_SECRET_FILE:?provide a secret file}

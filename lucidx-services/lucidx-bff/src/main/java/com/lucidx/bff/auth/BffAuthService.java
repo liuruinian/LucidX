@@ -95,6 +95,11 @@ public class BffAuthService {
 		return requireActive(this.sessionService.touch(sessionId));
 	}
 
+	/** 限业务转发使用。权限由下游校验，需要刷新时在租约内重新加载完整会话。 */
+	public Mono<SessionHandle> requireProxySession(@Nullable String sessionId) {
+		return requireActive(this.sessionService.bearer(sessionId));
+	}
+
 	public Mono<SessionPreview> preview(@Nullable String sessionId) {
 		return requireActive(this.sessionService.profile(sessionId)).map(handle -> {
 			BffSession session = handle.session();

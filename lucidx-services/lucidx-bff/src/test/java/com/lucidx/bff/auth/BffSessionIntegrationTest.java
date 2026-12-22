@@ -100,6 +100,34 @@ class BffSessionIntegrationTest {
 	}
 
 	@Test
+	void forwardingDoesNotTransferPermissionListsOrRefreshCredentials() {
+		BffSession stored = session();
+		sessions.save(stored).block(WAIT);
+		RedisScript<?> script = RedisScript.of(
+			new org.springframework.core.io.ClassPathResource("redis/session-read.lua"), List.class);
+		Object raw = redis.execute(script, List.of(this.key), this.id, "1800000", "30000", "BEARER");
+		assertThat(raw).isInstanceOf(List.class);
+		List<?> values = (List<?>) raw;
+		assertThat(values.size()).isEqualTo(15);
+		assertThat(values.contains(stored.getAccessToken())).isTrue();
+		assertThat(values.contains(stored.getRefreshToken())).isFalse();
+		assertThat(values.get(5)).isEqualTo("");
+		assertThat(values.get(6)).isEqualTo("");
+		assertThat(values.get(8)).isEqualTo(stored.getCsrfToken());
+		BffSession bearer = sessions.bearer(this.id).block(WAIT);
+		assertThat(bearer.getUserId()).isEqualTo(stored.getUserId());
+		assertThat(bearer.getTenantCode()).isEqualTo(stored.getTenantCode());
+		assertThat(bearer.getSessionVersion()).isEqualTo(stored.getSessionVersion());
+		assertThat(bearer.getPermissions()).isEmpty();
+		assertThat(bearer.getRoles()).isEmpty();
+		assertThat(bearer.getAccessExpiresAt()).isEqualTo(stored.getAccessExpiresAt());
+		assertThat(bearer.getRefreshToken()).isNull();
+		assertThat(sessions.profile(this.id).block(WAIT).profile()).isEqualTo(stored.profile());
+		redis.opsForHash().delete(this.key, "roles");
+		assertThatThrownBy(() -> sessions.bearer(this.id).block(WAIT)).isInstanceOf(BffException.class);
+	}
+
+	@Test
 	void ordinaryReadsKeepRefreshCredentialsOffTheHotPath() {
 		BffSession stored = session();
 		sessions.save(stored).block(WAIT);
@@ -169,9 +197,11 @@ class BffSessionIntegrationTest {
 
 		assertThat(sessions.load(this.id).block(WAIT).getSessionId()).isEqualTo(rotated);
 		assertThat(sessions.load(rotated).block(WAIT).getSessionId()).isEqualTo(rotated);
+		assertThat(sessions.bearer(this.id).block(WAIT).getSessionId()).isEqualTo(rotated);
 		assertThat(sessions.load(BffSessionId.rotate(this.id)).block(WAIT)).isNull();
 		assertThat(sessions.unlock(this.id, "first").block(WAIT)).isTrue();
 		redis.opsForHash().put(this.key, "aliasUntil", "0");
+		assertThat(sessions.bearer(this.id).block(WAIT)).isNull();
 		assertThat(sessions.load(this.id).block(WAIT)).isNull();
 
 		sessions.delete(this.id).block(WAIT);

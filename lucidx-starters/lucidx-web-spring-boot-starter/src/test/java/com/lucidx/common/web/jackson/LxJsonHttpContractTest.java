@@ -88,7 +88,7 @@ class LxJsonHttpContractTest {
 		this.runner.run(context -> {
 			MockMvc mvc = mvc(context.getBean(JsonMapper.class), new ContractController());
 			mvc.perform(post("/contract").contentType(MediaType.APPLICATION_JSON)
-					.content("{\"id\":\"1\",\"amount\":\"1.00\",\"occurredAt\":\"" + time + "\"}"))
+					.content("{\"id\":\"1\",\"sequence\":1,\"amount\":\"1.00\",\"occurredAt\":\"" + time + "\"}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.occurredAt").value(time));
 		});
@@ -100,7 +100,7 @@ class LxJsonHttpContractTest {
 		this.runner.withPropertyValues("lucidx.web.jackson.big-decimal-as-string=false").run(context -> {
 			MockMvc mvc = mvc(context.getBean(JsonMapper.class), new ContractController());
 			mvc.perform(post("/contract").contentType(MediaType.APPLICATION_JSON)
-					.content("{\"id\":\"42\",\"amount\":\"12.0100\"}"))
+					.content("{\"id\":\"42\",\"sequence\":1,\"amount\":\"12.0100\"}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.id").value("42"))
 				.andExpect(jsonPath("$.data.amount").isNumber());
@@ -114,7 +114,19 @@ class LxJsonHttpContractTest {
 			ContractController controller = new ContractController();
 			MockMvc mvc = mvc(context.getBean(JsonMapper.class), controller);
 			mvc.perform(post("/contract").contentType(MediaType.APPLICATION_JSON)
-					.content("{\"id\":\"1\",\"amount\":\"invalid\"}"))
+					.content("{\"id\":\"1\",\"sequence\":1,\"amount\":\"invalid\"}"))
+				.andExpect(status().isBadRequest());
+			assertThat(controller.received).isNull();
+		});
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"{\"id\":\"1\"}", "{\"id\":\"1\",\"sequence\":null}"})
+	void missingOrNullPrimitiveShouldNotBecomeZero(String body) {
+		this.runner.run(context -> {
+			ContractController controller = new ContractController();
+			mvc(context.getBean(JsonMapper.class), controller)
+				.perform(post("/contract").contentType(MediaType.APPLICATION_JSON).content(body))
 				.andExpect(status().isBadRequest());
 			assertThat(controller.received).isNull();
 		});

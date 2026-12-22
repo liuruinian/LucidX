@@ -1,0 +1,4085 @@
+{
+  "baseline": "pre-optimization.json",
+  "baselineSha256": "7aebe330bf880888239791c80c63ea5695dcee148f104ee913997663e29b7142",
+  "scriptHashes": {
+    "check_performance.py": "ab500c585e711ffbdc05441557e98b2802915646b6dcbef72da77a5ea0f08f71",
+    "run_colocated.py": "47bc88d1a5e418b156294e3967c514916992df136392debc0eb9b426d2f97bf4",
+    "run_load.py": "7ec6ffbad4197df1dc9172b1bc1fbbc884ddd466ee61b52701ee5927fcbea317",
+    "verify_bff.py": "1cd82cbaa4179bd961632c2ea25c6a367daae5f31e13fadf4fbc1c7bed6b41da"
+  },
+  "runs": [
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "48b8357c2038d60fd6715f4a4c5ed4b63b2c30914b647dbe52da8ece17d8b40e",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "403436a53486f55d6669240bc7e073f60648f838af972f599788940d73032081"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T03:38:23.159376+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [
+        "list p(99) 31.42ms exceeds baseline 28.24ms by >10%"
+      ],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 317.6536,
+          "p(99)": 1538.0771,
+          "count": 101
+        },
+        "session": {
+          "p(95)": 4.629660000000003,
+          "p(99)": 9.750688000000004,
+          "count": 2428
+        },
+        "list": {
+          "p(95)": 20.194645000000005,
+          "p(99)": 31.419958,
+          "count": 2428
+        },
+        "permission": {
+          "p(95)": 46.374990000000004,
+          "p(99)": 65.967384,
+          "count": 2428
+        },
+        "audit": {
+          "p(95)": 32.98527,
+          "p(99)": 50.235374,
+          "count": 2428
+        },
+        "audit_burst": {
+          "p(95)": 62.1213,
+          "p(99)": 87.814396,
+          "count": 1830
+        },
+        "export": {
+          "p(95)": 79.74822499999999,
+          "p(99)": 105.40955099999995,
+          "count": 610
+        }
+      },
+      "auditDrain": {
+        "seconds": 5.35,
+        "db": {
+          "credentials": 101,
+          "logins": 101,
+          "bursts": 1830,
+          "exports": 610,
+          "system": 2440,
+          "auth": 303,
+          "bff": 101,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2440.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 303.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 101.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "2d0cc28fa754e41b0d0c9e06f4d9f9cdc3e955b93351ae5a0f4b102fbaedacfd",
+      "runId": "9517b7d7b7",
+      "completedUtc": "2026-12-22 03:38:28.746799+00:00",
+      "observations": 5,
+      "spanSeconds": 121.73,
+      "maxIntervalSeconds": 31.35,
+      "runnerExit": 1,
+      "label": "d22-bench1",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "48b8357c2038d60fd6715f4a4c5ed4b63b2c30914b647dbe52da8ece17d8b40e",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "403436a53486f55d6669240bc7e073f60648f838af972f599788940d73032081"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T03:39:02.803125+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "rate",
+      "vus": 1,
+      "seconds": 60,
+      "exit": 0,
+      "failures": [],
+      "counts": {
+        "rate_limited": 15,
+        "rate_accepted": 3
+      },
+      "sha256": "3a06bcda0c85a0136330f536e89bd8a64fb30ef14b52e982a2213ecca02a94a3",
+      "runId": "7aeac15b5e",
+      "completedUtc": "2026-12-22 03:39:02.901517+00:00",
+      "observations": 2,
+      "spanSeconds": 5.22,
+      "maxIntervalSeconds": 5.22,
+      "runnerExit": 0,
+      "label": "d22-bench1",
+      "diagnostic": false
+    },
+    {
+      "seconds": 10.198,
+      "requests": 18000,
+      "profile": {
+        "sampled": 156,
+        "jackson": 39,
+        "sessionJson": 23
+      },
+      "redis": {
+        "set": 18000,
+        "get": 18000,
+        "hset": 0,
+        "hgetall": 0,
+        "hmget": 0,
+        "pexpireat": 0,
+        "evalsha": 0
+      },
+      "mode": "session-control",
+      "bff": "64ccc4042754e62adf637a51ac8d8b15c6252731387e447195b5b62020927373",
+      "script": "1cd82cbaa4179bd961632c2ea25c6a367daae5f31e13fadf4fbc1c7bed6b41da",
+      "sha256": "2c114891e85055b5659632c3f8430fb1da59f2770fc8a89438b41f4a7bb7d307",
+      "runId": "45af7e64fb",
+      "completedUtc": "2026-12-22 03:39:42.894444+00:00",
+      "runnerExit": 0,
+      "label": "d22-bench1",
+      "diagnostic": false
+    },
+    {
+      "seconds": 8.097,
+      "requests": 18000,
+      "profile": {
+        "sampled": 240,
+        "jackson": 16,
+        "sessionJson": 0
+      },
+      "redis": {
+        "set": 0,
+        "get": 0,
+        "hset": 0,
+        "hgetall": 0,
+        "hmget": 36000,
+        "pexpireat": 0,
+        "evalsha": 18000
+      },
+      "mode": "session",
+      "bff": "403436a53486f55d6669240bc7e073f60648f838af972f599788940d73032081",
+      "script": "1cd82cbaa4179bd961632c2ea25c6a367daae5f31e13fadf4fbc1c7bed6b41da",
+      "sha256": "71e45b0e72ed48b34375d0f88938cc5738fefe56183fd0e451eccdf48bf82fc8",
+      "runId": "547806603d",
+      "completedUtc": "2026-12-22 03:40:14.420398+00:00",
+      "runnerExit": 0,
+      "label": "d22-bench1",
+      "diagnostic": false
+    },
+    {
+      "concurrent": 6,
+      "receivedMiB": 672.0,
+      "cancelled": true,
+      "oversize": 502,
+      "mode": "stream",
+      "bff": "403436a53486f55d6669240bc7e073f60648f838af972f599788940d73032081",
+      "script": "1cd82cbaa4179bd961632c2ea25c6a367daae5f31e13fadf4fbc1c7bed6b41da",
+      "sha256": "91e59abf11982e39fd8bdd428be67a217bd95f051d9cacd56e25cbc173aabc14",
+      "runId": "f12b7e59d9",
+      "completedUtc": "2026-12-22 03:40:48.523071+00:00",
+      "observations": 16,
+      "max": {
+        "directBytes": 7792647.0,
+        "heapMiB": 74.5,
+        "threads": 46
+      },
+      "runnerExit": 0,
+      "label": "d22-bench1",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "48b8357c2038d60fd6715f4a4c5ed4b63b2c30914b647dbe52da8ece17d8b40e",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "403436a53486f55d6669240bc7e073f60648f838af972f599788940d73032081"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T03:43:13.002165+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [
+        "login p(99) 1617.41ms exceeds baseline 1419.22ms by >10%",
+        "session p(99) 13.62ms exceeds baseline 9.95ms by >10%",
+        "list p(99) 34.95ms exceeds baseline 28.24ms by >10%"
+      ],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 525.3456999999892,
+          "p(99)": 1617.411035,
+          "count": 98
+        },
+        "session": {
+          "p(95)": 5.412,
+          "p(99)": 13.6247,
+          "count": 2401
+        },
+        "list": {
+          "p(95)": 22.1994,
+          "p(99)": 34.9455,
+          "count": 2401
+        },
+        "permission": {
+          "p(95)": 45.6981,
+          "p(99)": 65.175,
+          "count": 2401
+        },
+        "audit": {
+          "p(95)": 34.3833,
+          "p(99)": 48.2418,
+          "count": 2401
+        },
+        "audit_burst": {
+          "p(95)": 56.18395,
+          "p(99)": 92.527195,
+          "count": 1806
+        },
+        "export": {
+          "p(95)": 87.49842999999994,
+          "p(99)": 102.427639,
+          "count": 602
+        }
+      },
+      "auditDrain": {
+        "seconds": 2.76,
+        "db": {
+          "credentials": 98,
+          "logins": 98,
+          "bursts": 1806,
+          "exports": 602,
+          "system": 2408,
+          "auth": 294,
+          "bff": 98,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2408.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 294.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 98.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "35a5808219b5bab9f816bbe835a387fbecf97711ebc1b8248c41517b6070b99a",
+      "runId": "ce413248a3",
+      "completedUtc": "2026-12-22 03:43:15.999799+00:00",
+      "observations": 5,
+      "spanSeconds": 121.53,
+      "maxIntervalSeconds": 31.32,
+      "runnerExit": 1,
+      "label": "d22-diag1",
+      "diagnostic": true,
+      "profileSha256": "e36994728a56644d0bf21fd8a143568e133fe61b44e57a96ad83d125d76a580a",
+      "systemSamples": {
+        "all": 1150,
+        "org.apache.ibatis": 234,
+        "RoleGatewayImpl.page": 16,
+        "jsqlparser": 309
+      }
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "ef44b48d2ce9cf7c2aa9c7992312dcb7ffac2ab12a0906b5530270c39b8469f4",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "403436a53486f55d6669240bc7e073f60648f838af972f599788940d73032081"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T03:55:52.819060+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 344.5157,
+          "p(99)": 1449.1556,
+          "count": 101
+        },
+        "session": {
+          "p(95)": 4.827819999999998,
+          "p(99)": 9.374011999999922,
+          "count": 2437
+        },
+        "list": {
+          "p(95)": 19.639319999999984,
+          "p(99)": 29.18575599999998,
+          "count": 2437
+        },
+        "permission": {
+          "p(95)": 43.33077999999996,
+          "p(99)": 55.747,
+          "count": 2437
+        },
+        "audit": {
+          "p(95)": 36.594319999999996,
+          "p(99)": 46.709239999999944,
+          "count": 2437
+        },
+        "audit_burst": {
+          "p(95)": 60.0661,
+          "p(99)": 98.92910000000015,
+          "count": 1833
+        },
+        "export": {
+          "p(95)": 88.5763,
+          "p(99)": 118.91361999999995,
+          "count": 611
+        }
+      },
+      "auditDrain": {
+        "seconds": 2.71,
+        "db": {
+          "credentials": 101,
+          "logins": 101,
+          "bursts": 1833,
+          "exports": 611,
+          "system": 2444,
+          "auth": 303,
+          "bff": 101,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2444.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 303.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 101.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "157696c1cfdfb9df6d36e2334d941854d504e871b74063bb851409605e2f11ec",
+      "runId": "f9ae6355af",
+      "completedUtc": "2026-12-22 03:55:55.773952+00:00",
+      "observations": 5,
+      "spanSeconds": 121.45,
+      "maxIntervalSeconds": 31.24,
+      "runnerExit": 0,
+      "label": "d22-mix2",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "ef44b48d2ce9cf7c2aa9c7992312dcb7ffac2ab12a0906b5530270c39b8469f4",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "403436a53486f55d6669240bc7e073f60648f838af972f599788940d73032081"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T03:58:22.747529+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [
+        "login p(99) 1579.59ms exceeds baseline 1419.22ms by >10%"
+      ],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 363.4140349999964,
+          "p(99)": 1579.586754,
+          "count": 100
+        },
+        "session": {
+          "p(95)": 5.388619999999999,
+          "p(99)": 10.373476000000043,
+          "count": 2415
+        },
+        "list": {
+          "p(95)": 19.68408999999999,
+          "p(99)": 29.3724,
+          "count": 2415
+        },
+        "permission": {
+          "p(95)": 42.26126999999995,
+          "p(99)": 70.0082720000001,
+          "count": 2415
+        },
+        "audit": {
+          "p(95)": 32.266149999999996,
+          "p(99)": 43.74371600000001,
+          "count": 2415
+        },
+        "audit_burst": {
+          "p(95)": 38.10201,
+          "p(99)": 51.60872999999979,
+          "count": 1815
+        },
+        "export": {
+          "p(95)": 53.01917999999998,
+          "p(99)": 75.18911200000001,
+          "count": 605
+        }
+      },
+      "auditDrain": {
+        "seconds": 2.77,
+        "db": {
+          "credentials": 100,
+          "logins": 100,
+          "bursts": 1815,
+          "exports": 605,
+          "system": 2420,
+          "auth": 300,
+          "bff": 100,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2420.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 300.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 100.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "24b7a4eedb8066048e5209f70a5b4e0ed5889567b647494275300d6a07aad29f",
+      "runId": "eea8594af4",
+      "completedUtc": "2026-12-22 03:58:25.766199+00:00",
+      "observations": 5,
+      "spanSeconds": 121.48,
+      "maxIntervalSeconds": 31.34,
+      "runnerExit": 1,
+      "label": "d22-mix3",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "8529241b936b81d045aba1514f28814db354cf791aa60fcae02e73f73138f3e9",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "403436a53486f55d6669240bc7e073f60648f838af972f599788940d73032081"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T04:08:21.673839+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 292.1436,
+          "p(99)": 1467.9312,
+          "count": 101
+        },
+        "session": {
+          "p(95)": 5.498594999999994,
+          "p(99)": 9.568350999999994,
+          "count": 2420
+        },
+        "list": {
+          "p(95)": 20.801224999999995,
+          "p(99)": 27.950779999999995,
+          "count": 2420
+        },
+        "permission": {
+          "p(95)": 41.96584999999998,
+          "p(99)": 59.35741799999998,
+          "count": 2420
+        },
+        "audit": {
+          "p(95)": 33.61390499999997,
+          "p(99)": 45.725542,
+          "count": 2420
+        },
+        "audit_burst": {
+          "p(95)": 42.94119499999999,
+          "p(99)": 73.42738899999999,
+          "count": 1818
+        },
+        "export": {
+          "p(95)": 67.01547500000001,
+          "p(99)": 116.20878500000065,
+          "count": 606
+        }
+      },
+      "auditDrain": {
+        "seconds": 2.78,
+        "db": {
+          "credentials": 101,
+          "logins": 101,
+          "bursts": 1818,
+          "exports": 606,
+          "system": 2424,
+          "auth": 303,
+          "bff": 101,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2424.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 303.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 101.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "12f6870f14a0a7501e3412c11c3769bfd13a64a33f58f1f9074f8f1ab3e77545",
+      "runId": "77eaad2d3e",
+      "completedUtc": "2026-12-22 04:08:24.662150+00:00",
+      "observations": 5,
+      "spanSeconds": 121.59,
+      "maxIntervalSeconds": 31.39,
+      "runnerExit": 0,
+      "label": "d22-coldmix",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "8529241b936b81d045aba1514f28814db354cf791aa60fcae02e73f73138f3e9",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "403436a53486f55d6669240bc7e073f60648f838af972f599788940d73032081"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T04:10:51.216031+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 331.2754,
+          "p(99)": 1523.348,
+          "count": 101
+        },
+        "session": {
+          "p(95)": 5.692660000000001,
+          "p(99)": 10.2502,
+          "count": 2413
+        },
+        "list": {
+          "p(95)": 20.066580000000005,
+          "p(99)": 29.681420000000045,
+          "count": 2413
+        },
+        "permission": {
+          "p(95)": 42.63020000000001,
+          "p(99)": 59.27749600000002,
+          "count": 2413
+        },
+        "audit": {
+          "p(95)": 33.01452000000001,
+          "p(99)": 47.210060000000006,
+          "count": 2413
+        },
+        "audit_burst": {
+          "p(95)": 38.320749999999975,
+          "p(99)": 51.74781199999997,
+          "count": 1818
+        },
+        "export": {
+          "p(95)": 54.317725,
+          "p(99)": 97.34001000000019,
+          "count": 606
+        }
+      },
+      "auditDrain": {
+        "seconds": 4.06,
+        "db": {
+          "credentials": 101,
+          "logins": 101,
+          "bursts": 1818,
+          "exports": 606,
+          "system": 2424,
+          "auth": 303,
+          "bff": 101,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2424.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 303.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 101.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "d0023dfcb8100a8711150378d56ff8ed9777ec1b44de7dcaa05312aae4f4ef8f",
+      "runId": "dad2f3bac3",
+      "completedUtc": "2026-12-22 04:10:55.495728+00:00",
+      "observations": 5,
+      "spanSeconds": 121.82,
+      "maxIntervalSeconds": 31.36,
+      "runnerExit": 0,
+      "label": "d22-coldmix",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "8529241b936b81d045aba1514f28814db354cf791aa60fcae02e73f73138f3e9",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "403436a53486f55d6669240bc7e073f60648f838af972f599788940d73032081"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T04:11:24.514546+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "rate",
+      "vus": 1,
+      "seconds": 60,
+      "exit": 0,
+      "failures": [],
+      "counts": {
+        "rate_limited": 15,
+        "rate_accepted": 3
+      },
+      "sha256": "97ab506b308f7953eb4cb6ff7297b8740a3fa224aacbe5b6816179aaf6c9d612",
+      "runId": "adee525f92",
+      "completedUtc": "2026-12-22 04:11:24.609117+00:00",
+      "observations": 2,
+      "spanSeconds": 3.24,
+      "maxIntervalSeconds": 3.24,
+      "runnerExit": 0,
+      "label": "d22-confirm1",
+      "diagnostic": false
+    },
+    {
+      "seconds": 10.365,
+      "requests": 18000,
+      "profile": {
+        "sampled": 325,
+        "jackson": 33,
+        "sessionJson": 0
+      },
+      "redis": {
+        "set": 1,
+        "get": 3,
+        "hset": 0,
+        "hgetall": 0,
+        "hmget": 36000,
+        "pexpireat": 0,
+        "evalsha": 18004
+      },
+      "mode": "session",
+      "bff": "403436a53486f55d6669240bc7e073f60648f838af972f599788940d73032081",
+      "script": "1cd82cbaa4179bd961632c2ea25c6a367daae5f31e13fadf4fbc1c7bed6b41da",
+      "sha256": "a246374cb28fa2d2e66135b3d708cb1dabd6ce21c06985db8d79b9d561bd037b",
+      "runId": "38650fcc20",
+      "completedUtc": "2026-12-22 04:12:01.459730+00:00",
+      "runnerExit": 0,
+      "label": "d22-confirm1",
+      "diagnostic": false
+    },
+    {
+      "concurrent": 6,
+      "receivedMiB": 672.0,
+      "cancelled": true,
+      "oversize": 502,
+      "mode": "stream",
+      "bff": "403436a53486f55d6669240bc7e073f60648f838af972f599788940d73032081",
+      "script": "1cd82cbaa4179bd961632c2ea25c6a367daae5f31e13fadf4fbc1c7bed6b41da",
+      "sha256": "f5822860b2028e472b034685fef6e5fe378a060f46b1ab87a04ead4e2dc6d4b3",
+      "runId": "3a05a1d4da",
+      "completedUtc": "2026-12-22 04:12:36.751575+00:00",
+      "observations": 15,
+      "max": {
+        "directBytes": 7923719.0,
+        "heapMiB": 69.3,
+        "threads": 46
+      },
+      "runnerExit": 0,
+      "label": "d22-confirm1",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "8529241b936b81d045aba1514f28814db354cf791aa60fcae02e73f73138f3e9",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "403436a53486f55d6669240bc7e073f60648f838af972f599788940d73032081"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T04:44:40.761288+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "soak",
+      "vus": 5,
+      "seconds": 1800,
+      "exit": 0,
+      "failures": [
+        "Audit bursts did not match k6 audit_burst",
+        "Audit did not reconcile within 30 seconds after load",
+        "session p(99) 11.49ms exceeds baseline 9.95ms by >10%"
+      ],
+      "failureRate": 1.546248286241483e-05,
+      "httpFailureRate": 1.534056044180814e-05,
+      "scenarios": {
+        "login": {
+          "p(95)": 274.41085499999997,
+          "p(99)": 307.044738,
+          "count": 1542
+        },
+        "session": {
+          "p(95)": 4.89702,
+          "p(99)": 11.4864,
+          "count": 38493
+        },
+        "list": {
+          "p(95)": 17.036880000000004,
+          "p(99)": 28.978080000000006,
+          "count": 38493
+        },
+        "permission": {
+          "p(95)": 40.330780000000004,
+          "p(99)": 56.7429,
+          "count": 38493
+        },
+        "audit": {
+          "p(95)": 30.74710000000001,
+          "p(99)": 39.81269600000002,
+          "count": 38493
+        },
+        "audit_burst": {
+          "p(95)": 61.43663999999992,
+          "p(99)": 85.07515999999998,
+          "count": 28878
+        },
+        "export": {
+          "p(95)": 84.5307,
+          "p(99)": 103.9625,
+          "count": 9626
+        }
+      },
+      "auditDrain": {
+        "seconds": 30.29,
+        "db": {
+          "credentials": 1542,
+          "logins": 1542,
+          "bursts": 28875,
+          "exports": 9626,
+          "system": 38501,
+          "auth": 4626,
+          "bff": 1542,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 38501.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 4626.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 1542.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "221c7203f5cab462121343f236f3c0e38faa96e805d19ab4d4c09615b6e154d9",
+      "runId": "372af0f0e1",
+      "completedUtc": "2026-12-22 04:45:11.619250+00:00",
+      "observations": 60,
+      "spanSeconds": 1801.94,
+      "maxIntervalSeconds": 31.42,
+      "windows": {
+        "pg": [
+          10,
+          10.0,
+          10
+        ],
+        "redisClients": [
+          12,
+          12.0,
+          12
+        ],
+        "system.threads": [
+          47,
+          48.0,
+          49
+        ],
+        "system.heapMiB": [
+          95.9,
+          100.45,
+          135.1
+        ],
+        "system.hikaricp_connections": [
+          10.0,
+          10.0,
+          10.0
+        ],
+        "system.hikaricp_connections_active": [
+          2.0,
+          0.5,
+          10.0
+        ],
+        "system.hikaricp_connections_max": [
+          10.0,
+          10.0,
+          10.0
+        ],
+        "system.hikaricp_connections_pending": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "system.directBytes": [
+          198656.0,
+          206848.0,
+          215045.0
+        ],
+        "system.jvm_threads_live_threads": [
+          43.0,
+          44.0,
+          45.0
+        ],
+        "system.lucidx_audit_confirmed_total": [
+          14427.0,
+          35102.0,
+          38465.0
+        ],
+        "system.lucidx_audit_dead": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "system.lucidx_audit_errors_total": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "system.lucidx_audit_pending": [
+          0.0,
+          0.0,
+          6.0
+        ],
+        "auth.threads": [
+          52,
+          53.0,
+          59
+        ],
+        "auth.heapMiB": [
+          111.1,
+          61.599999999999994,
+          138.2
+        ],
+        "auth.directBytes": [
+          2476056.0,
+          2508824.0,
+          2541592.0
+        ],
+        "auth.jvm_threads_live_threads": [
+          48.0,
+          49.0,
+          55.0
+        ],
+        "auth.lucidx_audit_confirmed_total": [
+          1740.0,
+          4216.5,
+          4620.0
+        ],
+        "auth.lucidx_audit_dead": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "auth.lucidx_audit_errors_total": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "auth.lucidx_audit_pending": [
+          12.0,
+          7.5,
+          15.0
+        ],
+        "gateway.threads": [
+          34,
+          34.0,
+          44
+        ],
+        "gateway.heapMiB": [
+          59.8,
+          57.25,
+          75.5
+        ],
+        "gateway.directBytes": [
+          2459656.0,
+          2459656.0,
+          2525192.0
+        ],
+        "gateway.jvm_threads_live_threads": [
+          30.0,
+          30.0,
+          40.0
+        ],
+        "bff.threads": [
+          34,
+          34.0,
+          45
+        ],
+        "bff.heapMiB": [
+          69.0,
+          75.45,
+          102.5
+        ],
+        "bff.directBytes": [
+          2820103.0,
+          2820103.0,
+          2820103.0
+        ],
+        "bff.jvm_threads_live_threads": [
+          30.0,
+          30.0,
+          41.0
+        ],
+        "bff.lucidx_audit_confirmed_total": [
+          580.0,
+          1406.0,
+          1540.0
+        ],
+        "bff.lucidx_audit_dead": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bff.lucidx_audit_errors_total": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bff.lucidx_audit_pending": [
+          1.0,
+          3.0,
+          5.0
+        ]
+      },
+      "runnerExit": 1,
+      "label": "d22-confirm1",
+      "diagnostic": false,
+      "faults": {
+        "eventTimesLocal": [
+          "12:15:37.879",
+          "12:33:45.809",
+          "12:43:18.830"
+        ],
+        "system": "Gateway",
+        "kind": "AnnotatedConnectException",
+        "path": "/system/audit/export",
+        "http": 500
+      }
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "8529241b936b81d045aba1514f28814db354cf791aa60fcae02e73f73138f3e9",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "403436a53486f55d6669240bc7e073f60648f838af972f599788940d73032081"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T04:49:44.334713+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [
+        "session p(99) 20.44ms exceeds baseline 9.95ms by >10%",
+        "list p(99) 34.50ms exceeds baseline 28.24ms by >10%"
+      ],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 286.1656,
+          "p(99)": 1332.2546,
+          "count": 101
+        },
+        "session": {
+          "p(95)": 6.2219599999999895,
+          "p(99)": 20.436372000000016,
+          "count": 2457
+        },
+        "list": {
+          "p(95)": 21.140639999999994,
+          "p(99)": 34.49649600000007,
+          "count": 2457
+        },
+        "permission": {
+          "p(95)": 40.74364,
+          "p(99)": 55.84334400000002,
+          "count": 2457
+        },
+        "audit": {
+          "p(95)": 32.416619999999995,
+          "p(99)": 43.505112000000004,
+          "count": 2457
+        },
+        "audit_burst": {
+          "p(95)": 43.7688,
+          "p(99)": 83.63012299999998,
+          "count": 1848
+        },
+        "export": {
+          "p(95)": 85.85605000000001,
+          "p(99)": 112.86256000000009,
+          "count": 616
+        }
+      },
+      "auditDrain": {
+        "seconds": 2.79,
+        "db": {
+          "credentials": 101,
+          "logins": 101,
+          "bursts": 1848,
+          "exports": 616,
+          "system": 2464,
+          "auth": 303,
+          "bff": 101,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2464.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 303.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 101.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "82e33a6e09837d5b30c0a6497b39503826b28bb60b95b9a8a3db8c3bc90f06b3",
+      "runId": "e6919846a1",
+      "completedUtc": "2026-12-22 04:49:47.359762+00:00",
+      "observations": 5,
+      "spanSeconds": 121.89,
+      "maxIntervalSeconds": 31.75,
+      "runnerExit": 1,
+      "label": "d22-diag-wire1",
+      "diagnostic": true,
+      "wireSha256": "ecb1079c3174e7f7468c2220eb02c109500d3a409a1707b42678a4a2d2d4fec1",
+      "wire": {
+        "requests": 10197,
+        "closedByServer": 94,
+        "counts": [
+          [
+            100,
+            85
+          ],
+          [
+            1,
+            3
+          ],
+          [
+            200,
+            3
+          ],
+          [
+            63,
+            2
+          ],
+          [
+            28,
+            2
+          ],
+          [
+            78,
+            2
+          ],
+          [
+            70,
+            2
+          ],
+          [
+            41,
+            2
+          ]
+        ],
+        "bytes": {
+          "permissions": 1158,
+          "access": 2976,
+          "roles": 291
+        },
+        "distinctClientPorts": 111,
+        "maxRequestsPerPort": 200
+      }
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "2296491fea2db81f2d2e9b261e5769d6f6d1707de23e8044a2911dc321b57b35"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T04:55:55.568288+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [
+        "session p(99) 13.04ms exceeds baseline 9.95ms by >10%",
+        "list p(99) 37.85ms exceeds baseline 28.24ms by >10%"
+      ],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 312.4766,
+          "p(99)": 1328.656,
+          "count": 101
+        },
+        "session": {
+          "p(95)": 6.056349999999998,
+          "p(99)": 13.044423999999974,
+          "count": 2464
+        },
+        "list": {
+          "p(95)": 21.76463,
+          "p(99)": 37.85120599999998,
+          "count": 2464
+        },
+        "permission": {
+          "p(95)": 40.782004999999984,
+          "p(99)": 66.4558529999999,
+          "count": 2464
+        },
+        "audit": {
+          "p(95)": 33.14879499999999,
+          "p(99)": 44.261353999999976,
+          "count": 2464
+        },
+        "audit_burst": {
+          "p(95)": 43.09231999999999,
+          "p(99)": 86.04791600000006,
+          "count": 1857
+        },
+        "export": {
+          "p(95)": 56.18272,
+          "p(99)": 100.92870000000025,
+          "count": 619
+        }
+      },
+      "auditDrain": {
+        "seconds": 2.81,
+        "db": {
+          "credentials": 101,
+          "logins": 101,
+          "bursts": 1857,
+          "exports": 619,
+          "system": 2476,
+          "auth": 303,
+          "bff": 101,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2476.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 303.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 101.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "da96151fbd8de99417966b0f0d344de2e4cd3d36213c1d9035adf7a8735619e2",
+      "runId": "7b9d6b9a57",
+      "completedUtc": "2026-12-22 04:55:58.441108+00:00",
+      "observations": 5,
+      "spanSeconds": 121.44,
+      "maxIntervalSeconds": 31.19,
+      "runnerExit": 1,
+      "label": "d22-diag-wire2",
+      "diagnostic": true,
+      "wireSha256": "87e17ccf24fbda3dd78a8f30483038bf8efd2383c62eb280b92a95775bbe441c",
+      "wire": {
+        "requests": 10233,
+        "closedByServer": 3,
+        "counts": [
+          [
+            657,
+            4
+          ],
+          [
+            663,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            59,
+            2
+          ],
+          [
+            658,
+            2
+          ],
+          [
+            655,
+            2
+          ],
+          [
+            659,
+            2
+          ],
+          [
+            60,
+            1
+          ]
+        ],
+        "bytes": {
+          "permissions": 1158,
+          "access": 2516,
+          "roles": 12
+        },
+        "distinctClientPorts": 24,
+        "maxRequestsPerPort": 663
+      }
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "2296491fea2db81f2d2e9b261e5769d6f6d1707de23e8044a2911dc321b57b35"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T04:58:24.128727+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [
+        "session p(99) 10.95ms exceeds baseline 9.95ms by >10%",
+        "list p(99) 37.04ms exceeds baseline 28.24ms by >10%"
+      ],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 311.242,
+          "p(99)": 1397.0797,
+          "count": 101
+        },
+        "session": {
+          "p(95)": 5.691540000000003,
+          "p(99)": 10.946539999999972,
+          "count": 2433
+        },
+        "list": {
+          "p(95)": 22.088760000000004,
+          "p(99)": 37.0393,
+          "count": 2433
+        },
+        "permission": {
+          "p(95)": 41.358,
+          "p(99)": 56.17078799999986,
+          "count": 2433
+        },
+        "audit": {
+          "p(95)": 32.53926000000001,
+          "p(99)": 43.21458,
+          "count": 2433
+        },
+        "audit_burst": {
+          "p(95)": 64.85457,
+          "p(99)": 111.64250000000003,
+          "count": 1830
+        },
+        "export": {
+          "p(95)": 62.219689999999964,
+          "p(99)": 119.30492099999996,
+          "count": 610
+        }
+      },
+      "auditDrain": {
+        "seconds": 2.79,
+        "db": {
+          "credentials": 101,
+          "logins": 101,
+          "bursts": 1830,
+          "exports": 610,
+          "system": 2440,
+          "auth": 303,
+          "bff": 101,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2440.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 303.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 101.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "1fd8f8108ccba842b60af951a7f9ac5181a1470de7786d3c5b620f9ac6e0825f",
+      "runId": "8607caf282",
+      "completedUtc": "2026-12-22 04:58:27.161587+00:00",
+      "observations": 5,
+      "spanSeconds": 121.4,
+      "maxIntervalSeconds": 31.28,
+      "runnerExit": 1,
+      "label": "d22-finalmix",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "2296491fea2db81f2d2e9b261e5769d6f6d1707de23e8044a2911dc321b57b35"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T05:00:51.034343+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [
+        "session p(99) 12.91ms exceeds baseline 9.95ms by >10%",
+        "list p(99) 36.34ms exceeds baseline 28.24ms by >10%"
+      ],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 337.5382,
+          "p(99)": 1316.3788,
+          "count": 101
+        },
+        "session": {
+          "p(95)": 5.880219999999983,
+          "p(99)": 12.913880000000031,
+          "count": 2465
+        },
+        "list": {
+          "p(95)": 21.885439999999946,
+          "p(99)": 36.338776,
+          "count": 2465
+        },
+        "permission": {
+          "p(95)": 39.789679999999976,
+          "p(99)": 58.84788000000006,
+          "count": 2465
+        },
+        "audit": {
+          "p(95)": 32.56077999999999,
+          "p(99)": 44.21341200000002,
+          "count": 2465
+        },
+        "audit_burst": {
+          "p(95)": 50.93,
+          "p(99)": 86.59085000000033,
+          "count": 1860
+        },
+        "export": {
+          "p(95)": 65.73865999999998,
+          "p(99)": 122.190558,
+          "count": 620
+        }
+      },
+      "auditDrain": {
+        "seconds": 2.77,
+        "db": {
+          "credentials": 101,
+          "logins": 101,
+          "bursts": 1860,
+          "exports": 620,
+          "system": 2480,
+          "auth": 303,
+          "bff": 101,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2480.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 303.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 101.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "aecd4137767aa33b01dbb45d26e9142f93c006030bf6ec2b9bc5a3a873cb5c3f",
+      "runId": "b02d3b4c76",
+      "completedUtc": "2026-12-22 05:00:54.060089+00:00",
+      "observations": 5,
+      "spanSeconds": 121.41,
+      "maxIntervalSeconds": 31.27,
+      "runnerExit": 1,
+      "label": "d22-finalmix",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "2296491fea2db81f2d2e9b261e5769d6f6d1707de23e8044a2911dc321b57b35"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T05:03:19.066312+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [
+        "session p(99) 13.55ms exceeds baseline 9.95ms by >10%",
+        "list p(99) 31.74ms exceeds baseline 28.24ms by >10%"
+      ],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 306.6305,
+          "p(99)": 1334.9068,
+          "count": 101
+        },
+        "session": {
+          "p(95)": 5.726060000000005,
+          "p(99)": 13.545059000000018,
+          "count": 2448
+        },
+        "list": {
+          "p(95)": 20.940265000000004,
+          "p(99)": 31.738183000000014,
+          "count": 2448
+        },
+        "permission": {
+          "p(95)": 41.43548000000001,
+          "p(99)": 63.46392300000003,
+          "count": 2448
+        },
+        "audit": {
+          "p(95)": 31.318395000000002,
+          "p(99)": 43.46971600000007,
+          "count": 2448
+        },
+        "audit_burst": {
+          "p(95)": 42.60007999999999,
+          "p(99)": 134.14404799999997,
+          "count": 1845
+        },
+        "export": {
+          "p(95)": 65.1118899999998,
+          "p(99)": 120.42465600000001,
+          "count": 615
+        }
+      },
+      "auditDrain": {
+        "seconds": 2.72,
+        "db": {
+          "credentials": 101,
+          "logins": 101,
+          "bursts": 1845,
+          "exports": 615,
+          "system": 2460,
+          "auth": 303,
+          "bff": 101,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2460.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 303.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 101.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "bd83bcc8273fdecc6f56e00f249b651d062c35402adb7b12957c0b8c10c126e9",
+      "runId": "e7cd3294ba",
+      "completedUtc": "2026-12-22 05:03:22.012095+00:00",
+      "observations": 5,
+      "spanSeconds": 121.47,
+      "maxIntervalSeconds": 31.3,
+      "runnerExit": 1,
+      "label": "d22-diag-timers1",
+      "diagnostic": true,
+      "timersSha256": "3fef768fe3edc96171822759bcfa9c29974efc1d36ec783556f2d99d610472e5",
+      "redisEvalsha": "latency_percentiles_usec_evalsha:p50=42.239,p99=107.007,p99.9=186.367",
+      "client": null,
+      "bffSession": {
+        "0.5": 0.001671168,
+        "0.95": 0.005996544,
+        "0.99": 0.013074432,
+        "count": 2448.0,
+        "sum": 6.112828189,
+        "max": 0.0247756
+      }
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "2296491fea2db81f2d2e9b261e5769d6f6d1707de23e8044a2911dc321b57b35"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T05:06:08.451976+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [
+        "session p(99) 11.96ms exceeds baseline 9.95ms by >10%"
+      ],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 295.2313,
+          "p(99)": 1369.0864,
+          "count": 101
+        },
+        "session": {
+          "p(95)": 5.550279999999993,
+          "p(99)": 11.961388000000014,
+          "count": 2465
+        },
+        "list": {
+          "p(95)": 20.560099999999988,
+          "p(99)": 28.267472000000005,
+          "count": 2465
+        },
+        "permission": {
+          "p(95)": 39.495059999999995,
+          "p(99)": 62.9261720000001,
+          "count": 2465
+        },
+        "audit": {
+          "p(95)": 30.627119999999984,
+          "p(99)": 40.575872000000004,
+          "count": 2465
+        },
+        "audit_burst": {
+          "p(95)": 37.40669,
+          "p(99)": 60.59221800000004,
+          "count": 1860
+        },
+        "export": {
+          "p(95)": 54.4179,
+          "p(99)": 73.5389629999998,
+          "count": 620
+        }
+      },
+      "auditDrain": {
+        "seconds": 2.79,
+        "db": {
+          "credentials": 101,
+          "logins": 101,
+          "bursts": 1860,
+          "exports": 620,
+          "system": 2480,
+          "auth": 303,
+          "bff": 101,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2480.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 303.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 101.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "5308822d7b75037a9ff9287946be4f17c05fdca712b41a983f332339f6af947b",
+      "runId": "b6a1119647",
+      "completedUtc": "2026-12-22 05:06:11.479815+00:00",
+      "observations": 5,
+      "spanSeconds": 121.33,
+      "maxIntervalSeconds": 31.26,
+      "runnerExit": 1,
+      "label": "d22-diag-timers2",
+      "diagnostic": true,
+      "timersSha256": "fd1878d13eb041d0a5ea13b281c96d7dbc09bc4d010143d31e89bb2db14fb0b9",
+      "redisEvalsha": "latency_percentiles_usec_evalsha:p50=41.215,p99=107.007,p99.9=167.935",
+      "client": {
+        "0.5": 0.001097728,
+        "0.95": 0.003129344,
+        "0.99": 0.007061504,
+        "count": 12666.0,
+        "sum": 17.91831583,
+        "max": 0.0439968
+      },
+      "bffSession": {
+        "0.5": 0.001671168,
+        "0.95": 0.005210112,
+        "0.99": 0.0188416,
+        "count": 2465.0,
+        "sum": 6.213586385,
+        "max": 0.0445325
+      }
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T05:10:29.421599+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [
+        "list p(99) 33.38ms exceeds baseline 28.24ms by >10%"
+      ],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 294.066,
+          "p(99)": 1305.9816,
+          "count": 101
+        },
+        "session": {
+          "p(95)": 5.501939999999999,
+          "p(99)": 10.67205399999997,
+          "count": 2464
+        },
+        "list": {
+          "p(95)": 21.257914999999997,
+          "p(99)": 33.37744999999992,
+          "count": 2464
+        },
+        "permission": {
+          "p(95)": 40.810174999999994,
+          "p(99)": 60.099221999999976,
+          "count": 2464
+        },
+        "audit": {
+          "p(95)": 33.682405,
+          "p(99)": 43.77794299999997,
+          "count": 2464
+        },
+        "audit_burst": {
+          "p(95)": 48.4863,
+          "p(99)": 78.80323600000054,
+          "count": 1857
+        },
+        "export": {
+          "p(95)": 65.18446,
+          "p(99)": 95.79424200000003,
+          "count": 619
+        }
+      },
+      "auditDrain": {
+        "seconds": 2.83,
+        "db": {
+          "credentials": 101,
+          "logins": 101,
+          "bursts": 1857,
+          "exports": 619,
+          "system": 2476,
+          "auth": 303,
+          "bff": 101,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2476.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 303.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 101.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "8b22941daebeb10ac8d3fe0da29b5c0b08ba8eaaf2ef29f8674c24280e26bac3",
+      "runId": "99efeed96c",
+      "completedUtc": "2026-12-22 05:10:32.434319+00:00",
+      "observations": 5,
+      "spanSeconds": 121.54,
+      "maxIntervalSeconds": 31.24,
+      "runnerExit": 1,
+      "label": "d22-luamix",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T05:12:56.274544+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [
+        "session p(99) 13.23ms exceeds baseline 9.95ms by >10%"
+      ],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 307.4666,
+          "p(99)": 1328.1457,
+          "count": 101
+        },
+        "session": {
+          "p(95)": 6.3061,
+          "p(99)": 13.226539999999925,
+          "count": 2481
+        },
+        "list": {
+          "p(95)": 20.1684,
+          "p(99)": 29.702059999999914,
+          "count": 2481
+        },
+        "permission": {
+          "p(95)": 41.8101,
+          "p(99)": 56.304239999999886,
+          "count": 2481
+        },
+        "audit": {
+          "p(95)": 33.5559,
+          "p(99)": 43.368859999999955,
+          "count": 2481
+        },
+        "audit_burst": {
+          "p(95)": 36.1756,
+          "p(99)": 48.5317999999999,
+          "count": 1863
+        },
+        "export": {
+          "p(95)": 51.2481,
+          "p(99)": 69.07135999999994,
+          "count": 621
+        }
+      },
+      "auditDrain": {
+        "seconds": 1.56,
+        "db": {
+          "credentials": 101,
+          "logins": 101,
+          "bursts": 1863,
+          "exports": 621,
+          "system": 2484,
+          "auth": 303,
+          "bff": 101,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2484.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 303.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 101.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "a23b28e5af69b6f41c8a7bd3bcc4464d37156ffefd260238956221b2c4a00189",
+      "runId": "20bec4953d",
+      "completedUtc": "2026-12-22 05:12:58.064947+00:00",
+      "observations": 5,
+      "spanSeconds": 121.44,
+      "maxIntervalSeconds": 31.27,
+      "runnerExit": 1,
+      "label": "d22-luamix",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4"
+      },
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "utc": "2026-12-22T05:15:24.188779+00:00",
+      "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "exit": 0,
+      "failures": [
+        "session p(99) 10.97ms exceeds baseline 9.95ms by >10%",
+        "list p(99) 36.93ms exceeds baseline 28.24ms by >10%"
+      ],
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 307.5052,
+          "p(99)": 1536.2161,
+          "count": 101
+        },
+        "session": {
+          "p(95)": 5.269814999999998,
+          "p(99)": 10.97015400000001,
+          "count": 2490
+        },
+        "list": {
+          "p(95)": 20.332539999999995,
+          "p(99)": 36.93465400000004,
+          "count": 2490
+        },
+        "permission": {
+          "p(95)": 41.46509499999999,
+          "p(99)": 61.43918000000005,
+          "count": 2490
+        },
+        "audit": {
+          "p(95)": 32.250189999999996,
+          "p(99)": 45.88179400000013,
+          "count": 2490
+        },
+        "audit_burst": {
+          "p(95)": 46.64680999999997,
+          "p(99)": 85.8668,
+          "count": 1872
+        },
+        "export": {
+          "p(95)": 60.43497,
+          "p(99)": 106.08721299999992,
+          "count": 624
+        }
+      },
+      "auditDrain": {
+        "seconds": 1.52,
+        "db": {
+          "credentials": 101,
+          "logins": 101,
+          "bursts": 1872,
+          "exports": 624,
+          "system": 2496,
+          "auth": 303,
+          "bff": 101,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2496.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 303.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 101.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "sha256": "1a175ccb79c28c8b9f36c7b4cc43f44fd2936372618908fc60a3c36732deef6c",
+      "runId": "47c60a9126",
+      "completedUtc": "2026-12-22 05:15:25.958052+00:00",
+      "observations": 5,
+      "spanSeconds": 121.74,
+      "maxIntervalSeconds": 31.53,
+      "runnerExit": 1,
+      "label": "d22-diag-logs1",
+      "diagnostic": true,
+      "fileWriteSha256": "69c94b98352f794ea9da7a4bf40d5563da0448a5e30eb54797b84419b971cefd",
+      "fileWrite": {
+        "bff": {
+          "request.FileWrite": [
+            12658,
+            214.73,
+            0.0559,
+            1.59,
+            2
+          ],
+          "other.FileWrite": [
+            101,
+            2.08,
+            0.0414,
+            0.0529,
+            0
+          ]
+        },
+        "gateway": {
+          "request.FileWrite": [
+            9966,
+            173.29,
+            0.054,
+            1.72,
+            1
+          ]
+        },
+        "system": {
+          "request.FileWrite": [
+            10327,
+            224.82,
+            0.0627,
+            0.58,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "commit": "73be167ba91a566e4351e048ff4f6ae9a8405bd2",
+      "dirty": false,
+      "role": "reference",
+      "runtime": {
+        "postgres": "sha256:80f4c7a5e91618546dce5b4fe60cf03b14c0f9efa7e40157278d122772ced8d2",
+        "redis": "sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0",
+        "jdk": "sha256:7fcf02f512cc97e70dc27716f1d9ca76a084744851216fc78842ba250b72520f",
+        "k6": "sha256:6d08a99453a19788507ace498410a0a78ec1c00a6e710bb1b23cf49c4a9c084a"
+      },
+      "k6": "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "jars": {
+        "system": "c49e380966004365b4e353b3b39cf00a3d892c25f3c8320d084d684ea7e8ec53",
+        "auth": "43536a01ba9f0e313d9db504f79667a88494869edd16546f723759c3b8e4e577",
+        "gateway": "fd90b1401899bf0e92d415a1b28ef6db33f36bd1e06c5c47ad052c9f7e0a0384",
+        "bff": "e4fef3e72adcd77a373bd38d8ba46c19b4d3d6506efe13b1d6311d8110172776"
+      },
+      "config": {
+        "application-common.yaml": "8c15a8e98fc77779fab5e04ab845d143e00a0b009ca31ddc3773b52b61156d5f",
+        "shared-db.yaml": "393520ac4f961b81e5670d9c8d53ed3de0c8717b349fcb19ae82263dd9b033ac",
+        "lucidx-system.yaml": "c2b751e36b5e39df7bbe775e261c5d430bd984625382fe26ee5aae0230c51cfa",
+        "shared-redis.yaml": "96486109a8fcf121131e6b3d08c73c72fa441458485c2f2d410d202c229d7bb7",
+        "lucidx-auth.yaml": "bf6915c8efbb6983cc17978d17c5e40a9ef5b87ccd81e57bd9225950f0284975",
+        "lucidx-gateway.yaml": "10fb683b40e0fbf63ea22dc5ba4a2780cdb6a75cbb5a0728c346ee0ec20ab1db",
+        "lucidx-bff.yaml": "2ff66ac9b65d584d38f48fa5895cb9a9628eae12b9643ad76472bedfbea07927"
+      },
+      "failures": [],
+      "driverSha256": "456070825d17ab5315f3e7692b26af818b7207be8d6a312e778ca6921f84d96e",
+      "exit": 0,
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 1179.2732144999995,
+          "p(99)": 1222.3010247299999,
+          "count": 78
+        },
+        "session": {
+          "p(95)": 3.878439,
+          "p(99)": 6.9569954,
+          "count": 1881
+        },
+        "list": {
+          "p(95)": 14.626431,
+          "p(99)": 21.741084600000008,
+          "count": 1881
+        },
+        "permission": {
+          "p(95)": 120.407919,
+          "p(99)": 173.31527720000003,
+          "count": 1881
+        },
+        "audit": {
+          "p(95)": 67.089273,
+          "p(99)": 97.17463320000006,
+          "count": 1881
+        },
+        "audit_burst": {
+          "p(95)": 25.095435750000007,
+          "p(99)": 48.14854483999999,
+          "count": 1422
+        },
+        "export": {
+          "p(95)": 136.8643705,
+          "p(99)": 183.97399346999998,
+          "count": 474
+        }
+      },
+      "utc": "2026-12-22T05:28:25.909128+00:00",
+      "sha256": "59d202ad870a05e6737289faaca36e104198af6c1249d5c3172fe877027a7840",
+      "runId": "5fc9794067",
+      "completedUtc": "2026-12-22 05:28:25.909310+00:00",
+      "observations": 5,
+      "spanSeconds": 121.62,
+      "maxIntervalSeconds": 31.18,
+      "runnerExit": 0,
+      "label": "d22-col-ref2",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "role": "candidate",
+      "runtime": {
+        "postgres": "sha256:80f4c7a5e91618546dce5b4fe60cf03b14c0f9efa7e40157278d122772ced8d2",
+        "redis": "sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0",
+        "jdk": "sha256:7fcf02f512cc97e70dc27716f1d9ca76a084744851216fc78842ba250b72520f",
+        "k6": "sha256:6d08a99453a19788507ace498410a0a78ec1c00a6e710bb1b23cf49c4a9c084a"
+      },
+      "k6": "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4"
+      },
+      "config": {
+        "application-common.yaml": "49c944eb08f6bb8273f713fed840f686e82009350cac67be0177278e2ca89458",
+        "shared-db.yaml": "699a41c2e19b9e38f11972802fc352013ebab74066ab5a7485d60e0b5c74b3f3",
+        "lucidx-system.yaml": "c2b751e36b5e39df7bbe775e261c5d430bd984625382fe26ee5aae0230c51cfa",
+        "shared-redis.yaml": "d54d504266606cbaf8c50ee6ec3c204b18127701f19dadc939f3f9a4f0387162",
+        "lucidx-auth.yaml": "bf6915c8efbb6983cc17978d17c5e40a9ef5b87ccd81e57bd9225950f0284975",
+        "lucidx-gateway.yaml": "9017d9c3fc954f9785968fb9a21f0fed2985e6e0a501073a2961e635afd76a0b",
+        "lucidx-bff.yaml": "e8efb192c1c3ddebd0ee69f3c42d1817884e59762d4b12e79daf7393a6c1efd9"
+      },
+      "failures": [
+        "matched audit_burst p(95) 29.82ms exceeds baseline 25.10ms by >10%",
+        "matched audit_burst p(99) 100.16ms exceeds baseline 48.15ms by >10%"
+      ],
+      "driverSha256": "46f91c2d0b2620161281165c81f39f6aee3393ed8da6598f0d596b1f76fecaf7",
+      "baselineSha256": {
+        "original": "7aebe330bf880888239791c80c63ea5695dcee148f104ee913997663e29b7142",
+        "matched": "59d202ad870a05e6737289faaca36e104198af6c1249d5c3172fe877027a7840"
+      },
+      "exit": 0,
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 282.1357045,
+          "p(99)": 1249.15965595,
+          "count": 116
+        },
+        "session": {
+          "p(95)": 2.85518625,
+          "p(99)": 4.355827350000003,
+          "count": 2886
+        },
+        "list": {
+          "p(95)": 12.426539,
+          "p(99)": 19.179251450000013,
+          "count": 2886
+        },
+        "permission": {
+          "p(95)": 22.7169535,
+          "p(99)": 38.589257000000025,
+          "count": 2886
+        },
+        "audit": {
+          "p(95)": 19.23157225,
+          "p(99)": 28.121147550000046,
+          "count": 2886
+        },
+        "audit_burst": {
+          "p(95)": 29.81776925,
+          "p(99)": 100.15734739999988,
+          "count": 2166
+        },
+        "export": {
+          "p(95)": 31.810165899999994,
+          "p(99)": 83.37168359999927,
+          "count": 722
+        }
+      },
+      "auditDrain": {
+        "seconds": 1.87,
+        "db": {
+          "credentials": 116,
+          "logins": 116,
+          "bursts": 2166,
+          "exports": 722,
+          "system": 2888,
+          "auth": 348,
+          "bff": 116,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2888.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 348.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 116.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "utc": "2026-12-22T05:31:14.296514+00:00",
+      "sha256": "c43eb013929b887e82dc1177633428ce773d16835baddf4b3834fa4556d9bd28",
+      "runId": "159186b8da",
+      "completedUtc": "2026-12-22 05:31:14.297145+00:00",
+      "observations": 5,
+      "spanSeconds": 121.4,
+      "maxIntervalSeconds": 31.36,
+      "runnerExit": 1,
+      "label": "d22-col-mix1",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "role": "candidate",
+      "runtime": {
+        "postgres": "sha256:80f4c7a5e91618546dce5b4fe60cf03b14c0f9efa7e40157278d122772ced8d2",
+        "redis": "sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0",
+        "jdk": "sha256:7fcf02f512cc97e70dc27716f1d9ca76a084744851216fc78842ba250b72520f",
+        "k6": "sha256:6d08a99453a19788507ace498410a0a78ec1c00a6e710bb1b23cf49c4a9c084a"
+      },
+      "k6": "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4"
+      },
+      "config": {
+        "application-common.yaml": "49c944eb08f6bb8273f713fed840f686e82009350cac67be0177278e2ca89458",
+        "shared-db.yaml": "699a41c2e19b9e38f11972802fc352013ebab74066ab5a7485d60e0b5c74b3f3",
+        "lucidx-system.yaml": "c2b751e36b5e39df7bbe775e261c5d430bd984625382fe26ee5aae0230c51cfa",
+        "shared-redis.yaml": "d54d504266606cbaf8c50ee6ec3c204b18127701f19dadc939f3f9a4f0387162",
+        "lucidx-auth.yaml": "bf6915c8efbb6983cc17978d17c5e40a9ef5b87ccd81e57bd9225950f0284975",
+        "lucidx-gateway.yaml": "9017d9c3fc954f9785968fb9a21f0fed2985e6e0a501073a2961e635afd76a0b",
+        "lucidx-bff.yaml": "e8efb192c1c3ddebd0ee69f3c42d1817884e59762d4b12e79daf7393a6c1efd9"
+      },
+      "failures": [
+        "original login p(99) 1760.53ms exceeds baseline 1419.22ms by >10%",
+        "matched login p(99) 1760.53ms exceeds baseline 1222.30ms by >10%",
+        "matched audit_burst p(95) 48.19ms exceeds baseline 25.10ms by >10%",
+        "matched audit_burst p(99) 101.27ms exceeds baseline 48.15ms by >10%"
+      ],
+      "driverSha256": "46f91c2d0b2620161281165c81f39f6aee3393ed8da6598f0d596b1f76fecaf7",
+      "baselineSha256": {
+        "original": "7aebe330bf880888239791c80c63ea5695dcee148f104ee913997663e29b7142",
+        "matched": "59d202ad870a05e6737289faaca36e104198af6c1249d5c3172fe877027a7840"
+      },
+      "exit": 0,
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 259.58216925,
+          "p(99)": 1760.5337257499998,
+          "count": 116
+        },
+        "session": {
+          "p(95)": 2.988674,
+          "p(99)": 5.428836549999995,
+          "count": 2816
+        },
+        "list": {
+          "p(95)": 14.70870275,
+          "p(99)": 23.01863664999997,
+          "count": 2816
+        },
+        "permission": {
+          "p(95)": 27.20224475,
+          "p(99)": 39.76082834999999,
+          "count": 2816
+        },
+        "audit": {
+          "p(95)": 22.0725485,
+          "p(99)": 33.66006819999997,
+          "count": 2816
+        },
+        "audit_burst": {
+          "p(95)": 48.185864349999996,
+          "p(99)": 101.27100250999985,
+          "count": 2118
+        },
+        "export": {
+          "p(95)": 37.003553749999995,
+          "p(99)": 65.28215520000026,
+          "count": 706
+        }
+      },
+      "auditDrain": {
+        "seconds": 0.48,
+        "db": {
+          "credentials": 116,
+          "logins": 116,
+          "bursts": 2118,
+          "exports": 706,
+          "system": 2824,
+          "auth": 348,
+          "bff": 116,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2824.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 348.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 116.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "utc": "2026-12-22T05:35:10.688231+00:00",
+      "sha256": "7994f184de35d6c32c109cbdb856b0a4e1cb0438909b84bef59b3f47cd92a1bc",
+      "runId": "2caf2c6a99",
+      "completedUtc": "2026-12-22 05:35:10.688883+00:00",
+      "observations": 5,
+      "spanSeconds": 121.5,
+      "maxIntervalSeconds": 31.45,
+      "runnerExit": 1,
+      "label": "d22-diag-col1",
+      "diagnostic": true,
+      "profileSha256": "4081296d25996b4cc29a43600807446b309d3cd76226dade78ee97749faa71f5",
+      "systemSamples": {
+        "all": 5996,
+        "org.apache.ibatis": 1678,
+        "jsqlparser": 846,
+        "RoleGatewayImpl.page": 86
+      },
+      "databaseSha256": "d5388df5fbd7a5a51935085b47149fe9ce4e58916cd447bf2b1081a124b66b14",
+      "databaseAggregates": {
+        "wal_sync": 2054,
+        "wal_sync_time": 6691.996,
+        "wal_write_time": 66.369,
+        "window": {
+          "calls": 2118,
+          "rows": 155580,
+          "total": 412.1,
+          "avg": 0.195,
+          "peak": 1.533,
+          "buffers": 8
+        },
+        "outbox": {
+          "calls": 2824,
+          "rows": 2824,
+          "total": 219.7,
+          "avg": 0.078,
+          "peak": 0.657,
+          "buffers": 6
+        }
+      },
+      "systemWaits": {
+        "gc": [
+          579,
+          1823.0,
+          8.32,
+          12.7
+        ],
+        "ThreadPark:HikariPool.getConnection": [
+          93,
+          1376.2,
+          81.1,
+          82.6
+        ],
+        "SocketRead:PgConnection.commit": [
+          2829,
+          20971.7,
+          35.0,
+          96.4
+        ],
+        "SocketRead:AuditGatewayImpl.window": [
+          47,
+          106.0,
+          3.02,
+          4.19
+        ]
+      }
+    },
+    {
+      "commit": "73be167ba91a566e4351e048ff4f6ae9a8405bd2",
+      "dirty": false,
+      "role": "reference",
+      "runtime": {
+        "postgres": "sha256:80f4c7a5e91618546dce5b4fe60cf03b14c0f9efa7e40157278d122772ced8d2",
+        "redis": "sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0",
+        "jdk": "sha256:7fcf02f512cc97e70dc27716f1d9ca76a084744851216fc78842ba250b72520f",
+        "k6": "sha256:6d08a99453a19788507ace498410a0a78ec1c00a6e710bb1b23cf49c4a9c084a"
+      },
+      "k6": "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "jars": {
+        "system": "c49e380966004365b4e353b3b39cf00a3d892c25f3c8320d084d684ea7e8ec53",
+        "auth": "43536a01ba9f0e313d9db504f79667a88494869edd16546f723759c3b8e4e577",
+        "gateway": "fd90b1401899bf0e92d415a1b28ef6db33f36bd1e06c5c47ad052c9f7e0a0384",
+        "bff": "e4fef3e72adcd77a373bd38d8ba46c19b4d3d6506efe13b1d6311d8110172776"
+      },
+      "config": {
+        "application-common.yaml": "8c15a8e98fc77779fab5e04ab845d143e00a0b009ca31ddc3773b52b61156d5f",
+        "shared-db.yaml": "393520ac4f961b81e5670d9c8d53ed3de0c8717b349fcb19ae82263dd9b033ac",
+        "lucidx-system.yaml": "c2b751e36b5e39df7bbe775e261c5d430bd984625382fe26ee5aae0230c51cfa",
+        "shared-redis.yaml": "96486109a8fcf121131e6b3d08c73c72fa441458485c2f2d410d202c229d7bb7",
+        "lucidx-auth.yaml": "bf6915c8efbb6983cc17978d17c5e40a9ef5b87ccd81e57bd9225950f0284975",
+        "lucidx-gateway.yaml": "10fb683b40e0fbf63ea22dc5ba4a2780cdb6a75cbb5a0728c346ee0ec20ab1db",
+        "lucidx-bff.yaml": "2ff66ac9b65d584d38f48fa5895cb9a9628eae12b9643ad76472bedfbea07927"
+      },
+      "poolMax": 10,
+      "failures": [],
+      "driverSha256": "e8ede094d691e01a4e986b098ef15c5c6c3570a1558c794995384ca76e8f6846",
+      "postgres": {
+        "fsync": "on",
+        "synchronous_commit": "on",
+        "wal_sync_method": "fdatasync"
+      },
+      "exit": 0,
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 1244.7657141999998,
+          "p(99)": 1267.16370654,
+          "count": 78
+        },
+        "session": {
+          "p(95)": 4.457297599999995,
+          "p(99)": 8.298081869999947,
+          "count": 1862
+        },
+        "list": {
+          "p(95)": 14.67239644999999,
+          "p(99)": 23.528326539999956,
+          "count": 1862
+        },
+        "permission": {
+          "p(95)": 125.17900614999995,
+          "p(99)": 201.78802024999987,
+          "count": 1862
+        },
+        "audit": {
+          "p(95)": 69.00746899999999,
+          "p(99)": 104.6080639999999,
+          "count": 1862
+        },
+        "audit_burst": {
+          "p(95)": 44.853912799999996,
+          "p(99)": 54.31226922,
+          "count": 1404
+        },
+        "export": {
+          "p(95)": 152.3077889,
+          "p(99)": 190.68101868999995,
+          "count": 468
+        }
+      },
+      "utc": "2026-12-22T05:42:51.012435+00:00",
+      "sha256": "54d3e5413e4697a54eaadbaf56369b5df68b41b1b889493026bd2a1ac98bc04d",
+      "runId": "61ec69923e",
+      "completedUtc": "2026-12-22 05:42:51.012628+00:00",
+      "observations": 5,
+      "spanSeconds": 121.47,
+      "maxIntervalSeconds": 31.25,
+      "runnerExit": 0,
+      "label": "d22-col-pair2",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "role": "candidate",
+      "runtime": {
+        "postgres": "sha256:80f4c7a5e91618546dce5b4fe60cf03b14c0f9efa7e40157278d122772ced8d2",
+        "redis": "sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0",
+        "jdk": "sha256:7fcf02f512cc97e70dc27716f1d9ca76a084744851216fc78842ba250b72520f",
+        "k6": "sha256:6d08a99453a19788507ace498410a0a78ec1c00a6e710bb1b23cf49c4a9c084a"
+      },
+      "k6": "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4"
+      },
+      "config": {
+        "application-common.yaml": "49c944eb08f6bb8273f713fed840f686e82009350cac67be0177278e2ca89458",
+        "shared-db.yaml": "699a41c2e19b9e38f11972802fc352013ebab74066ab5a7485d60e0b5c74b3f3",
+        "lucidx-system.yaml": "c2b751e36b5e39df7bbe775e261c5d430bd984625382fe26ee5aae0230c51cfa",
+        "shared-redis.yaml": "d54d504266606cbaf8c50ee6ec3c204b18127701f19dadc939f3f9a4f0387162",
+        "lucidx-auth.yaml": "bf6915c8efbb6983cc17978d17c5e40a9ef5b87ccd81e57bd9225950f0284975",
+        "lucidx-gateway.yaml": "9017d9c3fc954f9785968fb9a21f0fed2985e6e0a501073a2961e635afd76a0b",
+        "lucidx-bff.yaml": "e8efb192c1c3ddebd0ee69f3c42d1817884e59762d4b12e79daf7393a6c1efd9"
+      },
+      "poolMax": 18,
+      "failures": [
+        "matched audit_burst p(99) 77.37ms exceeds baseline 54.31ms by >10%"
+      ],
+      "driverSha256": "e8ede094d691e01a4e986b098ef15c5c6c3570a1558c794995384ca76e8f6846",
+      "baselineSha256": {
+        "original": "7aebe330bf880888239791c80c63ea5695dcee148f104ee913997663e29b7142",
+        "matched": "54d3e5413e4697a54eaadbaf56369b5df68b41b1b889493026bd2a1ac98bc04d"
+      },
+      "postgres": {
+        "fsync": "on",
+        "synchronous_commit": "on",
+        "wal_sync_method": "fdatasync"
+      },
+      "exit": 0,
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 260.624579,
+          "p(99)": 1351.3205316,
+          "count": 121
+        },
+        "session": {
+          "p(95)": 2.5973989,
+          "p(99)": 4.56723317999999,
+          "count": 2943
+        },
+        "list": {
+          "p(95)": 11.616493600000004,
+          "p(99)": 17.323488759999996,
+          "count": 2943
+        },
+        "permission": {
+          "p(95)": 22.239201600000005,
+          "p(99)": 33.16091605999999,
+          "count": 2943
+        },
+        "audit": {
+          "p(95)": 18.4393673,
+          "p(99)": 25.554089719999975,
+          "count": 2943
+        },
+        "audit_burst": {
+          "p(95)": 33.2287605,
+          "p(99)": 77.36694350000002,
+          "count": 2211
+        },
+        "export": {
+          "p(95)": 30.34001859999998,
+          "p(99)": 64.04383111999994,
+          "count": 737
+        }
+      },
+      "auditDrain": {
+        "seconds": 3.52,
+        "db": {
+          "credentials": 121,
+          "logins": 121,
+          "bursts": 2211,
+          "exports": 737,
+          "system": 2948,
+          "auth": 363,
+          "bff": 121,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2948.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 363.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 121.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "utc": "2026-12-22T05:45:27.974222+00:00",
+      "sha256": "defc7c0c8d0e7f5588591b137a6ca2b5b87e296ff5688c8bba22619db5863905",
+      "runId": "222b798994",
+      "completedUtc": "2026-12-22 05:45:27.975044+00:00",
+      "observations": 5,
+      "spanSeconds": 121.53,
+      "maxIntervalSeconds": 31.32,
+      "runnerExit": 1,
+      "label": "d22-col-pair2",
+      "diagnostic": false
+    },
+    {
+      "commit": "73be167ba91a566e4351e048ff4f6ae9a8405bd2",
+      "dirty": false,
+      "role": "reference",
+      "runtime": {
+        "postgres": "sha256:80f4c7a5e91618546dce5b4fe60cf03b14c0f9efa7e40157278d122772ced8d2",
+        "redis": "sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0",
+        "jdk": "sha256:7fcf02f512cc97e70dc27716f1d9ca76a084744851216fc78842ba250b72520f",
+        "k6": "sha256:6d08a99453a19788507ace498410a0a78ec1c00a6e710bb1b23cf49c4a9c084a"
+      },
+      "k6": "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "jars": {
+        "system": "c49e380966004365b4e353b3b39cf00a3d892c25f3c8320d084d684ea7e8ec53",
+        "auth": "43536a01ba9f0e313d9db504f79667a88494869edd16546f723759c3b8e4e577",
+        "gateway": "fd90b1401899bf0e92d415a1b28ef6db33f36bd1e06c5c47ad052c9f7e0a0384",
+        "bff": "e4fef3e72adcd77a373bd38d8ba46c19b4d3d6506efe13b1d6311d8110172776"
+      },
+      "config": {
+        "application-common.yaml": "8c15a8e98fc77779fab5e04ab845d143e00a0b009ca31ddc3773b52b61156d5f",
+        "shared-db.yaml": "393520ac4f961b81e5670d9c8d53ed3de0c8717b349fcb19ae82263dd9b033ac",
+        "lucidx-system.yaml": "c2b751e36b5e39df7bbe775e261c5d430bd984625382fe26ee5aae0230c51cfa",
+        "shared-redis.yaml": "96486109a8fcf121131e6b3d08c73c72fa441458485c2f2d410d202c229d7bb7",
+        "lucidx-auth.yaml": "bf6915c8efbb6983cc17978d17c5e40a9ef5b87ccd81e57bd9225950f0284975",
+        "lucidx-gateway.yaml": "10fb683b40e0fbf63ea22dc5ba4a2780cdb6a75cbb5a0728c346ee0ec20ab1db",
+        "lucidx-bff.yaml": "2ff66ac9b65d584d38f48fa5895cb9a9628eae12b9643ad76472bedfbea07927"
+      },
+      "poolMax": 10,
+      "failures": [],
+      "driverSha256": "e8ede094d691e01a4e986b098ef15c5c6c3570a1558c794995384ca76e8f6846",
+      "postgres": {
+        "fsync": "on",
+        "synchronous_commit": "on",
+        "wal_sync_method": "open_datasync"
+      },
+      "exit": 0,
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 1297.6780803999998,
+          "p(99)": 1339.3813462599999,
+          "count": 79
+        },
+        "session": {
+          "p(95)": 3.345850299999999,
+          "p(99)": 6.855647780000003,
+          "count": 1928
+        },
+        "list": {
+          "p(95)": 14.287598249999995,
+          "p(99)": 21.606317060000006,
+          "count": 1928
+        },
+        "permission": {
+          "p(95)": 121.08983019999997,
+          "p(99)": 181.81536130000023,
+          "count": 1928
+        },
+        "audit": {
+          "p(95)": 61.96719914999994,
+          "p(99)": 93.19578634000007,
+          "count": 1928
+        },
+        "audit_burst": {
+          "p(95)": 61.561156950000004,
+          "p(99)": 91.76150806,
+          "count": 1452
+        },
+        "export": {
+          "p(95)": 148.15699785,
+          "p(99)": 195.06203499000006,
+          "count": 484
+        }
+      },
+      "utc": "2026-12-22T05:48:11.859341+00:00",
+      "sha256": "5b555de7483cd5467d122ede5ec74f8ea9f214cf1a973488ffb6da58f415af38",
+      "runId": "600651587f",
+      "completedUtc": "2026-12-22 05:48:11.859335+00:00",
+      "observations": 5,
+      "spanSeconds": 121.4,
+      "maxIntervalSeconds": 31.17,
+      "runnerExit": 0,
+      "label": "d22-col-pair3",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "role": "candidate",
+      "runtime": {
+        "postgres": "sha256:80f4c7a5e91618546dce5b4fe60cf03b14c0f9efa7e40157278d122772ced8d2",
+        "redis": "sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0",
+        "jdk": "sha256:7fcf02f512cc97e70dc27716f1d9ca76a084744851216fc78842ba250b72520f",
+        "k6": "sha256:6d08a99453a19788507ace498410a0a78ec1c00a6e710bb1b23cf49c4a9c084a"
+      },
+      "k6": "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4"
+      },
+      "config": {
+        "application-common.yaml": "49c944eb08f6bb8273f713fed840f686e82009350cac67be0177278e2ca89458",
+        "shared-db.yaml": "699a41c2e19b9e38f11972802fc352013ebab74066ab5a7485d60e0b5c74b3f3",
+        "lucidx-system.yaml": "c2b751e36b5e39df7bbe775e261c5d430bd984625382fe26ee5aae0230c51cfa",
+        "shared-redis.yaml": "d54d504266606cbaf8c50ee6ec3c204b18127701f19dadc939f3f9a4f0387162",
+        "lucidx-auth.yaml": "bf6915c8efbb6983cc17978d17c5e40a9ef5b87ccd81e57bd9225950f0284975",
+        "lucidx-gateway.yaml": "9017d9c3fc954f9785968fb9a21f0fed2985e6e0a501073a2961e635afd76a0b",
+        "lucidx-bff.yaml": "e8efb192c1c3ddebd0ee69f3c42d1817884e59762d4b12e79daf7393a6c1efd9"
+      },
+      "poolMax": 18,
+      "failures": [
+        "matched audit_burst p(99) 107.50ms exceeds baseline 91.76ms by >10%"
+      ],
+      "driverSha256": "e8ede094d691e01a4e986b098ef15c5c6c3570a1558c794995384ca76e8f6846",
+      "baselineSha256": {
+        "original": "7aebe330bf880888239791c80c63ea5695dcee148f104ee913997663e29b7142",
+        "matched": "5b555de7483cd5467d122ede5ec74f8ea9f214cf1a973488ffb6da58f415af38"
+      },
+      "postgres": {
+        "fsync": "on",
+        "synchronous_commit": "on",
+        "wal_sync_method": "open_datasync"
+      },
+      "exit": 0,
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 254.739758,
+          "p(99)": 1310.0929718500001,
+          "count": 116
+        },
+        "session": {
+          "p(95)": 3.087109649999999,
+          "p(99)": 6.405312590000011,
+          "count": 2784
+        },
+        "list": {
+          "p(95)": 13.23567419999999,
+          "p(99)": 21.93485459000001,
+          "count": 2784
+        },
+        "permission": {
+          "p(95)": 24.38402864999999,
+          "p(99)": 38.40333494000004,
+          "count": 2784
+        },
+        "audit": {
+          "p(95)": 30.511944149999998,
+          "p(99)": 40.84883562,
+          "count": 2784
+        },
+        "audit_burst": {
+          "p(95)": 59.47257029999999,
+          "p(99)": 107.49979201000004,
+          "count": 2094
+        },
+        "export": {
+          "p(95)": 35.17888815,
+          "p(99)": 75.81872424999999,
+          "count": 698
+        }
+      },
+      "auditDrain": {
+        "seconds": 4.88,
+        "db": {
+          "credentials": 116,
+          "logins": 116,
+          "bursts": 2094,
+          "exports": 698,
+          "system": 2792,
+          "auth": 348,
+          "bff": 116,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2792.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 348.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 116.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "utc": "2026-12-22T05:50:54.788647+00:00",
+      "sha256": "495d069a72c3bc783e300a4817015c5979e816fd180d21ac3317ce336972b9d7",
+      "runId": "858264c794",
+      "completedUtc": "2026-12-22 05:50:54.789160+00:00",
+      "observations": 5,
+      "spanSeconds": 121.62,
+      "maxIntervalSeconds": 31.33,
+      "runnerExit": 1,
+      "label": "d22-col-pair3",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "role": "candidate",
+      "runtime": {
+        "postgres": "sha256:80f4c7a5e91618546dce5b4fe60cf03b14c0f9efa7e40157278d122772ced8d2",
+        "redis": "sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0",
+        "jdk": "sha256:7fcf02f512cc97e70dc27716f1d9ca76a084744851216fc78842ba250b72520f",
+        "k6": "sha256:6d08a99453a19788507ace498410a0a78ec1c00a6e710bb1b23cf49c4a9c084a"
+      },
+      "k6": "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+      "mode": "rate",
+      "vus": 1,
+      "seconds": 60,
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4"
+      },
+      "config": {
+        "application-common.yaml": "49c944eb08f6bb8273f713fed840f686e82009350cac67be0177278e2ca89458",
+        "shared-db.yaml": "699a41c2e19b9e38f11972802fc352013ebab74066ab5a7485d60e0b5c74b3f3",
+        "lucidx-system.yaml": "c2b751e36b5e39df7bbe775e261c5d430bd984625382fe26ee5aae0230c51cfa",
+        "shared-redis.yaml": "d54d504266606cbaf8c50ee6ec3c204b18127701f19dadc939f3f9a4f0387162",
+        "lucidx-auth.yaml": "bf6915c8efbb6983cc17978d17c5e40a9ef5b87ccd81e57bd9225950f0284975",
+        "lucidx-gateway.yaml": "9017d9c3fc954f9785968fb9a21f0fed2985e6e0a501073a2961e635afd76a0b",
+        "lucidx-bff.yaml": "e8efb192c1c3ddebd0ee69f3c42d1817884e59762d4b12e79daf7393a6c1efd9"
+      },
+      "poolMax": 18,
+      "failures": [],
+      "driverSha256": "e8ede094d691e01a4e986b098ef15c5c6c3570a1558c794995384ca76e8f6846",
+      "postgres": {
+        "fsync": "on",
+        "synchronous_commit": "on",
+        "wal_sync_method": "fdatasync"
+      },
+      "exit": 0,
+      "counts": {
+        "rate_limited": 15,
+        "rate_accepted": 3
+      },
+      "utc": "2026-12-22T05:51:51.145019+00:00",
+      "sha256": "3cb8918cecbc0bf6771e40801abdef61b373ec32144404ba1324ce6c7a3cc7d2",
+      "runId": "f473778cef",
+      "completedUtc": "2026-12-22 05:51:51.145087+00:00",
+      "observations": 2,
+      "spanSeconds": 3.28,
+      "maxIntervalSeconds": 3.28,
+      "runnerExit": 0,
+      "label": "d22-confirm2",
+      "diagnostic": false
+    },
+    {
+      "seconds": 7.297,
+      "requests": 18000,
+      "profile": {
+        "sampled": 185,
+        "jackson": 9,
+        "sessionJson": 0
+      },
+      "redis": {
+        "set": 0,
+        "get": 0,
+        "hset": 0,
+        "hgetall": 0,
+        "hmget": 36000,
+        "pexpireat": 0,
+        "evalsha": 18000
+      },
+      "mode": "session",
+      "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4",
+      "script": "1cd82cbaa4179bd961632c2ea25c6a367daae5f31e13fadf4fbc1c7bed6b41da",
+      "sha256": "8b29d55e1d58b519087b3828c259a81094312118029f75ac451e29c8c531bf16",
+      "runId": "96796e9b77",
+      "completedUtc": "2026-12-22 05:52:21.275622+00:00",
+      "runnerExit": 0,
+      "label": "d22-confirm2",
+      "diagnostic": false
+    },
+    {
+      "concurrent": 6,
+      "receivedMiB": 672.0,
+      "cancelled": true,
+      "oversize": 502,
+      "mode": "stream",
+      "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4",
+      "script": "1cd82cbaa4179bd961632c2ea25c6a367daae5f31e13fadf4fbc1c7bed6b41da",
+      "sha256": "6363b4a310f8e181f2461604e63b3ed0640ecff2551c03f125decedd69f549f0",
+      "runId": "d650fedf5f",
+      "completedUtc": "2026-12-22 05:52:55.204823+00:00",
+      "observations": 16,
+      "max": {
+        "directBytes": 7792647.0,
+        "heapMiB": 67.1,
+        "threads": 46
+      },
+      "runnerExit": 0,
+      "label": "d22-confirm2",
+      "diagnostic": false
+    },
+    {
+      "commit": "73be167ba91a566e4351e048ff4f6ae9a8405bd2",
+      "dirty": false,
+      "role": "reference",
+      "runtime": {
+        "postgres": "sha256:80f4c7a5e91618546dce5b4fe60cf03b14c0f9efa7e40157278d122772ced8d2",
+        "redis": "sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0",
+        "jdk": "sha256:7fcf02f512cc97e70dc27716f1d9ca76a084744851216fc78842ba250b72520f",
+        "k6": "sha256:6d08a99453a19788507ace498410a0a78ec1c00a6e710bb1b23cf49c4a9c084a"
+      },
+      "k6": "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "jars": {
+        "system": "c49e380966004365b4e353b3b39cf00a3d892c25f3c8320d084d684ea7e8ec53",
+        "auth": "43536a01ba9f0e313d9db504f79667a88494869edd16546f723759c3b8e4e577",
+        "gateway": "fd90b1401899bf0e92d415a1b28ef6db33f36bd1e06c5c47ad052c9f7e0a0384",
+        "bff": "e4fef3e72adcd77a373bd38d8ba46c19b4d3d6506efe13b1d6311d8110172776"
+      },
+      "config": {
+        "application-common.yaml": "8c15a8e98fc77779fab5e04ab845d143e00a0b009ca31ddc3773b52b61156d5f",
+        "shared-db.yaml": "393520ac4f961b81e5670d9c8d53ed3de0c8717b349fcb19ae82263dd9b033ac",
+        "lucidx-system.yaml": "c2b751e36b5e39df7bbe775e261c5d430bd984625382fe26ee5aae0230c51cfa",
+        "shared-redis.yaml": "96486109a8fcf121131e6b3d08c73c72fa441458485c2f2d410d202c229d7bb7",
+        "lucidx-auth.yaml": "bf6915c8efbb6983cc17978d17c5e40a9ef5b87ccd81e57bd9225950f0284975",
+        "lucidx-gateway.yaml": "10fb683b40e0fbf63ea22dc5ba4a2780cdb6a75cbb5a0728c346ee0ec20ab1db",
+        "lucidx-bff.yaml": "2ff66ac9b65d584d38f48fa5895cb9a9628eae12b9643ad76472bedfbea07927"
+      },
+      "poolMax": 10,
+      "failures": [],
+      "driverSha256": "47bc88d1a5e418b156294e3967c514916992df136392debc0eb9b426d2f97bf4",
+      "postgres": {
+        "fsync": "on",
+        "synchronous_commit": "on",
+        "wal_sync_method": "fdatasync",
+        "commit_delay": "372",
+        "commit_siblings": "1"
+      },
+      "exit": 0,
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 1177.8276446000027,
+          "p(99)": 1281.07280688,
+          "count": 82
+        },
+        "session": {
+          "p(95)": 3.4377457,
+          "p(99)": 6.174919799999998,
+          "count": 1995
+        },
+        "list": {
+          "p(95)": 13.100758199999992,
+          "p(99)": 22.189605619999977,
+          "count": 1995
+        },
+        "permission": {
+          "p(95)": 99.7043411,
+          "p(99)": 175.90788437999998,
+          "count": 1995
+        },
+        "audit": {
+          "p(95)": 57.673969899999996,
+          "p(99)": 92.74974459999999,
+          "count": 1995
+        },
+        "audit_burst": {
+          "p(95)": 50.9070008,
+          "p(99)": 92.89563611999992,
+          "count": 1500
+        },
+        "export": {
+          "p(95)": 117.95156379999995,
+          "p(99)": 222.92647032999966,
+          "count": 500
+        }
+      },
+      "utc": "2026-12-22T05:56:57.656563+00:00",
+      "sha256": "7566b0d87e76499611dc1f65cb86659346ede928f56f079dfbff2088e04b3281",
+      "runId": "10fd216a7f",
+      "completedUtc": "2026-12-22 05:56:57.656996+00:00",
+      "observations": 5,
+      "spanSeconds": 121.43,
+      "maxIntervalSeconds": 31.18,
+      "runnerExit": 0,
+      "label": "d22-col-pair4",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "role": "candidate",
+      "runtime": {
+        "postgres": "sha256:80f4c7a5e91618546dce5b4fe60cf03b14c0f9efa7e40157278d122772ced8d2",
+        "redis": "sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0",
+        "jdk": "sha256:7fcf02f512cc97e70dc27716f1d9ca76a084744851216fc78842ba250b72520f",
+        "k6": "sha256:6d08a99453a19788507ace498410a0a78ec1c00a6e710bb1b23cf49c4a9c084a"
+      },
+      "k6": "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+      "mode": "mixed",
+      "vus": 5,
+      "seconds": 120,
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4"
+      },
+      "config": {
+        "application-common.yaml": "49c944eb08f6bb8273f713fed840f686e82009350cac67be0177278e2ca89458",
+        "shared-db.yaml": "699a41c2e19b9e38f11972802fc352013ebab74066ab5a7485d60e0b5c74b3f3",
+        "lucidx-system.yaml": "c2b751e36b5e39df7bbe775e261c5d430bd984625382fe26ee5aae0230c51cfa",
+        "shared-redis.yaml": "d54d504266606cbaf8c50ee6ec3c204b18127701f19dadc939f3f9a4f0387162",
+        "lucidx-auth.yaml": "bf6915c8efbb6983cc17978d17c5e40a9ef5b87ccd81e57bd9225950f0284975",
+        "lucidx-gateway.yaml": "9017d9c3fc954f9785968fb9a21f0fed2985e6e0a501073a2961e635afd76a0b",
+        "lucidx-bff.yaml": "e8efb192c1c3ddebd0ee69f3c42d1817884e59762d4b12e79daf7393a6c1efd9"
+      },
+      "poolMax": 18,
+      "failures": [],
+      "driverSha256": "47bc88d1a5e418b156294e3967c514916992df136392debc0eb9b426d2f97bf4",
+      "baselineSha256": {
+        "original": "7aebe330bf880888239791c80c63ea5695dcee148f104ee913997663e29b7142",
+        "matched": "7566b0d87e76499611dc1f65cb86659346ede928f56f079dfbff2088e04b3281"
+      },
+      "postgres": {
+        "fsync": "on",
+        "synchronous_commit": "on",
+        "wal_sync_method": "fdatasync",
+        "commit_delay": "372",
+        "commit_siblings": "1"
+      },
+      "exit": 0,
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 256.3199235999997,
+          "p(99)": 1269.78666876,
+          "count": 117
+        },
+        "session": {
+          "p(95)": 2.727724,
+          "p(99)": 4.230589,
+          "count": 2901
+        },
+        "list": {
+          "p(95)": 12.581642,
+          "p(99)": 19.649449,
+          "count": 2901
+        },
+        "permission": {
+          "p(95)": 23.110102,
+          "p(99)": 33.256534,
+          "count": 2901
+        },
+        "audit": {
+          "p(95)": 19.657743,
+          "p(99)": 27.732089,
+          "count": 2901
+        },
+        "audit_burst": {
+          "p(95)": 31.801437,
+          "p(99)": 70.02717579999997,
+          "count": 2181
+        },
+        "export": {
+          "p(95)": 33.286407799999985,
+          "p(99)": 74.94558310000002,
+          "count": 727
+        }
+      },
+      "auditDrain": {
+        "seconds": 3.36,
+        "db": {
+          "credentials": 117,
+          "logins": 117,
+          "bursts": 2181,
+          "exports": 727,
+          "system": 2908,
+          "auth": 351,
+          "bff": 117,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 2908.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 351.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 117.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "utc": "2026-12-22T05:59:35.094801+00:00",
+      "sha256": "4b32093e86eee90a251618764122781199d1fe1f721dc79a83b593070232a383",
+      "runId": "632ea4362a",
+      "completedUtc": "2026-12-22 05:59:35.095206+00:00",
+      "observations": 5,
+      "spanSeconds": 121.65,
+      "maxIntervalSeconds": 31.34,
+      "runnerExit": 0,
+      "label": "d22-col-pair4",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "role": "candidate",
+      "runtime": {
+        "postgres": "sha256:80f4c7a5e91618546dce5b4fe60cf03b14c0f9efa7e40157278d122772ced8d2",
+        "redis": "sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0",
+        "jdk": "sha256:7fcf02f512cc97e70dc27716f1d9ca76a084744851216fc78842ba250b72520f",
+        "k6": "sha256:6d08a99453a19788507ace498410a0a78ec1c00a6e710bb1b23cf49c4a9c084a"
+      },
+      "k6": "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+      "mode": "rate",
+      "vus": 1,
+      "seconds": 60,
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4"
+      },
+      "config": {
+        "application-common.yaml": "49c944eb08f6bb8273f713fed840f686e82009350cac67be0177278e2ca89458",
+        "shared-db.yaml": "699a41c2e19b9e38f11972802fc352013ebab74066ab5a7485d60e0b5c74b3f3",
+        "lucidx-system.yaml": "c2b751e36b5e39df7bbe775e261c5d430bd984625382fe26ee5aae0230c51cfa",
+        "shared-redis.yaml": "d54d504266606cbaf8c50ee6ec3c204b18127701f19dadc939f3f9a4f0387162",
+        "lucidx-auth.yaml": "bf6915c8efbb6983cc17978d17c5e40a9ef5b87ccd81e57bd9225950f0284975",
+        "lucidx-gateway.yaml": "9017d9c3fc954f9785968fb9a21f0fed2985e6e0a501073a2961e635afd76a0b",
+        "lucidx-bff.yaml": "e8efb192c1c3ddebd0ee69f3c42d1817884e59762d4b12e79daf7393a6c1efd9"
+      },
+      "poolMax": 18,
+      "failures": [],
+      "driverSha256": "47bc88d1a5e418b156294e3967c514916992df136392debc0eb9b426d2f97bf4",
+      "postgres": {
+        "fsync": "on",
+        "synchronous_commit": "on",
+        "wal_sync_method": "fdatasync",
+        "commit_delay": "372",
+        "commit_siblings": "1"
+      },
+      "exit": 0,
+      "counts": {
+        "rate_limited": 15,
+        "rate_accepted": 3
+      },
+      "utc": "2026-12-22T06:00:11.206663+00:00",
+      "sha256": "8596cbf69163821a14dca3672112a41aeca85e92921dec48b7005a3e67ea5a99",
+      "runId": "07047406eb",
+      "completedUtc": "2026-12-22 06:00:11.206799+00:00",
+      "observations": 2,
+      "spanSeconds": 3.07,
+      "maxIntervalSeconds": 3.07,
+      "runnerExit": 0,
+      "label": "d22-confirm3",
+      "diagnostic": false
+    },
+    {
+      "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+      "dirty": true,
+      "role": "candidate",
+      "runtime": {
+        "postgres": "sha256:80f4c7a5e91618546dce5b4fe60cf03b14c0f9efa7e40157278d122772ced8d2",
+        "redis": "sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0",
+        "jdk": "sha256:7fcf02f512cc97e70dc27716f1d9ca76a084744851216fc78842ba250b72520f",
+        "k6": "sha256:6d08a99453a19788507ace498410a0a78ec1c00a6e710bb1b23cf49c4a9c084a"
+      },
+      "k6": "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+      "mode": "soak",
+      "vus": 5,
+      "seconds": 1800,
+      "inputs": {
+        "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+        "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+      },
+      "jars": {
+        "system": "1ff69de5bed62882805f6050298e8a3e8becab82424a98f6b6cafc3e7d385f0a",
+        "auth": "f3308d8cb225f2579a54dc54a32498cb15518421d8edeb62ba670d542f12ed82",
+        "gateway": "a8abf26df1164c057b171458449b5deee4b2389483e9160b5cff132801e621f6",
+        "bff": "70a0b16b507ec1ac6df23fdb6442b5016603b68e0051fbfd643daa4549ba83c4"
+      },
+      "config": {
+        "application-common.yaml": "49c944eb08f6bb8273f713fed840f686e82009350cac67be0177278e2ca89458",
+        "shared-db.yaml": "699a41c2e19b9e38f11972802fc352013ebab74066ab5a7485d60e0b5c74b3f3",
+        "lucidx-system.yaml": "c2b751e36b5e39df7bbe775e261c5d430bd984625382fe26ee5aae0230c51cfa",
+        "shared-redis.yaml": "d54d504266606cbaf8c50ee6ec3c204b18127701f19dadc939f3f9a4f0387162",
+        "lucidx-auth.yaml": "bf6915c8efbb6983cc17978d17c5e40a9ef5b87ccd81e57bd9225950f0284975",
+        "lucidx-gateway.yaml": "9017d9c3fc954f9785968fb9a21f0fed2985e6e0a501073a2961e635afd76a0b",
+        "lucidx-bff.yaml": "e8efb192c1c3ddebd0ee69f3c42d1817884e59762d4b12e79daf7393a6c1efd9"
+      },
+      "poolMax": 18,
+      "failures": [],
+      "driverSha256": "47bc88d1a5e418b156294e3967c514916992df136392debc0eb9b426d2f97bf4",
+      "baselineSha256": {
+        "original": "7aebe330bf880888239791c80c63ea5695dcee148f104ee913997663e29b7142",
+        "matched": "7566b0d87e76499611dc1f65cb86659346ede928f56f079dfbff2088e04b3281"
+      },
+      "postgres": {
+        "fsync": "on",
+        "synchronous_commit": "on",
+        "wal_sync_method": "fdatasync",
+        "commit_delay": "372",
+        "commit_siblings": "1"
+      },
+      "exit": 0,
+      "failureRate": 0,
+      "httpFailureRate": 0,
+      "scenarios": {
+        "login": {
+          "p(95)": 217.761385,
+          "p(99)": 236.68875039999998,
+          "count": 1841
+        },
+        "session": {
+          "p(95)": 1.627421099999996,
+          "p(99)": 2.6882567799999975,
+          "count": 45927
+        },
+        "list": {
+          "p(95)": 6.614733199999999,
+          "p(99)": 10.057824739999988,
+          "count": 45927
+        },
+        "permission": {
+          "p(95)": 13.7402177,
+          "p(99)": 19.537127059999996,
+          "count": 45927
+        },
+        "audit": {
+          "p(95)": 18.408747199999997,
+          "p(99)": 21.22175387999999,
+          "count": 45927
+        },
+        "audit_burst": {
+          "p(95)": 31.74971175,
+          "p(99)": 74.39715030000009,
+          "count": 34446
+        },
+        "export": {
+          "p(95)": 19.523593749999964,
+          "p(99)": 59.02098097000001,
+          "count": 11482
+        }
+      },
+      "auditDrain": {
+        "seconds": 5.05,
+        "db": {
+          "credentials": 1841,
+          "logins": 1841,
+          "bursts": 34446,
+          "exports": 11482,
+          "system": 45928,
+          "auth": 5523,
+          "bff": 1841,
+          "unmatched": 0,
+          "duplicates": 0,
+          "outbox": 0
+        },
+        "sources": {
+          "system": {
+            "confirmed": 45928.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "auth": {
+            "confirmed": 5523.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          },
+          "bff": {
+            "confirmed": 1841.0,
+            "pending": 0.0,
+            "dead": 0.0,
+            "errors": 0.0
+          }
+        }
+      },
+      "utc": "2026-12-22T06:30:52.815115+00:00",
+      "sha256": "6dad57da907f389f646dafa575f117686fea6277553490767381e11f21c97a4a",
+      "runId": "e8f8de91ba",
+      "completedUtc": "2026-12-22 06:30:52.818873+00:00",
+      "observations": 60,
+      "spanSeconds": 1801.44,
+      "maxIntervalSeconds": 31.3,
+      "windows": {
+        "pg": [
+          15,
+          13.0,
+          15
+        ],
+        "redisClients": [
+          12,
+          12.0,
+          12
+        ],
+        "system.threads": [
+          46,
+          47.0,
+          49
+        ],
+        "system.heapMiB": [
+          81.1,
+          76.55000000000001,
+          121.3
+        ],
+        "system.hikaricp_connections": [
+          15.0,
+          13.0,
+          15.0
+        ],
+        "system.hikaricp_connections_active": [
+          0.0,
+          0.0,
+          6.0
+        ],
+        "system.hikaricp_connections_max": [
+          18.0,
+          18.0,
+          18.0
+        ],
+        "system.hikaricp_connections_pending": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "system.directBytes": [
+          198656.0,
+          198656.0,
+          206848.0
+        ],
+        "system.jvm_threads_live_threads": [
+          42.0,
+          43.0,
+          45.0
+        ],
+        "system.lucidx_audit_confirmed_total": [
+          17372.0,
+          42343.5,
+          45924.0
+        ],
+        "system.lucidx_audit_dead": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "system.lucidx_audit_errors_total": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "system.lucidx_audit_pending": [
+          0.0,
+          0.0,
+          12.0
+        ],
+        "auth.threads": [
+          51,
+          52.0,
+          54
+        ],
+        "auth.heapMiB": [
+          84.6,
+          76.5,
+          124.6
+        ],
+        "auth.directBytes": [
+          2902024.0,
+          2983944.0,
+          3098632.0
+        ],
+        "auth.jvm_threads_live_threads": [
+          47.0,
+          48.0,
+          50.0
+        ],
+        "auth.lucidx_audit_confirmed_total": [
+          2091.0,
+          5085.0,
+          5511.0
+        ],
+        "auth.lucidx_audit_dead": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "auth.lucidx_audit_errors_total": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "auth.lucidx_audit_pending": [
+          10.0,
+          12.0,
+          15.0
+        ],
+        "gateway.threads": [
+          33,
+          33.0,
+          37
+        ],
+        "gateway.heapMiB": [
+          52.8,
+          73.15,
+          95.0
+        ],
+        "gateway.directBytes": [
+          2918408.0,
+          2918408.0,
+          3049480.0
+        ],
+        "gateway.jvm_threads_live_threads": [
+          29.0,
+          29.0,
+          33.0
+        ],
+        "bff.threads": [
+          33,
+          33.0,
+          38
+        ],
+        "bff.heapMiB": [
+          69.3,
+          56.55,
+          92.9
+        ],
+        "bff.directBytes": [
+          3278855.0,
+          3278855.0,
+          3311623.0
+        ],
+        "bff.jvm_threads_live_threads": [
+          29.0,
+          29.0,
+          34.0
+        ],
+        "bff.lucidx_audit_confirmed_total": [
+          697.0,
+          1695.0,
+          1841.0
+        ],
+        "bff.lucidx_audit_dead": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bff.lucidx_audit_errors_total": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bff.lucidx_audit_pending": [
+          3.0,
+          1.0,
+          5.0
+        ]
+      },
+      "runnerExit": 0,
+      "label": "d22-confirm3",
+      "diagnostic": false
+    }
+  ],
+  "coldDiagnostics": [
+    {
+      "runId": "1d3936cbde",
+      "sha256": "ff7c815b6031386e2fda929fd10b1ccd2c64b6451c09c1048f51a886d02f0df8",
+      "coldMs": [
+        2591.17,
+        2593.72,
+        2588.18,
+        2581.19,
+        2597.89
+      ],
+      "repeatMs": [
+        334.77,
+        331.13,
+        325.14,
+        319.62,
+        332.62
+      ],
+      "systemMyBatisLoads": 227,
+      "tenantWaitsMs": {
+        "JavaMonitorEnter/Session/TenantGatewayImpl.findAccessByCode": 25.29,
+        "ThreadPark/jdbc/TenantGatewayImpl.findAccessByCode": 19.1
+      }
+    },
+    {
+      "runId": "1fa0e8318d",
+      "sha256": "3d05d6e56c4854a943b943fed64f38e8baf637eddbe2efaa846877f3fb252bca",
+      "coldMs": [
+        2933.09,
+        2923.14,
+        2931.37,
+        2929.98,
+        2928.29
+      ],
+      "repeatMs": [
+        349.16,
+        340.81,
+        347.75,
+        342.31,
+        338.94
+      ],
+      "systemMyBatisLoads": 337,
+      "tenantWaitsMs": {
+        "JavaMonitorEnter/org.apache.ibatis/TenantGatewayImpl.findByCode": 263.21,
+        "JavaMonitorEnter/JsqlParser/TenantGatewayImpl.findByCode": 230.35,
+        "ThreadPark/JsqlParser/TenantGatewayImpl.findByCode": 105.1,
+        "JavaMonitorEnter/Token/TenantGatewayImpl.findByCode": 46.54
+      }
+    }
+  ],
+  "windowOrder": [
+    "medianAfterWarmup",
+    "medianBeforeDrain",
+    "maximum"
+  ],
+  "jarConfiguration": {
+    "maxHeapMiB": 512,
+    "activeProcessorCount": 2,
+    "jdk": "21.0.10"
+  },
+  "limits": {
+    "p95AndP99Multiplier": 1.1,
+    "failureRateExclusive": 0.001,
+    "drainSecondsExclusive": 30,
+    "soakSecondsMinimum": 1800,
+    "soakObservationsMinimum": 50,
+    "intervalSecondsMaximum": 75
+  },
+  "history": [
+    "stage5-interim.json",
+    "pre-stage5.json"
+  ],
+  "redisLoopback": {
+    "ping": {
+      "count": 4500,
+      "ms (50/95/99/max)": [
+        1.09,
+        4.461,
+        10.74,
+        28.475
+      ]
+    },
+    "profile": {
+      "count": 4500,
+      "ms (50/95/99/max)": [
+        0.855,
+        2.656,
+        6.039,
+        17.6
+      ]
+    },
+    "forward": {
+      "count": 4500,
+      "ms (50/95/99/max)": [
+        0.836,
+        2.968,
+        8.163,
+        26.378
+      ]
+    },
+    "server": [
+      "latency_percentiles_usec_ping:p50=0.001,p99=2.007,p99.9=15.039",
+      "latency_percentiles_usec_echo:p50=1.003,p99=3.007,p99.9=16.063"
+    ]
+  },
+  "scriptCostNs": [
+    "Resource p50 45000 p95 100900 p99 6903300 over1ms 188",
+    "Static p50 100 p95 800 p99 24600 over1ms 0",
+    "Resource p50 34300 p95 64700 p99 7217800 over1ms 198",
+    "Static p50 100 p95 201 p99 18701 over1ms 0",
+    "Resource p50 32901 p95 60700 p99 4045699 over1ms 172",
+    "Static p50 99 p95 200 p99 18599 over1ms 0"
+  ],
+  "fileWriteOrder": [
+    "count",
+    "totalMs",
+    "p99Ms",
+    "maxMs",
+    "over1ms"
+  ],
+  "walProbe": [
+    {
+      "settings": [
+        "fdatasync",
+        "on",
+        "on"
+      ],
+      "count": 1713,
+      "ms (50/90/95/99/max)": [
+        1.479,
+        4.862,
+        6.393,
+        13.886,
+        33.882
+      ],
+      "wal": {
+        "write": 31.124,
+        "sync": 3677.152
+      }
+    },
+    {
+      "settings": [
+        "open_datasync",
+        "on",
+        "on"
+      ],
+      "count": 1724,
+      "ms (50/90/95/99/max)": [
+        1.46,
+        5.016,
+        6.327,
+        18.455,
+        33.759
+      ],
+      "wal": {
+        "write": 3877.567,
+        "sync": 0
+      }
+    },
+    {
+      "settings": [
+        "fsync",
+        "on",
+        "on"
+      ],
+      "count": 1657,
+      "ms (50/90/95/99/max)": [
+        2.982,
+        9.913,
+        18.634,
+        32.902,
+        66.496
+      ],
+      "wal": {
+        "write": 32.871,
+        "sync": 6600.602
+      }
+    }
+  ],
+  "groupCommitProbe": [
+    {
+      "settings": [
+        "fdatasync",
+        "on",
+        "on",
+        "0",
+        "5"
+      ],
+      "count": 1200,
+      "ms (50/90/95/99/max)": [
+        6.352,
+        9.561,
+        11.071,
+        16.15,
+        19.227
+      ],
+      "syncCount": 248
+    },
+    {
+      "settings": [
+        "fdatasync",
+        "on",
+        "on",
+        "372",
+        "1"
+      ],
+      "count": 1200,
+      "ms (50/90/95/99/max)": [
+        6.951,
+        14.32,
+        20.43,
+        23.77,
+        32.302
+      ],
+      "syncCount": 245
+    },
+    {
+      "settings": [
+        "fdatasync",
+        "on",
+        "on",
+        "1000",
+        "1"
+      ],
+      "count": 1200,
+      "ms (50/90/95/99/max)": [
+        7.568,
+        59.359,
+        67.392,
+        68.985,
+        72.86
+      ],
+      "syncCount": 254
+    },
+    {
+      "settings": [
+        "fdatasync",
+        "on",
+        "on",
+        "1000",
+        "1"
+      ],
+      "count": 1200,
+      "ms (50/90/95/99/max)": [
+        7.226,
+        9.6,
+        22.557,
+        58.652,
+        60.073
+      ],
+      "syncCount": 248
+    },
+    {
+      "settings": [
+        "fdatasync",
+        "on",
+        "on",
+        "372",
+        "1"
+      ],
+      "count": 1200,
+      "ms (50/90/95/99/max)": [
+        6.547,
+        9.712,
+        20.722,
+        39.025,
+        48.198
+      ],
+      "syncCount": 248
+    },
+    {
+      "settings": [
+        "fdatasync",
+        "on",
+        "on",
+        "0",
+        "5"
+      ],
+      "count": 1200,
+      "ms (50/90/95/99/max)": [
+        6.454,
+        34.072,
+        43.212,
+        80.607,
+        98.161
+      ],
+      "syncCount": 248
+    }
+  ]
+}

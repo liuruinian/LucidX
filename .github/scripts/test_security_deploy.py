@@ -20,9 +20,20 @@ class DeploymentSecurityTest(unittest.TestCase):
                 value = route["metadata"][key]
                 self.assertTrue(type(value) is int and 0 < value <= 1_000_000)
 
+    def test_nacos_grpc_transport_does_not_trigger_an_unused_gateway_transcoder(self):
+        config = DEFAULT_ROOT / "lucidx-services/lucidx-gateway/src/main/resources/application.yaml"
+        webflux = yaml.safe_load(config.read_text(encoding="utf-8"))["spring"]["cloud"]["gateway"]["server"]["webflux"]
+        self.assertIs(False, webflux.get("filter", {}).get("json-to-grpc", {}).get("enabled"))
+        routes = (DEPLOY / "nacos/config/lucidx-gateway.yaml").read_text(encoding="utf-8")
+        self.assertNotIn("JsonToGrpc", routes)
+
     def test_signer_file_is_read_only_and_never_shared_with_other_services(self):
         compose = yaml.safe_load((DEPLOY / "docker-compose.saas.yaml").read_text(encoding="utf-8"))
         for name, service in compose["services"].items():
+            if name == "frontend":
+                self.assertNotIn("secrets", service)
+                self.assertNotIn("AUTH_JWK", str(service))
+                continue
             self.assertIn(service["environment"]["SPRING_PROFILES_ACTIVE"], ("cloud", "prod", "production"))
             if name == "lucidx-auth":
                 mount = next(v for v in service["volumes"] if v["target"] == service["environment"]["AUTH_JWK_FILE"])
@@ -30,7 +41,8 @@ class DeploymentSecurityTest(unittest.TestCase):
                 self.assertIs(mount["bind"]["create_host_path"], False)
                 self.assertIn("AUTH_JWK_HOST_FILE:?", mount["source"])
             else:
-                self.assertNotIn("AUTH_JWK", str(service))
+                for private in ("AUTH_JWK_HOST_FILE", "AUTH_JWK_FILE", "lucidx-auth.jwks", "AUTH_ACTIVE_KID"):
+                    self.assertNotIn(private, str(service))
 
     def test_profile_templates_declare_required_client_secrets_and_disable_password(self):
         for path in ["cloud.env.example", "env.example"]:

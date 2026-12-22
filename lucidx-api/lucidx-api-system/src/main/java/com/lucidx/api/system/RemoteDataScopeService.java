@@ -11,9 +11,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 /**
  * 仅可信内部调用：主体、租户、版本与单一操作的策略一起返回，不传 SQL 或客户端范围。
  */
-@FeignClient(name = SystemApiConstants.SERVICE_NAME, contextId = "remoteDataScopeService",
+@FeignClient(
+	name = SystemApiConstants.SERVICE_NAME,
+	contextId = "remoteDataScopeService",
 	path = SystemApiConstants.INTERNAL_PREFIX + "/data-scope",
-			fallbackFactory = RemoteDataScopeServiceFallbackFactory.class)
+	fallbackFactory = RemoteDataScopeServiceFallbackFactory.class)
 public interface RemoteDataScopeService {
 	@GetMapping("/snapshot")
 	R<DataScopePolicy> loadSnapshot(@RequestParam("tenantId") Long tenantId,

@@ -150,6 +150,18 @@ class BffAuthServiceTest {
 	}
 
 	@Test
+	void proxyUsesNarrowSessionAndChecksExpiryEvenBeforeRefresh() {
+		BffSession expired = session(Instant.now().minus(Duration.ofMinutes(31)));
+		when(this.sessionService.bearer("session-1")).thenReturn(Mono.just(expired)).thenReturn(Mono.empty());
+		for (int attempt = 0; attempt < 2; attempt++) {
+			StepVerifier.create(this.service.requireProxySession("session-1"))
+				.expectErrorSatisfies(error -> assertThat(((BffException) error).isSessionExpired()).isTrue())
+				.verify();
+		}
+		verifyNoInteractions(this.authClient);
+	}
+
+	@Test
 	void shouldRejectExpiredSession() {
 		BffSession session = session(Instant.now().minus(Duration.ofMinutes(31)));
 		when(this.sessionService.touch("session-1")).thenReturn(Mono.just(session));

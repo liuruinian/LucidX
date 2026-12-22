@@ -221,7 +221,7 @@ class DataScopeIntegrationTest extends AbstractPersistenceIntegrationTest {
 		assertThat(this.jdbcTemplate.queryForObject("select count(*) from a2_document where id=6", Long.class))
 				.isEqualTo(1);
 		assertThat(this.interceptor.getInterceptors()).extracting(it -> it.getClass().getSimpleName())
-			.containsExactly("LxTenantIgnoreInnerInterceptor", "TenantLineInnerInterceptor",
+			.containsExactly("LxTenantIgnoreInnerInterceptor", "LxTenantLineInterceptor",
 				"LxDataScopeInnerInterceptor", "PaginationInnerInterceptor");
 	}
 

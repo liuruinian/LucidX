@@ -11,9 +11,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 /**
  * 内部字段策略契约，不接受字段表达式、目标账号或浏览器自报的授权结果。
  */
-@FeignClient(name = SystemApiConstants.SERVICE_NAME, contextId = "remoteFieldPolicyService",
+@FeignClient(
+	name = SystemApiConstants.SERVICE_NAME,
+	contextId = "remoteFieldPolicyService",
 	path = SystemApiConstants.INTERNAL_PREFIX + "/field-policy",
-			fallbackFactory = RemoteFieldPolicyServiceFallbackFactory.class)
+	fallbackFactory = RemoteFieldPolicyServiceFallbackFactory.class)
 public interface RemoteFieldPolicyService {
 	@GetMapping("/snapshot")
 	R<FieldPolicySnapshot> loadSnapshot(@RequestParam("tenantId") Long tenantId, @RequestParam("userId") Long userId,

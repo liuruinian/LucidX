@@ -63,6 +63,14 @@ public class TenantGatewayImpl implements TenantGateway {
 	}
 
 	@Override
+	public Optional<AccessSnapshot> findAccessByCode(String tenantCode) {
+		if (tenantCode == null || tenantCode.isBlank()) {
+			return Optional.empty();
+		}
+		return Optional.ofNullable(this.tenantMapper.selectAccessByCode(tenantCode));
+	}
+
+	@Override
 	public Optional<Tenant> findById(long tenantId) {
 		return Optional.ofNullable(this.tenantMapper.selectById(tenantId)).map(TenantConverter::toDomain);
 	}

@@ -47,8 +47,13 @@ PowerShell 7 需要可用的 JDK 21、Python 3.11+、Docker 和 Node.js 22.12+�
 | 基线与生成产物漂移 | `python .github/scripts/check_baseline.py` 和 `python .github/scripts/check_generated_artifacts.py --require-installed --standalone` |
 | 生产配置拒绝测试 | `python -u lucidx-deploy/scripts/verify_production.py` |
 | 本地全栈与安全探针 | `python -u lucidx-deploy/scripts/run_local_stack.py stack` |
+| 实际运行依赖 | `python .github/scripts/check_runtime_dependencies.py` |
+| 隔离构建及登录 | `python -u lucidx-deploy/scripts/quickstart.py verify` |
+| 本地制品与证据复核 | `python lucidx-deploy/release/verify_local.py --package "$Package" --evidence "$Evidence"` |
 
 - 先读单元报告再 clean。集成检查紧跟真实集成构建，CI 的覆盖率基点使用实际合并基点 SHA。
+  需要存档时在报告命令后加 `--evidence` 和新文件名，只保存计数、相对路径和摘要。
+  制品与证据目录参数、复核方法和适用范围见[发布手册](docs/release/README.md#本地验收复核)。
   [.github/test-gates.json](.github/test-gates.json) 规定必需套件，common、domain 行覆盖率至少 70%，变更行至少 60%。
   无测试、缺套件、集成跳过与覆盖率不足均阻断验收。
 - 格式化使用 [.editorconfig](.editorconfig) 仅作用于修改范围。Java 使用 UTF-8、LF、Tab 和 120 字符硬上限。

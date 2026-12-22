@@ -17,11 +17,11 @@ import org.springframework.context.annotation.Bean;
 @AutoConfiguration
 @EnableConfigurationProperties(MetricsProperties.class)
 @ConditionalOnClass(PrometheusMeterRegistry.class)
+@ConditionalOnMissingBean(MetricsEndpoint.class)
 @ConditionalOnWebApplication
 @ConditionalOnProperty(prefix = "lucidx.metrics", name = "enabled", havingValue = "true")
 public class LxMetricsAutoConfiguration {
 	@Bean(initMethod = "start", destroyMethod = "close")
-	@ConditionalOnMissingBean
 	public MetricsEndpoint lxMetricsEndpoint(
 		PrometheusMeterRegistry registry,
 		MetricsProperties properties

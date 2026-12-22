@@ -61,8 +61,9 @@ class BffProxyControllerTest {
 			session.setCsrfToken("csrf-token");
 
 			BffAuthService authService = mock(BffAuthService.class);
-			when(authService.refreshIfNeeded("session-id"))
-				.thenReturn(Mono.just(new BffAuthService.SessionHandle("session-id", session)));
+			BffAuthService.SessionHandle active = new BffAuthService.SessionHandle("session-id", session);
+			when(authService.requireProxySession("session-id")).thenReturn(Mono.just(active));
+			when(authService.refreshIfNeeded(active)).thenReturn(Mono.just(active));
 			BffProxyController controller = new BffProxyController(
 				authService,
 				mock(BffSessionService.class),
@@ -99,7 +100,7 @@ class BffProxyControllerTest {
 		session.setCsrfToken("csrf-token");
 
 		BffAuthService authService = mock(BffAuthService.class);
-		when(authService.requireSession("session-id"))
+		when(authService.requireProxySession("session-id"))
 			.thenReturn(Mono.just(new BffAuthService.SessionHandle("session-id", session)));
 		BffRequestService requestService = mock(BffRequestService.class);
 		doThrow(new BffException(HttpStatus.FORBIDDEN, 403, "CSRF 校验失败"))
@@ -130,8 +131,9 @@ class BffProxyControllerTest {
 		session.setSessionId("session-id");
 		session.setAccessToken("session-access-token");
 		BffAuthService authService = mock(BffAuthService.class);
-		when(authService.refreshIfNeeded("session-id"))
-			.thenReturn(Mono.just(new BffAuthService.SessionHandle("session-id", session)));
+		BffAuthService.SessionHandle active = new BffAuthService.SessionHandle("session-id", session);
+		when(authService.requireProxySession("session-id")).thenReturn(Mono.just(active));
+		when(authService.refreshIfNeeded(active)).thenReturn(Mono.just(active));
 		BffProxyController controller = new BffProxyController(
 			authService,
 			mock(BffSessionService.class),

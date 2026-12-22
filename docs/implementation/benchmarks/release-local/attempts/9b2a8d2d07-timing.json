@@ -1,0 +1,222 @@
+{
+  "runId": "9b2a8d2d07",
+  "scope": "instrumented local diagnostic only",
+  "method": "BFF JVM safepoints and session responses in milliseconds. Redis latency events grouped by wall second only.",
+  "summary": {
+    "thresholdMs": 6.792411779999998,
+    "BffPauses": {
+      "n": 148,
+      "total": 198.274,
+      "p50": 0.066,
+      "p95": 8.353,
+      "p99": 13.172,
+      "peak": 13.899
+    },
+    "redisLatencyUs": {
+      "eval": "p50=54.015,p99=417.791,p99.9=417.791",
+      "evalsha": "p50=41.215,p99=111.103,p99.9=189.439",
+      "hset": "p50=3.007,p99=16.063,p99.9=39.167",
+      "get": "p50=2.007,p99=8.031,p99.9=23.039",
+      "hmget": "p50=2.007,p99=8.031,p99.9=32.127"
+    },
+    "redisEvents": {
+      "aof-write": {
+        "n": 92,
+        "total": 260,
+        "p50": 1.0,
+        "p95": 6,
+        "p99": 41,
+        "peak": 41
+      },
+      "aof-write-alone": {
+        "n": 92,
+        "total": 260,
+        "p50": 1.0,
+        "p95": 6,
+        "p99": 41,
+        "peak": 41
+      },
+      "command": {
+        "n": 1,
+        "total": 1,
+        "p50": 1,
+        "p95": 1,
+        "p99": 1,
+        "peak": 1
+      },
+      "fast-command": {
+        "n": 1,
+        "total": 1,
+        "p50": 1,
+        "p95": 1,
+        "p99": 1,
+        "peak": 1
+      },
+      "aof-write-active-child": {
+        "n": 1,
+        "total": 1,
+        "p50": 1,
+        "p95": 1,
+        "p99": 1,
+        "peak": 1
+      }
+    },
+    "session": {
+      "n": 2880,
+      "total": 4598.197,
+      "p50": 1.351,
+      "p95": 2.782,
+      "p99": 5.816,
+      "peak": 26.277,
+      "overLimit": 22,
+      "overlappingPause": 5,
+      "sameSecondRedis": 20,
+      "windows": [
+        {
+          "second": 0,
+          "n": 189,
+          "total": 638.937,
+          "p50": 2.831,
+          "p95": 7.31,
+          "p99": 14.676,
+          "peak": 15.978,
+          "overLimit": 10,
+          "overlappingPause": 0,
+          "sameSecondRedis": 9
+        },
+        {
+          "second": 10,
+          "n": 237,
+          "total": 468.856,
+          "p50": 1.884,
+          "p95": 2.66,
+          "p99": 3.736,
+          "peak": 8.77,
+          "overLimit": 2,
+          "overlappingPause": 2,
+          "sameSecondRedis": 2
+        },
+        {
+          "second": 20,
+          "n": 239,
+          "total": 439.555,
+          "p50": 1.676,
+          "p95": 2.641,
+          "p99": 8.674,
+          "peak": 11.273,
+          "overLimit": 3,
+          "overlappingPause": 2,
+          "sameSecondRedis": 3
+        },
+        {
+          "second": 30,
+          "n": 243,
+          "total": 366.556,
+          "p50": 1.437,
+          "p95": 1.922,
+          "p99": 4.236,
+          "peak": 6.262,
+          "overLimit": 0,
+          "overlappingPause": 0,
+          "sameSecondRedis": 0
+        },
+        {
+          "second": 40,
+          "n": 249,
+          "total": 368.603,
+          "p50": 1.394,
+          "p95": 1.989,
+          "p99": 4.588,
+          "peak": 6.887,
+          "overLimit": 1,
+          "overlappingPause": 1,
+          "sameSecondRedis": 0
+        },
+        {
+          "second": 50,
+          "n": 252,
+          "total": 316.849,
+          "p50": 1.232,
+          "p95": 1.725,
+          "p99": 2.6,
+          "peak": 2.736,
+          "overLimit": 0,
+          "overlappingPause": 0,
+          "sameSecondRedis": 0
+        },
+        {
+          "second": 60,
+          "n": 257,
+          "total": 329.817,
+          "p50": 1.25,
+          "p95": 1.653,
+          "p99": 1.987,
+          "peak": 5.445,
+          "overLimit": 0,
+          "overlappingPause": 0,
+          "sameSecondRedis": 0
+        },
+        {
+          "second": 70,
+          "n": 255,
+          "total": 326.88,
+          "p50": 1.188,
+          "p95": 1.684,
+          "p99": 4.88,
+          "peak": 6.055,
+          "overLimit": 0,
+          "overlappingPause": 0,
+          "sameSecondRedis": 0
+        },
+        {
+          "second": 80,
+          "n": 252,
+          "total": 306.26,
+          "p50": 1.193,
+          "p95": 1.724,
+          "p99": 2.189,
+          "peak": 2.287,
+          "overLimit": 0,
+          "overlappingPause": 0,
+          "sameSecondRedis": 0
+        },
+        {
+          "second": 90,
+          "n": 252,
+          "total": 397.759,
+          "p50": 1.173,
+          "p95": 1.819,
+          "p99": 23.741,
+          "peak": 26.151,
+          "overLimit": 4,
+          "overlappingPause": 0,
+          "sameSecondRedis": 4
+        },
+        {
+          "second": 100,
+          "n": 245,
+          "total": 355.156,
+          "p50": 1.295,
+          "p95": 2.009,
+          "p99": 2.56,
+          "peak": 26.277,
+          "overLimit": 2,
+          "overlappingPause": 0,
+          "sameSecondRedis": 2
+        },
+        {
+          "second": 110,
+          "n": 210,
+          "total": 282.969,
+          "p50": 1.231,
+          "p95": 1.912,
+          "p99": 2.733,
+          "peak": 5.747,
+          "overLimit": 0,
+          "overlappingPause": 0,
+          "sameSecondRedis": 0
+        }
+      ]
+    }
+  }
+}

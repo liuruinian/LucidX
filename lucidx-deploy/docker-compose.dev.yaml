@@ -1,0 +1,167 @@
+# Boot with scripts/quickstart.py. Generated credentials are scoped to one fresh project.
+x-java: &java
+  read_only: true
+  tmpfs: ["/tmp:rw,nosuid,nodev,size=256m,mode=1777"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  cpus: 2
+  mem_limit: 1g
+  stop_grace_period: 50s
+  pull_policy: never
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- -T 4 http://127.0.0.1:$$SERVER_PORT/actuator/health | grep -q UP"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+    start_period: 30s
+x-java-env: &java-env
+  SPRING_PROFILES_ACTIVE: dev
+  # Nacos maintains the push-updated instance list. The extra 35s cache can outlive deregistration.
+  SPRING_CLOUD_LOADBALANCER_CACHE_ENABLED: "false"
+  SPRING_CLOUD_NACOS_DISCOVERY_GRACEFULSHUTDOWNWAITTIME: "10000"
+  NACOS_SERVER_ADDR: nacos:8848
+  NACOS_CONFIG_NAMESPACE: public
+  NACOS_DISCOVERY_NAMESPACE: public
+  NACOS_GROUP: LUCIDX
+  NACOS_USERNAME: nacos
+  NACOS_PASSWORD: ${LX_LOCAL_NACOS:?generate per-run credentials}
+  INTERNAL_API_TOKEN: ${LX_LOCAL_INTERNAL:?required}
+  AUTH_ISSUER: http://lucidx-auth:8081
+  AUTH_JWKS_URI: http://lucidx-auth:8081/oauth2/jwks
+  JWT_JWK_SET_URI: http://lucidx-auth:8081/oauth2/jwks
+  AUDIT_REDIS_DURABILITY_CONFIRMED: "true"
+  AUDIT_SYSTEM_BASE_URL: http://lucidx-system:8082
+x-cache: &cache
+  REDIS_PASSWORD: ${LX_LOCAL_REDIS:?required}
+  REDIS_NODES: redis:6379
+x-dependencies: &dependencies
+  postgres: {condition: service_healthy}
+  redis: {condition: service_healthy}
+  nacos: {condition: service_healthy}
+services:
+  postgres:
+    labels: {com.lucidx.scope: quickstart}
+    image: ${LX_POSTGRES_IMAGE:-postgres:16-alpine}
+    environment:
+      POSTGRES_PASSWORD: ${LX_LOCAL_DB:?required}
+      POSTGRES_DB: lucidx
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "lucidx"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: ${LX_REDIS_IMAGE:-redis:7.4-alpine}
+    environment:
+      REDISCLI_AUTH: ${LX_LOCAL_REDIS:?required}
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        printf 'requirepass %s\nappendonly yes\n' "$$REDISCLI_AUTH" > /run/lx/redis.conf
+        exec redis-server /run/lx/redis.conf
+    user: redis
+    tmpfs: ["/run/lx:mode=1777,size=1m"]
+    volumes: [cache:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  nacos:
+    image: ${LX_NACOS_IMAGE:-nacos/nacos-server:v3.2.4.PG}
+    environment:
+      MODE: standalone
+      EMBEDDED_STORAGE: embedded
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_ADMIN_ENABLE: "true"
+      NACOS_AUTH_TOKEN: ${LX_LOCAL_NACOS_SIGNING:?required}
+      NACOS_AUTH_IDENTITY_KEY: ${LX_LOCAL_ID_NAME:?required}
+      NACOS_AUTH_IDENTITY_VALUE: ${LX_LOCAL_ID_VALUE:?required}
+      JVM_XMS: 256m
+      JVM_XMX: 512m
+      JVM_XMN: 128m
+    volumes: [configuration:/home/nacos/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8848/nacos/v1/ns/operator/metrics | grep -q UP"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+      start_period: 25s
+  lucidx-system:
+    <<: *java
+    image: ${LX_SYSTEM_IMAGE:?build locally}
+    depends_on: *dependencies
+    environment:
+      <<: *java-env
+      SERVER_PORT: 8082
+      DB_HOST: postgres
+      DB_NAME: ${LX_LOCAL_DATABASE:-lucidx}
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${LX_LOCAL_DB:?required}
+      LUCIDX_APIKEY_MASTER_KEY: ${LX_LOCAL_MASTER:?required}
+      LUCIDX_APIKEY_RECONCILE_ENABLED: "false"
+      SPRING_APPLICATION_JSON: '{"lucidx.apikey.reconcile-enabled":false}'
+  lucidx-auth:
+    <<: *java
+    image: ${LX_AUTH_IMAGE:?build locally}
+    depends_on: *dependencies
+    environment:
+      <<: [*java-env, *cache]
+      SERVER_PORT: 8081
+      AUTH_WEB_CLIENT_SECRET: ${LX_LOCAL_WEB:?required}
+      AUTH_SERVICE_CLIENT_SECRET: ${LX_LOCAL_SERVICE:?required}
+      BFF_AUTH_CLIENT_SECRET: ${LX_LOCAL_BFF:?required}
+      BFF_AUTH_REDIRECT_URI: http://127.0.0.1:${LX_LOCAL_PORT:?required}/bff/callback
+      AUTH_PASSWORD_GRANT_ENABLED: "false"
+  lucidx-gateway:
+    <<: *java
+    image: ${LX_GATEWAY_IMAGE:?build locally}
+    depends_on: *dependencies
+    environment:
+      <<: [*java-env, *cache]
+      SERVER_PORT: 8080
+  lucidx-bff:
+    <<: *java
+    image: ${LX_BFF_IMAGE:?build locally}
+    depends_on: *dependencies
+    environment:
+      <<: [*java-env, *cache]
+      SERVER_PORT: 8083
+      BFF_AUTH_CLIENT_SECRET: ${LX_LOCAL_BFF:?required}
+      BFF_AUTH_REDIRECT_URI: http://127.0.0.1:${LX_LOCAL_PORT:?required}/bff/callback
+      BFF_ALLOWED_ORIGINS: http://127.0.0.1:${LX_LOCAL_PORT:?required}
+      BFF_AUTH_BASE_URL: http://lucidx-auth:8081
+      BFF_AUTH_JWKS_URI: http://lucidx-auth:8081/oauth2/jwks
+      BFF_GATEWAY_BASE_URL: http://lucidx-gateway:8080
+      BFF_COOKIE_SECURE: "false"
+  frontend:
+    image: ${LX_FRONTEND_IMAGE:?build locally}
+    pull_policy: never
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:mode=1777,size=32m"]
+    networks: [default, entry]
+    ports: ["127.0.0.1:${LX_LOCAL_PORT:?required}:8088"]
+    depends_on:
+      lucidx-bff: {condition: service_healthy}
+      lucidx-gateway: {condition: service_healthy}
+      lucidx-system: {condition: service_healthy}
+      lucidx-auth: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8088/healthz | grep -q ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+networks:
+  default:
+    internal: true
+  entry: {}
+volumes:
+  database: {}
+  cache: {}
+  configuration: {}

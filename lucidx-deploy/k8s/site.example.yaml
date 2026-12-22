@@ -1,0 +1,24 @@
+# Documentation-only external addresses. Replace with the actual routed endpoints and the usable DB limit.
+namespace: lucidx-staging
+edgeNamespace: apisix
+configRevision: r1
+secretRevision: r1
+database:
+  ordinaryLimit: 97
+  otherConnections: 10
+external:
+  postgres:
+    addresses: [192.0.2.11/32]
+    ports: [5432]
+  nacos:
+    addresses: [192.0.2.12/32]
+    ports: [8848, 9848]
+  redis:
+    addresses: [192.0.2.13/32, 192.0.2.14/32, 192.0.2.15/32]
+    ports: [6379]
+  apisix:
+    addresses: [192.0.2.16/32]
+    ports: [443]
+  issuer:
+    addresses: [192.0.2.17/32]
+    ports: [443]

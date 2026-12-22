@@ -9,6 +9,10 @@
 server:
   port: 8082
   shutdown: graceful
+  # Gateway 空闲 20 秒回收、最长使用 5 分钟。避免突发导出期间每百次请求都重建 TCP 连接。
+  tomcat:
+    keep-alive-timeout: 30s
+    max-keep-alive-requests: 5000
 
 spring:
   # 通知、文件清理、API-Key 对账、审计收集和保留清理各有一个固定延迟触发器。

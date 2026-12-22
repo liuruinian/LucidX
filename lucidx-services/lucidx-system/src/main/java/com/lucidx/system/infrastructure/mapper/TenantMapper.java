@@ -17,10 +17,15 @@ import org.jspecify.annotations.Nullable;
  */
 public interface TenantMapper extends BaseMapper<TenantDO> {
 
-	@Select("""
+	String ACCESS_FIELDS = """
 		select id as tenant_id, tenant_code, tenant_name, tenant_type, isolation_mode,
 			schema_name, ds_key, status, expire_at, session_version
-		from lx_sys_tenant where id = #{tenantId}
-		""")
+		from lx_sys_tenant
+		""";
+
+	@Select(ACCESS_FIELDS + "where id = #{tenantId}")
 	@Nullable AccessSnapshot selectAccess(@Param("tenantId") long tenantId);
+
+	@Select(ACCESS_FIELDS + "where tenant_code = #{tenantCode}")
+	@Nullable AccessSnapshot selectAccessByCode(@Param("tenantCode") String tenantCode);
 }

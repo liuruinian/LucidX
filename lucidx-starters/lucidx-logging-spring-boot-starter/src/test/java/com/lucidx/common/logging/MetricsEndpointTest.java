@@ -57,6 +57,13 @@ class MetricsEndpointTest {
 	}
 
 	@Test
+	void customEndpointConstructorRequiresItsOwnCredential() {
+		PrometheusMeterRegistry registry = mock(PrometheusMeterRegistry.class);
+		assertThatThrownBy(() -> new MetricsEndpoint(registry, "127.0.0.1", 0, ""))
+			.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
 	void honorsCustomEndpoint() {
 		MetricsEndpoint endpoint = mock(MetricsEndpoint.class);
 		this.web.withPropertyValues("lucidx.metrics.enabled=true")

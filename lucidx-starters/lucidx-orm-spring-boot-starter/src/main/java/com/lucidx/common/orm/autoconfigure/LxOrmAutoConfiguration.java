@@ -20,6 +20,7 @@ import com.lucidx.common.orm.property.LxTenantProperties;
 import com.lucidx.common.orm.strategy.RowIsolationStrategy;
 import com.lucidx.common.orm.tenant.LxTenantIgnoreInnerInterceptor;
 import com.lucidx.common.orm.tenant.LxTenantLineHandler;
+import com.lucidx.common.orm.tenant.LxTenantLineInterceptor;
 import com.lucidx.common.tenant.IsolationStrategy;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
@@ -100,7 +101,9 @@ public class LxOrmAutoConfiguration {
 		// 2) 再拼租户条件
 		// 3) 最后做分页改写，否则 count(*) 会绕过租户条件
 		innerInterceptors.add(new LxTenantIgnoreInnerInterceptor());
-		innerInterceptors.add(new TenantLineInnerInterceptor(tenantLineHandler));
+		innerInterceptors.add(tenantLineHandler.getClass() == LxTenantLineHandler.class
+			? new LxTenantLineInterceptor((LxTenantLineHandler) tenantLineHandler)
+			: new TenantLineInnerInterceptor(tenantLineHandler));
 		// 数据权限等消费者扩展固定在租户之后、分页之前，不引入 Starter 相互依赖。
 		extensions.orderedStream().forEach(innerInterceptors::add);
 		if (properties.isPaginationEnabled()) {

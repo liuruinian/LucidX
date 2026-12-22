@@ -1,0 +1,454 @@
+{
+  "commit": "1e6570854548f6bb30fddf76932c6ab1f004963b",
+  "dirty": true,
+  "role": "candidate",
+  "runtime": {
+    "postgres": "sha256:80f4c7a5e91618546dce5b4fe60cf03b14c0f9efa7e40157278d122772ced8d2",
+    "redis": "sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0",
+    "jdk": "sha256:7fcf02f512cc97e70dc27716f1d9ca76a084744851216fc78842ba250b72520f",
+    "k6": "sha256:6d08a99453a19788507ace498410a0a78ec1c00a6e710bb1b23cf49c4a9c084a"
+  },
+  "k6": "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+  "mode": "mixed",
+  "vus": 5,
+  "seconds": 120,
+  "inputs": {
+    "platform.js": "9cc8de50faa3945cc19cf3304a00d68d1d9affc09433020acc8bedb9336d622d",
+    "fixtures.sql": "85a3021c0b33c13e7c30c9c42d6847c0894a55071da39e15802b4a00daaf339e"
+  },
+  "jars": {
+    "system": "45210d8a2ad06dfee761af92da2dbfa5f67aeaffeeb642cd3282fe76f562def9",
+    "auth": "b92b9b95a5bdfcb4ddd438c4100b74119d7fdbe7409e4fb82bb75e46634ed07a",
+    "gateway": "0d9695594034031f4768e30e545c511d0a2ae25ba9b9c07eff8394a94013eb36",
+    "bff": "0b65ea4b7d8ce3ceb3baf8d11a6c2401aa4894962fe5f02d7cc2b78101bfeec0"
+  },
+  "config": {
+    "application-common.yaml": "49c944eb08f6bb8273f713fed840f686e82009350cac67be0177278e2ca89458",
+    "shared-db.yaml": "699a41c2e19b9e38f11972802fc352013ebab74066ab5a7485d60e0b5c74b3f3",
+    "lucidx-system.yaml": "c2b751e36b5e39df7bbe775e261c5d430bd984625382fe26ee5aae0230c51cfa",
+    "shared-redis.yaml": "d54d504266606cbaf8c50ee6ec3c204b18127701f19dadc939f3f9a4f0387162",
+    "lucidx-auth.yaml": "bf6915c8efbb6983cc17978d17c5e40a9ef5b87ccd81e57bd9225950f0284975",
+    "lucidx-gateway.yaml": "9017d9c3fc954f9785968fb9a21f0fed2985e6e0a501073a2961e635afd76a0b",
+    "lucidx-bff.yaml": "e8efb192c1c3ddebd0ee69f3c42d1817884e59762d4b12e79daf7393a6c1efd9"
+  },
+  "poolMax": 18,
+  "samples": [
+    {
+      "elapsed": 0.0,
+      "services": {
+        "system": {
+          "heapMiB": 116.3,
+          "threads": 38
+        },
+        "auth": {
+          "heapMiB": 112.9,
+          "threads": 39
+        },
+        "gateway": {
+          "heapMiB": 50.8,
+          "threads": 27
+        },
+        "bff": {
+          "heapMiB": 76.6,
+          "threads": 30
+        }
+      },
+      "connections": 3,
+      "metrics": {
+        "system": {
+          "hikaricp_connections": 3.0,
+          "hikaricp_connections_active": 0.0,
+          "hikaricp_connections_max": 18.0,
+          "hikaricp_connections_pending": 0.0,
+          "directBytes": 59392.0,
+          "jvm_threads_live_threads": 35.0,
+          "lucidx_audit_confirmed_total": 0.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 0.0
+        },
+        "auth": {
+          "directBytes": 1861633.0,
+          "jvm_threads_live_threads": 36.0,
+          "lucidx_audit_confirmed_total": 0.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 0.0
+        },
+        "gateway": {
+          "directBytes": 2017287.0,
+          "jvm_threads_live_threads": 24.0
+        },
+        "bff": {
+          "directBytes": 2082823.0,
+          "jvm_threads_live_threads": 27.0,
+          "lucidx_audit_confirmed_total": 0.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 0.0
+        }
+      },
+      "redisClients": 9,
+      "redis": {
+        "get": 0,
+        "set": 0,
+        "hget": 0,
+        "hset": 0,
+        "evalsha": 0,
+        "expire": 0
+      }
+    },
+    {
+      "elapsed": 31.35,
+      "services": {
+        "system": {
+          "heapMiB": 99.3,
+          "threads": 46
+        },
+        "auth": {
+          "heapMiB": 102.5,
+          "threads": 54
+        },
+        "gateway": {
+          "heapMiB": 63.0,
+          "threads": 36
+        },
+        "bff": {
+          "heapMiB": 70.3,
+          "threads": 38
+        }
+      },
+      "connections": 12,
+      "metrics": {
+        "system": {
+          "hikaricp_connections": 12.0,
+          "hikaricp_connections_active": 2.0,
+          "hikaricp_connections_max": 18.0,
+          "hikaricp_connections_pending": 0.0,
+          "directBytes": 182272.0,
+          "jvm_threads_live_threads": 42.0,
+          "lucidx_audit_confirmed_total": 635.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 0.0
+        },
+        "auth": {
+          "directBytes": 2779144.0,
+          "jvm_threads_live_threads": 48.0,
+          "lucidx_audit_confirmed_total": 75.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 0.0
+        },
+        "gateway": {
+          "directBytes": 2951175.0,
+          "jvm_threads_live_threads": 32.0
+        },
+        "bff": {
+          "directBytes": 3082247.0,
+          "jvm_threads_live_threads": 34.0,
+          "lucidx_audit_confirmed_total": 25.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 0.0
+        }
+      },
+      "redisClients": 12,
+      "redis": {
+        "get": 516,
+        "set": 252,
+        "hget": 0,
+        "hset": 2601,
+        "evalsha": 6041,
+        "expire": 0
+      }
+    },
+    {
+      "elapsed": 62.5,
+      "services": {
+        "system": {
+          "heapMiB": 88.5,
+          "threads": 46
+        },
+        "auth": {
+          "heapMiB": 118.6,
+          "threads": 51
+        },
+        "gateway": {
+          "heapMiB": 55.1,
+          "threads": 37
+        },
+        "bff": {
+          "heapMiB": 48.8,
+          "threads": 38
+        }
+      },
+      "connections": 12,
+      "metrics": {
+        "system": {
+          "hikaricp_connections": 12.0,
+          "hikaricp_connections_active": 8.0,
+          "hikaricp_connections_max": 18.0,
+          "hikaricp_connections_pending": 0.0,
+          "directBytes": 182272.0,
+          "jvm_threads_live_threads": 42.0,
+          "lucidx_audit_confirmed_total": 1388.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 0.0
+        },
+        "auth": {
+          "directBytes": 2746376.0,
+          "jvm_threads_live_threads": 47.0,
+          "lucidx_audit_confirmed_total": 168.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 3.0
+        },
+        "gateway": {
+          "directBytes": 2951175.0,
+          "jvm_threads_live_threads": 33.0
+        },
+        "bff": {
+          "directBytes": 3082247.0,
+          "jvm_threads_live_threads": 34.0,
+          "lucidx_audit_confirmed_total": 56.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 1.0
+        }
+      },
+      "redisClients": 12,
+      "redis": {
+        "get": 1053,
+        "set": 511,
+        "hget": 0,
+        "hset": 5739,
+        "evalsha": 13323,
+        "expire": 0
+      }
+    },
+    {
+      "elapsed": 93.55,
+      "services": {
+        "system": {
+          "heapMiB": 55.6,
+          "threads": 45
+        },
+        "auth": {
+          "heapMiB": 111.6,
+          "threads": 51
+        },
+        "gateway": {
+          "heapMiB": 99.6,
+          "threads": 37
+        },
+        "bff": {
+          "heapMiB": 64.5,
+          "threads": 38
+        }
+      },
+      "connections": 12,
+      "metrics": {
+        "system": {
+          "hikaricp_connections": 12.0,
+          "hikaricp_connections_active": 0.0,
+          "hikaricp_connections_max": 18.0,
+          "hikaricp_connections_pending": 0.0,
+          "directBytes": 190464.0,
+          "jvm_threads_live_threads": 41.0,
+          "lucidx_audit_confirmed_total": 2156.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 0.0
+        },
+        "auth": {
+          "directBytes": 2746376.0,
+          "jvm_threads_live_threads": 47.0,
+          "lucidx_audit_confirmed_total": 273.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 15.0
+        },
+        "gateway": {
+          "directBytes": 2951175.0,
+          "jvm_threads_live_threads": 33.0
+        },
+        "bff": {
+          "directBytes": 3147783.0,
+          "jvm_threads_live_threads": 34.0,
+          "lucidx_audit_confirmed_total": 86.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 1.0
+        }
+      },
+      "redisClients": 12,
+      "redis": {
+        "get": 1615,
+        "set": 781,
+        "hget": 0,
+        "hset": 8920,
+        "evalsha": 20712,
+        "expire": 0
+      }
+    },
+    {
+      "elapsed": 121.67,
+      "services": {
+        "system": {
+          "heapMiB": 112.1,
+          "threads": 45
+        },
+        "auth": {
+          "heapMiB": 87.7,
+          "threads": 51
+        },
+        "gateway": {
+          "heapMiB": 40.1,
+          "threads": 33
+        },
+        "bff": {
+          "heapMiB": 39.3,
+          "threads": 33
+        }
+      },
+      "connections": 12,
+      "metrics": {
+        "system": {
+          "hikaricp_connections": 12.0,
+          "hikaricp_connections_active": 0.0,
+          "hikaricp_connections_max": 18.0,
+          "hikaricp_connections_pending": 0.0,
+          "directBytes": 190464.0,
+          "jvm_threads_live_threads": 41.0,
+          "lucidx_audit_confirmed_total": 2912.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 0.0
+        },
+        "auth": {
+          "directBytes": 2885640.0,
+          "jvm_threads_live_threads": 47.0,
+          "lucidx_audit_confirmed_total": 348.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 0.0
+        },
+        "gateway": {
+          "directBytes": 2918408.0,
+          "jvm_threads_live_threads": 29.0
+        },
+        "bff": {
+          "directBytes": 3147783.0,
+          "jvm_threads_live_threads": 29.0,
+          "lucidx_audit_confirmed_total": 118.0,
+          "lucidx_audit_dead": 0.0,
+          "lucidx_audit_errors_total": 0.0,
+          "lucidx_audit_pending": 2.0
+        }
+      },
+      "redisClients": 12,
+      "redis": {
+        "get": 2124,
+        "set": 1028,
+        "hget": 0,
+        "hset": 11750,
+        "evalsha": 27278,
+        "expire": 0
+      }
+    }
+  ],
+  "failures": [
+    "matched list p(99) 24.67ms exceeds baseline 22.19ms by >10%",
+    "matched audit_burst p(99) 111.84ms exceeds baseline 92.90ms by >10%"
+  ],
+  "driverSha256": "47bc88d1a5e418b156294e3967c514916992df136392debc0eb9b426d2f97bf4",
+  "baselineSha256": {
+    "original": "7aebe330bf880888239791c80c63ea5695dcee148f104ee913997663e29b7142",
+    "matched": "7566b0d87e76499611dc1f65cb86659346ede928f56f079dfbff2088e04b3281"
+  },
+  "postgres": {
+    "fsync": "on",
+    "synchronous_commit": "on",
+    "wal_sync_method": "fdatasync",
+    "commit_delay": "372",
+    "commit_siblings": "1"
+  },
+  "exit": 0,
+  "failureRate": 0,
+  "httpFailureRate": 0,
+  "scenarios": {
+    "login": {
+      "p(95)": 297.0367224,
+      "p(99)": 1397.63986746,
+      "count": 120
+    },
+    "session": {
+      "p(95)": 2.9077675000000003,
+      "p(99)": 6.126422599999981,
+      "count": 2906
+    },
+    "list": {
+      "p(95)": 13.2350095,
+      "p(99)": 24.6655032,
+      "count": 2906
+    },
+    "permission": {
+      "p(95)": 22.614177249999997,
+      "p(99)": 43.13105249999971,
+      "count": 2906
+    },
+    "audit": {
+      "p(95)": 18.576476500000002,
+      "p(99)": 33.13914914999992,
+      "count": 2906
+    },
+    "audit_burst": {
+      "p(95)": 52.90153169999993,
+      "p(99)": 111.84162426,
+      "count": 2184
+    },
+    "export": {
+      "p(95)": 42.431446499999986,
+      "p(99)": 76.54751703000004,
+      "count": 728
+    }
+  },
+  "auditDrain": {
+    "seconds": 4.96,
+    "db": {
+      "credentials": 120,
+      "logins": 120,
+      "bursts": 2184,
+      "exports": 728,
+      "system": 2912,
+      "auth": 360,
+      "bff": 120,
+      "unmatched": 0,
+      "duplicates": 0,
+      "outbox": 0
+    },
+    "sources": {
+      "system": {
+        "confirmed": 2912.0,
+        "pending": 0.0,
+        "dead": 0.0,
+        "errors": 0.0
+      },
+      "auth": {
+        "confirmed": 360.0,
+        "pending": 0.0,
+        "dead": 0.0,
+        "errors": 0.0
+      },
+      "bff": {
+        "confirmed": 120.0,
+        "pending": 0.0,
+        "dead": 0.0,
+        "errors": 0.0
+      }
+    }
+  },
+  "utc": "2026-12-22T09:22:56.307014+00:00"
+}

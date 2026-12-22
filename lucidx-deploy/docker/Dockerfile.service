@@ -1,11 +1,13 @@
-# Runtime image for one pre-built Spring Boot service.
-FROM eclipse-temurin:21-jre
+# Build with scripts/quickstart.py or Build-LxImages.ps1 (verified BuildKit context).
+FROM eclipse-temurin:21-jre-alpine-3.24@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
+RUN --mount=type=bind,from=runtime_patches,target=/patch \
+    apk --no-network verify /patch/*.apk && \
+    apk --no-network add /patch/*.apk
 ARG JAR_FILE
-ENV JAVA_TOOL_OPTIONS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75 -Dfile.encoding=UTF-8"
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+ARG REVISION
+LABEL org.opencontainers.image.revision="${REVISION}"
+ENV JAVA_TOOL_OPTIONS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=65 -XX:ActiveProcessorCount=2 -Dfile.encoding=UTF-8 -Duser.home=/tmp"
 WORKDIR /opt/lucidx
-COPY ${JAR_FILE} app.jar
-EXPOSE 8080
+COPY --chown=10001:10001 ${JAR_FILE} app.jar
+USER 10001:10001
 ENTRYPOINT ["java", "-jar", "/opt/lucidx/app.jar"]

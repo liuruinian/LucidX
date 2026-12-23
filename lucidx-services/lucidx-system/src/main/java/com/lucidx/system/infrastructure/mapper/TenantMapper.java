@@ -1,7 +1,11 @@
 package com.lucidx.system.infrastructure.mapper;
 
+import java.util.List;
+
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.lucidx.common.tenant.TenantIgnore;
 import com.lucidx.system.domain.gateway.TenantGateway.AccessSnapshot;
+import com.lucidx.system.domain.gateway.TenantGateway.Usage;
 import com.lucidx.system.infrastructure.dataobject.TenantDO;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -28,4 +32,34 @@ public interface TenantMapper extends BaseMapper<TenantDO> {
 
 	@Select(ACCESS_FIELDS + "where tenant_code = #{tenantCode}")
 	@Nullable AccessSnapshot selectAccessByCode(@Param("tenantCode") String tenantCode);
+
+	@Select("select id from lx_sys_tenant where id = #{tenantId} for update")
+	@Nullable Long lockPermissions(@Param("tenantId") long tenantId);
+
+	@TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
+	@Select("""
+		<script>
+		SELECT t.id AS tenant_id, count(u.id) AS used_accounts, t.updated_at, t.session_version
+		FROM lx_sys_tenant t LEFT JOIN lx_sys_user u ON u.tenant_id = t.id
+		WHERE t.id IN
+		<foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+		GROUP BY t.id, t.updated_at, t.session_version
+		</script>
+		""")
+	List<Usage> usage(@Param("ids") List<Long> ids);
+
+	/** 只核对平台管理关系和待处理任务，不读取按用户数据范围保护的业务记录。 */
+	@TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
+	@Select("""
+		SELECT '用户账号' WHERE EXISTS (SELECT 1 FROM lx_sys_user WHERE tenant_id = #{id})
+		UNION ALL SELECT '角色' WHERE EXISTS (SELECT 1 FROM lx_sys_role WHERE tenant_id = #{id})
+		UNION ALL SELECT '企业身份' WHERE EXISTS (SELECT 1 FROM lx_sys_oidc_binding WHERE tenant_id = #{id})
+		UNION ALL SELECT 'API Key' WHERE EXISTS (SELECT 1 FROM apisix_ak_custom_binds WHERE tenant_id = #{id})
+		UNION ALL SELECT '开通记录' WHERE EXISTS (
+			SELECT 1 FROM lx_tenant_provisioning WHERE provisioned_tenant_id = #{id})
+		UNION ALL SELECT '文件清理任务' WHERE EXISTS (SELECT 1 FROM lx_file_cleanup WHERE tenant_id = #{id})
+		UNION ALL SELECT '待投递通知' WHERE EXISTS (
+			SELECT 1 FROM lx_notify_outbox WHERE tenant_id = #{id} AND state IN ('READY', 'SENDING'))
+		""")
+	List<String> dependencies(@Param("id") long id);
 }

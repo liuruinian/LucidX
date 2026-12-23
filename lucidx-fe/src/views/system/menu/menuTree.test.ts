@@ -161,10 +161,10 @@ describe('menuTree helpers', () => {
 
   it('builds parent options only from dirs and menus with path labels', () => {
     expect(buildParentOptions(fixture())).toEqual([
-      { value: '0', label: '根节点' },
-      { value: '1', label: '系统管理' },
-      { value: '2', label: '系统管理 / 租户管理' },
-      { value: '3', label: '系统管理 / 用户管理' },
+      { value: '0', label: '根节点', kind: 'ROOT' },
+      { value: '1', label: '系统管理', kind: 'DIR', scope: 'T' },
+      { value: '2', label: '系统管理 / 租户管理', kind: 'MENU', scope: 'P' },
+      { value: '3', label: '系统管理 / 用户管理', kind: 'MENU', scope: 'T' },
     ]);
     expect(resourcePathLabel(fixture(), '2')).toBe('系统管理 / 租户管理');
     expect(resourcePathLabel(fixture(), '0')).toBe('根节点');
@@ -176,9 +176,12 @@ describe('menuTree helpers', () => {
     expect(findPathIds(tree, '22')).toEqual(['1', '2', '22']);
     expect(findPathIds(tree, '999')).toEqual([]);
     expect(countResources(tree)).toBe(6);
-    expect(defaultTypeForParent(tree, '0')).toBe('DIR');
-    expect(defaultTypeForParent(tree, '1')).toBe('MENU');
-    expect(defaultTypeForParent(tree, '2')).toBe('BUTTON');
+    expect(buildParentOptions(tree).map((option) => defaultTypeForParent(option.kind))).toEqual([
+      'DIR',
+      'MENU',
+      'BUTTON',
+      'BUTTON',
+    ]);
   });
 
   it('splits highlight segments case-insensitively', () => {

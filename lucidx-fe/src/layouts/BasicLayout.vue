@@ -90,7 +90,9 @@ async function logout() {
         <div class="basic-layout__workspace-value">
           <LxIcon :size="16" name="building" />
           <span class="basic-layout__workspace-code">{{ tenantCode }}</span>
-          <span class="basic-layout__workspace-tag">Platform</span>
+          <span class="basic-layout__workspace-tag">{{
+            tenantCode.toLowerCase() === 'platform' ? '平台租户' : '企业租户'
+          }}</span>
         </div>
       </div>
 

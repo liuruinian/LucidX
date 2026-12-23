@@ -26,7 +26,7 @@ public interface UserCommandService {
 	void resetPassword(long userId, UserPasswordCmd cmd);
 
 	/**
-	 * 覆盖式绑定角色：成功后会递增租户会话版本，让旧令牌失效
+	 * 覆盖式绑定角色。仅在集合实际变化后递增租户会话版本，让旧令牌失效。
 	 */
 	void bindRoles(long userId, UserRoleCmd cmd);
 

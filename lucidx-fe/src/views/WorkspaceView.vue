@@ -18,17 +18,7 @@ const menuStore = useMenuStore();
 const loading = ref(true);
 const loadError = ref(false);
 const lastUpdated = ref<Date | null>(null);
-const stats = ref<{
-  tenants: number | null;
-  users: number | null;
-  roles: number | null;
-  resources: number | null;
-}>({
-  tenants: null,
-  users: null,
-  roles: null,
-  resources: null,
-});
+const stats = ref<Partial<Record<'tenants' | 'users' | 'roles' | 'resources', number>>>({});
 
 const identity = computed(() => ({
   username: authStore.profile?.username ?? '—',
@@ -49,12 +39,43 @@ const quickLinks = computed(() => {
   return leaves.slice(0, 6);
 });
 
-const metricCards = computed(() => [
-  { key: 'tenants' as const, label: '租户总数', icon: 'building', tone: 'teal' },
-  { key: 'users' as const, label: '用户总数', icon: 'users', tone: 'blue' },
-  { key: 'roles' as const, label: '角色总数', icon: 'shield', tone: 'green' },
-  { key: 'resources' as const, label: '资源总数', icon: 'tree', tone: 'amber' },
-]);
+const firstPage = { pageNum: 1, pageSize: 1, filters: {} };
+const metricCards = computed(() =>
+  [
+    {
+      key: 'tenants' as const,
+      label: '租户总数',
+      icon: 'building',
+      tone: 'teal',
+      permission: 'system:tenant:list',
+      read: async () => Number((await getTenantPage(firstPage)).total),
+    },
+    {
+      key: 'users' as const,
+      label: '用户总数',
+      icon: 'users',
+      tone: 'blue',
+      permission: 'system:user:list',
+      read: async () => Number((await getUserPage(firstPage)).total),
+    },
+    {
+      key: 'roles' as const,
+      label: '角色总数',
+      icon: 'shield',
+      tone: 'green',
+      permission: 'system:role:list',
+      read: async () => Number((await getRolePage(firstPage)).total),
+    },
+    {
+      key: 'resources' as const,
+      label: '资源总数',
+      icon: 'tree',
+      tone: 'amber',
+      permission: 'system:menu:list',
+      read: async () => countResources(await getMenuTree()),
+    },
+  ].filter((card) => authStore.hasPermission(card.permission)),
+);
 
 const updatedLabel = computed(() => {
   if (!lastUpdated.value) return '';
@@ -68,20 +89,14 @@ function countResources(nodes: Resource[]): number {
 async function load() {
   loading.value = true;
   loadError.value = false;
-  const [tenants, users, roles, resources] = await Promise.allSettled([
-    getTenantPage({ pageNum: 1, pageSize: 1, filters: {} }),
-    getUserPage({ pageNum: 1, pageSize: 1, filters: {} }),
-    getRolePage({ pageNum: 1, pageSize: 1, filters: {} }),
-    getMenuTree(),
-  ]);
-  const failed = [tenants, users, roles, resources].some((result) => result.status === 'rejected');
-  stats.value = {
-    tenants: tenants.status === 'fulfilled' ? Number(tenants.value.total) : null,
-    users: users.status === 'fulfilled' ? Number(users.value.total) : null,
-    roles: roles.status === 'fulfilled' ? Number(roles.value.total) : null,
-    resources: resources.status === 'fulfilled' ? countResources(resources.value) : null,
-  };
-  loadError.value = failed;
+  const results = await Promise.allSettled(
+    metricCards.value.map(async (card) => ({ key: card.key, value: await card.read() })),
+  );
+  stats.value = {};
+  for (const result of results) {
+    if (result.status === 'fulfilled') stats.value[result.value.key] = result.value.value;
+    else loadError.value = true;
+  }
   lastUpdated.value = new Date();
   loading.value = false;
 }
@@ -115,7 +130,12 @@ onMounted(load);
       <button type="button" @click="load">重试</button>
     </div>
 
-    <section :aria-busy="loading" aria-label="平台数据概览" class="overview-strip">
+    <section
+      v-if="metricCards.length"
+      :aria-busy="loading"
+      aria-label="平台数据概览"
+      class="overview-strip"
+    >
       <div
         v-for="item in metricCards"
         :key="item.key"
@@ -228,7 +248,7 @@ onMounted(load);
 
 .overview-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
   border: 1px solid var(--c-line);
   border-radius: var(--c-r-md);
   background: var(--c-paper);

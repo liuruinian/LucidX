@@ -9,6 +9,7 @@ import java.util.Set;
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.domain.model.entity.Role;
 import com.lucidx.system.domain.model.entity.RoleResourceCleanup;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 角色持久化端口。
@@ -24,7 +25,18 @@ public interface RoleGateway {
 
 	boolean existsByCode(String roleCode);
 
-	PageResult<Role> page(String keyword, String status, int pageNum, int pageSize);
+	record PageItem(Role role, String tenantCode, String tenantName) {
+	}
+
+	PageResult<PageItem> pageWithTenant(@Nullable String keyword, @Nullable String status,
+			int pageNum, int pageSize);
+
+	default PageResult<Role> page(@Nullable String keyword, @Nullable String status,
+			int pageNum, int pageSize) {
+		PageResult<PageItem> result = pageWithTenant(keyword, status, pageNum, pageSize);
+		return PageResult.of(result.records().stream().map(PageItem::role).toList(),
+			result.total(), result.pageNum(), result.pageSize());
+	}
 
 	void insert(Role role);
 

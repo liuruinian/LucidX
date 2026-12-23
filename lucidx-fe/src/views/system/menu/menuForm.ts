@@ -83,9 +83,41 @@ export function applyResourceType(form: ResourceFormState, nextType: Resource['r
   };
 }
 
+/** 隐藏的纯授权菜单可以没有页面。配置页面时，路由和组件必须成对出现。 */
+export function requiresPageTarget(form: ResourceFormState): boolean {
+  return (
+    form.resourceType === 'MENU' &&
+    Boolean(form.visible || form.routePath.trim() || form.component.trim())
+  );
+}
+
+/** Vue Router 默认忽略大小写与结尾斜线。 */
+export function routeKey(path: string) {
+  return path.trim().replace(/\/+$/, '').toLowerCase() || '/';
+}
+
+export function occupiedMenuRoutes(nodes: Resource[], editingId?: string) {
+  const occupied = new Map<string, string>();
+  const visit = (node: Resource) => {
+    if (
+      node.resourceType === 'MENU' &&
+      node.id !== editingId &&
+      node.routePath &&
+      node.visible !== false &&
+      node.status === 'ACTIVE'
+    ) {
+      occupied.set(routeKey(node.routePath), '菜单「' + node.resourceName + '」');
+    }
+    node.children?.forEach(visit);
+  };
+  nodes.forEach(visit);
+  return occupied;
+}
+
 export function validateResourceForm(
   form: ResourceFormState,
   mode: ResourceFormMode,
+  occupied?: ReadonlyMap<string, string>,
 ): ResourceFormErrors {
   const errors: ResourceFormErrors = {};
   const type = form.resourceType;
@@ -123,15 +155,26 @@ export function validateResourceForm(
 
   if (type === 'DIR' || type === 'MENU') {
     const routePath = form.routePath.trim();
-    if (type === 'MENU' && !routePath) {
+    if (requiresPageTarget(form) && !routePath) {
       errors.routePath = '请输入路由路径';
     } else if (routePath && !routePath.startsWith('/')) {
       errors.routePath = '路由路径需以 / 开头';
+    } else if (routePath.startsWith('//') || /[\s\\?#]/.test(routePath)) {
+      errors.routePath = '请输入站内路由路径，不含空格、查询参数或锚点';
+    } else if (routePath.length > 256) {
+      errors.routePath = '路由路径不超过 256 字符';
+    } else if (type === 'MENU' && form.visible && form.status === 'ACTIVE') {
+      const owner = occupied?.get(routeKey(routePath));
+      if (owner) errors.routePath = '路由已被' + owner + '使用，请更换路径';
+    }
+    if (form.icon.trim().length > 128) {
+      errors.icon = '图标名称不超过 128 字符';
     }
   }
 
-  if (type === 'MENU' && !form.component.trim()) {
-    errors.component = '请输入组件路径';
+  if (requiresPageTarget(form)) {
+    if (!form.component.trim()) errors.component = '请输入组件路径';
+    else if (form.component.trim().length > 256) errors.component = '组件路径不超过 256 字符';
   }
 
   if (type === 'API') {
@@ -143,11 +186,17 @@ export function validateResourceForm(
       errors.apiPattern = '请输入 API 路径';
     } else if (!apiPattern.startsWith('/')) {
       errors.apiPattern = 'API 路径需以 / 开头';
+    } else if (apiPattern.startsWith('//') || /\s/.test(apiPattern)) {
+      errors.apiPattern = '请输入以单个 / 开头且不含空格的 API 路径';
+    } else if (apiPattern.length > 512) {
+      errors.apiPattern = 'API 路径不超过 512 字符';
     }
   }
 
   if (form.sortNo == null || !Number.isInteger(form.sortNo) || form.sortNo < 0) {
     errors.sortNo = '排序需为不小于 0 的整数';
+  } else if (form.sortNo > 2147483647) {
+    errors.sortNo = '排序不能超过 2147483647';
   }
 
   if (mode === 'edit' && form.status !== 'ACTIVE' && form.status !== 'DISABLED') {

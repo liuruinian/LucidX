@@ -1,10 +1,12 @@
 package com.lucidx.system.app.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 启停租户入参。
@@ -15,8 +17,12 @@ import lombok.Data;
 @Data
 public class TenantStatusCmd {
 
-	@NotNull(message = "租户主键不能为空")
+	/** 由控制器在请求体校验通过后从路径赋值。 */
+	@JsonIgnore
 	private Long id;
+
+	@Size(max = 96)
+	private @Nullable String expectedRevision;
 
 	@NotBlank(message = "目标状态不能为空")
 	@Pattern(regexp = "(?i)ACTIVE|DISABLED", message = "状态只能是 ACTIVE 或 DISABLED")

@@ -179,6 +179,7 @@ class DataScopeIntegrationTest extends AbstractPersistenceIntegrationTest {
 		this.userId = as(() -> this.users.create(user("scope-user")));
 		this.roleId = as(() -> this.roles.create(role("SCOPE_SELF", "SELF")));
 		long unrelatedAll = as(() -> this.roles.create(role("SCOPE_UNRELATED", "ALL")));
+		this.pools.grant(TENANT, List.of(1200L, 1300L));
 		as(() -> this.roles.assignResources(this.roleId, List.of(1200L)));
 		as(() -> this.roles.assignResources(unrelatedAll, List.of(1300L)));
 		as(() -> {
@@ -192,7 +193,6 @@ class DataScopeIntegrationTest extends AbstractPersistenceIntegrationTest {
 					List.of()));
 			return null;
 		});
-		this.pools.grant(TENANT, List.of(1200L, 1300L));
 		row(1, TENANT, this.userId, PRIMARY, ORG, "OPEN");
 		row(2, TENANT, this.userId + 1, PRIMARY, ORG, "OPEN");
 		row(3, TENANT, this.userId + 1, CHILD, ORG, "OPEN");

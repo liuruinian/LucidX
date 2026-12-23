@@ -3,6 +3,10 @@ package com.lucidx.system.app;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
@@ -28,9 +32,12 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 /**
  * 产品包 + 租户套餐 + 权限池 + 角色授权收敛端到端验收。
@@ -70,6 +77,8 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
 
 	private final ResourceCommandService resourceCommandService;
 
+	private final PlatformTransactionManager transactions;
+
 	@Autowired
 	ProductPackageServiceIntegrationTest(
 		JdbcTemplate jdbcTemplate,
@@ -78,7 +87,8 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
 		TenantPackageService tenantPackageService,
 		TenantResourceService tenantResourceService,
 		TenantQueryService tenantQueryService,
-		ResourceCommandService resourceCommandService
+		ResourceCommandService resourceCommandService,
+		PlatformTransactionManager transactions
 	) {
 		super(jdbcTemplate);
 		this.productPackageCommandService = productPackageCommandService;
@@ -87,6 +97,7 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
 		this.tenantResourceService = tenantResourceService;
 		this.tenantQueryService = tenantQueryService;
 		this.resourceCommandService = resourceCommandService;
+		this.transactions = transactions;
 	}
 
 	private static TenantPackageBindCmd bindCmd(Long packageId) {
@@ -150,6 +161,82 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
 			.isInstanceOf(ServiceException.class)
 			.extracting(failure -> ((ServiceException) failure).getCode())
 			.isEqualTo(ErrorCode.CONFLICT.getCode());
+	}
+
+	@Test
+	void concurrentPackageEditCannotOverwriteThePoolOfATenantThatSwitchedPlans() throws Exception {
+		long original = createPackage("original", "初始套餐", List.of(1200L));
+		long replacement = createPackage("replacement", "变更套餐", List.of(1300L));
+		this.tenantPackageService.bind(9401L, bindCmd(original));
+		ProductPackageUpdateCmd edit = new ProductPackageUpdateCmd();
+		edit.setId(original);
+		edit.setPackageName("已调整套餐");
+		edit.setResourceIds(List.of(1500L));
+		try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+			Future<ProductPackageImpactVO> update = new TransactionTemplate(this.transactions).execute(status -> {
+				this.tenantPackageService.bind(9401L, bindCmd(replacement));
+				Future<ProductPackageImpactVO> task = executor.submit(
+					() -> this.productPackageCommandService.update(edit));
+				// 等待另一事务读到旧绑定并开始等锁，再提交本次换包。
+				await().pollInSameThread().atMost(10, TimeUnit.SECONDS).until(() ->
+					this.jdbcTemplate.queryForObject("""
+						select exists (select 1 from pg_locks
+						where not granted and pg_backend_pid() = any(pg_blocking_pids(pid)))
+						""", Boolean.class));
+				return task;
+			});
+			assertThat(update.get(10, TimeUnit.SECONDS).getAffectedTenants()).isZero();
+		}
+		TenantPackageConfigVO saved = this.tenantPackageService.config(9401L);
+		assertThat(saved.getPackageId()).isEqualTo(replacement);
+		assertThat(saved.getEffectiveResourceIds()).containsExactly(1300L);
+		assertThat(this.productPackageQueryService.detail(original).getResourceIds()).containsExactly(1500L);
+	}
+
+	@Test
+	void explicitPreviewPreventsStalePackageResourcesFromBeingGranted() {
+		long packageId = createPackage("planned", "最初权限", List.of(1200L));
+		TenantPackageBindCmd bind = bindCmd(packageId);
+		bind.setExpectedPreview(this.tenantPackageService.preview(9401L, bind));
+		ProductPackageUpdateCmd update = new ProductPackageUpdateCmd();
+		update.setId(packageId);
+		update.setPackageName("最初权限");
+		update.setResourceIds(List.of(1200L, 1201L));
+		this.productPackageCommandService.update(update);
+		assertThatThrownBy(() -> this.tenantPackageService.bind(9401L, bind))
+			.isInstanceOfSatisfying(ServiceException.class,
+				error -> assertThat(error.getCode()).isEqualTo(ErrorCode.CONFLICT.getCode()));
+		assertThat(this.tenantPackageService.config(9401L).getPackageId()).isNull();
+		assertThat(this.tenantResourceService.poolResourceIds(9401L)).isEmpty();
+		bind.setExpectedPreview(this.tenantPackageService.preview(9401L, bind));
+		this.tenantPackageService.bind(9401L, bind);
+		assertThat(this.tenantResourceService.poolResourceIds(9401L)).containsExactlyInAnyOrder(1200L, 1201L);
+	}
+
+	@Test
+	void clearingMustUseThePreviewedSourceEvenIfAnotherPackageHasTheSameGrants() {
+		long first = createPackage("first_plan", "同权限甲", List.of(1200L));
+		long next = createPackage("other_plan", "同权限乙", List.of(1200L));
+		this.tenantPackageService.bind(9401L, bindCmd(first));
+		TenantPackageBindCmd clear = bindCmd(null);
+		clear.setExpectedPreview(this.tenantPackageService.preview(9401L, clear));
+		long version = tenantVersion(9401L);
+		this.tenantPackageService.bind(9401L, bindCmd(next));
+		assertThatThrownBy(() -> this.tenantPackageService.bind(9401L, clear))
+			.isInstanceOf(ServiceException.class);
+		assertThat(this.tenantPackageService.config(9401L).getPackageId()).isEqualTo(next);
+		assertThat(tenantVersion(9401L)).isEqualTo(version);
+	}
+
+	@Test
+	void incompleteRequestsCannotClearAnExistingPackageOrTargetThePlatform() {
+		long packageId = createPackage("safe_plan", "保留企业套餐", List.of(1200L));
+		this.tenantPackageService.bind(9401L, bindCmd(packageId));
+		assertThatThrownBy(() -> this.tenantPackageService.bind(9401L, new TenantPackageBindCmd()))
+			.isInstanceOf(ServiceException.class);
+		assertThatThrownBy(() -> this.tenantPackageService.bind(1L, bindCmd(null)))
+			.isInstanceOf(ServiceException.class);
+		assertThat(this.tenantPackageService.config(9401L).getPackageId()).isEqualTo(packageId);
 	}
 
 	@Test

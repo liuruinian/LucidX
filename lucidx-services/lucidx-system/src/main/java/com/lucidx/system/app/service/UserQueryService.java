@@ -3,6 +3,8 @@ package com.lucidx.system.app.service;
 import com.lucidx.api.system.dto.UserAuthSnapshotDTO;
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.app.dto.UserPageQuery;
+import com.lucidx.system.app.vo.UserPageVO;
+import com.lucidx.system.app.vo.UserRolesVO;
 import com.lucidx.system.app.vo.UserVO;
 
 /**
@@ -11,6 +13,10 @@ import com.lucidx.system.app.vo.UserVO;
 public interface UserQueryService {
 
 	PageResult<UserVO> page(UserPageQuery query);
+
+	UserPageVO managementPage(UserPageQuery query);
+
+	UserRolesVO roleBindings(long userId);
 
 	/**
 	 * 详情会带上角色主键列表

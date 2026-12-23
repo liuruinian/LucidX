@@ -151,10 +151,10 @@ class FieldProtectionIntegrationTest extends AbstractPersistenceIntegrationTest 
 				() -> this.commands.create(user("field-other")));
 		this.jdbcTemplate.update("update lx_sys_user set email=?,mobile=? where id in (?,?)", EMAIL,
 				MOBILE, this.target, this.foreign);
+		this.pools.grant(TENANT, List.of(1200L));
 		this.role = newRole("FIELD_READER", List.of(UserFields.READ, UserFields.UPDATE,
 				UserFields.CREATE, UserFields.EXPORT));
 		bind(List.of(this.role));
-		this.pools.grant(TENANT, List.of(1200L));
 		LxSecurityProperties properties = new LxSecurityProperties();
 		this.mvc = MockMvcBuilders.standaloneSetup(this.controller).setControllerAdvice(new GlobalExceptionHandler())
 			.setMessageConverters(new ByteArrayHttpMessageConverter(),

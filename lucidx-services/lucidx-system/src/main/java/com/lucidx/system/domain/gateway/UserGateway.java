@@ -6,6 +6,7 @@ import java.util.Optional;
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.domain.model.entity.User;
 import com.lucidx.system.domain.model.entity.UserAuth;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 用户持久化端口。
@@ -17,6 +18,28 @@ import com.lucidx.system.domain.model.entity.UserAuth;
  * Mapper 上用 {@code @TenantIgnore(CROSS_TENANT_QUERY)} 声明。</p>
  */
 public interface UserGateway {
+
+	/** 管理页投影只包含展示列，不读取认证凭据。 */
+	record PageItem(Long id, String username, @Nullable String nickname, @Nullable String email,
+			@Nullable String mobile, String status, String tenantCode, String tenantName) {
+		@Override
+		public String toString() {
+			return "UserPageItem[id=" + this.id + "]";
+		}
+	}
+
+	record Quota(long used, @Nullable Integer maximum) {
+	}
+
+	record AssignedRole(Long id, String roleCode, String roleName, String status) {
+	}
+
+	PageResult<PageItem> managementPage(@Nullable String keyword, @Nullable String status,
+			int pageNum, int pageSize);
+
+	Quota accountQuota(boolean lock);
+
+	List<AssignedRole> assignedRoles(long userId);
 
 	Optional<User> findById(long userId);
 
@@ -34,6 +57,8 @@ public interface UserGateway {
 	void insert(User user);
 
 	void update(User user);
+
+	void updatePassword(long userId, String passwordHash);
 
 	/**
 	 * 物理删除用户，并清理其角色绑定关系
@@ -53,7 +78,7 @@ public interface UserGateway {
 	List<Long> findRoleIds(long userId);
 
 	/**
-	 * 覆盖式替换角色绑定（先删后插），并发下以最后一次为准
+	 * 在用户锁内核对原始角色集合，只在发生变化时替换并返回 true。
 	 */
-	void replaceRoles(long userId, List<Long> roleIds);
+	boolean replaceRoles(long userId, List<Long> roleIds, @Nullable List<Long> expectedRoleIds);
 }

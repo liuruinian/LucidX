@@ -9,11 +9,14 @@ import LxSelect from '@/components/ui/LxSelect.vue';
 import { toast } from '@/composables/useToast';
 import type { ProductPackageOption } from '@/types/system';
 import { useProvisionTenant } from '../useProvisionTenant';
+import { tenantError } from '../tenantForm';
 
 defineOptions({ name: 'ProvisionTenantDialog' });
 
 const open = defineModel<boolean>('open', { required: true });
-const emit = defineEmits<{ saved: [] }>();
+const emit = defineEmits<{ saved: [tenantCode: string] }>();
+const confirmation = ref('');
+const mismatch = ref(false);
 
 const { form, saving, error, save } = useProvisionTenant();
 const packages = ref<ProductPackageOption[]>([]);
@@ -34,21 +37,27 @@ async function loadPackages() {
   try {
     packages.value = await getPackageOptions();
   } catch (cause) {
-    packageError.value = cause instanceof Error ? cause.message : '加载产品包失败';
+    packageError.value = tenantError(cause, '加载产品包失败，请重试。');
   } finally {
     loading.value = false;
   }
 }
 
 async function submit() {
-  if (unavailable.value) {
+  if (unavailable.value || saving.value || !open.value) {
+    return;
+  }
+  mismatch.value = confirmation.value !== form.password;
+  if (mismatch.value) {
+    error.value = '两次输入的密码不一致，请重新确认。';
     return;
   }
   const created = await save();
   if (created) {
-    toast(`租户 ${form.tenantCode} 已开通`, { type: 'success' });
+    confirmation.value = '';
+    toast(`租户 ${form.tenantCode.trim()} 已开通，首位管理员可登录。`, { type: 'success' });
     open.value = false;
-    emit('saved');
+    emit('saved', form.tenantCode.trim());
   }
 }
 
@@ -56,6 +65,7 @@ onMounted(loadPackages);
 
 onBeforeUnmount(() => {
   form.password = '';
+  confirmation.value = '';
 });
 </script>
 
@@ -65,6 +75,7 @@ onBeforeUnmount(() => {
     :dismissible="!saving"
     :close-on-outside="false"
     description="创建企业租户、根组织和管理部，按所选产品包授权首位管理员，并发送站内欢迎消息。"
+    width="630px"
     title="开通租户"
   >
     <form class="provision" @submit.prevent="submit">
@@ -110,7 +121,7 @@ onBeforeUnmount(() => {
           maxlength="128"
         />
       </label>
-      <label>
+      <label class="wide">
         <span>管理员账号</span>
         <LxInput
           v-model="form.username"
@@ -128,8 +139,25 @@ onBeforeUnmount(() => {
           autocomplete="new-password"
           :disabled="saving"
           maxlength="64"
-          placeholder="12 至 64 个字符"
+          placeholder="12 至 64 个字符，最多 72 字节"
           type="password"
+          @update:model-value="mismatch = false"
+        />
+      </label>
+      <label>
+        <span>确认密码</span>
+        <LxInput
+          v-model="confirmation"
+          aria-label="确认密码"
+          autocomplete="new-password"
+          :disabled="saving"
+          :invalid="mismatch"
+          maxlength="64"
+          type="password"
+          @update:model-value="
+            mismatch = false;
+            error = '';
+          "
         />
       </label>
       <p v-if="error" class="wide" role="alert">{{ error }}</p>

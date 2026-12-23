@@ -1,11 +1,14 @@
+import { AxiosError } from 'axios';
 import { createPinia } from 'pinia';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMenu, deleteMenu, getMenuTree, updateMenu } from '@/api/menu';
+import { createMemoryHistory, createRouter, routerKey } from 'vue-router';
+import { createMenu, deleteMenu, getMenuTree, getNavigation, updateMenu } from '@/api/menu';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import { toasts } from '@/composables/useToast';
 import { vPerm } from '@/directives/permission';
 import { useAuthStore } from '@/stores/auth';
+import { useMenuStore } from '@/stores/menu';
 import type { Resource } from '@/types/system';
 import MenuView from './index.vue';
 
@@ -122,10 +125,21 @@ function setupPinia() {
   return pinia;
 }
 
-function mountView() {
+function testRouter() {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/', name: 'BasicLayout', component: { template: '<div />' }, children: [] }],
+  });
+}
+
+function mountView(router = testRouter()) {
   return mount(MenuView, {
     attachTo: document.body,
-    global: { plugins: [setupPinia()], directives: { perm: vPerm } },
+    global: {
+      plugins: [setupPinia()],
+      provide: { [routerKey as symbol]: router },
+      directives: { perm: vPerm },
+    },
   });
 }
 
@@ -142,11 +156,202 @@ function findButton(container: Element, text: string) {
 describe('MenuView', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
+    sessionStorage.clear();
+    toasts.value = [];
     vi.clearAllMocks();
-    vi.mocked(getMenuTree).mockResolvedValue(fixture());
-    vi.mocked(createMenu).mockResolvedValue('99');
-    vi.mocked(updateMenu).mockResolvedValue(undefined);
-    vi.mocked(deleteMenu).mockResolvedValue(undefined);
+    vi.mocked(getNavigation).mockReset().mockResolvedValue([]);
+    vi.mocked(getMenuTree).mockReset().mockResolvedValue(fixture());
+    vi.mocked(createMenu).mockReset().mockResolvedValue('99');
+    vi.mocked(updateMenu).mockReset().mockResolvedValue(undefined);
+    vi.mocked(deleteMenu).mockReset().mockResolvedValue(undefined);
+  });
+
+  it('blocks repeat writes and distinguishes a lost response from a rejected operation', async () => {
+    let fail!: (error: Error) => void;
+    vi.mocked(updateMenu).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+    findButton(findRow(wrapper, '用户管理')!.element, '编辑')!.click();
+    await flushPromises();
+    const form = document.querySelector<HTMLFormElement>('#resource-form')!;
+    form.requestSubmit();
+    form.requestSubmit();
+    await flushPromises();
+    expect(updateMenu).toHaveBeenCalledTimes(1);
+    expect(findButton(document.body, '保存修改')!.disabled).toBe(true);
+    fail(new AxiosError('Network Error', 'ERR_NETWORK'));
+    await flushPromises();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('核对');
+    expect(document.activeElement?.getAttribute('role')).toBe('alert');
+    expect(document.querySelector<HTMLInputElement>('#resource-name')!.value).toBe('用户管理');
+    expect(toasts.value.some((item) => item.type === 'success')).toBe(false);
+  });
+
+  it('refreshes once without dropping filters, scroll position or the expanded branch', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get('[aria-label="展开 租户管理"]').trigger('click');
+    const scroll = wrapper.get('.lx-data-table__scroll').element;
+    scroll.scrollTop = 340;
+    const search = wrapper.get<HTMLInputElement>('input[aria-label="搜索资源"]');
+    await search.setValue('租户分页');
+    await flushPromises();
+    let finish!: (value: Resource[]) => void;
+    vi.mocked(getMenuTree).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const refresh = wrapper.get('[aria-label="刷新资源树"]');
+    await refresh.trigger('click');
+    await refresh.trigger('click');
+    expect(getMenuTree).toHaveBeenCalledTimes(2);
+    expect(findButton(wrapper.element, '新建资源')?.disabled).toBe(true);
+    const data = fixture();
+    data[0].children![0].children![1].resourceName = '租户分页查询';
+    finish(data);
+    await flushPromises();
+    expect(search.element.value).toBe('租户分页');
+    expect(findRow(wrapper, '租户分页查询')).toBeDefined();
+    findButton(wrapper.element, '重置筛选')!.click();
+    await flushPromises();
+    expect(scroll.scrollTop).toBe(340);
+    expect(findRow(wrapper, '新建租户')).toBeDefined();
+  });
+
+  it('does not allow changes before loading or against a stale tree after a failed refresh', async () => {
+    vi.mocked(getMenuTree).mockRejectedValueOnce(new Error('资源加载失败'));
+    const wrapper = mountView();
+    expect(findButton(wrapper.element, '新建资源')?.disabled).toBe(true);
+    await flushPromises();
+    expect(findButton(wrapper.element, '新建资源')?.disabled).toBe(true);
+    findButton(wrapper.element, '重试')!.click();
+    await flushPromises();
+    expect(findButton(wrapper.element, '新建资源')?.disabled).toBe(false);
+    vi.mocked(getMenuTree).mockRejectedValueOnce(new Error('读取超时'));
+    findButton(findRow(wrapper, '用户管理')!.element, '编辑')!.click();
+    await flushPromises();
+    findButton(document.body, '保存修改')!.click();
+    await flushPromises();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(findButton(findRow(wrapper, '用户管理')!.element, '编辑')?.disabled).toBe(true);
+    expect(wrapper.get('[role="alert"]').text()).toContain('读取超时');
+    findButton(wrapper.element, '重试')!.click();
+    await flushPromises();
+    expect(updateMenu).toHaveBeenCalledTimes(1);
+    expect(findButton(findRow(wrapper, '用户管理')!.element, '编辑')?.disabled).toBe(false);
+  });
+
+  it('refreshes routes from authorized navigation only, keeping save separate from a retry', async () => {
+    const router = testRouter();
+    const wrapper = mountView(router);
+    await flushPromises();
+    vi.mocked(getNavigation)
+      .mockRejectedValueOnce(new Error('导航超时'))
+      .mockResolvedValueOnce([
+        {
+          id: '3',
+          resourceType: 'MENU',
+          resourceName: '用户列表',
+          resourceCode: 'system:user:list',
+          component: 'system/user/index',
+          routePath: '/system/user',
+        },
+      ]);
+    findButton(findRow(wrapper, '用户管理')!.element, '编辑')!.click();
+    await flushPromises();
+    const name = document.querySelector<HTMLInputElement>('#resource-name')!;
+    name.value = '用户列表';
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+    await flushPromises();
+    findButton(document.body, '保存修改')!.click();
+    await flushPromises();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(wrapper.get('[role="alert"]').text()).toContain('导航');
+    findButton(wrapper.element, '重试导航')!.click();
+    await flushPromises();
+    expect(updateMenu).toHaveBeenCalledTimes(1);
+    expect(router.hasRoute('system:user:list')).toBe(true);
+    expect(router.hasRoute('system:tenant:list')).toBe(false);
+    expect(useMenuStore().navTree.map((node) => node.resourceName)).toEqual(['用户列表']);
+  });
+
+  it('rejects an occupied menu route before sending a write and allows editing its current owner', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    findButton(findRow(wrapper, '用户管理')!.element, '编辑')!.click();
+    await flushPromises();
+    const route = document.querySelector<HTMLInputElement>('#resource-route')!;
+    const enter = async (value: string) => {
+      route.value = value;
+      route.dispatchEvent(new Event('input', { bubbles: true }));
+      await flushPromises();
+      findButton(document.body, '保存修改')!.click();
+      await flushPromises();
+    };
+    await enter('/System/Tenant/');
+    expect(updateMenu).not.toHaveBeenCalled();
+    expect(document.querySelector('#resource-route-error')?.textContent).toContain('租户管理');
+    await enter('/');
+    expect(updateMenu).not.toHaveBeenCalled();
+    await enter('/system/user');
+    expect(updateMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a filtered result reveal only its branch in the unfiltered tree', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const search = wrapper.get<HTMLInputElement>('input[aria-label="搜索资源"]');
+    await search.setValue('tenant/page');
+    await flushPromises();
+    await wrapper.get('[aria-label="在树中定位 租户分页"]').trigger('click');
+    await flushPromises();
+    expect(search.element.value).toBe('');
+    expect(findRow(wrapper, '租户分页')).toBeDefined();
+    expect(findRow(wrapper, '新建租户')).toBeDefined();
+    expect(findRow(wrapper, '用户分页')).toBeUndefined();
+  });
+
+  it('highlights matches in the route, component, method and API path', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    for (const term of ['/system/user', 'tenant/index', 'GET', 'user/page']) {
+      await wrapper.get('input[aria-label="搜索资源"]').setValue(term);
+      await flushPromises();
+      expect(wrapper.findAll('.resource-target mark').map((el) => el.text())).toContain(term);
+    }
+  });
+
+  it('locates an edited row outside a filter without silently clearing the search', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const search = wrapper.get<HTMLInputElement>('input[aria-label="搜索资源"]');
+    await search.setValue('新建租户');
+    await flushPromises();
+    const changed = fixture();
+    changed[0].children![0].children![0].resourceName = '开通企业';
+    vi.mocked(getMenuTree).mockResolvedValueOnce(changed);
+    findButton(findRow(wrapper, '新建租户')!.element, '编辑')!.click();
+    await flushPromises();
+    const name = document.querySelector<HTMLInputElement>('#resource-name')!;
+    name.value = '开通企业';
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+    await flushPromises();
+    findButton(document.body, '保存修改')!.click();
+    await flushPromises();
+    expect(search.element.value).toBe('新建租户');
+    expect(getNavigation).not.toHaveBeenCalled();
+    const reveal = findButton(wrapper.element, '清除筛选并定位');
+    expect(reveal).toBeDefined();
+    reveal!.click();
+    await flushPromises();
+    expect(search.element.value).toBe('');
+    expect(findRow(wrapper, '开通企业')).toBeDefined();
+    expect(findRow(wrapper, '用户分页')).toBeUndefined();
   });
 
   it('collapses menus by default, expands on demand and limits row actions by type', async () => {

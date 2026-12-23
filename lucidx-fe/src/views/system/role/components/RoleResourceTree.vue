@@ -1,105 +1,90 @@
 <script lang="ts" setup>
-import { computed } from 'vue';
+import LxIcon from '@/components/ui/LxIcon.vue';
 import type { Resource } from '@/types/system';
-import { ROLE_RESOURCE_TYPE_LABELS } from '../roleTree';
+import { ROLE_RESOURCE_TYPE_LABELS, type roleGrantStats } from '../roleTree';
 
 defineOptions({ name: 'RoleResourceTree' });
 
 const props = withDefaults(
   defineProps<{
     nodes: Resource[];
-    modelValue?: string[];
-    expandedIds?: string[];
+    selected: Set<string>;
+    expanded: Set<string>;
+    allowed: Set<string>;
+    stats: ReturnType<typeof roleGrantStats>;
+    linked: boolean;
+    disabled: boolean;
     depth?: number;
   }>(),
-  { modelValue: () => [], expandedIds: () => [], depth: 0 },
+  { depth: 0 },
 );
 
-const emit = defineEmits<{
-  toggle: [id: string];
-  'toggle-expand': [id: string];
-}>();
+const emit = defineEmits<{ toggle: [id: string]; 'toggle-expand': [id: string] }>();
 
-const selected = computed(() => new Set(props.modelValue));
-const expanded = computed(() => new Set(props.expandedIds));
-
-const statsById = computed(() => {
-  const map = new Map<string, { selected: number; total: number }>();
-  const walk = (node: Resource): { selected: number; total: number } => {
-    const stat = {
-      selected: selected.value.has(node.id) ? 1 : 0,
-      total: 1,
-    };
-    for (const child of node.children ?? []) {
-      const childStat = walk(child);
-      stat.selected += childStat.selected;
-      stat.total += childStat.total;
-    }
-    map.set(node.id, stat);
-    return stat;
-  };
-  for (const node of props.nodes) walk(node);
-  return map;
-});
-
-function isGranularNode(node: Resource) {
-  return node.resourceType === 'BUTTON' || node.resourceType === 'API';
-}
-
-function statText(node: Resource) {
-  const stat = statsById.value.get(node.id);
-  if (!stat) return '';
-  return stat.selected > 0 ? `${stat.selected}/${stat.total}` : `${stat.total} 项`;
-}
-
-function statActive(node: Resource) {
-  return (statsById.value.get(node.id)?.selected ?? 0) > 0;
+function partial(id: string) {
+  const stat = props.stats.get(id);
+  return props.linked && !!stat && stat.selected > 0 && stat.selected < stat.total;
 }
 </script>
 
 <template>
-  <ul :aria-label="depth === 0 ? '角色资源树' : undefined" class="role-resource-tree" role="tree">
-    <li v-for="node in nodes" :key="node.id" class="role-resource-tree__node" role="treeitem">
-      <div :style="{ paddingLeft: `${depth * 18}px` }" class="role-resource-tree__row">
+  <ul :aria-label="depth === 0 ? '角色资源树' : undefined" class="role-resource-tree">
+    <li v-for="node in nodes" :key="node.id" class="role-resource-tree__node">
+      <div :style="{ paddingLeft: Math.min(depth, 6) * 17 + 'px' }" class="role-resource-tree__row">
         <button
           v-if="node.children?.length"
           :aria-expanded="expanded.has(node.id)"
-          :aria-label="`${expanded.has(node.id) ? '收起' : '展开'} ${node.resourceName}`"
+          :aria-label="(expanded.has(node.id) ? '收起 ' : '展开 ') + node.resourceName"
           class="role-resource-tree__toggle"
           type="button"
           @click="emit('toggle-expand', node.id)"
         >
-          {{ expanded.has(node.id) ? '▾' : '▸' }}
+          <LxIcon :name="expanded.has(node.id) ? 'chevronDown' : 'chevronRight'" :size="14" />
         </button>
         <span v-else aria-hidden="true" class="role-resource-tree__spacer" />
         <label class="role-resource-tree__label">
           <input
-            :aria-label="`${node.resourceName}（${node.resourceCode}）`"
+            :aria-label="node.resourceName + '（' + node.resourceCode + '）'"
             :checked="selected.has(node.id)"
+            :indeterminate="partial(node.id)"
+            :disabled="disabled || (!allowed.has(node.id) && !linked)"
             type="checkbox"
             @change="emit('toggle', node.id)"
           />
-          <span class="role-resource-tree__name">{{ node.resourceName }}</span>
+          <span class="role-resource-tree__name" :title="node.resourceName">{{
+            node.resourceName
+          }}</span>
+          <span :class="{ 'is-api': node.resourceType === 'API' }" class="role-resource-tree__type">
+            {{ ROLE_RESOURCE_TYPE_LABELS[node.resourceType] }}
+          </span>
+          <span v-if="node.status !== 'ACTIVE'" class="role-resource-tree__type">停用</span>
+          <span v-if="!allowed.has(node.id)" class="role-resource-tree__type">路径</span>
           <span
-            v-if="isGranularNode(node)"
-            :class="`is-${node.resourceType.toLowerCase()}`"
+            v-else-if="partial(node.id) && selected.has(node.id)"
             class="role-resource-tree__type"
-            >{{ ROLE_RESOURCE_TYPE_LABELS[node.resourceType] }}</span
+            >本级已选</span
           >
-          <span class="role-resource-tree__code">{{ node.resourceCode }}</span>
+          <span class="role-resource-tree__code" :title="node.resourceCode">{{
+            node.resourceCode
+          }}</span>
         </label>
         <span
           v-if="node.children?.length"
-          :class="{ 'is-active': statActive(node) }"
           class="role-resource-tree__stat"
-          >{{ statText(node) }}</span
+          :class="{ 'is-active': stats.get(node.id)?.selected }"
         >
+          {{ stats.get(node.id)?.selected }}/{{ stats.get(node.id)?.total }}
+        </span>
       </div>
       <RoleResourceTree
         v-if="node.children?.length && expanded.has(node.id)"
         :depth="depth + 1"
-        :expanded-ids="expandedIds"
-        :model-value="modelValue"
+        :expanded="expanded"
+        :selected="selected"
+        :allowed="allowed"
+        :linked="linked"
+        :disabled="disabled"
+        :stats="stats"
         :nodes="node.children"
         @toggle="emit('toggle', $event)"
         @toggle-expand="emit('toggle-expand', $event)"
@@ -111,6 +96,8 @@ function statActive(node: Resource) {
 <style lang="scss" scoped>
 .role-resource-tree {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
   gap: 2px;
@@ -118,7 +105,7 @@ function statActive(node: Resource) {
 
   &__row {
     display: flex;
-    min-height: 30px;
+    min-height: 34px;
     padding-right: var(--c-s2);
     align-items: center;
     gap: var(--c-s1);
@@ -161,9 +148,21 @@ function statActive(node: Resource) {
     flex: 1;
     align-items: center;
     gap: var(--c-s2);
-    color: var(--c-ink-800);
+    color: var(--c-ink-900);
     font-size: var(--c-text-md);
     cursor: pointer;
+
+    &:has(input:disabled) {
+      cursor: default;
+    }
+
+    input {
+      margin: 0;
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      accent-color: var(--c-brand-600);
+    }
   }
 
   &__name {
@@ -192,7 +191,7 @@ function statActive(node: Resource) {
 
   &__code {
     overflow: hidden;
-    flex-shrink: 1;
+    flex: 1;
     color: var(--c-ink-400);
     font-family: var(--c-font-mono);
     font-size: 11px;
@@ -210,6 +209,26 @@ function statActive(node: Resource) {
       color: var(--c-brand-600);
       font-weight: 500;
     }
+  }
+}
+
+@media (max-width: 660px) {
+  .role-resource-tree__label {
+    padding-block: var(--c-s1);
+    gap: var(--c-s1);
+    flex-wrap: wrap;
+  }
+
+  .role-resource-tree__name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .role-resource-tree__code {
+    flex-basis: 100%;
+    padding-left: 19px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 </style>

@@ -13,7 +13,7 @@ export async function getMenuTree(): Promise<Resource[]> {
 }
 
 export function createMenu(input: ResourceCreateInput) {
-  return http.post<string>('/system/menu', input);
+  return http.post<string, string>('/system/menu', input);
 }
 
 export function updateMenu(input: ResourceUpdateInput) {

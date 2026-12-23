@@ -8,8 +8,7 @@ import lombok.Data;
 /**
  * 重置密码入参。
  *
- * <p>单独一个 Cmd：重置密码会把该用户其余会话踢下线（S3-9 由 auth 处理），
- * 与"改个昵称"的风险等级完全不同。</p>
+ * <p>独立于资料修改，仅替换目标账号的登录密码，不递增整个租户的会话版本。</p>
  */
 @Data
 public class UserPasswordCmd {

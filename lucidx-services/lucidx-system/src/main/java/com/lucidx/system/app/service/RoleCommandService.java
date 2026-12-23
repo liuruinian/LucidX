@@ -33,4 +33,9 @@ public interface RoleCommandService {
 	 * 差集预览：不落库，只返回 added / removed / total
 	 */
 	RoleDiffVO previewResources(long roleId, List<Long> selectedIds);
+
+	/** 按精确快照保存，原始授权变化时拒绝覆盖。 */
+	int assignSnapshot(long roleId, List<Long> selectedIds, List<Long> expectedIds);
+
+	RoleDiffVO previewSnapshot(long roleId, List<Long> selectedIds, List<Long> expectedIds);
 }

@@ -15,6 +15,13 @@ public class RoleVO implements Serializable {
 
 	private Long id;
 
+	/** 平台总览需要区分不同租户的同名角色。 */
+	private String tenantCode;
+
+	private String tenantName;
+
+	private Boolean readOnly;
+
 	private String roleCode;
 
 	private String roleName;

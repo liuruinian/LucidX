@@ -15,9 +15,10 @@ beforeAll(() => {
 });
 
 const parentOptions = [
-  { value: '0', label: '根节点' },
-  { value: '1', label: '系统管理' },
-  { value: '2', label: '系统管理 / 租户管理' },
+  { value: '0', label: '根节点', kind: 'ROOT' as const },
+  { value: '1', label: '系统管理', kind: 'DIR' as const, scope: 'T' as const },
+  { value: '2', label: '系统管理 / 租户管理', kind: 'MENU' as const, scope: 'P' as const },
+  { value: '3', label: '系统管理 / 用户管理', kind: 'MENU' as const, scope: 'T' as const },
 ];
 
 const menuResource: Resource = {
@@ -65,6 +66,83 @@ function clickButton(text: string) {
 }
 
 describe('MenuFormDialog', () => {
+  it('uses the same child type and scope for row actions and manual parent changes', async () => {
+    const wrapper = mount(MenuFormDialog, {
+      attachTo: document.body,
+      props: { open: true, mode: 'create', initialParentId: '2', parentOptions },
+    });
+    await flushPromises();
+    const options = (label: string) =>
+      findSelect(wrapper, label)!
+        .props('options')
+        .map((o: { value: string }) => o.value);
+    expect(query('#resource-scope')?.textContent).toContain('平台专属');
+    expect(options('资源类型')).toEqual(['BUTTON', 'API']);
+    expect(options('资源范围')).toEqual(['P']);
+    await fill('#resource-name', '新建测试');
+    await fill('#resource-code', 'system:test:create');
+    await fill('#resource-perms', 'system:test:create');
+    clickButton('创建资源');
+    expect(wrapper.emitted('submit')?.at(-1)?.[0]).toMatchObject({
+      parentId: '2',
+      resourceType: 'BUTTON',
+      scope: 'P',
+    });
+    await findSelect(wrapper, '父节点')!.vm.$emit('update:modelValue', '0');
+    await flushPromises();
+    expect(options('资源类型')).toEqual(['DIR', 'MENU']);
+    expect(query('#resource-type')?.textContent).toContain('目录');
+    expect(query('#resource-perms')).toBeNull();
+    await findSelect(wrapper, '父节点')!.vm.$emit('update:modelValue', '1');
+    await flushPromises();
+    expect(query('#resource-type')?.textContent).toContain('菜单');
+    expect(options('资源范围')).toEqual(['T', 'P']);
+    await findSelect(wrapper, '父节点')!.vm.$emit('update:modelValue', '2');
+    await flushPromises();
+    expect(query('#resource-type')?.textContent).toContain('按钮');
+    expect(query('#resource-scope')?.textContent).toContain('平台专属');
+    expect(query('#resource-component')).toBeNull();
+    expect((query('#resource-name') as HTMLInputElement).value).toBe('新建测试');
+  });
+
+  it('keeps hidden permission-only menus editable and requires a target once visible', async () => {
+    const initial = { ...menuResource, visible: false, component: undefined, routePath: undefined };
+    const wrapper = mount(MenuFormDialog, {
+      attachTo: document.body,
+      props: { open: true, mode: 'edit', initial, parentOptions },
+    });
+    await flushPromises();
+    await fill('#resource-name', '内部授权');
+    clickButton('保存修改');
+    expect(wrapper.emitted('submit')?.at(-1)?.[0]).toMatchObject({
+      id: '2',
+      visible: false,
+      resourceName: '内部授权',
+    });
+    query('[role="switch"]')!.click();
+    await flushPromises();
+    clickButton('保存修改');
+    await flushPromises();
+    expect(wrapper.emitted('submit')).toHaveLength(1);
+    expect(document.activeElement?.id).toBe('resource-route');
+    expect(query('#resource-component-error')).not.toBeNull();
+  });
+
+  it('focuses the first invalid field and retains unrelated errors during type changes', async () => {
+    const wrapper = mount(MenuFormDialog, {
+      attachTo: document.body,
+      props: { open: true, mode: 'create', parentOptions },
+    });
+    await flushPromises();
+    clickButton('创建资源');
+    await flushPromises();
+    expect(document.activeElement?.id).toBe('resource-name');
+    await findSelect(wrapper, '资源类型')!.vm.$emit('update:modelValue', 'MENU');
+    await flushPromises();
+    expect(query('#resource-code-error')).not.toBeNull();
+    expect(query('#resource-name-error')).not.toBeNull();
+  });
+
   it('switches fields by type and emits a type-specific create payload', async () => {
     document.body.innerHTML = '';
     const wrapper = mount(MenuFormDialog, {
@@ -73,7 +151,6 @@ describe('MenuFormDialog', () => {
         open: true,
         mode: 'create',
         initialParentId: '1',
-        initialResourceType: 'MENU',
         parentOptions,
       },
     });
@@ -83,6 +160,8 @@ describe('MenuFormDialog', () => {
     expect(query('#resource-component')).not.toBeNull();
     expect(query('#resource-method')).toBeNull();
 
+    await findSelect(wrapper, '父节点')!.vm.$emit('update:modelValue', '3');
+    await flushPromises();
     const typeSelect = findSelect(wrapper, '资源类型');
     await typeSelect?.vm.$emit('update:modelValue', 'API');
     await flushPromises();
@@ -103,7 +182,7 @@ describe('MenuFormDialog', () => {
 
     expect(wrapper.emitted('submit')?.at(-1)).toEqual([
       {
-        parentId: '1',
+        parentId: '3',
         resourceType: 'API',
         scope: 'T',
         resourceCode: 'system:user:api:page',
@@ -125,7 +204,6 @@ describe('MenuFormDialog', () => {
         open: true,
         mode: 'create',
         initialParentId: '0',
-        initialResourceType: 'DIR',
         parentOptions,
       },
     });

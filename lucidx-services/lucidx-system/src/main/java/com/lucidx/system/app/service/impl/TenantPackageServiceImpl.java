@@ -21,6 +21,7 @@ import com.lucidx.system.domain.model.entity.Tenant;
 import org.jspecify.annotations.Nullable;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -44,10 +45,12 @@ public class TenantPackageServiceImpl implements TenantPackageService {
 		this.tenantPoolSynchronizer = tenantPoolSynchronizer;
 	}
 
-	private static TenantPackagePreviewVO toPreviewVO(long tenantId, ProductPackage targetPackage,
+	private static TenantPackagePreviewVO toPreviewVO(Tenant tenant, @Nullable ProductPackage targetPackage,
 			Set<Long> packageResources, TenantPoolChange change) {
 		TenantPackagePreviewVO vo = new TenantPackagePreviewVO();
-		vo.setTenantId(tenantId);
+		vo.setTenantId(tenant.getId());
+		vo.setSourcePackageId(tenant.getPackageId());
+		vo.setSessionVersion(tenant.getSessionVersion());
 		vo.setPackageId(targetPackage == null ? null : targetPackage.getId());
 		vo.setPackageName(targetPackage == null ? null : targetPackage.getPackageName());
 		vo.setPackageResourceIds(sorted(packageResources));
@@ -67,7 +70,7 @@ public class TenantPackageServiceImpl implements TenantPackageService {
 	}
 
 	@Override
-	@Transactional(readOnly = true)
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public TenantPackageConfigVO config(long tenantId) {
 		Tenant tenant = requireTenant(tenantId);
 		ProductPackage productPackage = tenant.getPackageId() == null ? null
@@ -86,17 +89,15 @@ public class TenantPackageServiceImpl implements TenantPackageService {
 	}
 
 	@Override
-	@Transactional(readOnly = true)
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public TenantPackagePreviewVO preview(long tenantId, TenantPackageBindCmd cmd) {
 		Tenant tenant = requireTenant(tenantId);
-		if (tenant.platform()) {
-			throw new ServiceException(ErrorCode.OPERATION_REJECTED, "平台租户不允许配置产品包");
-		}
-		ProductPackage targetPackage = resolvePackage(cmd.getPackageId());
+		validate(tenant, cmd);
+		ProductPackage targetPackage = resolvePackage(cmd.getPackageId(), false);
 		Set<Long> packageResources = targetPackage == null ? Set.of()
 			: this.productPackageGateway.findResourceIds(targetPackage.getId());
 		TenantPoolChange change = this.tenantPoolSynchronizer.previewPackageChange(tenantId, packageResources);
-		return toPreviewVO(tenantId, targetPackage, packageResources, change);
+		return toPreviewVO(tenant, targetPackage, packageResources, change);
 	}
 
 	@Override
@@ -104,23 +105,42 @@ public class TenantPackageServiceImpl implements TenantPackageService {
 	@com.lucidx.common.audit.Audited(operation = "system:tenant:assign-package", targetType = "TENANT",
 			tenantFromTarget = true)
 	public TenantPackagePreviewVO bind(long tenantId, TenantPackageBindCmd cmd) {
+		// 与产品包修改保持相同的加锁次序，确认时在锁内重新计算实际权限影响。
+		ProductPackage targetPackage = resolvePackage(cmd.getPackageId(), true);
+		this.tenantGateway.lockPermissions(tenantId);
 		Tenant tenant = requireTenant(tenantId);
+		validate(tenant, cmd);
 		Tenant bound = tenant.bindPackage(cmd.getPackageId());
-		ProductPackage targetPackage = resolvePackage(cmd.getPackageId());
 		Set<Long> packageResources = targetPackage == null ? Set.of()
 			: this.productPackageGateway.findResourceIds(targetPackage.getId());
+		if (cmd.getExpectedPreview() != null) {
+			TenantPoolChange actual = this.tenantPoolSynchronizer.previewPackageChange(tenantId, packageResources);
+			if (!cmd.getExpectedPreview().equals(toPreviewVO(tenant, targetPackage, packageResources, actual))) {
+				throw new ServiceException(ErrorCode.CONFLICT, "产品包或权限影响已变化，请重新加载并确认");
+			}
+		}
 		TenantPoolChange change = this.tenantPoolSynchronizer.applyPackageChange(tenantId, packageResources);
 		if (!Objects.equals(tenant.getPackageId(), bound.getPackageId())) {
 			this.tenantGateway.updatePackageId(tenantId, bound.getPackageId());
 		}
-		return toPreviewVO(tenantId, targetPackage, packageResources, change);
+		return toPreviewVO(tenant, targetPackage, packageResources, change);
 	}
 
-	private @Nullable ProductPackage resolvePackage(@Nullable Long packageId) {
+	private static void validate(Tenant tenant, TenantPackageBindCmd cmd) {
+		if (tenant.platform()) {
+			throw new ServiceException(ErrorCode.OPERATION_REJECTED, "平台租户不允许配置产品包");
+		}
+		if (!cmd.isPackageSpecified()) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "请明确选择或清空产品包");
+		}
+	}
+
+	private @Nullable ProductPackage resolvePackage(@Nullable Long packageId, boolean lock) {
 		if (packageId == null) {
 			return null;
 		}
-		return this.productPackageGateway.findById(packageId)
+		return (lock ? this.productPackageGateway.findForBinding(packageId)
+				: this.productPackageGateway.findById(packageId))
 			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "产品包不存在: " + packageId));
 	}
 

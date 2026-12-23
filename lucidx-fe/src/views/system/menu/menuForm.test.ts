@@ -10,6 +10,53 @@ import {
 } from './menuForm';
 
 describe('menuForm helpers', () => {
+  it('accepts an empty menu destination only for a hidden permission group', () => {
+    const group = emptyResourceForm({
+      resourceName: '交付权限',
+      resourceType: 'MENU',
+      visible: false,
+    });
+    expect(validateResourceForm(group, 'edit')).toEqual({});
+    expect(validateResourceForm({ ...group, visible: true }, 'edit')).toMatchObject({
+      routePath: expect.any(String),
+      component: expect.any(String),
+    });
+    expect(
+      validateResourceForm({ ...group, routePath: '/delivery' }, 'edit').component,
+    ).toBeTruthy();
+    expect(
+      validateResourceForm({ ...group, component: 'system/delivery' }, 'edit').routePath,
+    ).toBeTruthy();
+  });
+
+  it('rejects invalid or oversized targets and sorting outside the server contract', () => {
+    const menu = emptyResourceForm({
+      resourceName: '报表',
+      resourceType: 'MENU',
+      routePath: '/report',
+      component: 'system/report/index',
+    });
+    expect(
+      validateResourceForm({ ...menu, routePath: '//invalid' }, 'edit').routePath,
+    ).toBeTruthy();
+    expect(
+      validateResourceForm({ ...menu, routePath: '/' + 'a'.repeat(256) }, 'edit').routePath,
+    ).toBeTruthy();
+    expect(
+      validateResourceForm({ ...menu, component: 'a'.repeat(257) }, 'edit').component,
+    ).toBeTruthy();
+    expect(validateResourceForm({ ...menu, icon: 'x'.repeat(129) }, 'edit').icon).toBeTruthy();
+    expect(validateResourceForm({ ...menu, sortNo: 2147483648 }, 'edit').sortNo).toBeTruthy();
+    expect(validateResourceForm({ ...menu, sortNo: 2147483647 }, 'edit')).toEqual({});
+    const api = {
+      ...menu,
+      resourceType: 'API' as const,
+      httpMethod: 'GET',
+      perms: 'report:list',
+      apiPattern: '/' + 'x'.repeat(512),
+    };
+    expect(validateResourceForm(api, 'edit').apiPattern).toBeTruthy();
+  });
   it('validates create fields by resource type', () => {
     const invalid = validateResourceForm(
       emptyResourceForm({

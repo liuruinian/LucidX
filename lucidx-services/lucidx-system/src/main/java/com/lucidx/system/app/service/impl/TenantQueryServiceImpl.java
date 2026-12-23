@@ -13,6 +13,8 @@ import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.app.assembler.TenantAssembler;
 import com.lucidx.system.app.dto.TenantPageQuery;
 import com.lucidx.system.app.service.TenantQueryService;
+import com.lucidx.system.app.service.support.TenantManagementChecks;
+import com.lucidx.system.app.vo.TenantDeletionVO;
 import com.lucidx.system.app.vo.TenantVO;
 import com.lucidx.system.domain.gateway.ProductPackageGateway;
 import com.lucidx.system.domain.gateway.TenantGateway;
@@ -20,6 +22,7 @@ import com.lucidx.system.domain.model.entity.ProductPackage;
 import com.lucidx.system.domain.model.entity.Tenant;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,28 +30,36 @@ import org.springframework.transaction.annotation.Transactional;
  * 租户读用例实现。
  */
 @Service
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class TenantQueryServiceImpl implements TenantQueryService {
 
 	private final TenantGateway tenantGateway;
 	private final ProductPackageGateway productPackageGateway;
+	private final TenantManagementChecks checks;
 
-	public TenantQueryServiceImpl(TenantGateway tenantGateway, ProductPackageGateway productPackageGateway) {
+	public TenantQueryServiceImpl(TenantGateway tenantGateway, ProductPackageGateway productPackageGateway,
+			TenantManagementChecks checks) {
 		this.tenantGateway = tenantGateway;
 		this.productPackageGateway = productPackageGateway;
+		this.checks = checks;
 	}
 
 	@Override
 	public PageResult<TenantVO> page(TenantPageQuery query) {
 		PageResult<Tenant> result = this.tenantGateway.page(query.getKeyword(), query.getStatus(),
-			query.getPageNum(), query.getPageSize());
+			query.getValidity(), query.getPageNum(), query.getPageSize());
 		Map<Long, String> packageNames = packageNames(result.records().stream()
 			.map(Tenant::getPackageId)
 			.filter(Objects::nonNull)
 			.collect(Collectors.toSet()));
+		Map<Long, TenantGateway.Usage> usage = this.tenantGateway.usage(result.records().stream()
+			.map(Tenant::getId).toList()).stream()
+			.collect(Collectors.toMap(TenantGateway.Usage::tenantId, item -> item));
 		List<TenantVO> records = result.records().stream()
-			.map(tenant -> TenantAssembler.toVO(tenant,
-				tenant.getPackageId() == null ? null : packageNames.get(tenant.getPackageId())))
+			.map(tenant -> {
+				String name = tenant.getPackageId() == null ? null : packageNames.get(tenant.getPackageId());
+				return withUsage(TenantAssembler.toVO(tenant, name), usage.get(tenant.getId()));
+			})
 			.toList();
 		return PageResult.of(records, result.total(), result.pageNum(), result.pageSize());
 	}
@@ -60,7 +71,24 @@ public class TenantQueryServiceImpl implements TenantQueryService {
 		String packageName = tenant.getPackageId() == null ? null
 			: this.productPackageGateway.findById(tenant.getPackageId())
 			.map(ProductPackage::getPackageName).orElse(null);
-		return TenantAssembler.toVO(tenant, packageName);
+		return withUsage(TenantAssembler.toVO(tenant, packageName), this.checks.usage(tenantId, null));
+	}
+
+	@Override
+	public TenantDeletionVO deletion(long tenantId) {
+		Tenant tenant = this.tenantGateway.findById(tenantId)
+			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "租户不存在或已删除"));
+		return new TenantDeletionVO(tenantId, tenant.getTenantCode(), tenant.getTenantName(),
+			this.checks.usage(tenantId, null).revision(), this.checks.blockers(tenant));
+	}
+
+	private static TenantVO withUsage(TenantVO tenant, TenantGateway.Usage usage) {
+		if (usage == null) {
+			throw new ServiceException(ErrorCode.CONFLICT, "租户信息已变化，请重新加载");
+		}
+		tenant.setUsedAccounts(usage.usedAccounts());
+		tenant.setRevision(usage.revision());
+		return tenant;
 	}
 
 	private Map<Long, String> packageNames(Collection<Long> packageIds) {

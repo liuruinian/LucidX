@@ -1,5 +1,7 @@
 package com.lucidx.system.adapter.web;
 
+import jakarta.validation.Valid;
+
 import com.lucidx.common.core.R;
 import com.lucidx.system.app.dto.TenantPackageBindCmd;
 import com.lucidx.system.app.service.TenantPackageService;
@@ -39,14 +41,14 @@ public class TenantPackageController {
 	@PostMapping("/preview")
 	@PreAuthorize("hasAuthority('system:tenant:assign-package')")
 	public R<TenantPackagePreviewVO> preview(@PathVariable("tenantId") long tenantId,
-			@RequestBody TenantPackageBindCmd cmd) {
+			@Valid @RequestBody TenantPackageBindCmd cmd) {
 		return R.ok(this.tenantPackageService.preview(tenantId, cmd));
 	}
 
 	@PutMapping
 	@PreAuthorize("hasAuthority('system:tenant:assign-package')")
 	public R<TenantPackagePreviewVO> bind(@PathVariable("tenantId") long tenantId,
-			@RequestBody TenantPackageBindCmd cmd) {
+			@Valid @RequestBody TenantPackageBindCmd cmd) {
 		return R.ok(this.tenantPackageService.bind(tenantId, cmd));
 	}
 }

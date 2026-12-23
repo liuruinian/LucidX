@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue';
 import LxIcon from './LxIcon.vue';
+import LxInput from './LxInput.vue';
 import {
   SelectContent,
   SelectIcon,
@@ -68,12 +69,32 @@ watch(open, (value) => {
   if (!value) keyword.value = '';
 });
 
+function handleSearchKey(event: KeyboardEvent) {
+  if (event.key === 'Escape' || event.key === 'Tab') return;
+  // 文本输入不应触发 Select 的首字母跳转或空格选中。
+  event.stopPropagation();
+  if (event.isComposing || !['Enter', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
+  event.preventDefault();
+  const enabled = filteredItems.value.filter((item) => !item.disabled);
+  if (event.key === 'Enter' && enabled.length === 1) {
+    rootValue.value = enabled[0].value;
+    open.value = false;
+    return;
+  }
+  const list = (event.currentTarget as HTMLElement).closest('.lx-select-content');
+  const choices = list?.querySelectorAll<HTMLElement>(
+    '[role="option"]:not([aria-disabled="true"])',
+  );
+  if (choices?.length) choices[event.key === 'ArrowUp' ? choices.length - 1 : 0].focus();
+}
+
 defineOptions({ name: 'LxSelect', inheritAttrs: false });
 </script>
 
 <template>
   <SelectRoot v-model="rootValue" v-model:open="open" :disabled="disabled">
     <SelectTrigger
+      :aria-invalid="invalid || undefined"
       :aria-label="label || '选择'"
       :class="{ 'is-invalid': invalid }"
       class="lx-select-trigger"
@@ -94,13 +115,13 @@ defineOptions({ name: 'LxSelect', inheritAttrs: false });
         position="popper"
       >
         <div v-if="filterable" class="lx-select__search">
-          <input
+          <LxInput
             v-model="keyword"
             :disabled="disabled"
             aria-label="搜索选项"
-            class="lx-input__control"
             placeholder="搜索选项…"
             type="text"
+            @keydown="handleSearchKey"
           />
         </div>
         <SelectViewport>
@@ -175,6 +196,7 @@ defineOptions({ name: 'LxSelect', inheritAttrs: false });
 }
 
 .lx-select__chevron {
+  display: block;
   width: 7px;
   height: 7px;
   border-right: 1.5px solid currentColor;
@@ -185,6 +207,8 @@ defineOptions({ name: 'LxSelect', inheritAttrs: false });
 .lx-select-content {
   z-index: var(--c-z-popover);
   min-width: var(--reka-select-trigger-width);
+  max-width: calc(100dvw - var(--c-s6));
+  overflow-wrap: anywhere;
   max-height: min(300px, var(--reka-select-content-available-height));
   padding: var(--c-s1);
   overflow: auto;

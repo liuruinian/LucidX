@@ -1,11 +1,16 @@
 package com.lucidx.system.infrastructure.mapper;
 
+import java.util.List;
+
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucidx.common.tenant.TenantIgnore;
+import com.lucidx.system.domain.gateway.UserGateway.PageItem;
 import com.lucidx.system.infrastructure.dataobject.UserAuthRow;
 import com.lucidx.system.infrastructure.dataobject.UserDO;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 用户表 Mapper。
@@ -17,6 +22,35 @@ import org.apache.ibatis.annotations.Select;
  * <p>删除为物理删除，手写 SQL 不再需要额外过滤删除标记。</p>
  */
 public interface UserMapper extends BaseMapper<UserDO> {
+
+	@Select("""
+		<script>
+		SELECT u.id, u.username, u.nickname, u.email, u.mobile, u.status, t.tenant_code, t.tenant_name
+		FROM lx_sys_user u JOIN lx_sys_tenant t ON t.id = u.tenant_id
+		<where>
+			<if test="keyword != null">
+				AND (lower(u.username) LIKE lower(#{keyword}) OR lower(u.nickname) LIKE lower(#{keyword})
+					<if test="overview">
+						OR lower(t.tenant_code) LIKE lower(#{keyword})
+						OR lower(t.tenant_name) LIKE lower(#{keyword})
+					</if>
+				)
+			</if>
+			<if test="status != null">AND u.status = #{status}</if>
+		</where>
+		ORDER BY u.created_at DESC, u.id DESC
+		</script>
+		""")
+	List<PageItem> managementPage(Page<PageItem> page, @Param("keyword") @Nullable String keyword,
+			@Param("status") @Nullable String status, @Param("overview") boolean overview);
+
+	@Select("""
+		<script>
+		SELECT coalesce(max_users, 0) FROM lx_sys_tenant WHERE id = #{tenantId}
+		<if test="lockLimit">FOR UPDATE</if>
+		</script>
+		""")
+	@Nullable Integer accountLimit(@Param("tenantId") long tenantId, @Param("lockLimit") boolean lockLimit);
 
 	@TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
 	@Select("""

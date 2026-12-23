@@ -111,11 +111,16 @@ test('产品包管理：新建套餐、绑定租户、影响预览同步与清�
   await dialog.getByRole('combobox', { name: '产品包' }).click();
   await page.getByRole('option', { name: '未绑定产品包' }).click();
   await expect(dialog).toContainText('目标：清空产品包');
+  await expect(dialog.getByRole('button', { name: '提交', exact: true })).toBeDisabled();
+  await dialog.getByRole('checkbox', { name: '确认回收权限' }).check();
   await dialog.getByRole('button', { name: '提交', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(tenantRow).toContainText('未绑定');
 
   await tenantRow.getByRole('button', { name: '删除', exact: true }).click();
+  await dialog.getByLabel('确认租户编码', { exact: true }).fill(tenantCode);
+  await dialog.getByRole('button', { name: '确认删除', exact: true }).click();
+  await expect(dialog).toBeHidden();
   await expect(page.getByRole('row').filter({ hasText: tenantCode })).toHaveCount(0);
 
   await sidebar(page).getByRole('link', { name: '产品包管理' }).click();

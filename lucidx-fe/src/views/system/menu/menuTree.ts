@@ -58,6 +58,8 @@ export interface ResourceTreeView {
 export interface ResourceParentOption {
   value: string;
   label: string;
+  kind: 'ROOT' | 'DIR' | 'MENU';
+  scope?: Resource['scope'];
 }
 
 export interface HighlightPart {
@@ -107,7 +109,7 @@ export function collectDefaultExpandedIds(nodes: Resource[]): Set<string> {
   const ids = new Set<string>();
   const walk = (list: Resource[]) => {
     for (const node of list) {
-      if (node.resourceType === 'DIR') ids.add(node.id);
+      if (node.resourceType === 'DIR' && hasChildren(node)) ids.add(node.id);
       if (node.children?.length) walk(node.children);
     }
   };
@@ -155,24 +157,26 @@ export function findPathIds(nodes: Resource[], targetId: string): string[] {
   return walk(nodes) ? path : [];
 }
 
-export function defaultTypeForParent(
-  nodes: Resource[],
-  parentId: string,
-): Resource['resourceType'] {
-  if (!parentId || parentId === ROOT_PARENT_ID) return 'DIR';
-  const parent = findResourceById(nodes, parentId);
-  if (parent?.resourceType === 'MENU') return 'BUTTON';
-  return 'MENU';
+export function defaultTypeForParent(kind: ResourceParentOption['kind']): Resource['resourceType'] {
+  if (kind === 'MENU') return 'BUTTON';
+  return kind === 'DIR' ? 'MENU' : 'DIR';
 }
 
 export function buildParentOptions(nodes: Resource[]): ResourceParentOption[] {
-  const options: ResourceParentOption[] = [{ value: ROOT_PARENT_ID, label: '根节点' }];
+  const options: ResourceParentOption[] = [
+    { value: ROOT_PARENT_ID, label: '根节点', kind: 'ROOT' },
+  ];
 
   const walk = (list: Resource[], ancestors: string[]) => {
     for (const node of list) {
       const path = [...ancestors, node.resourceName];
       if (node.resourceType === 'DIR' || node.resourceType === 'MENU') {
-        options.push({ value: node.id, label: path.join(' / ') });
+        options.push({
+          value: node.id,
+          label: path.join(' / '),
+          kind: node.resourceType,
+          scope: node.scope,
+        });
       }
       if (node.children?.length) walk(node.children, path);
     }

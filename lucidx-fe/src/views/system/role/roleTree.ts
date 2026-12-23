@@ -87,13 +87,20 @@ function collectSubtreeIds(node: Resource): string[] {
   return ids;
 }
 
-function reconcileAncestors(nodes: Resource[], selected: Set<string>): void {
-  for (const node of nodes) {
-    if (!node.children?.length) continue;
-    reconcileAncestors(node.children, selected);
-    const allChildrenSelected = node.children.every((child) => selected.has(child.id));
-    if (allChildrenSelected) selected.add(node.id);
-    else selected.delete(node.id);
+/** 父级可能自身持有权限，半选只是一种显示状态，勾选子项不能改写祖先授权。 */
+function toggleBranch(
+  nodes: Resource[],
+  targetId: string,
+  selected: Set<string>,
+  allowed: Set<string>,
+) {
+  const target = findRoleResourceNode(nodes, targetId);
+  if (!target) return;
+  const ids = collectSubtreeIds(target).filter((id) => allowed.has(id));
+  const remove = ids.every((id) => selected.has(id));
+  for (const id of ids) {
+    if (remove) selected.delete(id);
+    else selected.add(id);
   }
 }
 
@@ -109,34 +116,20 @@ export function orderRoleSelection(nodes: Resource[], selected: Set<string>): st
   return ordered;
 }
 
-/**
- * 角色授权勾选：节点联动开启时，勾选/取消会级联子孙，并自动同步父节点状态；
- * 关闭时只切换当前节点。保存时后端仍会做写时展开，保证“看到即授权”。
- */
+/** 联动只作用于本次操作，提交的集合与页面勾选逐项一致。 */
 export function toggleRoleSelection(
   nodes: Resource[],
   current: string[],
   targetId: string,
   linked: boolean,
+  allowed = new Set(collectRoleNodeIds(nodes)),
 ): string[] {
-  const validIds = new Set(collectRoleNodeIds(nodes));
-  const next = new Set(current.filter((id) => validIds.has(id)));
-  const target = findRoleResourceNode(nodes, targetId);
-  if (!target) return orderRoleSelection(nodes, next);
-
-  if (!linked) {
+  const next = new Set(current.filter((id) => allowed.has(id)));
+  if (linked) toggleBranch(nodes, targetId, next, allowed);
+  else if (allowed.has(targetId)) {
     if (next.has(targetId)) next.delete(targetId);
     else next.add(targetId);
-    return orderRoleSelection(nodes, next);
   }
-
-  const subtreeIds = collectSubtreeIds(target);
-  if (next.has(targetId)) {
-    for (const id of subtreeIds) next.delete(id);
-  } else {
-    for (const id of subtreeIds) next.add(id);
-  }
-  reconcileAncestors(nodes, next);
   return orderRoleSelection(nodes, next);
 }
 
@@ -187,4 +180,38 @@ export function roleSelectionBreakdown(
   };
   walk(nodes);
   return result;
+}
+
+export function searchRoleResources(
+  nodes: Resource[],
+  keyword: string,
+  selected?: Set<string>,
+): Resource[] {
+  const query = keyword.trim().toLowerCase();
+  if (!query && !selected) return nodes;
+  return nodes.flatMap((node) => {
+    const matched =
+      (!selected || selected.has(node.id)) &&
+      [node.resourceName, node.resourceCode, node.perms, node.routePath, node.apiPattern].some(
+        (text) => text?.toLowerCase().includes(query),
+      );
+    const children = searchRoleResources(node.children ?? [], query, selected);
+    return matched || children.length ? [{ ...node, children }] : [];
+  });
+}
+
+export function roleGrantStats(nodes: Resource[], selected: Set<string>, allowed: Set<string>) {
+  const stats = new Map<string, { selected: number; total: number }>();
+  function visit(node: Resource) {
+    const stat = { selected: selected.has(node.id) ? 1 : 0, total: allowed.has(node.id) ? 1 : 0 };
+    for (const child of node.children ?? []) {
+      const nested = visit(child);
+      stat.selected += nested.selected;
+      stat.total += nested.total;
+    }
+    stats.set(node.id, stat);
+    return stat;
+  }
+  nodes.forEach(visit);
+  return stats;
 }

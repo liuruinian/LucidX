@@ -22,6 +22,7 @@ import com.lucidx.system.infrastructure.mapper.OidcBindingMapper;
 import com.lucidx.system.infrastructure.mapper.RoleMapper;
 import com.lucidx.system.infrastructure.mapper.UserMapper;
 import com.lucidx.system.infrastructure.mapper.UserRoleMapper;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
@@ -55,6 +56,39 @@ public class UserGatewayImpl implements UserGateway {
 		this.roleMapper = roleMapper;
 		this.userRoleMapper = userRoleMapper;
 		this.oidcBindingMapper = oidcBindingMapper;
+	}
+
+	@Override
+	public PageResult<PageItem> managementPage(@Nullable String keyword, @Nullable String status,
+			int pageNum, int pageSize) {
+		Page<PageItem> page = new Page<>(pageNum, pageSize);
+		// PostgreSQL LIKE 默认以反斜杠转义。搜索框只接受普通文本，用户名中的下划线也应按字面匹配。
+		String pattern = keyword == null || keyword.isBlank() ? null
+				: "%" + keyword.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+		String state = status == null || status.isBlank() ? null : status;
+		List<PageItem> items = this.userMapper.managementPage(page, pattern, state,
+				TenantContextHolder.require().platformWide());
+		return PageResult.of(items, page.getTotal(), pageNum, pageSize);
+	}
+
+	@Override
+	public Quota accountQuota(boolean lock) {
+		if (!TenantContextHolder.require().allowsWrite()) {
+			throw new ServiceException(ErrorCode.CROSS_TENANT_DENIED);
+		}
+		// 等待同租户前一次创建提交后再发起计数查询，防止并发占用最后一个名额。
+		Integer limit = this.userMapper.accountLimit(TenantContextHolder.tenantId(), lock);
+		if (limit == null) {
+			throw new ServiceException(ErrorCode.NOT_FOUND, "当前租户不存在");
+		}
+		long used = this.userMapper.selectCount(Wrappers.<UserDO>lambdaQuery());
+		return new Quota(used, limit == 0 ? null : limit);
+	}
+
+	@Override
+	public List<AssignedRole> assignedRoles(long userId) {
+		requireVisibleUser(userId);
+		return List.copyOf(this.userRoleMapper.assignedRoles(userId));
 	}
 
 	@Override
@@ -93,7 +127,8 @@ public class UserGatewayImpl implements UserGateway {
 					.or()
 					.apply("lower(nickname) like lower({0})", "%" + keyword + "%"))
 				.eq(status != null && !status.isBlank(), UserDO::getStatus, status)
-				.orderByDesc(UserDO::getCreatedAt));
+				.orderByDesc(UserDO::getCreatedAt)
+				.orderByDesc(UserDO::getId));
 		List<User> records = page.getRecords().stream().map(UserConverter::toDomain).toList();
 		return PageResult.of(records, page.getTotal(), pageNum, pageSize);
 	}
@@ -105,7 +140,7 @@ public class UserGatewayImpl implements UserGateway {
 		}
 		catch (DuplicateKeyException failure) {
 			// 唯一索引是 (tenant_id, username) 的部分索引：同租户重名被拒，跨租户可同名
-			throw new ServiceException(ErrorCode.CONFLICT, "用户名已存在: " + user.getUsername());
+			throw new ServiceException(ErrorCode.CONFLICT, "用户名已存在: " + user.getUsername(), failure);
 		}
 	}
 
@@ -117,10 +152,19 @@ public class UserGatewayImpl implements UserGateway {
 			.set(UserDO::getNickname, user.getNickname())
 			.set(UserDO::getEmail, user.getEmail())
 			.set(UserDO::getMobile, user.getMobile())
-			.set(UserDO::getStatus, user.getStatus())
-			.set(UserDO::getPasswordHash, user.getPasswordHash()));
+			.set(UserDO::getStatus, user.getStatus()));
 		if (rows == 0) {
-			throw new ServiceException(ErrorCode.NOT_FOUND, "用户不存在或不属于当前租户: " + user.getId());
+			throw new ServiceException(ErrorCode.NOT_FOUND, "用户不存在或不属于当前租户");
+		}
+	}
+
+	@Override
+	public void updatePassword(long userId, String passwordHash) {
+		int rows = this.userMapper.update(new UserDO(), Wrappers.<UserDO>lambdaUpdate()
+			.eq(UserDO::getId, userId)
+			.set(UserDO::getPasswordHash, passwordHash));
+		if (rows == 0) {
+			throw new ServiceException(ErrorCode.NOT_FOUND, "用户不存在或不属于当前租户: " + userId);
 		}
 	}
 
@@ -157,7 +201,7 @@ public class UserGatewayImpl implements UserGateway {
 
 	@Override
 	@Transactional
-	public void replaceRoles(long userId, List<Long> roleIds) {
+	public boolean replaceRoles(long userId, List<Long> roleIds, @Nullable List<Long> expectedRoleIds) {
 		if (!TenantContextHolder.require().allowsWrite()) {
 			throw new ServiceException(ErrorCode.CROSS_TENANT_DENIED);
 		}
@@ -173,22 +217,35 @@ public class UserGatewayImpl implements UserGateway {
 		if (this.userMapper.selectOne(user) == null) {
 			throw new ServiceException(ErrorCode.NOT_FOUND, "用户不存在或不属于当前租户");
 		}
+		Set<Long> existing = new LinkedHashSet<>(this.userRoleMapper.selectRoleIds(userId));
+		if (expectedRoleIds != null && !existing.equals(new LinkedHashSet<>(expectedRoleIds))) {
+			throw new ServiceException(ErrorCode.CONFLICT, "该用户的角色已变化，请重新加载后核对");
+		}
 		Set<Long> unique = new LinkedHashSet<>(roleIds);
+		if (existing.equals(unique)) {
+			return false;
+		}
 		if (!unique.isEmpty()) {
 			LambdaQueryWrapper<RoleDO> selected = Wrappers.<RoleDO>lambdaQuery()
-				.select(RoleDO::getId)
+				.select(RoleDO::getId, RoleDO::getStatus)
 				.in(RoleDO::getId, unique)
 				.orderByAsc(RoleDO::getId)
 				.last("FOR UPDATE");
-			if (this.roleMapper.selectList(selected).size() != unique.size()) {
+			List<RoleDO> eligible = this.roleMapper.selectList(selected);
+			if (eligible.size() != unique.size()) {
 				throw new ServiceException(ErrorCode.NOT_FOUND, "角色不存在或不属于当前租户");
+			}
+			if (eligible.stream().anyMatch(role ->
+					!existing.contains(role.getId()) && !"ACTIVE".equals(role.getStatus()))) {
+				throw new ServiceException(ErrorCode.OPERATION_REJECTED, "不能绑定已停用的角色");
 			}
 		}
 
 		this.userRoleMapper.deleteByUserId(userId);
-		for (long roleId : unique) {
-			this.userRoleMapper.insertIgnore(userId, roleId);
+		if (!unique.isEmpty()) {
+			this.userRoleMapper.insertBatch(userId, List.copyOf(unique));
 		}
+		return true;
 	}
 
 	private void requireVisibleUser(long userId) {

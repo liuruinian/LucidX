@@ -96,14 +96,14 @@ public class BffProxyController {
 		ServerHttpRequest incoming = exchange.getRequest();
 		HttpMethod method = incoming.getMethod();
 
-		URI relative = UriComponentsBuilder.fromPath(resolveUpstreamPath(exchange))
-			.queryParams(incoming.getQueryParams())
-			.build()
-			.toUri();
+		String path = UriComponentsBuilder.fromPath(resolveUpstreamPath(exchange)).build().toUri().toASCIIString();
+		// 保留原始编码与重复参数的顺序，避免解码后把关键词中的 &、+ 等重新解释为分隔符。
+		@Nullable String query = incoming.getURI().getRawQuery();
 		String upstreamBase = this.properties.getGateway().getBaseUrl().replaceAll("/+$", "");
+		URI target = URI.create(upstreamBase + path + (query == null ? "" : "?" + query));
 		HttpHeaders headers = ProxyHeaders.copy(incoming.getHeaders());
 		WebClient.RequestBodySpec request = this.gatewayWebClient.method(method)
-			.uri(URI.create(upstreamBase + relative))
+			.uri(target)
 			.headers(outgoing -> outgoing.addAll(headers))
 			.header(HttpHeaders.AUTHORIZATION, "Bearer " + handle.session().getAccessToken());
 		if (method != HttpMethod.GET && method != HttpMethod.HEAD) {

@@ -440,7 +440,7 @@ public record LxTenant(
 
 - **统一资源树** `lx_sys_resource`：`DIR / MENU / BUTTON / API` 共一棵树；`scope=P` 平台专属、`scope=T` 租户可用；`BUTTON` 与 `API` 共用 `perms`，结构上避免“有按钮无接口权限”。
 - **权限池** `lx_sys_tenant_resource`：企业可用资源上限，按来源分 `PACKAGE`（产品包闭包）与 `MANUAL`（手工补充），有效池为并集；平台租户不受池限制；产品包绑定/更新自动同步 `PACKAGE` 行并清理超权角色授权；池授权只允许 `T` 类资源并写时展开闭包。
-- **角色授权写时展开**：`RoleCommandServiceImpl.assignResources` 用 `ResourceTreeExpander.expand` 把勾选节点展开为“自身 + 全部子孙”写入 `lx_sys_role_resource`；最大展开数 2000（G2 闸门，超过直接拒绝）；`previewResources` 与保存复用同一个 `expand`，保证“预览与落库一致”；展开集合未变化时幂等返回，不递增会话版本。
+- **角色授权快照**支持两种提交方式。只传 `resourceIds` 时，服务端保留写时展开自身与全部子孙的旧契约。同时传入 `expectedResourceIds` 时，服务端核对原授权，再按精确勾选保存。两条路径的预览与保存共用 `RoleGrantPolicy`，检查资源存在性、企业权限池与 2000 项上限。目标集合不变时不递增会话版本。详见[角色管理与授权校验](implementation/role-management.md)。
 - **导航查询** `/system/menu/nav`：只返回 `DIR + MENU`；过滤条件为 `active`、`visible=true`、权限 `perms`（为 null 或 authorities 命中）、企业租户还需在权限池且 `scope=T`；平台租户是管理者不受池限制；祖先目录沿 `parentId` 补全但同样要求 `active && visible`（隐藏目录连同其下菜单一起隐藏）；无权限返回空数组而不是整棵树。
 - **管理接口权限**：资源/租户/用户/角色/字典/API-Key 的每个接口都配 `@PreAuthorize`；权限点命名 `system:{domain}:{action}`（如 `system:tenant:list/create/update/delete`、`system:menu:list/create/update/delete`、`system:dict:list/create/update/delete`、`system:apikey:list/create/update/delete/authorize/sync/debug`）。
 

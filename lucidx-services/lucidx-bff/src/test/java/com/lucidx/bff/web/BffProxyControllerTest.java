@@ -3,6 +3,7 @@ package com.lucidx.bff.web;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicReference;
@@ -20,10 +21,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.http.HttpCookie;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.http.server.reactive.MockServerHttpResponse;
 import org.springframework.mock.web.server.MockServerWebExchange;
+import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +39,35 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class BffProxyControllerTest {
+
+	@Test
+	void getProxyPreservesEncodedSearchTermsAndRepeatedParameters() {
+		String query = "keyword=%E7%AE%A1%E7%90%86%E5%91%98%26A%2BB%3DC%25&tag=a+b&empty=&tag=a%20b";
+		LxBffProperties properties = new LxBffProperties();
+		properties.getGateway().setBaseUrl("http://127.0.0.1:8080/");
+		BffSession session = new BffSession();
+		session.setAccessToken("session-access-token");
+		BffAuthService authService = mock(BffAuthService.class);
+		BffAuthService.SessionHandle active = new BffAuthService.SessionHandle("session-id", session);
+		when(authService.requireProxySession("session-id")).thenReturn(Mono.just(active));
+		when(authService.refreshIfNeeded(active)).thenReturn(Mono.just(active));
+		AtomicReference<URI> target = new AtomicReference<>();
+		WebClient gateway = WebClient.builder().exchangeFunction(request -> {
+			target.set(request.url());
+			return Mono.just(ClientResponse.create(HttpStatus.OK).body("{}").build());
+		}).build();
+		BffProxyController controller = new BffProxyController(
+			authService, mock(BffSessionService.class), mock(BffRequestService.class),
+			gateway, properties, JsonMapper.builder().build());
+		URI request = URI.create("/bff/api/system/user/page?" + query);
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+			MockServerHttpRequest.method(HttpMethod.GET, request)
+				.cookie(new HttpCookie("lx_session", "session-id")));
+
+		controller.proxy(exchange).block(Duration.ofSeconds(5));
+
+		assertThat(target.get()).isEqualTo(URI.create("http://127.0.0.1:8080/system/user/page?" + query));
+	}
 
 	@Test
 	void getProxyShouldSendSessionBearerTokenInsteadOfBrowserAuthorization() throws IOException {

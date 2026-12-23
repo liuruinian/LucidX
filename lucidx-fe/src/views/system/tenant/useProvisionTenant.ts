@@ -1,14 +1,16 @@
 import { reactive, ref, watch } from 'vue';
 import { provisionTenant } from '@/api/saas';
 import type { ProvisionTenantInput } from '@/types/saas';
+import { codeError, tenantError } from './tenantForm';
 
 function validate(input: ProvisionTenantInput) {
-  if (!/^[a-z][a-z0-9_-]{1,63}$/.test(input.tenantCode)) {
-    return '租户编码需以小写字母开头，仅含小写字母、数字、下划线或短横线，共 2 至 64 个字符';
-  }
+  const invalidCode = codeError(input.tenantCode);
+  if (invalidCode) return invalidCode;
   if (!input.tenantName || !input.organizationName) {
     return '请填写租户名称和组织名称';
   }
+  if (input.tenantName.length > 128 || input.organizationName.length > 128)
+    return '租户名称和组织名称不能超过 128 个字符。';
   if (!/^[1-9]\d{0,18}$/.test(input.packageId)) {
     return '请选择产品包';
   }
@@ -72,7 +74,7 @@ export function useProvisionTenant() {
       form.password = '';
       return created;
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : '开通失败，请核对后重试';
+      error.value = tenantError(cause, '未确认开通结果，请保持表单不变并重试。');
     } finally {
       saving.value = false;
     }

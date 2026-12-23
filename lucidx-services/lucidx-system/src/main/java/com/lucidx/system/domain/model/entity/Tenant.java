@@ -1,6 +1,7 @@
 package com.lucidx.system.domain.model.entity;
 
 import java.time.OffsetDateTime;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -41,6 +42,8 @@ public class Tenant {
 	 * 一旦允许，Redis key 前缀与日志检索都会出问题。</p>
 	 */
 	private static final Pattern CODE_PATTERN = Pattern.compile("^[a-z][a-z0-9_-]{1,63}$");
+
+	private static final Pattern HOST_LABEL = Pattern.compile("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$");
 
 	private final Long id;
 	private final String tenantCode;
@@ -101,6 +104,10 @@ public class Tenant {
 			throw new ServiceException(ErrorCode.OPERATION_REJECTED,
 				"平台租户编码必须是 " + LxConstants.PLATFORM_TENANT_CODE);
 		}
+		if (LxConstants.PLATFORM_TENANT_CODE.equals(tenantCode) && !TYPE_PLATFORM.equals(type)) {
+			throw new ServiceException(ErrorCode.OPERATION_REJECTED, "平台租户编码不可用于企业");
+		}
+		checkExpiration(type, expireAt);
 		if (IsolationMode.SCHEMA.name().equals(mode) && (schemaName == null || schemaName.isBlank())) {
 			throw new ServiceException(ErrorCode.PARAM_INVALID, "SCHEMA 隔离必须指定 schemaName");
 		}
@@ -147,6 +154,12 @@ public class Tenant {
 		}
 	}
 
+	private static void checkExpiration(String type, OffsetDateTime expiration) {
+		if (TYPE_PLATFORM.equals(type) && expiration != null) {
+			throw new ServiceException(ErrorCode.OPERATION_REJECTED, "平台租户不能设置到期时间");
+		}
+	}
+
 	private static void validateMaxUsers(Integer maxUsers) {
 		if (maxUsers != null && maxUsers <= 0) {
 			throw new ServiceException(ErrorCode.PARAM_INVALID, "人数上限必须大于 0");
@@ -170,12 +183,16 @@ public class Tenant {
 	}
 
 	private static String normalizeDomain(String boundDomain) {
-		String value = boundDomain == null ? "" : boundDomain.trim().toLowerCase();
+		String value = boundDomain == null ? "" : boundDomain.trim().toLowerCase(Locale.ROOT);
 		if (value.length() > 128) {
 			throw new ServiceException(ErrorCode.PARAM_INVALID, "绑定域名不超过 128 字符");
 		}
-		if (!value.isEmpty() && !value.matches("^[a-z0-9][a-z0-9.-]{0,127}$")) {
-			throw new ServiceException(ErrorCode.PARAM_INVALID, "绑定域名格式不正确");
+		if (!value.isEmpty()) {
+			for (String label : value.split("\\.", -1)) {
+				if (!HOST_LABEL.matcher(label).matches()) {
+					throw new ServiceException(ErrorCode.PARAM_INVALID, "绑定域名格式不正确");
+				}
+			}
 		}
 		return value;
 	}
@@ -214,6 +231,7 @@ public class Tenant {
 	 * 改有效期与人数上限：同样不影响鉴权语义
 	 */
 	public Tenant limit(OffsetDateTime newExpireAt, Integer newMaxUsers) {
+		checkExpiration(this.tenantType, newExpireAt);
 		validateMaxUsers(newMaxUsers);
 		return new Tenant(this.id, this.tenantCode, this.tenantName, this.tenantType, this.isolationMode,
 				this.schemaName, this.dsKey,

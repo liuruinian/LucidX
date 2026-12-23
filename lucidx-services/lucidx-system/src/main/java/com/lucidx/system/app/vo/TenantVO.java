@@ -51,6 +51,12 @@ public class TenantVO implements Serializable {
 	 */
 	private Integer maxUsers;
 
+	/** 包括停用账号，与用户管理的额度口径一致。 */
+	private long usedAccounts;
+
+	/** 管理操作提交前核对的版本，独立于登录凭据。 */
+	private String revision;
+
 	/**
 	 * 会话版本：每次启停 +1，前端可据此提示"权限变更需重新登录"
 	 */

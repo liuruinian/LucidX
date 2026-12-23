@@ -103,6 +103,9 @@ describe('user OIDC binding dialog', () => {
 
     findButton('解绑')!.click();
     await flushPromises();
+    expect(api.unbindUserOidc).not.toHaveBeenCalled();
+    findButton('确认解绑')!.click();
+    await flushPromises();
 
     expect(api.unbindUserOidc).toHaveBeenCalledWith('31', 'https://idp.example.com', 'sub-1');
     expect(api.getUserOidcBindings).toHaveBeenCalledTimes(2);
@@ -132,5 +135,8 @@ describe('user OIDC binding dialog', () => {
     expect(document.body.textContent).toContain('network');
     expect(findButton('绑定企业身份')).toBeUndefined();
     expect(api.bindUserOidc).not.toHaveBeenCalled();
+    findButton('重试')!.click();
+    await flushPromises();
+    expect(findButton('绑定企业身份')).toBeDefined();
   });
 });

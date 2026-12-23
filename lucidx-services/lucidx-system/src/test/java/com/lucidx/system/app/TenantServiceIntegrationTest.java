@@ -6,12 +6,18 @@ import java.time.ZoneOffset;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.dto.PageResult;
+import com.lucidx.common.tenant.IsolationMode;
+import com.lucidx.common.tenant.LxTenant;
+import com.lucidx.common.tenant.TenantContextHolder;
+import com.lucidx.system.app.dto.RoleCreateCmd;
 import com.lucidx.system.app.dto.TenantCreateCmd;
 import com.lucidx.system.app.dto.TenantPageQuery;
 import com.lucidx.system.app.dto.TenantStatusCmd;
 import com.lucidx.system.app.dto.TenantUpdateCmd;
+import com.lucidx.system.app.service.RoleCommandService;
 import com.lucidx.system.app.service.TenantCommandService;
 import com.lucidx.system.app.service.TenantQueryService;
+import com.lucidx.system.app.vo.TenantDeletionVO;
 import com.lucidx.system.app.vo.TenantVO;
 import com.lucidx.test.support.container.LxPostgresContainer;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,16 +72,19 @@ class TenantServiceIntegrationTest {
 
 	private final TenantCommandService tenantCommandService;
 	private final TenantQueryService tenantQueryService;
+	private final RoleCommandService roles;
 	private final JdbcTemplate jdbcTemplate;
 
 	@Autowired
 	TenantServiceIntegrationTest(
 		TenantCommandService tenantCommandService,
 		TenantQueryService tenantQueryService,
+		RoleCommandService roles,
 		JdbcTemplate jdbcTemplate
 	) {
 		this.tenantCommandService = tenantCommandService;
 		this.tenantQueryService = tenantQueryService;
+		this.roles = roles;
 		this.jdbcTemplate = jdbcTemplate;
 	}
 
@@ -110,6 +119,157 @@ class TenantServiceIntegrationTest {
 			\slx_sys_user_department, lx_sys_user_post, lx_sys_department,\s\
 			"""
 			+ "lx_sys_post, lx_sys_organization, lx_sys_tenant");
+	}
+
+	@Test
+	void validityFiltersAreIndependentOfStatusAndAppliedBeforePagination() {
+		this.tenantCommandService.create(cmd("unlimited", "长期企业"));
+		long expired = this.tenantCommandService.create(cmd("past", "到期企业"));
+		long soon = this.tenantCommandService.create(cmd("soon", "临期企业"));
+		long future = this.tenantCommandService.create(cmd("future", "远期企业"));
+		this.jdbcTemplate.update("update lx_sys_tenant set expire_at = current_timestamp - interval '1 day' where id=?",
+				expired);
+		this.jdbcTemplate.update("update lx_sys_tenant set expire_at = current_timestamp + interval '1 day' where id=?",
+				soon);
+		this.jdbcTemplate.update("update lx_sys_tenant set expire_at=current_timestamp + interval '60 days' where id=?",
+				future);
+		this.tenantCommandService.changeStatus(status(expired, "DISABLED"));
+		TenantPageQuery query = new TenantPageQuery();
+		query.setPageSize(1);
+		query.setValidity("EXPIRING");
+		PageResult<TenantVO> result = this.tenantQueryService.page(query);
+		assertThat(result.total()).isOne();
+		assertThat(result.records().getFirst().getId()).isEqualTo(soon);
+		query.setValidity("UNLIMITED");
+		assertThat(this.tenantQueryService.page(query).records().getFirst().getTenantCode()).isEqualTo("unlimited");
+		query.setValidity("EXPIRED");
+		query.setStatus("ACTIVE");
+		assertThat(this.tenantQueryService.page(query).total()).isZero();
+		query.setStatus("DISABLED");
+		assertThat(this.tenantQueryService.page(query).records().getFirst().getId()).isEqualTo(expired);
+	}
+
+	@Test
+	void pageMatchesLiteralKeywordsAndContactsWithoutTreatingWildcardsAsPatterns() {
+		TenantCreateCmd special = cmd("acme_1", "研发 A&B 50%");
+		special.setContactPerson("李工");
+		long id = this.tenantCommandService.create(special);
+		this.tenantCommandService.create(cmd("acmex1", "其他企业"));
+		for (String term : new String[]{"_", "%", "  Acme_1 ", "李工", "A&B"}) {
+			TenantPageQuery query = new TenantPageQuery();
+			query.setKeyword(term);
+			assertThat(this.tenantQueryService.page(query).records()).as(term)
+				.singleElement().satisfies(tenant -> assertThat(tenant.getId()).isEqualTo(id));
+		}
+	}
+
+	@Test
+	void staleFormDoesNotRestoreOldContactOrDisableAnUpdatedTenant() {
+		long id = this.tenantCommandService.create(cmd("profile", "并发编辑"));
+		TenantVO original = this.tenantQueryService.detail(id);
+		assertThat(original.getRevision()).isNotBlank();
+		TenantUpdateCmd update = new TenantUpdateCmd();
+		update.setId(id);
+		update.setContactPerson("已保存");
+		update.setExpectedRevision(original.getRevision());
+		this.tenantCommandService.update(update);
+		update.setContactPerson("过期修改");
+		assertThatThrownBy(() -> this.tenantCommandService.update(update))
+			.isInstanceOfSatisfying(ServiceException.class,
+				ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.CONFLICT.getCode()));
+		TenantStatusCmd stale = status(id, "DISABLED");
+		stale.setExpectedRevision(original.getRevision());
+		assertThatThrownBy(() -> this.tenantCommandService.changeStatus(stale))
+			.isInstanceOf(ServiceException.class);
+		TenantVO current = this.tenantQueryService.detail(id);
+		assertThat(current.getStatus()).isEqualTo("ACTIVE");
+		assertThat(current.getContactPerson()).isEqualTo("已保存");
+	}
+
+	@Test
+	void reducingQuotaBelowActiveAndDisabledAccountsLeavesProfileUnchanged() {
+		long id = this.tenantCommandService.create(cmd("capacity", "原企业"));
+		this.jdbcTemplate.update("""
+			insert into lx_sys_user(id, tenant_id, username, password_hash, status)
+			values (?, ?, 'member1', gen_random_uuid()::text, 'ACTIVE'),
+				(?, ?, 'member2', gen_random_uuid()::text, 'DISABLED')
+			""", id + 1, id, id + 2, id);
+		TenantUpdateCmd update = new TenantUpdateCmd();
+		update.setId(id);
+		update.setTenantName("不应覆盖");
+		update.setMaxUsers(1);
+		assertThat(this.tenantQueryService.detail(id).getUsedAccounts()).isEqualTo(2L);
+		assertThat(this.tenantQueryService.page(new TenantPageQuery()).records())
+			.singleElement().satisfies(value -> assertThat(value.getUsedAccounts()).isEqualTo(2L));
+		assertThatThrownBy(() -> this.tenantCommandService.update(update)).isInstanceOf(ServiceException.class)
+			.hasMessageContaining("2");
+		assertThat(this.tenantQueryService.detail(id).getTenantName()).isEqualTo("原企业");
+		assertThatThrownBy(() -> this.tenantCommandService.delete(id)).isInstanceOf(ServiceException.class)
+			.hasMessageContaining("账号");
+	}
+
+	@Test
+	void deletionRechecksNewReferencesAndStaleRevisionsBeforeRemovingTheRecord() {
+		long id = this.tenantCommandService.create(cmd("check_again", "删除复核"));
+		TenantDeletionVO first = this.tenantQueryService.deletion(id);
+		assertThat(first.blockers()).isEmpty();
+		this.jdbcTemplate.update("""
+			insert into lx_sys_role(id, tenant_id, role_code, role_name) values (?, ?, 'STAFF', '新增角色')
+			""", id, id);
+		assertThatThrownBy(() -> this.tenantCommandService.delete(id, first.revision()))
+			.isInstanceOf(ServiceException.class).hasMessageContaining("角色");
+		this.jdbcTemplate.update("delete from lx_sys_role where tenant_id=?", id);
+		TenantStatusCmd disable = status(id, "DISABLED");
+		disable.setExpectedRevision(first.revision());
+		this.tenantCommandService.changeStatus(disable);
+		assertThatThrownBy(() -> this.tenantCommandService.delete(id, first.revision()))
+			.isInstanceOfSatisfying(ServiceException.class,
+				error -> assertThat(error.getCode()).isEqualTo(ErrorCode.CONFLICT.getCode()));
+		this.tenantCommandService.delete(id, this.tenantQueryService.deletion(id).revision());
+		assertThatThrownBy(() -> this.tenantQueryService.deletion(id)).isInstanceOf(ServiceException.class);
+	}
+
+	@Test
+	void deletionPreflightIdentifiesPlatformAndPackageWithoutMutatingThem() {
+		TenantCreateCmd create = cmd("platform", "平台");
+		create.setTenantType("PLATFORM");
+		long platform = this.tenantCommandService.create(create);
+		assertThat(this.tenantQueryService.deletion(platform).blockers()).containsExactly("平台租户不允许删除");
+		long id = this.tenantCommandService.create(cmd("with_plan", "已绑定"));
+		this.jdbcTemplate.update("update lx_sys_tenant set package_id = 81099 where id = ?", id);
+		assertThat(this.tenantQueryService.deletion(id).blockers()).contains("已绑定产品包，请先解绑");
+		assertThatThrownBy(() -> this.tenantCommandService.delete(id))
+			.isInstanceOf(ServiceException.class).hasMessageContaining("产品包");
+		assertThat(this.tenantQueryService.detail(id).getPackageId()).isEqualTo(81099L);
+	}
+
+	@Test
+	void delayedRoleCreationCannotOrphanRecordsAfterTenantDeletion() {
+		long id = this.tenantCommandService.create(cmd("archived", "待删除的企业"));
+		LxTenant stale = LxTenant.of(id, "archived", IsolationMode.ROW, 0L);
+		RoleCreateCmd role = new RoleCreateCmd();
+		role.setRoleCode("NEW_MEMBER");
+		role.setRoleName("延迟提交的角色");
+		this.tenantCommandService.delete(id);
+		assertThatThrownBy(() -> TenantContextHolder.runWith(stale, () -> this.roles.create(role)))
+			.isInstanceOfSatisfying(ServiceException.class,
+				error -> assertThat(error.getCode()).isEqualTo(ErrorCode.NOT_FOUND.getCode()));
+		assertThat(this.jdbcTemplate.queryForObject("select count(*) from lx_sys_role where tenant_id=?",
+			Integer.class, id)).isZero();
+	}
+
+	@Test
+	void deletionWithRolesIsRejectedWithoutLeavingOrphans() {
+		long id = this.tenantCommandService.create(cmd("has_roles", "存在角色"));
+		this.jdbcTemplate.update("""
+			insert into lx_sys_role(id, tenant_id, role_code, role_name)
+			values (?, ?, 'LIMITED', '成员')
+			""", id, id);
+		assertThatThrownBy(() -> this.tenantCommandService.delete(id)).isInstanceOf(ServiceException.class)
+			.hasMessageContaining("角色");
+		assertThat(this.tenantQueryService.detail(id).getTenantCode()).isEqualTo("has_roles");
+		assertThat(this.jdbcTemplate.queryForObject("select count(*) from lx_sys_role where tenant_id=?",
+			Integer.class, id)).isOne();
 	}
 
 	@Test

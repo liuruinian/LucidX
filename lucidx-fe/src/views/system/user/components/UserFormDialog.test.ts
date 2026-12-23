@@ -68,6 +68,96 @@ function save() {
 const samplePassword = 'Aa9!' + crypto.randomUUID().slice(0, 10);
 
 describe('用户字段保护表单', () => {
+  it('新建时清理用户名与昵称首尾空格，口令原样提交', async () => {
+    const wrapper = mount(UserFormDialog, { props: { open: false }, attachTo: document.body });
+    await wrapper.setProps({ open: true });
+    await flushPromises();
+    edit(input('用户名')!, '  trimmed  ');
+    edit(input('昵称')!, '  用户  ');
+    const secretValue = ' ' + samplePassword + ' ';
+    edit(input('密码')!, secretValue);
+    save();
+    await flushPromises();
+    expect(api.createUser).toHaveBeenCalledWith({
+      username: 'trimmed',
+      nickname: '用户',
+      password: secretValue,
+    });
+  });
+
+  it('脱敏可写字段输入后撤回不能清空旧值，清除需要显式选择', async () => {
+    vi.mocked(api.getUser).mockResolvedValue({
+      id: '31',
+      username: 'fixture',
+      status: 'ACTIVE',
+      email: 'p***@***',
+      fieldAccess: { email: { read: 'MASKED', writable: true } },
+    });
+    await render();
+    const field = input('邮箱')!;
+    expect(field.value).toBe('');
+    edit(field, 'replacement@example.org');
+    edit(field, '');
+    save();
+    await flushPromises();
+    expect(vi.mocked(api.updateUser).mock.calls[0][0]).not.toHaveProperty('email');
+  });
+
+  it('明确勾选清除后才提交不可见的可写字段为空', async () => {
+    vi.mocked(api.getUser).mockResolvedValue({
+      id: '31',
+      username: 'fixture',
+      status: 'ACTIVE',
+      fieldAccess: { mobile: { read: 'HIDDEN', writable: true } },
+    });
+    await render();
+    const clear = document.querySelector<HTMLInputElement>('.clear-field input')!;
+    clear.click();
+    await flushPromises();
+    expect(input('手机号')!.disabled).toBe(true);
+    save();
+    await flushPromises();
+    expect(api.updateUser).toHaveBeenCalledWith(
+      expect.objectContaining({ id: '31', mobile: null }),
+    );
+  });
+
+  it('加载到其他用户的详情时阻止提交', async () => {
+    vi.mocked(api.getUser).mockResolvedValue({
+      id: '32',
+      username: 'other',
+      nickname: '别的用户',
+      status: 'ACTIVE',
+    });
+    await render();
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
+    expect(input('昵称')).toBeUndefined();
+    save();
+    await flushPromises();
+    expect(api.updateUser).not.toHaveBeenCalled();
+  });
+
+  it('邮箱格式与字段长度不合法时阻止写入', async () => {
+    vi.mocked(api.getUser).mockResolvedValue({
+      id: '31',
+      username: 'fixture',
+      status: 'ACTIVE',
+      fieldAccess: {
+        email: { read: 'RAW', writable: true },
+        mobile: { read: 'RAW', writable: true },
+      },
+    });
+    await render();
+    edit(input('邮箱')!, 'bad address');
+    edit(input('手机号')!, '1'.repeat(33));
+    save();
+    await flushPromises();
+    expect(api.updateUser).not.toHaveBeenCalled();
+    expect(input('邮箱')!.getAttribute('aria-invalid')).toBe('true');
+    expect(input('手机号')!.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(input('邮箱'));
+  });
+
   it('脱敏只读字段不回传，不可见字段没有输入框', async () => {
     await render();
     expect(input('邮箱')!.disabled).toBe(true);

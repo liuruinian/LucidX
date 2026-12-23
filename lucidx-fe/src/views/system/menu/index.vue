@@ -1,5 +1,7 @@
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue';
+import { isAxiosError } from 'axios';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { createMenu, deleteMenu, getMenuTree, updateMenu } from '@/api/menu';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
@@ -12,7 +14,7 @@ import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
 import { toast } from '@/composables/useToast';
 import type { Resource, ResourceCreateInput, ResourceUpdateInput } from '@/types/system';
 import MenuFormDialog from './components/MenuFormDialog.vue';
-import type { ResourceFormMode } from './menuForm';
+import { occupiedMenuRoutes, routeKey, type ResourceFormMode } from './menuForm';
 import {
   RESOURCE_SCOPE_LABELS,
   RESOURCE_STATUS_OPTIONS,
@@ -21,14 +23,16 @@ import {
   buildParentOptions,
   collectDefaultExpandedIds,
   collectExpandableIds,
-  defaultTypeForParent,
   findPathIds,
-  highlightParts,
+  findResourceById,
+  isResourceFilterActive,
   resourcePathLabel,
   visibleResourceRows,
   type ResourceFilterState,
   type ResourceRow,
 } from './menuTree';
+import ResourceHighlight from './components/ResourceHighlight.vue';
+import { useMenuNavigation } from './useMenuNavigation';
 
 defineOptions({ name: 'MenuView' });
 
@@ -49,6 +53,12 @@ const TYPE_ICONS: Record<Resource['resourceType'], string> = {
   API: 'link',
 };
 
+const router = useRouter();
+const { navigationFailed, refreshingNavigation, refreshNavigation } = useMenuNavigation();
+const table = ref<{
+  getScrollElement: () => HTMLElement | undefined;
+  getBodyElement: () => HTMLTableSectionElement | undefined;
+}>();
 const resourceTree = ref<Resource[]>([]);
 const loading = ref(false);
 const loadError = ref('');
@@ -57,6 +67,9 @@ const keyword = ref('');
 const typeFilter = ref('');
 const statusFilter = ref('');
 const expandedIds = ref<Set<string>>(new Set());
+const savedId = ref('');
+const savedOutsideFilter = ref<Resource>();
+let scrollBeforeFilter = 0;
 
 const filter = computed<ResourceFilterState>(() => ({
   keyword: keyword.value,
@@ -78,6 +91,17 @@ const allExpanded = computed(
 );
 const parentOptions = computed(() => buildParentOptions(resourceTree.value));
 
+watch(filter, (current, previous) => {
+  const scroll = table.value?.getScrollElement();
+  if (!scroll) return;
+  if (!isResourceFilterActive(previous)) scrollBeforeFilter = scroll.scrollTop;
+  savedOutsideFilter.value = undefined;
+  const top = isResourceFilterActive(current) ? 0 : scrollBeforeFilter;
+  void nextTick(() => {
+    scroll.scrollTop = top;
+  });
+});
+
 const countText = computed(() =>
   filterActive.value
     ? `符合 ${matchedCount.value} 条 · 共 ${totalCount.value} 个资源`
@@ -91,22 +115,29 @@ const emptyText = computed(() => {
 });
 
 const columns: LxColumn<ResourceRow>[] = [
-  { id: 'resourceName', header: '资源名称', key: 'resourceName', width: 228, slot: 'name' },
-  { id: 'resourceType', header: '类型', key: 'resourceType', width: 72, slot: 'type' },
-  { id: 'identity', header: '编码 / 权限标识', width: 232, slot: 'identity' },
-  { id: 'target', header: '路由 / 接口', width: 224, slot: 'target' },
-  { id: 'scope', header: '范围', key: 'scope', width: 60, slot: 'scope' },
-  { id: 'status', header: '状态', key: 'status', width: 78, slot: 'status' },
-  { id: 'actions', header: '操作', width: 184, slot: 'actions' },
+  { id: 'resourceName', header: '资源名称', key: 'resourceName', width: 212, slot: 'name' },
+  { id: 'resourceType', header: '类型', key: 'resourceType', width: 62, slot: 'type' },
+  { id: 'identity', header: '编码 / 权限标识', width: 214, slot: 'identity' },
+  { id: 'target', header: '路由 / 接口', width: 196, slot: 'target' },
+  { id: 'scope', header: '范围', key: 'scope', width: 56, slot: 'scope' },
+  { id: 'status', header: '状态', key: 'status', width: 69, slot: 'status' },
+  { id: 'actions', header: '操作', width: 178, slot: 'actions' },
 ];
 
 const formOpen = ref(false);
 const formMode = ref<ResourceFormMode>('create');
 const editingResource = ref<Resource | null>(null);
 const createParentId = ref(ROOT_PARENT_ID);
-const createResourceType = ref<Resource['resourceType']>('DIR');
 const saving = ref(false);
 const formServerError = ref('');
+
+const occupiedRoutes = computed(() => {
+  const paths = occupiedMenuRoutes(resourceTree.value, editingResource.value?.id);
+  for (const route of router.getRoutes()) {
+    if (!route.meta.resourceCode) paths.set(routeKey(route.path), '系统保留页面');
+  }
+  return paths;
+});
 
 const editingParentPath = computed(() =>
   resourcePathLabel(resourceTree.value, editingResource.value?.parentId ?? ROOT_PARENT_ID),
@@ -117,7 +148,31 @@ const deleteTarget = ref<ResourceRow | null>(null);
 const deleting = ref(false);
 const deleteError = ref('');
 
-async function load(expandParentId?: string) {
+const busy = computed(
+  () => loading.value || saving.value || deleting.value || refreshingNavigation.value,
+);
+const readonlyTree = computed(() => busy.value || !loadedOnce.value || Boolean(loadError.value));
+
+async function locateResource(id: string) {
+  const path = findPathIds(resourceTree.value, id);
+  if (!path.length) return;
+  expandedIds.value = new Set([...expandedIds.value, ...path.slice(0, -1)]);
+  await nextTick();
+  const index = tableRows.value.findIndex((row) => row.id === id);
+  const target = table.value?.getBodyElement()?.rows[index];
+  if (!target) return;
+  target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  target.querySelector<HTMLElement>('.resource-name')?.focus({ preventScroll: true });
+}
+
+async function revealResource(id: string) {
+  resetFilters();
+  await nextTick();
+  await locateResource(id);
+}
+
+async function load() {
+  if (loading.value) return;
   loading.value = true;
   loadError.value = '';
   try {
@@ -126,18 +181,44 @@ async function load(expandParentId?: string) {
     if (!loadedOnce.value) {
       expandedIds.value = collectDefaultExpandedIds(tree);
       loadedOnce.value = true;
+    } else {
+      expandedIds.value = new Set(expandableIds.value.filter((id) => expandedIds.value.has(id)));
     }
-    if (expandParentId && expandParentId !== ROOT_PARENT_ID) {
-      const next = new Set(expandedIds.value);
-      for (const id of findPathIds(tree, expandParentId)) next.add(id);
-      expandedIds.value = next;
+    if (savedId.value) {
+      const id = savedId.value;
+      savedId.value = '';
+      if (filterActive.value && !tableRows.value.some((row) => row.id === id && row.matched)) {
+        savedOutsideFilter.value = findResourceById(tree, id);
+      } else {
+        await locateResource(id);
+      }
     }
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : '资源树加载失败，请稍后重试';
-    toast(loadError.value, { type: 'error' });
+    loadError.value =
+      isAxiosError(error) || !(error instanceof Error)
+        ? '未能读取资源树，请检查网络连接后重试。'
+        : error.message;
   } finally {
     loading.value = false;
   }
+}
+
+function writeError(error: unknown, operation: string) {
+  if (isAxiosError(error) || !(error instanceof Error)) {
+    return `未能确认${operation}结果，请先刷新资源树核对，避免重复提交。`;
+  }
+  return error.message;
+}
+
+async function refreshAfterChange(type: Resource['resourceType'], id = '') {
+  savedId.value = id;
+  savedOutsideFilter.value = undefined;
+  await Promise.all([load(), type === 'DIR' || type === 'MENU' ? refreshNavigation() : undefined]);
+}
+
+async function refreshPage() {
+  if (busy.value) return;
+  await Promise.all([load(), refreshNavigation()]);
 }
 
 function toggleExpanded(row: ResourceRow) {
@@ -165,15 +246,16 @@ function resetFilters() {
 }
 
 function openCreate(parentId = ROOT_PARENT_ID) {
+  if (readonlyTree.value) return;
   editingResource.value = null;
   createParentId.value = parentId;
-  createResourceType.value = defaultTypeForParent(resourceTree.value, parentId);
   formMode.value = 'create';
   formServerError.value = '';
   formOpen.value = true;
 }
 
 function openEdit(row: ResourceRow) {
+  if (readonlyTree.value) return;
   editingResource.value = row;
   formMode.value = 'edit';
   formServerError.value = '';
@@ -181,30 +263,30 @@ function openEdit(row: ResourceRow) {
 }
 
 async function handleFormSubmit(payload: ResourceCreateInput | ResourceUpdateInput) {
+  if (readonlyTree.value || !formOpen.value) return;
   saving.value = true;
   formServerError.value = '';
   try {
-    if (formMode.value === 'edit' && editingResource.value) {
-      await updateMenu(payload as ResourceUpdateInput);
+    if ('id' in payload && editingResource.value) {
+      await updateMenu(payload);
       formOpen.value = false;
       toast('资源已更新', { type: 'success' });
-      await load();
-    } else {
-      const createPayload = payload as ResourceCreateInput;
-      await createMenu(createPayload);
+      await refreshAfterChange(editingResource.value.resourceType, payload.id);
+    } else if ('resourceType' in payload) {
+      const id = await createMenu(payload);
       formOpen.value = false;
       toast('资源已创建', { type: 'success' });
-      await load(createPayload.parentId);
+      await refreshAfterChange(payload.resourceType, id);
     }
   } catch (error) {
-    formServerError.value = error instanceof Error ? error.message : '保存失败，请稍后重试';
+    formServerError.value = writeError(error, '保存');
   } finally {
     saving.value = false;
   }
 }
 
 function askDelete(row: ResourceRow) {
-  if (row.hasChildren) return;
+  if (readonlyTree.value || row.hasChildren) return;
   deleteTarget.value = row;
   deleteError.value = '';
   deleteOpen.value = true;
@@ -212,18 +294,16 @@ function askDelete(row: ResourceRow) {
 
 async function confirmDelete() {
   const target = deleteTarget.value;
-  if (!target || target.hasChildren) return;
+  if (readonlyTree.value || !deleteOpen.value || !target || target.hasChildren) return;
   deleting.value = true;
   deleteError.value = '';
   try {
     await deleteMenu(target.id);
     deleteOpen.value = false;
     toast(`资源「${target.resourceName}」已删除`, { type: 'success' });
-    await load();
+    await refreshAfterChange(target.resourceType);
   } catch (error) {
-    const message = error instanceof Error ? error.message : '删除失败，请稍后重试';
-    deleteError.value = message;
-    toast(message, { type: 'error' });
+    deleteError.value = writeError(error, '删除');
   } finally {
     deleting.value = false;
   }
@@ -234,12 +314,23 @@ onMounted(() => load());
 
 <template>
   <div class="resource-page">
-    <LxPageHeader
-      subtitle="维护目录、菜单、按钮与接口，统一管理前后端权限资源树。"
-      title="菜单管理"
-    >
+    <LxPageHeader subtitle="维护目录、菜单、按钮与接口资源，配置导航和权限。" title="菜单管理">
       <template #actions>
-        <LxButton v-perm="'system:menu:create'" variant="primary" @click="openCreate()"
+        <LxButton
+          :disabled="busy"
+          :loading="loading && loadedOnce"
+          aria-label="刷新资源树"
+          title="刷新资源树和侧栏导航"
+          icon-only
+          @click="refreshPage"
+        >
+          <LxIcon name="refresh" :size="16" />
+        </LxButton>
+        <LxButton
+          v-perm="'system:menu:create'"
+          :disabled="readonlyTree"
+          variant="primary"
+          @click="openCreate()"
           >新建资源
         </LxButton>
       </template>
@@ -252,7 +343,7 @@ onMounted(() => load());
             v-model="keyword"
             aria-label="搜索资源"
             clearable
-            placeholder="搜索名称、编码、权限标识或路由"
+            placeholder="搜索名称、编码、权限、路由或接口"
           />
         </div>
         <LxSelect v-model="typeFilter" :options="TYPE_FILTER_OPTIONS" label="资源类型" />
@@ -262,42 +353,66 @@ onMounted(() => load());
         </LxButton>
       </div>
       <div class="resource-toolbar__meta">
+        <span v-if="filterActive && matchedCount" class="resource-toolbar__hint"
+          >点击名称可在树中定位</span
+        >
         <LxButton
-          :disabled="filterActive || !expandableIds.length || allExpanded"
-          :title="filterActive ? '筛选时自动展开匹配路径' : undefined"
+          v-if="!filterActive"
+          :disabled="!expandableIds.length || allExpanded"
           size="sm"
           variant="ghost"
           @click="expandAll"
           >展开全部
         </LxButton>
         <LxButton
-          :disabled="filterActive || expandedIds.size === 0"
-          :title="filterActive ? '筛选时自动展开匹配路径' : undefined"
+          v-if="!filterActive"
+          :disabled="expandedIds.size === 0"
           size="sm"
           variant="ghost"
           @click="collapseAll"
           >收起全部
         </LxButton>
-        <span class="resource-toolbar__count" data-testid="resource-count">{{ countText }}</span>
+        <span class="resource-toolbar__count" data-testid="resource-count" aria-live="polite">{{
+          countText
+        }}</span>
       </div>
     </div>
 
     <div v-if="loadError" class="resource-alert" role="alert">
-      <span>{{ loadError }}</span>
+      <span>{{ loadedOnce ? '列表未更新，已暂停编辑。' : '' }}{{ loadError }}</span>
       <LxButton size="sm" variant="secondary" @click="load()">重试</LxButton>
+    </div>
+    <div v-if="navigationFailed" class="resource-alert" role="alert">
+      <span>侧栏导航未更新。请单独重试导航，无需重新提交资源。</span>
+      <LxButton size="sm" variant="secondary" :disabled="busy" @click="refreshNavigation"
+        >重试导航</LxButton
+      >
+    </div>
+    <div v-if="savedOutsideFilter" class="resource-notice" role="status">
+      <span>已保存「{{ savedOutsideFilter.resourceName }}」，当前筛选条件下不显示。</span>
+      <LxButton size="sm" variant="secondary" @click="revealResource(savedOutsideFilter.id)"
+        >清除筛选并定位</LxButton
+      >
     </div>
 
     <LxDataTable
+      ref="table"
       :columns="columns"
       :empty-text="emptyText"
-      :loading="loading"
+      :loading="loading && !loadedOnce"
       :row-key="(row: ResourceRow) => row.id"
       :rows="tableRows"
       density="compact"
+      max-height="var(--resource-table-height, max(300px, 100dvh - 226px))"
       label="资源树"
     >
       <template #name="{ row }">
-        <span :style="{ paddingLeft: `${row.depth * 20}px` }" class="resource-name">
+        <span
+          :style="{ paddingLeft: `${row.depth * 20}px` }"
+          class="resource-name"
+          tabindex="-1"
+          :title="row.resourceName"
+        >
           <span
             v-if="row.depth > 0"
             :style="{ left: `${row.depth * 20 - 10}px` }"
@@ -316,32 +431,23 @@ onMounted(() => load());
           </button>
           <span v-else aria-hidden="true" class="resource-tree-spacer" />
           <button
-            v-if="row.hasChildren && !filterActive"
+            v-if="filterActive || row.hasChildren"
+            :aria-label="filterActive ? `在树中定位 ${row.resourceName}` : undefined"
+            :title="filterActive ? '清除筛选并定位到原树' : row.resourceName"
+            :class="{ 'is-locator': filterActive }"
             class="resource-name__button is-interactive"
             type="button"
-            @click.stop="toggleExpanded(row)"
+            @click.stop="filterActive ? revealResource(row.id) : toggleExpanded(row)"
           >
             <LxIcon :name="TYPE_ICONS[row.resourceType]" :size="15" />
             <span class="resource-name__text">
-              <template
-                v-for="(part, index) in highlightParts(row.resourceName, keyword)"
-                :key="index"
-              >
-                <mark v-if="part.match" class="resource-highlight">{{ part.text }}</mark>
-                <template v-else>{{ part.text }}</template>
-              </template>
+              <ResourceHighlight :text="row.resourceName" :keyword="keyword" />
             </span>
           </button>
           <span v-else class="resource-name__button">
             <LxIcon :name="TYPE_ICONS[row.resourceType]" :size="15" />
             <span class="resource-name__text">
-              <template
-                v-for="(part, index) in highlightParts(row.resourceName, keyword)"
-                :key="index"
-              >
-                <mark v-if="part.match" class="resource-highlight">{{ part.text }}</mark>
-                <template v-else>{{ part.text }}</template>
-              </template>
+              <ResourceHighlight :text="row.resourceName" :keyword="keyword" />
             </span>
           </span>
           <span v-if="row.visible === false" class="resource-hidden-tag" title="导航中隐藏"
@@ -362,23 +468,12 @@ onMounted(() => load());
       <template #identity="{ row }">
         <div class="resource-identity">
           <span :title="row.resourceCode" class="resource-identity__code">
-            <template
-              v-for="(part, index) in highlightParts(row.resourceCode, keyword)"
-              :key="index"
-            >
-              <mark v-if="part.match" class="resource-highlight">{{ part.text }}</mark>
-              <template v-else>{{ part.text }}</template>
-            </template>
+            <ResourceHighlight :text="row.resourceCode" :keyword="keyword" />
           </span>
           <span :class="{ 'is-empty': !row.perms }" class="resource-identity__perms">
             <span class="resource-identity__label">权限</span>
             <span :title="row.perms || '无权限标识'" class="resource-identity__value">
-              <template v-if="row.perms">
-                <template v-for="(part, index) in highlightParts(row.perms, keyword)" :key="index">
-                  <mark v-if="part.match" class="resource-highlight">{{ part.text }}</mark>
-                  <template v-else>{{ part.text }}</template>
-                </template>
-              </template>
+              <ResourceHighlight v-if="row.perms" :text="row.perms" :keyword="keyword" />
               <template v-else>—</template>
             </span>
           </span>
@@ -389,26 +484,35 @@ onMounted(() => load());
         <div class="resource-target">
           <template v-if="row.resourceType === 'API'">
             <span class="resource-target__line">
-              <span :data-method="row.httpMethod || undefined" class="resource-method">{{
-                row.httpMethod || '—'
-              }}</span>
-              <span :title="row.apiPattern || '未配置 API 路径'" class="resource-target__mono">{{
-                row.apiPattern || '—'
-              }}</span>
+              <span :data-method="row.httpMethod || undefined" class="resource-method">
+                <ResourceHighlight :text="row.httpMethod || '—'" :keyword="keyword" />
+              </span>
+              <span :title="row.apiPattern || '未配置 API 路径'" class="resource-target__mono">
+                <ResourceHighlight :text="row.apiPattern || '—'" :keyword="keyword" />
+              </span>
             </span>
           </template>
-          <template v-else-if="row.resourceType === 'MENU'">
-            <span :title="row.routePath || '未配置路由'" class="resource-target__mono">{{
-              row.routePath || '—'
-            }}</span>
-            <span :title="row.component || '未配置组件'" class="resource-target__sub">{{
-              row.component || '未配置组件'
-            }}</span>
-          </template>
-          <template v-else-if="row.resourceType === 'DIR'">
-            <span :title="row.routePath || '未配置路由'" class="resource-target__mono">{{
-              row.routePath || '—'
-            }}</span>
+          <span
+            v-else-if="
+              row.resourceType === 'MENU' &&
+              row.visible === false &&
+              !row.routePath &&
+              !row.component
+            "
+            class="resource-target__sub"
+            >仅用于授权</span
+          >
+          <template v-else-if="row.resourceType === 'MENU' || row.resourceType === 'DIR'">
+            <span :title="row.routePath || '未配置路由'" class="resource-target__mono">
+              <ResourceHighlight :text="row.routePath || '—'" :keyword="keyword" />
+            </span>
+            <span
+              v-if="row.resourceType === 'MENU'"
+              :title="row.component || '未配置组件'"
+              class="resource-target__sub"
+            >
+              <ResourceHighlight :text="row.component || '未配置组件'" :keyword="keyword" />
+            </span>
           </template>
           <span v-else class="resource-target__dash">—</span>
         </div>
@@ -427,12 +531,18 @@ onMounted(() => load());
           <LxButton
             v-if="row.resourceType === 'DIR' || row.resourceType === 'MENU'"
             v-perm="'system:menu:create'"
+            :disabled="readonlyTree"
             size="sm"
             variant="ghost"
             @click="openCreate(row.id)"
             >新增下级
           </LxButton>
-          <LxButton v-perm="'system:menu:update'" size="sm" variant="ghost" @click="openEdit(row)"
+          <LxButton
+            v-perm="'system:menu:update'"
+            :disabled="readonlyTree"
+            size="sm"
+            variant="ghost"
+            @click="openEdit(row)"
             >编辑
           </LxButton>
           <LxButton
@@ -440,8 +550,8 @@ onMounted(() => load());
             :aria-label="
               row.hasChildren ? `删除 ${row.resourceName}（存在子节点，无法删除）` : undefined
             "
-            :disabled="row.hasChildren"
-            :title="row.hasChildren ? '存在子节点，请先删除或迁移子节点' : undefined"
+            :disabled="readonlyTree || row.hasChildren"
+            :title="row.hasChildren ? '存在子节点，请先删除下级资源' : undefined"
             size="sm"
             variant="danger"
             @click="askDelete(row)"
@@ -455,12 +565,13 @@ onMounted(() => load());
       v-model:open="formOpen"
       :initial="editingResource"
       :initial-parent-id="createParentId"
-      :initial-resource-type="createResourceType"
+      :occupied-routes="occupiedRoutes"
       :mode="formMode"
       :parent-options="parentOptions"
       :parent-path="editingParentPath"
       :saving="saving"
       :server-error="formServerError"
+      @clear-error="formServerError = ''"
       @submit="handleFormSubmit"
     />
 
@@ -476,7 +587,7 @@ onMounted(() => load());
           <span>{{ RESOURCE_TYPE_LABELS[deleteTarget.resourceType] }}</span>
         </p>
         <p class="resource-delete__warning">
-          删除后不可恢复，请确认该资源不再被角色授权或菜单导航引用。
+          删除后不可恢复。已被角色或产品包引用的资源须先解除关联。
         </p>
         <p v-if="deleteError" class="resource-delete__error" role="alert">{{ deleteError }}</p>
       </div>
@@ -491,8 +602,31 @@ onMounted(() => load());
 <style lang="scss" scoped>
 .resource-page {
   display: grid;
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--c-s4);
   min-width: 0;
+
+  :deep(.lx-data-table__table) {
+    table-layout: fixed;
+  }
+
+  :deep(tr) {
+    scroll-margin-top: 46px;
+  }
+
+  :deep(th),
+  :deep(td) {
+    padding: var(--c-s2);
+  }
+
+  :deep(tr:has(.resource-name:focus)) {
+    background: var(--c-brand-50);
+  }
+
+  :deep(.lx-data-table__state) {
+    white-space: normal;
+  }
 }
 
 .resource-toolbar {
@@ -527,6 +661,7 @@ onMounted(() => load());
     gap: var(--c-s2);
   }
 
+  &__hint,
   &__count {
     margin-left: var(--c-s2);
     color: var(--c-ink-500);
@@ -536,7 +671,8 @@ onMounted(() => load());
   }
 }
 
-.resource-alert {
+.resource-alert,
+.resource-notice {
   display: flex;
   padding: var(--c-s2) var(--c-s3);
   align-items: center;
@@ -550,9 +686,18 @@ onMounted(() => load());
   line-height: var(--c-lh-snug);
 }
 
+.resource-notice {
+  border-color: var(--c-line);
+  background: var(--c-info-bg);
+  color: var(--c-info-fg);
+  overflow-wrap: anywhere;
+}
+
 .resource-name {
   position: relative;
   display: inline-flex;
+  max-width: 100%;
+  outline: none;
   align-items: center;
   gap: var(--c-s1);
   color: var(--c-ink-900);
@@ -598,6 +743,7 @@ onMounted(() => load());
 
 .resource-name__button {
   display: inline-flex;
+  min-width: 0;
   padding: 0;
   align-items: center;
   gap: var(--c-s2);
@@ -608,7 +754,14 @@ onMounted(() => load());
   text-align: left;
 
   > svg {
+    flex-shrink: 0;
     color: var(--c-ink-400);
+  }
+
+  &.is-locator {
+    color: var(--c-brand-700);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   &.is-interactive {
@@ -623,16 +776,8 @@ onMounted(() => load());
 }
 
 .resource-name__text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.resource-highlight {
-  padding: 0 1px;
-  border-radius: 2px;
-  background: var(--c-warning-bg);
-  color: inherit;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .resource-hidden-tag,
@@ -647,6 +792,14 @@ onMounted(() => load());
   font-size: var(--c-text-xs);
   font-weight: 400;
   white-space: nowrap;
+}
+
+.resource-identity__code:has(mark),
+.resource-identity__value:has(mark),
+.resource-target__mono:has(mark),
+.resource-target__sub:has(mark) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .resource-context-tag {
@@ -792,6 +945,102 @@ onMounted(() => load());
   gap: var(--c-s1);
 }
 
+@container (max-width: 986px) {
+  .resource-page :deep(.lx-data-table) {
+    --resource-table-height: max(300px, 100dvh - 294px);
+  }
+
+  .resource-page :deep(.lx-data-table__table) {
+    display: block;
+    min-width: 0 !important;
+  }
+
+  .resource-page :deep(thead) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .resource-page :deep(tbody) {
+    display: block;
+  }
+
+  .resource-page :deep(tbody tr) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto minmax(166px, 1fr);
+    grid-template-areas:
+      'name type scope status actions'
+      'code code target target target';
+    padding: var(--c-s3);
+    align-items: center;
+    gap: var(--c-s2);
+    border-bottom: 1px solid var(--c-line);
+    scroll-margin-top: 0;
+  }
+
+  .resource-page :deep(td) {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .resource-page :deep([data-column='resourceName']) {
+    grid-area: name;
+  }
+  .resource-page :deep([data-column='resourceType']) {
+    grid-area: type;
+  }
+  .resource-page :deep([data-column='identity']) {
+    grid-area: code;
+  }
+  .resource-page :deep([data-column='target']) {
+    grid-area: target;
+  }
+  .resource-page :deep([data-column='scope']) {
+    grid-area: scope;
+  }
+  .resource-page :deep([data-column='status']) {
+    grid-area: status;
+  }
+  .resource-page :deep([data-column='actions']) {
+    grid-area: actions;
+  }
+  .resource-page :deep(.lx-data-table__state) {
+    grid-column: 1 / -1;
+  }
+
+  .resource-toolbar {
+    &__filters {
+      flex-basis: 100%;
+    }
+
+    &__meta {
+      width: 100%;
+    }
+
+    &__count {
+      margin-left: auto;
+    }
+
+    &__search {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  .table-actions {
+    justify-content: flex-end;
+  }
+
+  .resource-alert,
+  .resource-notice {
+    flex-wrap: wrap;
+  }
+}
+
 .resource-delete {
   display: grid;
   gap: var(--c-s3);
@@ -841,7 +1090,20 @@ onMounted(() => load());
   }
 }
 
-@media (max-width: 767px) {
+@container (max-width: 579px) {
+  .resource-page :deep(tbody tr) {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name name name type'
+      'code code code code'
+      'target target target target'
+      'scope status actions actions';
+  }
+
+  .resource-page :deep(.lx-page-header__subtitle) {
+    display: none;
+  }
+
   .resource-toolbar {
     align-items: stretch;
 
@@ -853,10 +1115,22 @@ onMounted(() => load());
 
     &__search {
       width: 100%;
+      flex: 0 0 100%;
     }
 
-    &__count {
-      margin-left: auto;
+    &__filters,
+    &__meta {
+      gap: var(--c-s2);
+    }
+
+    :deep(.lx-select-trigger) {
+      width: auto;
+      min-width: 0;
+      flex: 1;
+    }
+
+    &__hint {
+      margin-left: 0;
     }
   }
 }

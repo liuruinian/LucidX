@@ -15,6 +15,7 @@ import com.lucidx.system.domain.model.entity.Tenant;
 import com.lucidx.system.infrastructure.dataobject.TenantDO;
 import com.lucidx.system.infrastructure.mapper.TenantMapper;
 import com.lucidx.system.infrastructure.mapper.TenantResourceMapper;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
@@ -92,18 +93,36 @@ public class TenantGatewayImpl implements TenantGateway {
 	}
 
 	@Override
-	public PageResult<Tenant> page(String keyword, String status, int pageNum, int pageSize) {
+	public List<Usage> usage(List<Long> tenantIds) {
+		return tenantIds.isEmpty() ? List.of() : List.copyOf(this.tenantMapper.usage(List.copyOf(tenantIds)));
+	}
+
+	@Override
+	public List<String> dependencies(long tenantId) {
+		return List.copyOf(this.tenantMapper.dependencies(tenantId));
+	}
+
+	@Override
+	public PageResult<Tenant> page(@Nullable String keyword, @Nullable String status, @Nullable String validity,
+			int pageNum, int pageSize) {
+		String pattern = keyword == null || keyword.isBlank() ? null
+				: "%" + keyword.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
 		Page<TenantDO> page = this.tenantMapper.selectPage(new Page<>(pageNum, pageSize),
 			Wrappers.<TenantDO>lambdaQuery()
 				// 大小写不敏感搜索：{0} 是参数占位符，不拼接字符串
-				.and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
-					.apply("lower(tenant_code) like lower({0})", "%" + keyword + "%")
+				.and(pattern != null, wrapper -> wrapper
+					.apply("lower(tenant_code) like lower({0})", pattern)
 					.or()
-					.apply("lower(tenant_name) like lower({0})", "%" + keyword + "%")
+					.apply("lower(tenant_name) like lower({0})", pattern)
 					.or()
-					.apply("lower(contact_person) like lower({0})", "%" + keyword + "%"))
+					.apply("lower(contact_person) like lower({0})", pattern))
 				.eq(status != null && !status.isBlank(), TenantDO::getStatus, status)
-				.orderByDesc(TenantDO::getCreatedAt));
+				.isNull("UNLIMITED".equals(validity), TenantDO::getExpireAt)
+				.apply("EXPIRED".equals(validity), "expire_at <= current_timestamp")
+				.apply("EXPIRING".equals(validity),
+					"expire_at > current_timestamp and expire_at <= current_timestamp + interval '720 hours'")
+				.orderByDesc(TenantDO::getCreatedAt)
+				.orderByDesc(TenantDO::getId));
 		List<Tenant> records = page.getRecords().stream().map(TenantConverter::toDomain).toList();
 		return PageResult.of(records, page.getTotal(), pageNum, pageSize);
 	}
@@ -192,6 +211,13 @@ public class TenantGatewayImpl implements TenantGateway {
 			.stream()
 			.map(TenantConverter::toDomain)
 			.toList();
+	}
+
+	@Override
+	public void lockPermissions(long tenantId) {
+		if (this.tenantMapper.lockPermissions(tenantId) == null) {
+			throw new ServiceException(ErrorCode.NOT_FOUND, "租户不存在");
+		}
 	}
 
 	@Override

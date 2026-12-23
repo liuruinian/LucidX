@@ -57,6 +57,18 @@ public class ProductPackageGatewayImpl implements ProductPackageGateway {
 	}
 
 	@Override
+	public Optional<ProductPackage> findForBinding(long packageId) {
+		return Optional.ofNullable(this.productPackageMapper.selectOne(Wrappers.<ProductPackageDO>lambdaQuery()
+			.eq(ProductPackageDO::getId, packageId).last("FOR SHARE"))).map(ProductPackageConverter::toDomain);
+	}
+
+	@Override
+	public Optional<ProductPackage> findForUpdate(long packageId) {
+		return Optional.ofNullable(this.productPackageMapper.selectOne(Wrappers.<ProductPackageDO>lambdaQuery()
+			.eq(ProductPackageDO::getId, packageId).last("FOR UPDATE"))).map(ProductPackageConverter::toDomain);
+	}
+
+	@Override
 	public List<ProductPackage> findByIds(Collection<Long> packageIds) {
 		if (packageIds == null || packageIds.isEmpty()) {
 			return List.of();

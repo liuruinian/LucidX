@@ -1,512 +1,553 @@
-<script lang="ts" setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import {
-  changeTenantStatus,
-  createTenant,
-  deleteTenant,
-  getTenantPage,
-  updateTenant,
-} from '@/api/tenant';
-import LxButton from '@/components/ui/LxButton.vue';
-import LxDatePicker from '@/components/ui/LxDatePicker.vue';
-import LxDialog from '@/components/ui/LxDialog.vue';
-import LxInput from '@/components/ui/LxInput.vue';
-import LxInputNumber from '@/components/ui/LxInputNumber.vue';
-import LxSelect from '@/components/ui/LxSelect.vue';
-import LxStatusTag from '@/components/ui/LxStatusTag.vue';
+import { getTenantPage } from '@/api/tenant';
 import { LxDataTable, type LxColumn } from '@/components/data';
 import LxFilterBar from '@/components/data/LxFilterBar.vue';
 import LxPagination from '@/components/data/LxPagination.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
-import { toast } from '@/composables/useToast';
+import LxButton from '@/components/ui/LxButton.vue';
+import LxIcon from '@/components/ui/LxIcon.vue';
+import LxInput from '@/components/ui/LxInput.vue';
+import LxSelect from '@/components/ui/LxSelect.vue';
+import LxStatusTag from '@/components/ui/LxStatusTag.vue';
 import { useTable } from '@/composables/useTable';
+import { toast } from '@/composables/useToast';
 import { useAuthStore } from '@/stores/auth';
 import type { Tenant } from '@/types/system';
 import ProvisionTenantDialog from './components/ProvisionTenantDialog.vue';
+import TenantActionDialog from './components/TenantActionDialog.vue';
+import TenantFormDialog from './components/TenantFormDialog.vue';
 import TenantPackageDialog from './components/TenantPackageDialog.vue';
+import { expiryDate, expired, tenantKind } from './tenantForm';
 
 defineOptions({ name: 'TenantView' });
-
 const router = useRouter();
 const auth = useAuthStore();
-const provisionOpen = ref(false);
-const { rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort } =
-  useTable<Tenant>({ fetchData: getTenantPage });
-
+const table = ref<{ getScrollElement: () => HTMLElement | undefined }>();
 const keyword = ref('');
 const status = ref('');
-const dialogOpen = ref(false);
-const saving = ref(false);
-const editingId = ref<string | null>(null);
-const formError = ref('');
-
+const validity = ref('');
+const created = ref('');
+const provisionOpen = ref(false);
 const packageDialogOpen = ref(false);
 const packageTenant = ref<Tenant | null>(null);
-
-const canProvision = computed(() => {
-  const isPlatformAdmin = auth.roles.some((role) => /^(?:ROLE_)?ADMIN$/i.test(role));
-  return (
-    auth.profile?.tenantCode === 'platform' &&
-    !isPlatformAdmin &&
-    !auth.actingTenantCode &&
-    auth.hasPermission('system:tenant:create') &&
-    auth.hasPermission('system:tenant:assign-package')
-  );
-});
-
-function emptyForm() {
-  return {
-    tenantCode: '',
-    tenantName: '',
-    tenantType: 'ENTERPRISE',
-    contactPerson: '',
-    contactPhone: '',
-    boundDomain: '',
-    maxUsers: null as number | null,
-    expireDate: '',
-  };
-}
-
-const form = reactive(emptyForm());
-
+const edit = ref<{ tenant?: Tenant }>();
+const action = ref<{ tenant: Tenant; mode: 'status' | 'delete' | 'detail' }>();
+const provisioningEnabled = ref(false);
+let request = 0;
+const { rows, total, loading, error, pageNum, pageSize, filters, load, applyFilters } =
+  useTable<Tenant>({
+    fetchData: async (query) => {
+      const seq = ++request;
+      const data = await getTenantPage(query);
+      if (seq === request) provisioningEnabled.value = data.provisioningEnabled === true;
+      return data;
+    },
+  });
+const locked = computed(() => loading.value || !!error.value);
+const pending = computed(
+  () =>
+    keyword.value.trim() !== (filters.value.keyword ?? '') ||
+    status.value !== (filters.value.status ?? '') ||
+    validity.value !== (filters.value.validity ?? ''),
+);
+const platform = computed(() => auth.profile?.tenantCode === 'platform' && !auth.actingTenantCode);
+const provisionOperator = computed(
+  () =>
+    platform.value &&
+    !auth.roles.some((role) => /^(?:ROLE_)?ADMIN$/i.test(role)) &&
+    ['system:tenant:provision', 'system:tenant:create', 'system:tenant:assign-package'].every(
+      (access) => auth.hasPermission(access),
+    ),
+);
+const canProvision = computed(() => provisionOperator.value && provisioningEnabled.value);
 const columns: LxColumn<Tenant>[] = [
-  { id: 'tenantCode', header: '租户编码', key: 'tenantCode', width: 'medium' },
-  { id: 'tenantName', header: '租户名称', key: 'tenantName', width: 'medium', slot: 'tenantName' },
-  {
-    id: 'contactPerson',
-    header: '联系人',
-    key: 'contactPerson',
-    width: 'short',
-    value: (row) => row.contactPerson || '—',
-  },
-  {
-    id: 'contactPhone',
-    header: '联系电话',
-    key: 'contactPhone',
-    width: 'medium',
-    value: (row) => row.contactPhone || '—',
-  },
-  { id: 'maxUsers', header: '账号额度', key: 'maxUsers', width: 'short', slot: 'quota' },
-  { id: 'expireAt', header: '过期时间', key: 'expireAt', width: 'medium', slot: 'expireAt' },
-  {
-    id: 'boundDomain',
-    header: '绑定域名',
-    key: 'boundDomain',
-    width: 'medium',
-    value: (row) => row.boundDomain || '—',
-  },
-  { id: 'packageName', header: '产品包', key: 'packageName', width: 'medium', slot: 'package' },
-  { id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status' },
-  { id: 'actions', header: '操作', width: 'wide', slot: 'actions' },
+  { id: 'tenantCode', header: '租户名称 / 编码', slot: 'tenant', width: 174 },
+  { id: 'contact', header: '联系人 / 电话', slot: 'contact', width: 134 },
+  { id: 'package', header: '产品包 / 绑定域名', slot: 'package', width: 163 },
+  { id: 'limits', header: '账号用量 / 到期日', slot: 'limits', width: 134 },
+  { id: 'status', header: '状态', slot: 'status', width: 71 },
+  { id: 'actions', header: '操作', slot: 'actions', width: 277 },
 ];
 
-function toExpireAt(date: string): string | undefined {
-  return date ? `${date}T23:59:59+08:00` : undefined;
-}
-
-function toDate(value?: string | null): string {
-  return value ? value.slice(0, 10) : '';
-}
-
-function formatQuota(value?: number | null): string {
-  return value == null ? '不限制' : String(value);
-}
-
-function formatExpire(value?: string | null): string {
-  return value ? toDate(value) : '不限制';
-}
-
-function openCreate() {
-  editingId.value = null;
-  Object.assign(form, emptyForm());
-  formError.value = '';
-  dialogOpen.value = true;
-}
-
-function openEdit(row: Tenant) {
-  editingId.value = row.id;
-  Object.assign(form, {
-    tenantCode: row.tenantCode,
-    tenantName: row.tenantName,
-    tenantType: row.tenantType,
-    contactPerson: row.contactPerson ?? '',
-    contactPhone: row.contactPhone ?? '',
-    boundDomain: row.boundDomain ?? '',
-    maxUsers: row.maxUsers ?? null,
-    expireDate: toDate(row.expireAt),
-  });
-  formError.value = '';
-  dialogOpen.value = true;
-}
-
-function validateForm(): string {
-  if (!editingId.value) {
-    if (!form.tenantCode.trim()) return '请填写租户编码';
-    if (!/^[a-z][a-z0-9_-]{1,63}$/.test(form.tenantCode.trim())) {
-      return '租户编码需以小写字母开头，仅含小写字母、数字、下划线或中划线，长度 2~64';
+watch([pageNum, pageSize, filters], () => {
+  const el = table.value?.getScrollElement();
+  if (el) el.scrollTop = 0;
+});
+async function reload() {
+  if (loading.value) return;
+  try {
+    const result = await load();
+    if (result && !result.records.length && pageNum.value > 1) {
+      pageNum.value = Math.max(1, Math.ceil(Number(result.total) / pageSize.value));
+      await load();
     }
+  } catch {
+    // useTable 保存最新请求错误。刷新失败时保留原筛选，重试只重新读取列表。
   }
-  if (!form.tenantName.trim()) return '请填写租户名称';
-  if (
-    form.boundDomain.trim() &&
-    !/^[a-zA-Z0-9][a-zA-Z0-9.-]{0,127}$/.test(form.boundDomain.trim())
-  ) {
-    return '绑定域名格式不正确';
-  }
-  if (form.maxUsers !== null && form.maxUsers !== undefined && form.maxUsers <= 0) {
-    return '账号额度必须大于 0';
-  }
-  return '';
 }
-
-async function save() {
-  const error = validateForm();
-  if (error) {
-    formError.value = error;
-    return;
+async function search(reset = false) {
+  if (loading.value && !pending.value && !reset) return;
+  if (reset) {
+    keyword.value = '';
+    status.value = '';
+    validity.value = '';
   }
-  formError.value = '';
-  saving.value = true;
+  created.value = '';
   try {
-    const payloadBase = {
-      tenantName: form.tenantName.trim(),
-      expireAt: toExpireAt(form.expireDate),
-      maxUsers: form.maxUsers ?? undefined,
-      contactPerson: form.contactPerson.trim(),
-      contactPhone: form.contactPhone.trim(),
-      boundDomain: form.boundDomain.trim(),
-    };
-    if (editingId.value) {
-      await updateTenant({ id: editingId.value, ...payloadBase });
-      toast('租户已更新', { type: 'success' });
-    } else {
-      await createTenant({
-        tenantCode: form.tenantCode.trim(),
-        tenantType: form.tenantType,
-        isolationMode: 'ROW',
-        ...payloadBase,
-      });
-      toast('租户已创建', { type: 'success' });
-    }
-    dialogOpen.value = false;
-    await load();
-  } catch (e) {
-    formError.value = e instanceof Error ? e.message : '保存失败';
-  } finally {
-    saving.value = false;
+    await applyFilters({
+      keyword: keyword.value.trim(),
+      status: status.value,
+      validity: validity.value,
+    });
+  } catch {
+    // 读取失败后收起旧数据，页面提供重试。
   }
 }
-
-async function toggleStatus(row: Tenant) {
-  try {
-    await changeTenantStatus(row.id, row.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE');
-    await load();
-  } catch (e) {
-    toast(e instanceof Error ? e.message : '状态更新失败', { type: 'error' });
-  }
+async function findCreated() {
+  keyword.value = created.value;
+  status.value = '';
+  validity.value = '';
+  await search();
 }
-
-async function remove(row: Tenant) {
-  if (!window.confirm(`确认删除租户「${row.tenantName}」？`)) return;
-  try {
-    await deleteTenant(row.id);
-    toast('租户已删除', { type: 'success' });
-    await load();
-  } catch (e) {
-    toast(e instanceof Error ? e.message : '删除失败', { type: 'error' });
-  }
-}
-
-function openPackageConfig(row: Tenant) {
-  packageTenant.value = row;
+function openPackage(tenant: Tenant) {
+  if (locked.value || tenantKind(tenant) === 'PLATFORM') return;
+  packageTenant.value = tenant;
   packageDialogOpen.value = true;
 }
-
-async function onPackageSaved() {
-  await load();
+async function saved(code?: string, provisioned = false) {
+  edit.value = undefined;
+  if (!provisioned) toast(code ? '企业档案已创建' : '租户资料已更新', { type: 'success' });
+  created.value = code ?? '';
+  if (code) pageNum.value = 1;
+  await reload();
+  if (code && rows.value.some((item) => item.tenantCode === code)) created.value = '';
 }
-
-onMounted(() => {
-  void load().catch(() => undefined);
-});
+async function changed(message: string) {
+  action.value = undefined;
+  toast(message, { type: 'success' });
+  await reload();
+}
+function quotaLabel(row: Tenant) {
+  if (row.maxUsers == null || row.usedAccounts == null) return '';
+  if (Number(row.usedAccounts) > row.maxUsers) return '超额';
+  if (Number(row.usedAccounts) === row.maxUsers) return '已满';
+  return '';
+}
+onMounted(reload);
 </script>
 
 <template>
   <div class="tenant-page">
     <LxPageHeader
-      subtitle="维护共享库多租户身份、联系人、账号额度与产品包；产品包会自动同步租户权限池。"
       title="租户管理"
+      :subtitle="
+        canProvision
+          ? '开通租户会初始化组织和首位管理员。新建租户只创建企业档案。'
+          : '维护企业档案、账号额度、有效期和产品包，查看租户实际用量。'
+      "
     >
       <template #actions>
         <LxButton
-          v-perm="'system:package:list'"
-          variant="secondary"
-          @click="router.push('/system/package')"
-          >产品包管理
-        </LxButton>
-        <LxButton
-          v-if="canProvision"
-          v-perm="'system:tenant:provision'"
-          @click="provisionOpen = true"
-        >
-          开通租户
-        </LxButton>
-        <LxButton v-perm="'system:tenant:create'" variant="primary" @click="openCreate"
-          >新建租户
-        </LxButton>
+          icon-only
+          aria-label="刷新租户列表"
+          :disabled="loading"
+          title="刷新租户列表"
+          @click="reload"
+          ><LxIcon name="refresh" :size="16"
+        /></LxButton>
+        <template v-if="platform">
+          <LxButton
+            v-perm="'system:package:list'"
+            variant="secondary"
+            @click="router.push('/system/package')"
+            >产品包管理</LxButton
+          >
+          <LxButton
+            v-if="canProvision"
+            :disabled="locked"
+            variant="primary"
+            @click="provisionOpen = true"
+            >开通租户</LxButton
+          >
+          <LxButton
+            v-perm="'system:tenant:create'"
+            :disabled="locked"
+            :variant="canProvision ? 'secondary' : 'primary'"
+            @click="edit = {}"
+            >新建租户</LxButton
+          >
+        </template>
       </template>
     </LxPageHeader>
-
-    <LxFilterBar
-      :loading="loading"
-      @reset="
-        keyword = '';
-        status = '';
-        applyFilters({});
-      "
-      @search="applyFilters({ keyword: keyword, status: status })"
-    >
-      <LxInput v-model="keyword" aria-label="租户关键字" placeholder="租户编码、名称或联系人" />
+    <LxFilterBar :loading="loading && !pending" @reset="search(true)" @search="search()">
+      <LxInput
+        v-model="keyword"
+        aria-label="租户关键字"
+        clearable
+        placeholder="租户编码、名称或联系人"
+      />
       <LxSelect
         v-model="status"
+        label="租户状态"
         :options="[
-          { value: '', label: '全部' },
+          { value: '', label: '全部状态' },
           { value: 'ACTIVE', label: '启用' },
           { value: 'DISABLED', label: '停用' },
         ]"
-        label="租户状态"
+      />
+      <LxSelect
+        v-model="validity"
+        label="租户有效期"
+        :options="[
+          { value: '', label: '全部有效期' },
+          { value: 'EXPIRING', label: '30 天内到期' },
+          { value: 'EXPIRED', label: '已过期' },
+          { value: 'UNLIMITED', label: '长期有效' },
+        ]"
       />
     </LxFilterBar>
-
-    <div v-if="error" class="page-error" role="alert">
-      <span>租户列表加载失败，请重试。</span>
-      <LxButton size="sm" variant="secondary" @click="load">重新加载</LxButton>
+    <div v-if="error" class="notice failure" role="alert">
+      租户列表加载失败，请重试。<LxButton size="sm" @click="reload">重新加载</LxButton>
     </div>
-
-    <LxDataTable
-      :columns="columns"
-      :loading="loading"
-      :row-key="(row: Tenant) => row.id"
-      :rows="rows"
-      density="compact"
-      label="租户列表"
-      @sort-change="changeSort"
-    >
-      <template #tenantName="{ row }">
-        <div class="tenant-name-cell">
-          <span class="type-tag">{{ row.tenantType === 'PLATFORM' ? '平台' : '企业' }}</span>
-          <span>{{ row.tenantName }}</span>
-        </div>
-      </template>
-      <template #quota="{ row }">
-        <span :class="['metric-tag', { 'is-muted': row.maxUsers == null }]">
-          {{ formatQuota(row.maxUsers) }}
-        </span>
-      </template>
-      <template #expireAt="{ row }">
-        <span :class="['metric-tag', { 'is-muted': !row.expireAt }]">
-          {{ formatExpire(row.expireAt) }}
-        </span>
-      </template>
-      <template #package="{ row }">
-        <span v-if="row.packageName" class="package-tag">{{ row.packageName }}</span>
-        <span v-else class="package-empty">未绑定</span>
-      </template>
-      <template #status="{ row }">
-        <LxStatusTag :status="row.status" />
-      </template>
-      <template #actions="{ row }">
-        <div class="table-actions">
-          <LxButton v-perm="'system:tenant:update'" size="sm" variant="ghost" @click="openEdit(row)"
-            >编辑
-          </LxButton>
-          <LxButton
-            v-if="row.tenantType !== 'PLATFORM'"
-            v-perm="'system:tenant:assign-package'"
-            size="sm"
-            variant="ghost"
-            @click="openPackageConfig(row)"
-            >产品包
-          </LxButton>
-          <LxButton
-            v-perm="'system:tenant:update'"
-            size="sm"
-            variant="ghost"
-            @click="toggleStatus(row)"
-          >
-            {{ row.status === 'ACTIVE' ? '停用' : '启用' }}
-          </LxButton>
-          <LxButton v-perm="'system:tenant:delete'" size="sm" variant="danger" @click="remove(row)"
-            >删除
-          </LxButton>
-        </div>
-      </template>
-    </LxDataTable>
-    <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load" />
-
-    <LxDialog v-model:open="dialogOpen" :title="editingId ? '编辑租户' : '新建租户'" width="680px">
-      <form class="form-grid" @submit.prevent="save">
-        <div v-if="formError" class="form-error" role="alert">{{ formError }}</div>
-        <label
-          >租户编码
-          <LxInput v-model="form.tenantCode" :disabled="!!editingId" />
-        </label>
-        <label
-          >租户名称
-          <LxInput v-model="form.tenantName" />
-        </label>
-        <label
-          >租户类型
-          <LxSelect
-            v-model="form.tenantType"
-            :disabled="!!editingId"
-            :options="[
-              { value: 'ENTERPRISE', label: '企业租户' },
-              { value: 'PLATFORM', label: '平台租户' },
-            ]"
-            label="租户类型"
-          />
-        </label>
-        <label
-          >联系人
-          <LxInput v-model="form.contactPerson" placeholder="请输入联系人" />
-        </label>
-        <label
-          >联系电话
-          <LxInput v-model="form.contactPhone" placeholder="请输入联系电话" />
-        </label>
-        <label
-          >绑定域名
-          <LxInput v-model="form.boundDomain" placeholder="如 app.example.com" />
-        </label>
-        <label
-          >账号额度
-          <LxInputNumber v-model="form.maxUsers" :min="1" placeholder="留空表示不限制" />
-        </label>
-        <label
-          >过期时间
-          <LxDatePicker v-model="form.expireDate" clearable placeholder="留空表示不限制" />
-        </label>
-        <label class="form-field--full">
-          隔离模式
-          <span class="isolation-readonly">共享库（ROW）</span>
-        </label>
-      </form>
-      <template #footer>
-        <LxButton variant="ghost" @click="dialogOpen = false">取消</LxButton>
-        <LxButton :loading="saving" variant="primary" @click="save">保存</LxButton>
-      </template>
-    </LxDialog>
-
+    <template v-else>
+      <div v-if="provisionOperator && !loading && !provisioningEnabled" class="notice">
+        当前服务未启用自动开通。新建租户仅创建企业档案。
+      </div>
+      <div
+        v-if="created && !loading && !rows.some((item) => item.tenantCode === created)"
+        class="notice"
+      >
+        新租户不在当前列表中。<LxButton size="sm" @click="findCreated">查看新租户</LxButton>
+      </div>
+      <LxDataTable
+        ref="table"
+        :columns="columns"
+        :loading="loading"
+        :row-key="(row: Tenant) => row.id"
+        :rows="rows"
+        density="compact"
+        label="租户列表"
+        empty-text="没有匹配的租户，请调整查询条件"
+      >
+        <template #tenant="{ row }">
+          <div class="pair tenant-name">
+            <strong>{{ row.tenantName }}</strong>
+            <div>
+              <span class="type" :class="{ primary: tenantKind(row) === 'PLATFORM' }">{{
+                tenantKind(row) === 'PLATFORM' ? '平台' : '企业'
+              }}</span><code>{{ row.tenantCode }}</code>
+            </div>
+          </div>
+        </template>
+        <template #contact="{ row }">
+          <div class="pair labelled">
+            <span class="caption">联系人</span><span>{{ row.contactPerson || '未填写' }}</span>
+            <span class="caption">电话</span><span>{{ row.contactPhone || '未填写' }}</span>
+          </div>
+        </template>
+        <template #package="{ row }">
+          <div class="pair labelled">
+            <span class="caption">产品包</span>
+            <span>{{
+              tenantKind(row) === 'PLATFORM'
+                ? '不适用'
+                : row.packageName || (row.packageId ? '产品包信息异常' : '未绑定')
+            }}</span>
+            <span class="caption">域名</span><span>{{ row.boundDomain || '未绑定' }}</span>
+          </div>
+        </template>
+        <template #limits="{ row }">
+          <div class="pair labelled">
+            <span class="caption">已用 / 额度</span>
+            <span
+              class="quota"
+              :class="{ 'is-full': quotaLabel(row) }"
+              title="账号用量 / 额度，含停用账号"
+              >{{ row.usedAccounts ?? '—' }} / {{ row.maxUsers ?? '不限' }}
+              {{ quotaLabel(row) }}</span
+            >
+            <span class="caption">到期日</span
+            ><span :class="{ 'is-expired': expired(row.expireAt) }">{{
+              row.expireAt ? expiryDate(row.expireAt) : '长期有效'
+            }}</span>
+          </div>
+        </template>
+        <template #status="{ row }">
+          <div class="badges">
+            <LxStatusTag :status="row.status" /><LxStatusTag
+              v-if="expired(row.expireAt)"
+              status="EXPIRED"
+              label="已过期"
+            />
+          </div>
+        </template>
+        <template #actions="{ row }">
+          <div class="table-actions">
+            <LxButton
+              size="sm"
+              variant="ghost"
+              :disabled="locked"
+              @click="action = { tenant: row, mode: 'detail' }"
+              >查看详情</LxButton
+            >
+            <template v-if="platform">
+              <LxButton
+                v-perm="'system:tenant:update'"
+                size="sm"
+                variant="ghost"
+                :disabled="locked"
+                @click="edit = { tenant: row }"
+                >编辑</LxButton
+              >
+              <template v-if="tenantKind(row) === 'ENTERPRISE'">
+                <LxButton
+                  v-perm="'system:tenant:assign-package'"
+                  size="sm"
+                  variant="ghost"
+                  :disabled="locked"
+                  @click="openPackage(row)"
+                  >产品包</LxButton
+                >
+                <LxButton
+                  v-perm="'system:tenant:update'"
+                  size="sm"
+                  variant="ghost"
+                  :disabled="locked"
+                  @click="action = { tenant: row, mode: 'status' }"
+                  >{{ row.status === 'ACTIVE' ? '停用' : '启用' }}</LxButton
+                >
+                <LxButton
+                  v-perm="'system:tenant:delete'"
+                  size="sm"
+                  variant="danger"
+                  :disabled="locked"
+                  @click="action = { tenant: row, mode: 'delete' }"
+                  >删除</LxButton
+                >
+              </template>
+            </template>
+          </div>
+        </template>
+      </LxDataTable>
+      <LxPagination
+        v-model:page="pageNum"
+        v-model:size="pageSize"
+        :disabled="loading"
+        :total="total"
+        @change="reload"
+      />
+    </template>
+    <TenantFormDialog v-if="edit" :tenant="edit.tenant" @close="edit = undefined" @saved="saved" />
+    <TenantActionDialog
+      v-if="action"
+      :tenant="action.tenant"
+      :action="action.mode"
+      @close="action = undefined"
+      @saved="changed"
+    />
     <ProvisionTenantDialog
-      v-if="provisionOpen"
+      v-if="provisionOpen && canProvision"
       v-model:open="provisionOpen"
-      @saved="onPackageSaved"
+      @saved="(code) => saved(code, true)"
     />
     <TenantPackageDialog
       v-model:open="packageDialogOpen"
       :tenant="packageTenant"
-      @saved="onPackageSaved"
+      :can-read-menu="auth.hasPermission('system:menu:list')"
+      @saved="reload"
     />
   </div>
 </template>
-
 <style lang="scss" scoped>
 .tenant-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: var(--c-s4);
+  container-type: inline-size;
+  :deep(.lx-data-table__table) {
+    table-layout: fixed;
+    min-width: 0 !important;
+  }
+  :deep(.lx-filter-bar__fields) {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  :deep(th),
+  :deep(td) {
+    padding: var(--c-s2);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :deep(.lx-page-header__actions) {
+    flex-wrap: wrap;
+  }
+  :deep(.lx-pagination__jump .lx-input) {
+    width: 88px;
+  }
 }
-
-.tenant-name-cell {
-  display: flex;
-  align-items: center;
-  gap: var(--c-s2);
-  white-space: nowrap;
-}
-
-.type-tag,
-.metric-tag,
-.package-tag {
-  display: inline-flex;
-  height: 22px;
-  padding: 0 7px;
-  align-items: center;
-  border-radius: 4px;
-  background: var(--c-sunken);
-  color: var(--c-ink-600);
-  font-size: var(--c-text-sm);
-}
-
-.metric-tag.is-muted,
-.package-empty {
-  color: var(--c-ink-400);
-}
-
-.package-tag {
-  background: var(--c-info-bg);
-  color: var(--c-info-fg);
-}
-
-.table-actions {
-  display: flex;
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: baseline;
   gap: var(--c-s1);
+  min-width: 0;
 }
-
-.page-error {
-  display: flex;
-  padding: var(--c-s3) var(--c-s4);
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--c-s3);
-  border: 1px solid color-mix(in srgb, var(--c-danger-fg) 30%, var(--c-line));
-  border-radius: var(--c-r-md);
-  background: var(--c-danger-bg);
-  color: var(--c-danger-fg);
-  font-size: var(--c-text-md);
-}
-
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--c-s4);
-}
-
-.form-grid label {
-  display: grid;
-  gap: var(--c-s2);
-  color: var(--c-ink-700);
+.pair > :last-child,
+.caption {
   font-size: var(--c-text-sm);
-}
-
-.form-field--full,
-.form-error {
-  grid-column: 1 / -1;
-}
-
-.form-error {
-  padding: var(--c-s2) var(--c-s3);
-  border: 1px solid var(--c-danger-fg);
-  border-radius: var(--c-r-sm);
-  background: var(--c-danger-bg);
-  color: var(--c-danger-fg);
-  font-size: var(--c-text-sm);
-}
-
-.isolation-readonly {
-  display: flex;
-  height: var(--c-h-control);
-  padding: 0 var(--c-s3);
-  align-items: center;
-  border: 1px solid var(--c-line);
-  border-radius: var(--c-r-sm);
-  background: var(--c-sunken);
   color: var(--c-ink-500);
 }
-
-@media (max-width: 767px) {
-  .form-grid {
-    grid-template-columns: minmax(0, 1fr);
+.tenant-name strong {
+  font-weight: 600;
+}
+.tenant-name > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--c-s2);
+}
+.tenant-name code {
+  font-family: var(--c-font-mono);
+  overflow-wrap: anywhere;
+}
+.type {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  line-height: var(--c-lh-snug);
+  background: var(--c-sunken);
+  color: var(--c-ink-600);
+  border-radius: var(--c-r-sm);
+  &.primary {
+    color: var(--c-info-fg);
+    background: var(--c-info-bg);
+  }
+}
+.caption {
+  display: none;
+}
+.badges,
+.table-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--c-s1);
+}
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--c-s2);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--c-s3);
+  border-radius: var(--c-r-md);
+  font-size: var(--c-text-md);
+  background: var(--c-sunken);
+  color: var(--c-ink-700);
+}
+.notice.failure {
+  color: var(--c-danger-fg);
+  background: var(--c-danger-bg);
+}
+.pair .is-expired,
+.pair .is-full {
+  color: var(--c-danger-fg);
+}
+@container (max-width: 980px) {
+  .tenant-page :deep(.lx-data-table__table) {
+    display: block;
+  }
+  .tenant-page :deep(thead) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tenant-page :deep(tbody) {
+    display: block;
+  }
+  .tenant-page :deep(tbody tr) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--c-s3);
+    grid-template-areas: 'identity identity status' 'contact package limits' 'actions actions actions';
+    align-items: center;
+    padding: var(--c-s3);
+    border-bottom: 1px solid var(--c-line);
+  }
+  .tenant-page :deep(td) {
+    padding: 0;
+    min-width: 0;
+    height: auto;
+    border: 0;
+  }
+  .tenant-page :deep([data-column='tenantCode']) {
+    grid-area: identity;
+  }
+  .tenant-page :deep([data-column='status']) {
+    grid-area: status;
+    justify-self: end;
+  }
+  .tenant-page :deep([data-column='contact']) {
+    grid-area: contact;
+  }
+  .tenant-page :deep([data-column='package']) {
+    grid-area: package;
+  }
+  .tenant-page :deep([data-column='limits']) {
+    grid-area: limits;
+  }
+  .tenant-page :deep([data-column='actions']) {
+    grid-area: actions;
+  }
+  .tenant-page :deep(.lx-data-table__state) {
+    grid-column: 1/-1;
+  }
+  .labelled {
+    grid-template-columns: 4.8em minmax(0, 1fr);
+    font-size: var(--c-text-md);
+    column-gap: var(--c-s2);
+  }
+  .caption {
+    display: block;
+  }
+  .table-actions {
+    justify-content: flex-end;
+  }
+}
+@container (max-width: 665px) {
+  .tenant-page :deep(.lx-filter-bar__fields) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    > :first-child {
+      grid-column: 1/-1;
+    }
+  }
+  .tenant-page :deep(tbody tr) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'identity status' 'contact contact' 'package package' 'limits limits' 'actions actions';
+    gap: var(--c-s2);
+  }
+  .tenant-page :deep(.lx-page-header__actions) {
+    margin-left: 0;
+  }
+  .table-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--c-line);
+    padding-top: var(--c-s2);
+    &:has(> :nth-child(5)),
+    &:has(> :nth-child(3):last-child) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    :deep(button) {
+      min-height: 36px;
+    }
+  }
+  .badges {
+    flex-direction: column;
   }
 }
 </style>

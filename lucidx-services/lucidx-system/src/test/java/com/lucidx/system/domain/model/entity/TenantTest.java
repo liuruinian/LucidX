@@ -25,6 +25,27 @@ class TenantTest {
 	}
 
 	@Test
+	void onlyTheDedicatedPlatformTypeMayUseTheReservedCodeAndItCannotExpire() {
+		assertThatThrownBy(() -> create("platform", "企业", "ROW", null))
+			.isInstanceOf(ServiceException.class);
+		Tenant platform = Tenant.create(1L, "platform", "平台", Tenant.TYPE_PLATFORM, null, null, null, null, null);
+		assertThatThrownBy(() -> platform.limit(NOW, null)).isInstanceOf(ServiceException.class);
+		assertThatThrownBy(() -> Tenant.create(1L, "platform", "平台", Tenant.TYPE_PLATFORM,
+			null, null, null, NOW, null)).isInstanceOf(ServiceException.class);
+	}
+
+	@Test
+	void boundDomainsRequireCompleteHostLabelsAndAreCaseInsensitive() {
+		Tenant current = create("fixture", "测试企业", "ROW", null);
+		assertThat(current.updateContact("", "", "  API-1.Example.COM  ").getBoundDomain())
+			.isEqualTo("api-1.example.com");
+		for (String domain : new String[]{"a..b", "a-.b", "a.-b", "a.", "a".repeat(64) + ".com"}) {
+			assertThatThrownBy(() -> current.updateContact("", "", domain)).as(domain)
+				.isInstanceOf(ServiceException.class);
+		}
+	}
+
+	@Test
 	@DisplayName("新建：会话版本从 0 开始、状态 ACTIVE、类型缺省 ENTERPRISE")
 	void createShouldStartAtZeroVersion() {
 		Tenant tenant = create("tenant-a", "A 公司", null, null);

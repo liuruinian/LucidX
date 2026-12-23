@@ -8,9 +8,12 @@ import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.common.permission.FieldAccess;
+import com.lucidx.common.tenant.TenantContextHolder;
 import com.lucidx.system.app.assembler.UserAssembler;
 import com.lucidx.system.app.dto.UserPageQuery;
 import com.lucidx.system.app.service.UserQueryService;
+import com.lucidx.system.app.vo.UserPageVO;
+import com.lucidx.system.app.vo.UserRolesVO;
 import com.lucidx.system.app.vo.UserVO;
 import com.lucidx.system.domain.gateway.UserGateway;
 import com.lucidx.system.domain.gateway.UserMembershipGateway;
@@ -40,10 +43,10 @@ public class UserQueryServiceImpl implements UserQueryService {
 
 	@Override
 	public PageResult<UserVO> page(UserPageQuery query) {
-		PageResult<User> result = this.userGateway.page(query.getKeyword(), query.getStatus(),
-			query.getPageNum(), query.getPageSize());
+		PageResult<UserGateway.PageItem> result = this.userGateway.managementPage(
+			query.getKeyword(), query.getStatus(), query.getPageNum(), query.getPageSize());
 		Map<Long, UserMembershipSummary> summaries = this.memberships.summaries(result.records()
-				.stream().map(User::getId).toList());
+				.stream().map(UserGateway.PageItem::id).toList());
 		List<UserVO> records = result.records().stream().map(UserAssembler::toVO).toList();
 		Map<String, FieldAccess> metadata = this.fields.readMetadata();
 		records.forEach(value -> {
@@ -51,6 +54,23 @@ public class UserQueryServiceImpl implements UserQueryService {
 			this.fields.project(value, metadata);
 		});
 		return PageResult.of(records, result.total(), result.pageNum(), result.pageSize());
+	}
+
+	@Override
+	public UserPageVO managementPage(UserPageQuery query) {
+		PageResult<UserVO> result = page(query);
+		boolean readOnly = TenantContextHolder.require().platformWide();
+		UserGateway.Quota quota = readOnly ? null : this.userGateway.accountQuota(false);
+		return new UserPageVO(result.records(), result.total(), result.pageNum(), result.pageSize(), readOnly,
+				quota == null ? null : quota.used(), quota == null ? null : quota.maximum());
+	}
+
+	@Override
+	public UserRolesVO roleBindings(long userId) {
+		List<UserRolesVO.Item> roles = this.userGateway.assignedRoles(userId).stream()
+			.map(role -> new UserRolesVO.Item(role.id(), role.roleCode(), role.roleName(), role.status()))
+			.toList();
+		return new UserRolesVO(userId, TenantContextHolder.require().platformWide(), roles);
 	}
 
 	@Override

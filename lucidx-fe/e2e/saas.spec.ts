@@ -45,6 +45,10 @@ test('开通重试返回同一租户，首位管理员能收取欢迎消息，�
   await dialog.getByLabel('组织名称').fill('企业总部');
   await dialog.getByLabel('管理员账号').fill(user.username);
   await dialog.getByLabel('初始密码').fill(user.password);
+  await dialog.getByLabel('确认密码', { exact: true }).fill(crypto.randomUUID());
+  await dialog.getByRole('button', { name: '确认开通' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('不一致');
+  await dialog.getByLabel('确认密码', { exact: true }).fill(user.password);
 
   const endpoint = '**/bff/api/system/tenant/provision';
   let id = '';

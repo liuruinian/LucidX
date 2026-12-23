@@ -3,6 +3,7 @@ package com.lucidx.system.app.service;
 import com.lucidx.system.app.dto.TenantCreateCmd;
 import com.lucidx.system.app.dto.TenantStatusCmd;
 import com.lucidx.system.app.dto.TenantUpdateCmd;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 租户写用例。
@@ -28,4 +29,6 @@ public interface TenantCommandService {
 	 * 物理删除；平台租户不可删
 	 */
 	void delete(long tenantId);
+
+	void delete(long tenantId, @Nullable String expectedRevision);
 }

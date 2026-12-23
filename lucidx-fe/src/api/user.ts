@@ -3,11 +3,13 @@ import type {
   UserCreateInput,
   UserUpdateInput,
   UserFieldAccess,
+  UserRoles,
   OidcBinding,
   OidcBindingInput,
   SystemPageQuery,
 } from '@/types/system';
-import { getPage } from './system';
+import type { LxTablePage } from '@/types/table';
+import { pageParams } from './system';
 import { http } from './http';
 
 export async function getUserFieldPolicy(
@@ -31,7 +33,20 @@ export async function exportUsers(keyword: string, status: string): Promise<Blob
 }
 
 export function getUserPage(query: SystemPageQuery) {
-  return getPage<User>('/system/user/page', query);
+  const keyword = query.filters?.keyword ?? query.keyword;
+  const status = query.filters?.status ?? query.status;
+  const params = pageParams({
+    ...query,
+    keyword: typeof keyword === 'string' ? keyword.trim() || undefined : undefined,
+    status: typeof status === 'string' ? status || undefined : undefined,
+  });
+  return http.get<UserPage, UserPage>('/system/user/page', { params });
+}
+
+export interface UserPage extends LxTablePage<User> {
+  readOnly?: boolean;
+  usedAccounts?: number | string | null;
+  maxUsers?: number | null;
 }
 
 export async function getUser(id: string): Promise<User> {
@@ -51,8 +66,31 @@ export function resetUserPassword(id: string, password: string) {
   return http.put<void>(`/system/user/${id}/password`, { password });
 }
 
-export function bindUserRoles(id: string, roleIds: string[]) {
-  return http.put<void>(`/system/user/${id}/roles`, { roleIds });
+export async function getUserRoleBindings(id: string): Promise<UserRoles> {
+  const view = await http.get<UserRoles, UserRoles>(`/system/user/${id}`, {
+    params: { view: 'roles' },
+  });
+  if (
+    view?.userId !== id ||
+    typeof view.readOnly !== 'boolean' ||
+    !Array.isArray(view.roles) ||
+    view.roles.some(
+      (role) =>
+        typeof role?.id !== 'string' ||
+        !/^[1-9]\d*$/.test(role.id) ||
+        !role.roleCode ||
+        !role.roleName ||
+        !['ACTIVE', 'DISABLED'].includes(role.status),
+    ) ||
+    new Set(view.roles.map((role) => role.id)).size !== view.roles.length
+  ) {
+    throw new Error('角色绑定信息不完整，请重新加载或检查 System 服务版本');
+  }
+  return view;
+}
+
+export function bindUserRoles(id: string, roleIds: string[], expectedRoleIds: string[]) {
+  return http.put<void>(`/system/user/${id}/roles`, { roleIds, expectedRoleIds });
 }
 
 export function deleteUser(id: string) {

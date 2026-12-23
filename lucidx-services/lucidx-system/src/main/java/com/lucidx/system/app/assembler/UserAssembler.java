@@ -2,6 +2,7 @@ package com.lucidx.system.app.assembler;
 
 import com.lucidx.api.system.dto.UserAuthSnapshotDTO;
 import com.lucidx.system.app.vo.UserVO;
+import com.lucidx.system.domain.gateway.UserGateway;
 import com.lucidx.system.domain.model.entity.User;
 import com.lucidx.system.domain.model.entity.UserAuth;
 
@@ -21,6 +22,19 @@ public final class UserAssembler {
 		vo.setEmail(user.getEmail());
 		vo.setMobile(user.getMobile());
 		vo.setStatus(user.getStatus());
+		return vo;
+	}
+
+	public static UserVO toVO(UserGateway.PageItem row) {
+		UserVO vo = new UserVO();
+		vo.setId(row.id());
+		vo.setUsername(row.username());
+		vo.setNickname(row.nickname());
+		vo.setEmail(row.email());
+		vo.setMobile(row.mobile());
+		vo.setStatus(row.status());
+		vo.setTenantCode(row.tenantCode());
+		vo.setTenantName(row.tenantName());
 		return vo;
 	}
 

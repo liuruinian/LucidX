@@ -9,6 +9,7 @@ import com.lucidx.common.permission.FieldPolicyCarrier;
 import com.lucidx.common.permission.SensitiveField;
 import lombok.Data;
 import lombok.ToString;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 用户列表/详情响应。
@@ -21,6 +22,11 @@ public class UserVO implements Serializable, FieldPolicyCarrier {
 	private static final long serialVersionUID = 1L;
 
 	private Long id;
+
+	/** 用户列表展示归属，编辑请求不接收租户信息。 */
+	private @Nullable String tenantCode;
+
+	private @Nullable String tenantName;
 
 	private String username;
 

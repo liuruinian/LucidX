@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
 import LxInput from '@/components/ui/LxInput.vue';
@@ -12,6 +12,7 @@ import {
   emptyResourceForm,
   formFromResource,
   hasFormErrors,
+  requiresPageTarget,
   toCreateResourceInput,
   toUpdateResourceInput,
   validateResourceForm,
@@ -27,6 +28,7 @@ import {
   RESOURCE_STATUS_OPTIONS,
   RESOURCE_TYPE_LABELS,
   RESOURCE_TYPE_OPTIONS,
+  defaultTypeForParent,
   type ResourceParentOption,
 } from '../menuTree';
 
@@ -35,8 +37,8 @@ const props = withDefaults(
     mode: ResourceFormMode;
     initial?: Resource | null;
     initialParentId?: string;
-    initialResourceType?: Resource['resourceType'];
     parentOptions: ResourceParentOption[];
+    occupiedRoutes?: ReadonlyMap<string, string>;
     parentPath?: string;
     saving?: boolean;
     serverError?: string;
@@ -44,7 +46,7 @@ const props = withDefaults(
   {
     initial: null,
     initialParentId: '0',
-    initialResourceType: 'DIR',
+    occupiedRoutes: () => new Map<string, string>(),
     parentPath: '根节点',
     saving: false,
     serverError: '',
@@ -53,22 +55,37 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   submit: [payload: ResourceCreateInput | ResourceUpdateInput];
+  clearError: [];
 }>();
 
 const open = defineModel<boolean>('open', { default: false });
 const form = reactive<ResourceFormState>(emptyResourceForm());
 const errors = ref<ResourceFormErrors>({});
-const formError = ref('');
+const formElement = ref<HTMLFormElement>();
+const serverAlert = ref<HTMLElement>();
 
 const isEdit = computed(() => props.mode === 'edit');
 const initial = computed(() => props.initial);
+const parent = computed(() => props.parentOptions.find((option) => option.value === form.parentId));
+const typeOptions = computed(() =>
+  RESOURCE_TYPE_OPTIONS.filter(({ value }) =>
+    parent.value?.kind === 'MENU'
+      ? value === 'BUTTON' || value === 'API'
+      : value === 'DIR' || value === 'MENU',
+  ),
+);
+const scopeOptions = computed(() =>
+  parent.value?.scope === 'P'
+    ? RESOURCE_SCOPE_OPTIONS.filter(({ value }) => value === 'P')
+    : RESOURCE_SCOPE_OPTIONS,
+);
 const showPerms = computed(
   () =>
     form.resourceType === 'MENU' || form.resourceType === 'BUTTON' || form.resourceType === 'API',
 );
 const permsRequired = computed(() => form.resourceType === 'BUTTON' || form.resourceType === 'API');
 const showRoute = computed(() => form.resourceType === 'DIR' || form.resourceType === 'MENU');
-const routeRequired = computed(() => form.resourceType === 'MENU');
+const routeRequired = computed(() => requiresPageTarget(form));
 const showComponent = computed(() => form.resourceType === 'MENU');
 const showIcon = computed(() => form.resourceType === 'DIR' || form.resourceType === 'MENU');
 const showApi = computed(() => form.resourceType === 'API');
@@ -79,27 +96,48 @@ watch(
   () => open.value,
   (value) => {
     if (!value) return;
-    formError.value = '';
     errors.value = {};
     if (isEdit.value && props.initial) {
       Object.assign(form, formFromResource(props.initial));
     } else {
-      Object.assign(
-        form,
-        emptyResourceForm({
-          parentId: props.initialParentId,
-          resourceType: props.initialResourceType,
-        }),
-      );
+      Object.assign(form, emptyResourceForm());
+      handleParentChange(props.initialParentId);
     }
   },
   { immediate: true },
 );
 
-function handleTypeChange(value: string) {
+watch(
+  () => props.serverError,
+  (message) => {
+    if (message && open.value) serverAlert.value?.focus();
+  },
+  { flush: 'post' },
+);
+
+watch(form, () => {
+  if (props.serverError) emit('clearError');
+  if (!routeRequired.value && form.resourceType === 'MENU') {
+    clearError('routePath');
+    clearError('component');
+  }
+});
+
+function handleParentChange(value: string) {
   if (isEdit.value) return;
+  const previousKind = parent.value?.kind;
+  form.parentId = value;
+  const selected = parent.value;
+  if (!selected) return;
+  clearError('parentId');
+  form.scope = selected.scope ?? 'T';
+  if (previousKind !== selected.kind) handleTypeChange(defaultTypeForParent(selected.kind));
+}
+
+function handleTypeChange(value: string) {
+  if (isEdit.value || !typeOptions.value.some((option) => option.value === value)) return;
   Object.assign(form, applyResourceType(form, value as Resource['resourceType']));
-  errors.value = {};
+  for (const field of Object.keys(errors.value) as ResourceFormField[]) validateField(field);
 }
 
 function clearError(field: ResourceFormField) {
@@ -107,16 +145,25 @@ function clearError(field: ResourceFormField) {
 }
 
 function validateField(field: ResourceFormField) {
-  const result = validateResourceForm(form, props.mode);
+  const result = validateResourceForm(form, props.mode, props.occupiedRoutes);
   if (result[field]) errors.value = { ...errors.value, [field]: result[field] };
   else clearError(field);
 }
 
-function submit() {
-  formError.value = '';
-  const result = validateResourceForm(form, props.mode);
+async function submit() {
+  if (props.saving) return;
+  const result = validateResourceForm(form, props.mode, props.occupiedRoutes);
+  if (!isEdit.value) {
+    if (!parent.value) result.parentId = '父节点已失效，请重新选择';
+    if (!scopeOptions.value.some((option) => option.value === form.scope))
+      result.scope = '平台专属节点下只能创建平台资源';
+  }
   errors.value = result;
-  if (hasFormErrors(result)) return;
+  if (hasFormErrors(result)) {
+    await nextTick();
+    formElement.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    return;
+  }
 
   if (isEdit.value && props.initial) {
     emit('submit', toUpdateResourceInput(props.initial.id, form));
@@ -131,6 +178,7 @@ defineOptions({ name: 'MenuFormDialog' });
 <template>
   <LxDialog
     v-model:open="open"
+    :close-on-outside="false"
     :description="
       isEdit
         ? '修改资源名称、权限标识与类型专属配置；编码、类型、范围与父节点不可修改。'
@@ -140,9 +188,22 @@ defineOptions({ name: 'MenuFormDialog' });
     :title="isEdit ? '编辑资源' : '新建资源'"
     width="680px"
   >
-    <form class="resource-form" novalidate @submit.prevent="submit">
-      <p v-if="formError || serverError" class="resource-form__banner" role="alert">
-        {{ formError || serverError }}
+    <form
+      id="resource-form"
+      ref="formElement"
+      :inert="saving"
+      class="resource-form"
+      novalidate
+      @submit.prevent="submit"
+    >
+      <p
+        v-if="serverError"
+        ref="serverAlert"
+        class="resource-form__banner"
+        role="alert"
+        tabindex="-1"
+      >
+        {{ serverError }}
       </p>
 
       <div v-if="isEdit && initial" class="resource-form__summary">
@@ -174,15 +235,15 @@ defineOptions({ name: 'MenuFormDialog' });
             <label for="resource-parent">父节点</label>
             <LxSelect
               id="resource-parent"
-              v-model="form.parentId"
+              :model-value="form.parentId"
               :aria-describedby="errors.parentId ? 'resource-parent-error' : undefined"
               :invalid="Boolean(errors.parentId)"
               :options="parentOptions"
               filterable
               label="父节点"
-              @update:model-value="clearError('parentId')"
+              @update:model-value="handleParentChange"
             />
-            <p class="resource-field__hint">按钮与接口通常挂在菜单下，菜单挂在目录下。</p>
+            <p class="resource-field__hint">根节点和目录下可建目录或菜单，菜单下可建按钮或接口。</p>
             <p v-if="errors.parentId" id="resource-parent-error" class="resource-field__error">
               {{ errors.parentId }}
             </p>
@@ -194,7 +255,7 @@ defineOptions({ name: 'MenuFormDialog' });
               <LxSelect
                 id="resource-type"
                 :model-value="form.resourceType"
-                :options="RESOURCE_TYPE_OPTIONS"
+                :options="typeOptions"
                 label="资源类型"
                 @update:model-value="handleTypeChange"
               />
@@ -205,10 +266,14 @@ defineOptions({ name: 'MenuFormDialog' });
                 id="resource-scope"
                 v-model="form.scope"
                 :invalid="Boolean(errors.scope)"
-                :options="RESOURCE_SCOPE_OPTIONS"
+                :options="scopeOptions"
+                :disabled="scopeOptions.length === 1"
                 label="资源范围"
                 @update:model-value="clearError('scope')"
               />
+              <p v-if="scopeOptions.length === 1" class="resource-field__hint">
+                继承父节点的平台专属范围。
+              </p>
               <p v-if="errors.scope" class="resource-field__error">{{ errors.scope }}</p>
             </div>
           </template>
@@ -270,7 +335,7 @@ defineOptions({ name: 'MenuFormDialog' });
             <p class="resource-field__hint">
               {{
                 form.resourceType === 'MENU'
-                  ? '菜单权限标识，留空表示所有登录用户可见（仍受权限池约束）。'
+                  ? '留空不额外要求权限标识，导航仍受可见性、模块和租户权限池限制。'
                   : '按钮与接口共用同一个权限标识。'
               }}
             </p>
@@ -297,7 +362,7 @@ defineOptions({ name: 'MenuFormDialog' });
           </div>
 
           <div v-if="showComponent" class="resource-field">
-            <label for="resource-component">组件路径 <i>*</i></label>
+            <label for="resource-component">组件路径 <i v-if="routeRequired">*</i></label>
             <LxInput
               id="resource-component"
               v-model="form.component"
@@ -311,6 +376,9 @@ defineOptions({ name: 'MenuFormDialog' });
             <p v-if="errors.component" id="resource-component-error" class="resource-field__error">
               {{ errors.component }}
             </p>
+            <p v-if="!form.visible" class="resource-field__hint">
+              仅作授权分组时，路由和组件可同时留空。
+            </p>
           </div>
 
           <div v-if="showIcon" class="resource-field">
@@ -318,10 +386,16 @@ defineOptions({ name: 'MenuFormDialog' });
             <LxInput
               id="resource-icon"
               v-model="form.icon"
+              :invalid="Boolean(errors.icon)"
+              :aria-describedby="errors.icon ? 'resource-icon-error' : undefined"
               autocomplete="off"
               placeholder="如 building / users"
+              @blur="validateField('icon')"
               @update:model-value="clearError('icon')"
             />
+            <p v-if="errors.icon" id="resource-icon-error" class="resource-field__error">
+              {{ errors.icon }}
+            </p>
           </div>
 
           <template v-if="showApi">
@@ -330,12 +404,13 @@ defineOptions({ name: 'MenuFormDialog' });
               <LxSelect
                 id="resource-method"
                 v-model="form.httpMethod"
+                :aria-describedby="errors.httpMethod ? 'resource-method-error' : undefined"
                 :invalid="Boolean(errors.httpMethod)"
                 :options="httpMethodOptions"
                 label="HTTP 方法"
                 @update:model-value="clearError('httpMethod')"
               />
-              <p v-if="errors.httpMethod" class="resource-field__error">
+              <p v-if="errors.httpMethod" id="resource-method-error" class="resource-field__error">
                 {{ errors.httpMethod }}
               </p>
             </div>
@@ -363,19 +438,21 @@ defineOptions({ name: 'MenuFormDialog' });
         <h3 class="resource-form__section-title">排序与状态</h3>
         <div class="resource-form__grid">
           <div class="resource-field">
-            <label for="resource-sort">排序</label>
+            <label for="resource-sort">排序 <i>*</i></label>
             <LxInputNumber
               id="resource-sort"
               v-model="form.sortNo"
+              :aria-describedby="errors.sortNo ? 'resource-sort-error' : undefined"
               :aria-invalid="Boolean(errors.sortNo) || undefined"
-              :min="0"
               :step="1"
               placeholder="0"
               @blur="validateField('sortNo')"
               @update:model-value="clearError('sortNo')"
             />
-            <p class="resource-field__hint">同级内升序，数值越小越靠前。</p>
-            <p v-if="errors.sortNo" class="resource-field__error">{{ errors.sortNo }}</p>
+            <p class="resource-field__hint">填写非负整数，同级数值越小越靠前。</p>
+            <p v-if="errors.sortNo" id="resource-sort-error" class="resource-field__error">
+              {{ errors.sortNo }}
+            </p>
           </div>
 
           <div v-if="isEdit" class="resource-field">
@@ -407,7 +484,7 @@ defineOptions({ name: 'MenuFormDialog' });
 
     <template #footer>
       <LxButton :disabled="saving" variant="ghost" @click="open = false">取消</LxButton>
-      <LxButton :loading="saving" variant="primary" @click="submit">
+      <LxButton :loading="saving" form="resource-form" type="submit" variant="primary">
         {{ isEdit ? '保存修改' : '创建资源' }}
       </LxButton>
     </template>
@@ -428,6 +505,7 @@ defineOptions({ name: 'MenuFormDialog' });
     color: var(--c-danger-fg);
     font-size: var(--c-text-sm);
     line-height: var(--c-lh-snug);
+    overflow-wrap: anywhere;
   }
 
   &__summary {
@@ -510,6 +588,8 @@ defineOptions({ name: 'MenuFormDialog' });
 
 .resource-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   align-content: start;
   gap: var(--c-s2);
   min-width: 0;
@@ -537,10 +617,26 @@ defineOptions({ name: 'MenuFormDialog' });
   }
 
   &__error {
+    overflow-wrap: anywhere;
     margin: 0;
     color: var(--c-danger-fg);
     font-size: var(--c-text-sm);
     line-height: var(--c-lh-snug);
+  }
+}
+
+.resource-form :deep(.lx-input-number) {
+  width: 100%;
+  min-width: 0;
+  height: var(--c-h-control);
+  padding: 0 var(--c-s3);
+  border: 1px solid var(--c-control-border);
+  border-radius: var(--c-r-sm);
+  background: var(--c-paper);
+  color: var(--c-ink-900);
+
+  &[aria-invalid='true'] {
+    border-color: var(--c-danger-fg);
   }
 }
 

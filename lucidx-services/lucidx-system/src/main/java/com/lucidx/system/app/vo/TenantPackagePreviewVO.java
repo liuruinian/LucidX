@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.util.List;
 
 import lombok.Data;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 租户换包/清空预览或绑定结果。
@@ -14,6 +15,10 @@ public class TenantPackagePreviewVO implements Serializable {
 	private static final long serialVersionUID = 1L;
 
 	private Long tenantId;
+
+	private @Nullable Long sourcePackageId;
+
+	private Long sessionVersion;
 
 	private Long packageId;
 

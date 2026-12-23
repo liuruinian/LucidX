@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import {
   getMembershipDirectory,
   getUserMembership,
@@ -13,6 +13,7 @@ import LxEmptyState from '@/components/patterns/LxEmptyState.vue';
 import type { OrganizationDirectory } from '@/types/organization';
 import type { User } from '@/types/system';
 import { departmentActive, membershipTree } from '../../organization/organizationTree';
+import { userError } from '../userValidation';
 
 const props = defineProps<{ user?: User }>();
 const open = defineModel<boolean>('open', { default: false });
@@ -26,6 +27,17 @@ const posts = ref<string[]>([]);
 const primary = ref('');
 let request = 0;
 const loadedFor = ref('');
+const initial = ref('');
+const initialPosts = ref<string[]>([]);
+const signature = computed(() =>
+  JSON.stringify([primary.value, [...departments.value].sort(), [...posts.value].sort()]),
+);
+const removedPosts = computed(
+  () => initialPosts.value.filter((id) => !posts.value.includes(id)).length,
+);
+const canSave = computed(
+  () => !saving.value && !loading.value && !!loadedFor.value && initial.value !== signature.value,
+);
 const tree = computed(() => membershipTree(directory.value, departments.value));
 const selectedOrganizations = computed(
   () =>
@@ -43,6 +55,7 @@ const primaryOptions = computed(() =>
     );
     return {
       value: id,
+      disabled: !departmentActive(id, directory.value),
       label: `${organization?.organizationName ?? ''} / ${node?.departmentName ?? id}${departmentActive(id, directory.value) ? '' : '（停用）'}`,
     };
   }),
@@ -59,6 +72,7 @@ function postActive(organizationId: string, status: string) {
 }
 
 watch(departments, (ids) => {
+  error.value = '';
   if (!ids.includes(primary.value)) primary.value = ids[0] ?? '';
   posts.value = posts.value.filter((id) => {
     const node = directory.value.posts.find((value) => value.id === id);
@@ -69,6 +83,9 @@ watch(departments, (ids) => {
 async function load() {
   const current = ++request;
   const id = props.user?.id;
+  loadedFor.value = '';
+  initial.value = '';
+  initialPosts.value = [];
   if (!open.value || !id) {
     loading.value = false;
     return;
@@ -79,26 +96,58 @@ async function load() {
   try {
     const [options, value] = await Promise.all([getMembershipDirectory(), getUserMembership(id)]);
     if (current !== request) return;
+    const selected = options.departments.filter((node) => value.departmentIds.includes(node.id));
+    const orgIds = new Set(selected.map((node) => node.organizationId));
+    const validPrimary =
+      value.departmentIds.length === 0
+        ? value.primaryDepartmentId == null
+        : !!value.primaryDepartmentId && value.departmentIds.includes(value.primaryDepartmentId);
+    if (
+      !validPrimary ||
+      selected.length !== value.departmentIds.length ||
+      selected.some(
+        (node) => !options.organizations.some((org) => org.id === node.organizationId),
+      ) ||
+      value.postIds.some(
+        (postId) =>
+          !options.posts.some((post) => post.id === postId && orgIds.has(post.organizationId)),
+      )
+    ) {
+      throw new Error('组织目录与现有归属不一致，请重新加载后核对。');
+    }
     directory.value = options;
     departments.value = [...value.departmentIds];
     posts.value = [...value.postIds];
     primary.value = value.primaryDepartmentId ?? '';
+    initial.value = signature.value;
+    initialPosts.value = [...posts.value];
     loadedFor.value = id;
   } catch (cause) {
-    if (current === request)
-      error.value = cause instanceof Error ? cause.message : '归属加载失败，请重试';
+    if (current === request) error.value = userError(cause, '归属加载失败，请重试');
   } finally {
     if (current === request) loading.value = false;
   }
 }
 
-watch([open, () => props.user?.id], load);
+watch([open, () => props.user?.id], load, { immediate: true });
+onBeforeUnmount(() => {
+  request++;
+});
 
 async function save() {
-  if (saving.value || loading.value || !props.user || loadedFor.value !== props.user.id) return;
+  if (!canSave.value || !open.value || !props.user || loadedFor.value !== props.user.id) return;
   error.value = '';
   if (departments.value.length && !departments.value.includes(primary.value)) {
     error.value = '请从已选部门中指定主部门';
+    return;
+  }
+  if (
+    departments.value.some((id) => !departmentActive(id, directory.value)) ||
+    postOptions.value.some(
+      (post) => posts.value.includes(post.id) && !postActive(post.organizationId, post.status),
+    )
+  ) {
+    error.value = '请先取消已停用的部门或岗位，再保存归属。';
     return;
   }
   saving.value = true;
@@ -111,7 +160,7 @@ async function save() {
     open.value = false;
     emit('saved');
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : '归属保存失败，请重试';
+    error.value = userError(cause, '未确认归属保存结果，请重新加载后核对。');
   } finally {
     saving.value = false;
   }
@@ -133,7 +182,7 @@ defineOptions({ name: 'UserMembershipDialog' });
       <LxButton v-if="!loadedFor" size="sm" @click="load">重试</LxButton>
     </div>
     <LxEmptyState v-if="loading" mode="loading" />
-    <div v-else-if="loadedFor" class="membership-grid">
+    <div v-else-if="loadedFor" :inert="saving" class="membership-grid">
       <section aria-label="部门归属" class="membership-panel">
         <h3>部门归属</h3>
         <p>可选择多个部门。取消某组织的全部部门时，会同时取消该组织岗位。</p>
@@ -181,12 +230,13 @@ defineOptions({ name: 'UserMembershipDialog' });
       </section>
       <p class="membership-note">
         已选 {{ departments.length }} 个部门、{{ posts.length }}
-        个岗位。归属发生变化将更新会话版本，可能需要重新登录；清空部门可解除全部归属。
+        个岗位。归属变更后当前租户需重新登录，清空部门会解除全部归属。
+        <strong v-if="removedPosts">保存后将同时移除 {{ removedPosts }} 个原有岗位。</strong>
       </p>
     </div>
     <template #footer>
       <LxButton :disabled="saving" variant="ghost" @click="open = false">取消</LxButton>
-      <LxButton :disabled="loading || !loadedFor" :loading="saving" variant="primary" @click="save"
+      <LxButton :disabled="!canSave" :loading="saving" variant="primary" @click="save"
         >保存归属
       </LxButton>
     </template>

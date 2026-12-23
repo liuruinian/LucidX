@@ -147,6 +147,7 @@ defineExpose({
     selection.value = Object.fromEntries(ids.map((id) => [id, true]));
   },
   getBodyElement: () => body.value,
+  getScrollElement: () => scroll.value,
   scrollToStart: () => scroll.value?.scrollTo({ top: 0 }),
 });
 
@@ -181,6 +182,7 @@ defineOptions({ name: 'LxDataTable' });
               v-for="column in columns"
               :key="column.id"
               :aria-sort="column.sortable ? sortState(column) : undefined"
+              :data-column="column.id"
               :data-align="column.align || 'left'"
               :style="{ width: `${widthOf(column)}px`, minWidth: `${widthOf(column)}px` }"
             >
@@ -223,6 +225,7 @@ defineOptions({ name: 'LxDataTable' });
               :key="column.id"
               :data-align="column.align || 'left'"
               :data-mono="column.mono || undefined"
+              :data-column="column.id"
             >
               <slot
                 v-if="column.slot"

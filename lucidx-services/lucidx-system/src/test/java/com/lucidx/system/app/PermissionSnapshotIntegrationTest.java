@@ -93,6 +93,7 @@ class PermissionSnapshotIntegrationTest extends AbstractPersistenceIntegrationTe
 	@Test
 	@DisplayName("权限 = 角色授权 ∩ 权限池：池子清空后权限为空但角色仍在")
 	void snapshotShouldIntersectRoleAuthorizationWithPool() {
+		this.tenantResourceService.grant(9001L, List.of(1200L));
 		long userId = as(TENANT_A, () -> this.userCommandService.create(userCmd("alice")));
 		long roleId = as(TENANT_A, () -> this.roleCommandService.create(roleCmd("ROLE_OPS")));
 		as(TENANT_A, () -> this.roleCommandService.assignResources(roleId, List.of(1200L)));
@@ -102,7 +103,6 @@ class PermissionSnapshotIntegrationTest extends AbstractPersistenceIntegrationTe
 			this.userCommandService.bindRoles(userId, cmd);
 			return null;
 		});
-		this.tenantResourceService.grant(9001L, List.of(1200L));
 
 		PermissionSnapshotDTO snapshot = this.permissionQueryService.snapshot(9001L, userId);
 
@@ -140,6 +140,7 @@ class PermissionSnapshotIntegrationTest extends AbstractPersistenceIntegrationTe
 	@Test
 	@DisplayName("平台租户不受权限池限制")
 	void platformTenantShouldIgnorePool() {
+		this.tenantResourceService.grant(9001L, List.of(1200L));
 		long userId = as(TENANT_A, () -> this.userCommandService.create(userCmd("alice")));
 		long roleId = as(TENANT_A, () -> this.roleCommandService.create(roleCmd("ROLE_OPS")));
 		as(TENANT_A, () -> this.roleCommandService.assignResources(roleId, List.of(1200L)));
@@ -149,7 +150,7 @@ class PermissionSnapshotIntegrationTest extends AbstractPersistenceIntegrationTe
 			this.userCommandService.bindRoles(userId, cmd);
 			return null;
 		});
-		// 租户 A 没有池子
+		// 清空企业池后，不再允许保留角色授权。
 		this.tenantResourceService.grant(9001L, List.of());
 		// 平台租户：直接看 A 的用户快照时仍是企业租户自身 → 空权限
 		assertThat(this.permissionQueryService.snapshot(9001L, userId).permissions()).isEmpty();

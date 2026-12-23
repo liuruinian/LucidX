@@ -15,7 +15,6 @@ import com.lucidx.common.permission.FieldDefinition;
 import com.lucidx.common.permission.FieldPolicySnapshot;
 import com.lucidx.common.tenant.TenantContextHolder;
 import com.lucidx.system.domain.gateway.UserGateway;
-import com.lucidx.system.domain.model.entity.User;
 import com.lucidx.system.domain.model.entity.UserFields;
 
 import org.springframework.stereotype.Service;
@@ -61,7 +60,7 @@ public class UserExportService {
 				throw new ServiceException(ErrorCode.FORBIDDEN, "无权导出字段 " + definition.name());
 			}
 		}
-		PageResult<User> page = this.users.page(keyword, status, 1, MAX_ROWS + 1);
+		PageResult<UserGateway.PageItem> page = this.users.managementPage(keyword, status, 1, MAX_ROWS + 1);
 		if (page.total() > MAX_ROWS) {
 			throw new ServiceException(ErrorCode.OPERATION_REJECTED, "用户导出最多 1000 条，请缩小筛选范围");
 		}
@@ -70,12 +69,12 @@ public class UserExportService {
 		}
 		List<Map<String, Object>> rows = page.records().stream().map(user -> {
 			Map<String, Object> values = new LinkedHashMap<>();
-			values.put("id", user.getId());
-			values.put("username", user.getUsername());
-			values.put("nickname", user.getNickname());
-			values.put("status", user.getStatus());
-			values.put("email", user.getEmail());
-			values.put("mobile", user.getMobile());
+			values.put("id", user.id());
+			values.put("username", user.username());
+			values.put("nickname", user.nickname());
+			values.put("status", user.status());
+			values.put("email", user.email());
+			values.put("mobile", user.mobile());
 			return this.guard.project(values, UserFields.DEFINITIONS, policy);
 		}).toList();
 		return ProtectedCsv.encode(columns, LABELS, rows);

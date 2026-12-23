@@ -1,9 +1,12 @@
 package com.lucidx.system.adapter.web;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
+import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
-import com.lucidx.common.dto.PageResult;
+import com.lucidx.common.core.ServiceException;
+import com.lucidx.common.web.filter.XssRequestWrapper;
 import com.lucidx.system.app.dto.UserCreateCmd;
 import com.lucidx.system.app.dto.UserPageQuery;
 import com.lucidx.system.app.dto.UserPasswordCmd;
@@ -11,7 +14,10 @@ import com.lucidx.system.app.dto.UserRoleCmd;
 import com.lucidx.system.app.dto.UserUpdateCmd;
 import com.lucidx.system.app.service.UserCommandService;
 import com.lucidx.system.app.service.UserQueryService;
+import com.lucidx.system.app.vo.UserPageVO;
+import com.lucidx.system.app.vo.UserRolesVO;
 import com.lucidx.system.app.vo.UserVO;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -23,6 +29,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.HtmlUtils;
+import org.springframework.web.util.WebUtils;
 
 /**
  * 用户管理接口（当前租户内）。
@@ -61,6 +69,7 @@ public class UserController {
 	@GetMapping("/export")
 	@PreAuthorize("hasAuthority('system:user:export')")
 	public org.springframework.http.ResponseEntity<byte[]> export(
+		HttpServletRequest request,
 		@org.springframework.web.bind.annotation.RequestParam(value = "keyword", required = false) String keyword,
 		@org.springframework.web.bind.annotation.RequestParam(value = "status", required = false) String status,
 		@org.springframework.web.bind.annotation.RequestParam(value = "columns",
@@ -69,19 +78,26 @@ public class UserController {
 			.cacheControl(org.springframework.http.CacheControl.noStore())
 			.header("Content-Disposition", "attachment; filename=users.csv")
 			.contentType(new org.springframework.http.MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
-			.body(this.exports.export(keyword, status, columns));
+			.body(this.exports.export(lookupText(request, "keyword", keyword), status, columns));
 	}
 
 	@GetMapping("/page")
 	@PreAuthorize("hasAuthority('system:user:list')")
-	public R<PageResult<UserVO>> page(@Valid UserPageQuery query) {
-		return R.ok(this.userQueryService.page(query));
+	public R<UserPageVO> page(@Valid UserPageQuery query, HttpServletRequest request) {
+		query.setKeyword(lookupText(request, "keyword", query.getKeyword()));
+		return R.ok(this.userQueryService.managementPage(query));
 	}
 
 	@GetMapping("/{id}")
 	@PreAuthorize("hasAuthority('system:user:list')")
 	public R<UserVO> detail(@PathVariable("id") long id) {
 		return R.ok(this.userQueryService.detail(id));
+	}
+
+	@GetMapping(value = "/{id}", params = "view=roles")
+	@PreAuthorize("hasAuthority('system:user:list') and hasAuthority('system:role:list')")
+	public R<UserRolesVO> roleBindings(@PathVariable("id") long id) {
+		return R.ok(this.userQueryService.roleBindings(id));
 	}
 
 	@PostMapping
@@ -128,10 +144,10 @@ public class UserController {
 
 	@DeleteMapping("/{id}/oidc-bindings")
 	@PreAuthorize("hasAuthority('system:user:update')")
-	public R<Void> unbindOidc(@PathVariable("id") long id,
+	public R<Void> unbindOidc(@PathVariable("id") long id, HttpServletRequest request,
 			@org.springframework.web.bind.annotation.RequestParam("issuer") String issuer,
 					@org.springframework.web.bind.annotation.RequestParam("subject") String subject) {
-		this.oidcBindings.unbind(id, issuer, subject);
+		this.oidcBindings.unbind(id, lookupText(request, "issuer", issuer), lookupText(request, "subject", subject));
 		return R.ok();
 	}
 
@@ -140,5 +156,20 @@ public class UserController {
 	public R<Void> delete(@PathVariable("id") long id) {
 		this.userCommandService.delete(id);
 		return R.ok();
+	}
+
+	/**
+	 * JSON 写入的是原文，查询与解绑需匹配同一文本。仅还原当前请求包装器添加的一层 HTML 转义，
+	 * 结果只作为查询绑定值，仍由用例校验身份并按输出上下文编码。
+	 */
+	private static @Nullable String lookupText(HttpServletRequest request, String name, @Nullable String value) {
+		String[] values = request.getParameterValues(name);
+		if (values != null && values.length > 1) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "查询参数不能重复");
+		}
+		if (value == null || WebUtils.getNativeRequest(request, XssRequestWrapper.class) == null) {
+			return value;
+		}
+		return HtmlUtils.htmlUnescape(value);
 	}
 }

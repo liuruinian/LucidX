@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import lombok.Data;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 修改租户入参。
@@ -19,6 +20,9 @@ public class TenantUpdateCmd {
 
 	@NotNull(message = "租户主键不能为空")
 	private Long id;
+
+	@Size(max = 96)
+	private @Nullable String expectedRevision;
 
 	@Size(max = 128, message = "租户名称不超过 128 字符")
 	private String tenantName;

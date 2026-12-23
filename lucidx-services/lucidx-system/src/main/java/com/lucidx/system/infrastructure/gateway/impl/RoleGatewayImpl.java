@@ -68,18 +68,22 @@ public class RoleGatewayImpl implements RoleGateway {
 	}
 
 	@Override
-	public PageResult<Role> page(@Nullable String keyword, @Nullable String status, int pageNum, int pageSize) {
+	public PageResult<PageItem> pageWithTenant(@Nullable String keyword, @Nullable String status,
+			int pageNum, int pageSize) {
 		String pattern = keyword == null || keyword.isBlank() ? null : "%" + keyword + "%";
 		String state = status == null || status.isBlank() ? null : status;
+		boolean overview = TenantContextHolder.require().platformWide();
 		List<RolePageRow> rows = this.roleMapper.selectPageWithTotal(
-			new Page<>(pageNum, pageSize, false), pattern, state);
+			new Page<>(pageNum, pageSize, false), pattern, state, overview);
 		List<RolePageRow> counted = rows;
 		if (rows.isEmpty() && pageNum > 1) {
 			// 超出最后一页时没有窗口值，仅此情况补读首条。
-			counted = this.roleMapper.selectPageWithTotal(new Page<>(1, 1, false), pattern, state);
+			counted = this.roleMapper.selectPageWithTotal(new Page<>(1, 1, false), pattern, state, overview);
 		}
 		long total = counted.isEmpty() ? 0L : counted.getFirst().getRowTotal();
-		List<Role> records = rows.stream().map(RoleConverter::toDomain).toList();
+		List<PageItem> records = rows.stream()
+			.map(row -> new PageItem(RoleConverter.toDomain(row), row.getTenantCode(), row.getTenantName()))
+			.toList();
 		return PageResult.of(records, total, pageNum, pageSize);
 	}
 

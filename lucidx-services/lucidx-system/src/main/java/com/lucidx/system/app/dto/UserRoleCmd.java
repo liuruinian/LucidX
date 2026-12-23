@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import lombok.Data;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 用户角色绑定入参。
@@ -20,4 +21,8 @@ public class UserRoleCmd {
 	@NotNull(message = "角色列表不能为 null；解绑请传空数组")
 	@Size(max = 2000)
 	private List<@NotNull @Positive Long> roleIds;
+
+	/** 新版页面回传打开弹窗时的绑定集合，旧调用方仍可省略。 */
+	@Size(max = 2000)
+	private @Nullable List<@NotNull @Positive Long> expectedRoleIds;
 }

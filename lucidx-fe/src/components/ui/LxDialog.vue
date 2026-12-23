@@ -124,6 +124,11 @@ defineOptions({ name: 'LxDialog' });
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--c-s4);
+
+    > div {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
   }
 
   &__title {
@@ -136,7 +141,9 @@ defineOptions({ name: 'LxDialog' });
   }
 
   &__description {
+    max-height: 22dvh;
     margin: var(--c-s1) 0 0;
+    overflow-y: auto;
     color: var(--c-ink-500);
     font-size: var(--c-text-sm);
   }
@@ -154,6 +161,7 @@ defineOptions({ name: 'LxDialog' });
 
   &__close {
     display: grid;
+    flex-shrink: 0;
     width: var(--c-h-control-sm);
     height: var(--c-h-control-sm);
     padding: 0;

@@ -10,10 +10,10 @@ import com.lucidx.system.app.dto.TenantStatusCmd;
 import com.lucidx.system.app.dto.TenantUpdateCmd;
 import com.lucidx.system.app.event.TenantAccessChangedEvent;
 import com.lucidx.system.app.service.TenantCommandService;
-import com.lucidx.system.domain.gateway.OrganizationGateway;
+import com.lucidx.system.app.service.support.TenantManagementChecks;
 import com.lucidx.system.domain.gateway.TenantGateway;
-import com.lucidx.system.domain.model.entity.OrganizationReference;
 import com.lucidx.system.domain.model.entity.Tenant;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -30,13 +30,13 @@ public class TenantCommandServiceImpl implements TenantCommandService {
 
 	private final TenantGateway tenantGateway;
 	private final ApplicationEventPublisher eventPublisher;
-	private final OrganizationGateway organizations;
+	private final TenantManagementChecks checks;
 
 	public TenantCommandServiceImpl(TenantGateway tenantGateway, ApplicationEventPublisher eventPublisher,
-			OrganizationGateway organizations) {
+			TenantManagementChecks checks) {
 		this.tenantGateway = tenantGateway;
 		this.eventPublisher = eventPublisher;
-		this.organizations = organizations;
+		this.checks = checks;
 	}
 
 	@Override
@@ -69,7 +69,14 @@ public class TenantCommandServiceImpl implements TenantCommandService {
 	@Transactional
 	@com.lucidx.common.audit.Audited(operation = "system:tenant:update", targetType = "TENANT", tenantFromTarget = true)
 	public void update(TenantUpdateCmd cmd) {
+		this.tenantGateway.lockPermissions(cmd.getId());
 		Tenant tenant = require(cmd.getId());
+		TenantGateway.Usage usage = this.checks.usage(cmd.getId(), cmd.getExpectedRevision());
+		if (cmd.getMaxUsers() != null && cmd.getMaxUsers() < usage.usedAccounts()
+				&& !cmd.getMaxUsers().equals(tenant.getMaxUsers())) {
+			throw new ServiceException(ErrorCode.OPERATION_REJECTED,
+				"新额度不能低于现有 " + usage.usedAccounts() + " 个账号，停用账号也计入用量");
+		}
 		if (cmd.getTenantName() != null && !cmd.getTenantName().isBlank()) {
 			tenant = tenant.rename(cmd.getTenantName());
 		}
@@ -84,11 +91,15 @@ public class TenantCommandServiceImpl implements TenantCommandService {
 	@Transactional
 	@com.lucidx.common.audit.Audited(operation = "system:tenant:status", targetType = "TENANT", tenantFromTarget = true)
 	public void changeStatus(TenantStatusCmd cmd) {
+		this.tenantGateway.lockPermissions(cmd.getId());
 		Tenant tenant = require(cmd.getId());
 		Tenant changed = tenant.changeStatus(cmd.getStatus());
 		if (changed == tenant) {
 			// 幂等：目标状态与当前一致，不递增版本，避免把在线用户无故踢下线
 			return;
+		}
+		if (cmd.getExpectedRevision() != null) {
+			this.checks.usage(cmd.getId(), cmd.getExpectedRevision());
 		}
 		this.tenantGateway.update(changed, tenant.getSessionVersion());
 		this.eventPublisher.publishEvent(new TenantAccessChangedEvent(changed.getId()));
@@ -98,12 +109,26 @@ public class TenantCommandServiceImpl implements TenantCommandService {
 	@Transactional
 	@com.lucidx.common.audit.Audited(operation = "system:tenant:delete", targetType = "TENANT", tenantFromTarget = true)
 	public void delete(long tenantId) {
+		deleteChecked(tenantId, null);
+	}
+
+	@Override
+	@Transactional
+	@com.lucidx.common.audit.Audited(operation = "system:tenant:delete", targetType = "TENANT", tenantFromTarget = true)
+	public void delete(long tenantId, @Nullable String expectedRevision) {
+		deleteChecked(tenantId, expectedRevision);
+	}
+
+	private void deleteChecked(long tenantId, @Nullable String expectedRevision) {
+		this.tenantGateway.lockPermissions(tenantId);
 		Tenant tenant = require(tenantId);
 		tenant.checkDeletable();
-		List<OrganizationReference> references = this.organizations.listByTenant(tenantId);
-		if (!references.isEmpty()) {
-			throw new ServiceException(ErrorCode.OPERATION_REJECTED,
-				"租户仍包含组织，请先清理：" + references.stream().map(value -> value.name()).toList());
+		if (expectedRevision != null) {
+			this.checks.usage(tenantId, expectedRevision);
+		}
+		List<String> blockers = this.checks.blockers(tenant);
+		if (!blockers.isEmpty()) {
+			throw new ServiceException(ErrorCode.OPERATION_REJECTED, "无法删除租户。" + String.join("。", blockers));
 		}
 		this.tenantGateway.deleteById(tenantId);
 		this.eventPublisher.publishEvent(new TenantAccessChangedEvent(tenantId));

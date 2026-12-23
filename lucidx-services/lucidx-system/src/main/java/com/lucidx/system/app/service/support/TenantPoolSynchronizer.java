@@ -63,12 +63,14 @@ public class TenantPoolSynchronizer {
 	}
 
 	public TenantPoolChange applyPackageChange(long tenantId, Collection<Long> newPackageResources) {
+		this.tenantGateway.lockPermissions(tenantId);
 		TenantPoolChange preview = previewPackageChange(tenantId, newPackageResources);
 		this.tenantResourceGateway.replacePackage(tenantId, newPackageResources);
 		return applyCleanupAndVersion(tenantId, preview);
 	}
 
 	public TenantPoolChange applyManualChange(long tenantId, Collection<Long> newManualResources) {
+		this.tenantGateway.lockPermissions(tenantId);
 		TenantPoolChange preview = previewManualChange(tenantId, newManualResources);
 		this.tenantResourceGateway.replaceManual(tenantId, newManualResources);
 		return applyCleanupAndVersion(tenantId, preview);

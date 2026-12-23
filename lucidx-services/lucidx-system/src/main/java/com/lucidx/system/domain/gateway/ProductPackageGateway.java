@@ -20,6 +20,11 @@ public interface ProductPackageGateway {
 
 	Optional<ProductPackage> findById(long packageId);
 
+	/** 绑定时持有共享锁，产品包的修改和删除持有排他锁。 */
+	Optional<ProductPackage> findForBinding(long packageId);
+
+	Optional<ProductPackage> findForUpdate(long packageId);
+
 	List<ProductPackage> findByIds(Collection<Long> packageIds);
 
 	List<ProductPackage> listAll();

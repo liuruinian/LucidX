@@ -6,9 +6,12 @@ import java.util.Set;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.dto.PageResult;
+import com.lucidx.common.tenant.TenantContextHolder;
 import com.lucidx.system.app.assembler.RoleAssembler;
 import com.lucidx.system.app.dto.RolePageQuery;
 import com.lucidx.system.app.service.RoleQueryService;
+import com.lucidx.system.app.service.support.RoleGrantPolicy;
+import com.lucidx.system.app.vo.RoleGrantVO;
 import com.lucidx.system.app.vo.RoleVO;
 import com.lucidx.system.domain.gateway.RoleDataScopeGateway;
 import com.lucidx.system.domain.gateway.RoleGateway;
@@ -28,19 +31,29 @@ public class RoleQueryServiceImpl implements RoleQueryService {
 
 	private final RoleGateway roleGateway;
 	private final RoleDataScopeGateway dataScopes;
+	private final RoleGrantPolicy grants;
 
-	public RoleQueryServiceImpl(RoleGateway roleGateway, RoleDataScopeGateway dataScopes) {
+	public RoleQueryServiceImpl(RoleGateway roleGateway, RoleDataScopeGateway dataScopes,
+			RoleGrantPolicy grants) {
 		this.roleGateway = roleGateway;
 		this.dataScopes = dataScopes;
+		this.grants = grants;
 	}
 
 	@Override
 	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
 	public PageResult<RoleVO> page(RolePageQuery query) {
-		PageResult<Role> result = this.roleGateway.page(query.getKeyword(), query.getStatus(),
-			query.getPageNum(), query.getPageSize());
-		return PageResult.of(result.records().stream().map(RoleAssembler::toVO).toList(),
-			result.total(), result.pageNum(), result.pageSize());
+		PageResult<RoleGateway.PageItem> result = this.roleGateway.pageWithTenant(
+			query.getKeyword(), query.getStatus(), query.getPageNum(), query.getPageSize());
+		boolean readOnly = TenantContextHolder.require().platformWide();
+		List<RoleVO> records = result.records().stream().map(item -> {
+			RoleVO role = RoleAssembler.toVO(item.role());
+			role.setTenantCode(item.tenantCode());
+			role.setTenantName(item.tenantName());
+			role.setReadOnly(readOnly);
+			return role;
+		}).toList();
+		return PageResult.of(records, result.total(), result.pageNum(), result.pageSize());
 	}
 
 	@Override
@@ -51,6 +64,11 @@ public class RoleQueryServiceImpl implements RoleQueryService {
 		vo.setScopeOrganizationIds(scope.organizationIds());
 		vo.setScopeDepartmentIds(scope.departmentIds());
 		return vo;
+	}
+
+	@Override
+	public RoleGrantVO grantView(long roleId) {
+		return this.grants.view(roleId, resourceIds(roleId));
 	}
 
 	@Override

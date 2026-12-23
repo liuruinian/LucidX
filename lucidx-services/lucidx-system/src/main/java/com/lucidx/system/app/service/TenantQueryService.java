@@ -3,6 +3,7 @@ package com.lucidx.system.app.service;
 import com.lucidx.api.system.dto.TenantInfoDTO;
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.app.dto.TenantPageQuery;
+import com.lucidx.system.app.vo.TenantDeletionVO;
 import com.lucidx.system.app.vo.TenantVO;
 
 /**
@@ -13,6 +14,8 @@ public interface TenantQueryService {
 	PageResult<TenantVO> page(TenantPageQuery query);
 
 	TenantVO detail(long tenantId);
+
+	TenantDeletionVO deletion(long tenantId);
 
 	/**
 	 * auth 登录用：按企业编码取认证快照；不存在抛 {@code ErrorCode.NOT_FOUND}

@@ -9,8 +9,10 @@ export interface Tenant {
   schemaName?: string;
   dsKey?: string;
   status: string;
-  expireAt?: string;
-  maxUsers?: number;
+  expireAt?: string | null;
+  maxUsers?: number | null;
+  usedAccounts?: number | string;
+  revision?: string;
   sessionVersion: string;
   contactPerson?: string;
   contactPhone?: string;
@@ -29,6 +31,8 @@ export type UserFieldAccess = Partial<Record<'email' | 'mobile', FieldAccess>>;
 export interface User {
   id: string;
   username: string;
+  tenantCode?: string;
+  tenantName?: string;
   nickname?: string;
   email?: string | null;
   mobile?: string | null;
@@ -53,6 +57,9 @@ export interface OidcBindingInput {
 
 export interface Role {
   id: string;
+  tenantCode?: string;
+  tenantName?: string;
+  readOnly?: boolean;
   roleCode: string;
   roleName: string;
   dataScope: string;
@@ -61,6 +68,12 @@ export interface Role {
   resourceIds?: string[];
   scopeOrganizationIds?: string[];
   scopeDepartmentIds?: string[];
+}
+
+export interface UserRoles {
+  userId: string;
+  readOnly: boolean;
+  roles: Pick<Role, 'id' | 'roleCode' | 'roleName' | 'status'>[];
 }
 
 export interface Resource {
@@ -82,6 +95,14 @@ export interface Resource {
   children?: Resource[];
 }
 
+export interface RoleGrantView {
+  roleId: string;
+  readOnly: boolean;
+  resourceIds: string[];
+  selectableIds: string[];
+  tree: Resource[];
+}
+
 export interface RoleDiff {
   added: string[];
   removed: string[];
@@ -100,8 +121,8 @@ export interface TenantCreateInput {
   isolationMode: string;
   schemaName?: string;
   dsKey?: string;
-  expireAt?: string;
-  maxUsers?: number;
+  expireAt?: string | null;
+  maxUsers?: number | null;
   contactPerson?: string;
   contactPhone?: string;
   boundDomain?: string;
@@ -112,7 +133,16 @@ export type TenantUpdateInput = Pick<
   'tenantName' | 'expireAt' | 'maxUsers' | 'contactPerson' | 'contactPhone' | 'boundDomain'
 > & {
   id: string;
+  expectedRevision?: string;
 };
+
+export interface TenantDeletion {
+  tenantId: string;
+  tenantCode: string;
+  tenantName: string;
+  revision: string;
+  blockers: string[];
+}
 
 export interface ProductPackage {
   id: string;
@@ -175,6 +205,8 @@ export interface TenantPackageConfig {
 
 export interface TenantPackagePreview {
   tenantId: string;
+  sourcePackageId?: string | null;
+  sessionVersion: string;
   packageId?: string | null;
   packageName?: string | null;
   packageResourceIds: string[];

@@ -74,6 +74,26 @@ function save() {
 }
 
 describe('user membership dialog', () => {
+  it('blocks saves without changes', async () => {
+    await render();
+    const saveButton = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+      (node) => node.textContent?.trim() === '保存归属',
+    )!;
+    expect(saveButton.disabled).toBe(true);
+  });
+
+  it('does not silently discard assignments missing from the returned directory', async () => {
+    vi.mocked(api.getUserMembership).mockResolvedValue({
+      primaryDepartmentId: '1',
+      departmentIds: ['1'],
+      postIds: ['999'],
+    });
+    await render();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('目录');
+    save();
+    await flushPromises();
+    expect(api.replaceUserMembership).not.toHaveBeenCalled();
+  });
   it('selects a primary department and post without sending tenant or roles', async () => {
     const wrapper = await render();
     checkboxes()[1]!.click();

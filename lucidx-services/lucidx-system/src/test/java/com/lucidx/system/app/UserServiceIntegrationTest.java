@@ -1,6 +1,12 @@
 package com.lucidx.system.app;
 
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import com.lucidx.api.system.dto.UserAuthSnapshotDTO;
@@ -18,13 +24,21 @@ import com.lucidx.system.app.dto.UserUpdateCmd;
 import com.lucidx.system.app.service.UserCommandService;
 import com.lucidx.system.app.service.UserQueryService;
 import com.lucidx.system.app.vo.UserVO;
+import com.lucidx.system.domain.gateway.UserGateway;
+import com.lucidx.system.domain.model.entity.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -42,6 +56,8 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 	private final UserQueryService userQueryService;
 
+	private final UserGateway users;
+
 	private final PasswordEncoder passwordEncoder;
 
 	@Autowired
@@ -49,11 +65,13 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 		JdbcTemplate jdbcTemplate,
 		UserCommandService userCommandService,
 		UserQueryService userQueryService,
+		UserGateway users,
 		PasswordEncoder passwordEncoder
 	) {
 		super(jdbcTemplate);
 		this.userCommandService = userCommandService;
 		this.userQueryService = userQueryService;
+		this.users = users;
 		this.passwordEncoder = passwordEncoder;
 	}
 
@@ -76,6 +94,251 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 		// bindRoles 会递增租户会话版本，需要租户行存在
 		ensureTenant(9001L, "tenant-a");
 		ensureTenant(9002L, "tenant-b");
+		this.jdbcTemplate.update("update lx_sys_tenant set max_users = null where id in (9001, 9002)");
+	}
+
+	@Test
+	void createReservesTheLastAccountOnceEvenWithConcurrentRequests() throws Exception {
+		this.jdbcTemplate.update("update lx_sys_tenant set max_users = 1 where id = 9001");
+		CyclicBarrier start = new CyclicBarrier(2);
+		try (ExecutorService workers = Executors.newFixedThreadPool(2)) {
+			Future<Integer> first = workers.submit(() -> createAtBarrier(start, "racer_a"));
+			Future<Integer> second = workers.submit(() -> createAtBarrier(start, "racer_b"));
+			assertThat(List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS)))
+				.containsExactlyInAnyOrder(0, ErrorCode.OPERATION_REJECTED.getCode());
+		}
+		assertThat(as(TENANT_A, () -> this.userQueryService.page(new UserPageQuery()).total())).isOne();
+		assertThat(as(TENANT_B, () -> this.userCommandService.create(sample("other_org")))).isPositive();
+	}
+
+	private int createAtBarrier(CyclicBarrier start, String name) throws Exception {
+		start.await(10, TimeUnit.SECONDS);
+		try {
+			as(TENANT_A, () -> this.userCommandService.create(sample(name)));
+			return 0;
+		}
+		catch (ServiceException failure) {
+			return failure.getCode();
+		}
+	}
+
+	private static UserCreateCmd sample(String name) {
+		return userCmd(name, UUID.randomUUID().toString());
+	}
+
+	@Test
+	void savingTheSameRolesDoesNotExpireTenantSessions() {
+		long userId = as(TENANT_A, () -> this.userCommandService.create(sample("no_change")));
+		long before = tenantVersion(9001L);
+		UserRoleCmd empty = new UserRoleCmd();
+		empty.setRoleIds(List.of());
+		TenantContextHolder.runWith(TENANT_A, () -> this.userCommandService.bindRoles(userId, empty));
+		assertThat(tenantVersion(9001L)).isEqualTo(before);
+	}
+
+	@Test
+	void creatingUsersInTheGlobalViewIsExplicitlyRejected() {
+		LxTenant overview = LxTenant.platformWide(1L, "platform", 0L);
+		assertThatThrownBy(() -> as(overview, () -> this.userCommandService.create(sample("global_create"))))
+				.isInstanceOfSatisfying(ServiceException.class, error ->
+					assertThat(error.getCode()).isEqualTo(ErrorCode.CROSS_TENANT_DENIED.getCode()));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"DISABLED", " disabled "})
+	void currentAccountCannotBeDisabledOrDeletedByItsOwnOperator(String status) {
+		long id = as(TENANT_A, () -> this.userCommandService.create(sample("signed_in")));
+		Jwt actor = Jwt.withTokenValue(UUID.randomUUID().toString())
+			.header("alg", "RS256").subject(Long.toString(id)).build();
+		SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(actor, List.of()));
+		try {
+			UserUpdateCmd profile = new UserUpdateCmd();
+			profile.setId(id);
+			profile.setStatus(status);
+			assertThatThrownBy(() -> TenantContextHolder.runWith(TENANT_A,
+					() -> this.userCommandService.update(profile))).isInstanceOfSatisfying(ServiceException.class,
+						error -> assertThat(error.getCode()).isEqualTo(ErrorCode.OPERATION_REJECTED.getCode()));
+			assertThatThrownBy(() -> TenantContextHolder.runWith(TENANT_A,
+					() -> this.userCommandService.delete(id))).isInstanceOfSatisfying(ServiceException.class,
+						error -> assertThat(error.getCode()).isEqualTo(ErrorCode.OPERATION_REJECTED.getCode()));
+		}
+		finally {
+			SecurityContextHolder.clearContext();
+		}
+		assertThat(as(TENANT_A, () -> this.userQueryService.detail(id)).getStatus()).isEqualTo("ACTIVE");
+	}
+
+	@Test
+	void unchangedStatusDoesNotInvalidateSessionsAfterNormalization() {
+		long id = as(TENANT_A, () -> this.userCommandService.create(sample("stable_member")));
+		long version = tenantVersion(TENANT_A.tenantId());
+		UserUpdateCmd profile = new UserUpdateCmd();
+		profile.setId(id);
+		profile.setStatus(" active ");
+		profile.setNickname("仅更新昵称");
+		TenantContextHolder.runWith(TENANT_A, () -> this.userCommandService.update(profile));
+		assertThat(as(TENANT_A, () -> this.userQueryService.detail(id).getNickname())).isEqualTo("仅更新昵称");
+		assertThat(tenantVersion(TENANT_A.tenantId())).isEqualTo(version);
+	}
+
+	@Test
+	void staleProfileAndPasswordWritesCannotAffectTheReplacementAccount() {
+		TenantContextHolder.runWith(TENANT_A, () -> {
+			long id = this.userCommandService.create(sample("reused_login"));
+			User stale = this.users.findById(id).orElseThrow();
+			this.userCommandService.delete(id);
+			long replacement = this.userCommandService.create(sample("reused_login"));
+			User current = this.users.findById(replacement).orElseThrow();
+			assertThatThrownBy(() -> this.users.update(stale)).isInstanceOfSatisfying(ServiceException.class,
+					ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.NOT_FOUND.getCode()));
+			assertThatThrownBy(() -> this.users.updatePassword(id, stale.getPasswordHash()))
+				.isInstanceOfSatisfying(ServiceException.class,
+					ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.NOT_FOUND.getCode()));
+			assertThatThrownBy(() -> this.userCommandService.delete(id))
+				.isInstanceOfSatisfying(ServiceException.class,
+					ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.NOT_FOUND.getCode()));
+			assertThat(this.users.findById(replacement).orElseThrow().getPasswordHash()
+				.equals(current.getPasswordHash())).isTrue();
+		});
+	}
+
+	@Test
+	void concurrentDuplicateAtTheUniqueIndexIsReportedAsAConflict() {
+		TenantContextHolder.runWith(TENANT_A, () -> {
+			long id = this.userCommandService.create(sample("same_login"));
+			User stored = this.users.findById(id).orElseThrow();
+			User second = User.create(id + 1, stored.getUsername(), stored.getPasswordHash(), null, null, null);
+			assertThatThrownBy(() -> this.users.insert(second)).hasCauseInstanceOf(DuplicateKeyException.class)
+				.isInstanceOfSatisfying(ServiceException.class,
+					ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.CONFLICT.getCode()));
+			assertThat(this.users.accountQuota(false).used()).isOne();
+		});
+	}
+
+	@Test
+	void managementProjectionExcludesPersonalDataFromDiagnosticText() {
+		UserGateway.PageItem row = new UserGateway.PageItem(42L, "qa.operator", "测试用户",
+				"member@example.org", "123456", "ACTIVE", "example", "示例企业");
+		assertThat(row.toString()).isEqualTo("UserPageItem[id=42]");
+	}
+
+	@Test
+	void accountQuotaRequiresAnExistingSingleTenant() {
+		LxTenant overview = LxTenant.platformWide(1L, "platform", 0L);
+		assertThatThrownBy(() -> as(overview, () -> this.users.accountQuota(false)))
+			.isInstanceOfSatisfying(ServiceException.class,
+				ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.CROSS_TENANT_DENIED.getCode()));
+		LxTenant missing = LxTenant.of(987654321L, "absent-account-quota", IsolationMode.ROW, 0L);
+		assertThatThrownBy(() -> as(missing, () -> this.users.accountQuota(false)))
+			.isInstanceOfSatisfying(ServiceException.class,
+				ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.NOT_FOUND.getCode()));
+	}
+
+	@Test
+	void resetOnlyChangesThePasswordAndRejectsValuesAboveTheBcryptByteLimit() {
+		long id = as(TENANT_A, () -> this.userCommandService.create(sample("temporary_account")));
+		long version = tenantVersion(9001L);
+		UserPasswordCmd request = new UserPasswordCmd();
+		request.setPassword("临".repeat(25));
+		assertThatThrownBy(() -> TenantContextHolder.runWith(TENANT_A,
+				() -> this.userCommandService.resetPassword(id, request)))
+			.isInstanceOfSatisfying(ServiceException.class,
+				error -> assertThat(error.getCode()).isEqualTo(ErrorCode.PARAM_INVALID.getCode()));
+		request.setPassword(UUID.randomUUID().toString());
+		TenantContextHolder.runWith(TENANT_A, () -> this.userCommandService.resetPassword(id, request));
+		assertThat(as(TENANT_A, () -> this.userQueryService.detail(id)).getNickname())
+				.isEqualTo("temporary_account-nick");
+		assertThat(tenantVersion(9001L)).isEqualTo(version);
+	}
+
+	@Test
+	void disabledAccountStillUsesCapacityUntilDeletedAndFiltersDoNotChangeQuota() {
+		this.jdbcTemplate.update("update lx_sys_tenant set max_users = 1 where id = 9001");
+		long id = as(TENANT_A, () -> this.userCommandService.create(sample("quota_check")));
+		UserUpdateCmd disable = new UserUpdateCmd();
+		disable.setId(id);
+		disable.setStatus("DISABLED");
+		TenantContextHolder.runWith(TENANT_A, () -> this.userCommandService.update(disable));
+		UserPageQuery active = new UserPageQuery();
+		active.setStatus("ACTIVE");
+		assertThat(as(TENANT_A, () -> this.userQueryService.page(active)).total()).isZero();
+		assertThat(as(TENANT_A, () -> this.userQueryService.managementPage(active)).usedAccounts()).isEqualTo(1L);
+		assertThat(as(TENANT_A, () -> this.userQueryService.managementPage(active)).maxUsers()).isOne();
+		assertThatThrownBy(() -> as(TENANT_A, () -> this.userCommandService.create(sample("too_many"))))
+				.isInstanceOfSatisfying(ServiceException.class, error ->
+					assertThat(error.getCode()).isEqualTo(ErrorCode.OPERATION_REJECTED.getCode()));
+		TenantContextHolder.runWith(TENANT_A, () -> this.userCommandService.delete(id));
+		assertThat(as(TENANT_A, () -> this.userCommandService.create(sample("replacement")))).isPositive();
+	}
+
+	@Test
+	void pageTreatsSearchWildcardsAndBackslashesAsLiteralText() {
+		UserCreateCmd special = sample("alice_test");
+		special.setNickname("进度 50%\\审核");
+		long id = as(TENANT_A, () -> this.userCommandService.create(special));
+		as(TENANT_A, () -> this.userCommandService.create(sample("aliceXtest")));
+		UserPageQuery query = new UserPageQuery();
+		for (String keyword : List.of("_", "%", "\\", " ALICE_T ", "进度 50%\\审")) {
+			query.setKeyword(keyword);
+			assertThat(as(TENANT_A, () -> this.userQueryService.page(query)).records())
+				.as("keyword %s", keyword).singleElement().satisfies(row -> assertThat(row.getId()).isEqualTo(id));
+		}
+	}
+
+	@Test
+	void overviewIdentifiesTheTenantForDuplicateNamesAndDoesNotExposeContactsOrWriteAccess() {
+		as(TENANT_A, () -> this.userCommandService.create(sample("shared_name")));
+		long foreign = as(TENANT_B, () -> this.userCommandService.create(sample("shared_name")));
+		LxTenant overview = LxTenant.platformWide(1L, "platform", 0L);
+		UserPageQuery query = new UserPageQuery();
+		query.setKeyword("tenant-b");
+		assertThat(as(overview, () -> this.userQueryService.managementPage(query)).readOnly()).isTrue();
+		assertThat(as(overview, () -> this.userQueryService.page(query)).records()).singleElement()
+				.satisfies(row -> {
+					assertThat(row.getId()).isEqualTo(foreign);
+					assertThat(row.getTenantCode()).isEqualTo("tenant-b");
+					assertThat(row.getEmail()).isNull();
+				});
+		assertThat(as(TENANT_A, () -> this.userQueryService.page(query)).total()).isZero();
+		assertThatThrownBy(() -> TenantContextHolder.runWith(overview,
+				() -> this.userCommandService.delete(foreign))).isInstanceOf(ServiceException.class);
+		assertThat(as(TENANT_B, () -> this.userQueryService.detail(foreign)).getUsername())
+				.isEqualTo("shared_name");
+	}
+
+	@Test
+	void roleBindingRejectsStaleSetsAndNewDisabledRolesWithoutLosingCurrentRoles() {
+		long id = as(TENANT_A, () -> this.userCommandService.create(sample("member")));
+		this.jdbcTemplate.update("""
+			insert into lx_sys_role(id, tenant_id, role_code, role_name, status) values
+				(990021, 9001, 'ALLOWED', '可用角色', 'ACTIVE'),
+				(990022, 9001, 'PAUSED', '停用角色', 'DISABLED')
+			""");
+		try {
+			UserRoleCmd cmd = new UserRoleCmd();
+			cmd.setRoleIds(List.of(990021L));
+			cmd.setExpectedRoleIds(List.of());
+			TenantContextHolder.runWith(TENANT_A, () -> this.userCommandService.bindRoles(id, cmd));
+			long version = tenantVersion(9001L);
+			cmd.setRoleIds(List.of());
+			assertThatThrownBy(() -> TenantContextHolder.runWith(TENANT_A,
+					() -> this.userCommandService.bindRoles(id, cmd)))
+					.isInstanceOfSatisfying(ServiceException.class, error ->
+						assertThat(error.getCode()).isEqualTo(ErrorCode.CONFLICT.getCode()));
+			cmd.setExpectedRoleIds(List.of(990021L));
+			cmd.setRoleIds(List.of(990022L));
+			assertThatThrownBy(() -> TenantContextHolder.runWith(TENANT_A,
+					() -> this.userCommandService.bindRoles(id, cmd))).isInstanceOf(ServiceException.class);
+			assertThat(as(TENANT_A, () -> this.userQueryService.roleBindings(id)).roles())
+					.singleElement().satisfies(role -> assertThat(role.roleCode()).isEqualTo("ALLOWED"));
+			assertThatThrownBy(() -> as(TENANT_B, () -> this.userQueryService.roleBindings(id)))
+					.isInstanceOf(ServiceException.class);
+			assertThat(tenantVersion(9001L)).isEqualTo(version);
+		}
+		finally {
+			this.jdbcTemplate.update("delete from lx_sys_user_role where user_id = ?", id);
+			this.jdbcTemplate.update("delete from lx_sys_role where id in (990021, 990022)");
+		}
 	}
 
 	@Test

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { getMenuTree } from '@/api/menu';
 import { getPackageOptions } from '@/api/package';
 import { bindTenantPackage, getTenantPackageConfig, previewTenantPackage } from '@/api/tenant';
@@ -19,135 +19,218 @@ import {
   collectPreviewDefaultExpandedIds,
   collectPreviewExpandableIds,
 } from '@/views/system/package/packageTree';
+import { tenantError, tenantKind } from '../tenantForm';
 import PackagePreviewTree from './PackagePreviewTree.vue';
 
 defineOptions({ name: 'TenantPackageDialog' });
 
-const props = defineProps<{
-  tenant: Tenant | null;
-}>();
-
+const props = withDefaults(defineProps<{ tenant: Tenant | null; canReadMenu?: boolean }>(), {
+  canReadMenu: true,
+});
 const open = defineModel<boolean>('open', { default: false });
 const emit = defineEmits<{ saved: [] }>();
-
 const loading = ref(false);
 const saving = ref(false);
 const error = ref('');
+const previewError = ref('');
 const options = ref<ProductPackageOption[]>([]);
 const menuResources = ref<Resource[]>([]);
-const config = ref<TenantPackageConfig | null>(null);
-const preview = ref<TenantPackagePreview | null>(null);
+const config = ref<TenantPackageConfig>();
+const preview = ref<TenantPackagePreview>();
 const previewLoading = ref(false);
 const previewExpandedIds = ref<string[]>([]);
 const selectedPackageId = ref('');
-let ready = false;
+const confirmed = ref(false);
+let request = 0;
 let previewToken = 0;
 
 const selectOptions = computed(() => [
   { value: '', label: '未绑定产品包' },
   ...options.value.map((item) => ({
     value: item.id,
-    label: `${item.packageName}（${item.packageCode}）`,
+    label: item.packageName + '（' + item.packageCode + '）',
   })),
 ]);
-
 const previewTree = computed(() =>
   buildPackagePreviewTree(menuResources.value, preview.value?.packageResourceIds ?? []),
+);
+const changed = computed(() => (config.value?.packageId ?? '') !== selectedPackageId.value);
+const needsApproval = computed(
+  () =>
+    changed.value &&
+    !!preview.value &&
+    (!selectedPackageId.value ||
+      Number(preview.value.removedCount) > 0 ||
+      Number(preview.value.roleGrantsToRevoke) > 0),
+);
+const canSubmit = computed(
+  () =>
+    open.value &&
+    !!config.value &&
+    !!preview.value &&
+    changed.value &&
+    !error.value &&
+    !previewError.value &&
+    !loading.value &&
+    !previewLoading.value &&
+    !saving.value &&
+    (!needsApproval.value || confirmed.value),
 );
 
 function num(value: number | string | null | undefined): number {
   return Number(value ?? 0);
 }
-
+function isId(id: unknown) {
+  return typeof id === 'string' && /^[1-9]\d*$/.test(id);
+}
+function isIds(value: unknown) {
+  return Array.isArray(value) && value.every(isId) && value.length === new Set(value).size;
+}
+function validPreview(data: TenantPackagePreview, source: TenantPackageConfig, selected: string) {
+  return (
+    data?.tenantId === source.tenantId &&
+    (data.sourcePackageId ?? null) === (source.packageId ?? null) &&
+    (data.packageId ?? '') === selected &&
+    typeof data.sessionVersion === 'string' &&
+    /^\d+$/.test(data.sessionVersion) &&
+    isIds(data.packageResourceIds) &&
+    isIds(data.addedResources) &&
+    isIds(data.removedResources) &&
+    data.addedCount === data.addedResources.length &&
+    data.removedCount === data.removedResources.length &&
+    (selected ? !!data.packageName : data.packageResourceIds.length === 0) &&
+    [data.effectivePoolCount, data.roleGrantsToRevoke, data.rolesAffected].every((n) =>
+      /^\d+$/.test(String(n)),
+    ) &&
+    typeof data.sessionInvalidated === 'boolean'
+  );
+}
 async function refreshPreview() {
-  if (!props.tenant) return;
+  const source = config.value;
+  if (!open.value || !source || saving.value || source.tenantId !== props.tenant?.id) return;
   const token = ++previewToken;
+  const selected = selectedPackageId.value;
+  preview.value = undefined;
+  previewError.value = '';
+  previewExpandedIds.value = [];
+  confirmed.value = false;
   previewLoading.value = true;
   try {
-    const result = await previewTenantPackage(props.tenant.id, selectedPackageId.value || null);
-    if (token === previewToken) {
-      preview.value = result;
-      const tree = buildPackagePreviewTree(menuResources.value, result.packageResourceIds);
-      previewExpandedIds.value = collectPreviewDefaultExpandedIds(tree);
+    const result = await previewTenantPackage(source.tenantId, selected || null);
+    if (token !== previewToken) return;
+    if ((result?.sourcePackageId ?? null) !== (source.packageId ?? null)) {
+      error.value = '原产品包已变化，请重新读取配置。';
+      return;
     }
-  } catch (e) {
-    if (token === previewToken) {
-      error.value = e instanceof Error ? e.message : '影响预览加载失败';
-    }
+    if (!validPreview(result, source, selected))
+      throw new Error('返回的影响预览不完整或与目标不符。');
+    preview.value = result;
+    previewExpandedIds.value = collectPreviewDefaultExpandedIds(previewTree.value);
+  } catch (cause) {
+    if (token === previewToken)
+      previewError.value = tenantError(cause, '影响预览读取失败，请重试。');
   } finally {
     if (token === previewToken) previewLoading.value = false;
   }
 }
 
 async function initialize() {
-  if (!props.tenant) return;
-  ready = false;
-  loading.value = true;
-  error.value = '';
-  preview.value = null;
+  const target = props.tenant;
+  const key = ++request;
+  previewToken++;
+  config.value = undefined;
+  options.value = [];
+  menuResources.value = [];
+  confirmed.value = false;
+  preview.value = undefined;
   previewExpandedIds.value = [];
-  config.value = null;
+  previewError.value = '';
+  error.value = '';
+  loading.value = false;
+  previewLoading.value = false;
+  selectedPackageId.value = '';
+  if (!open.value || !target || tenantKind(target) === 'PLATFORM') return;
+  loading.value = true;
   try {
     const [cfg, opts, tree] = await Promise.all([
-      getTenantPackageConfig(props.tenant.id),
+      getTenantPackageConfig(target.id),
       getPackageOptions(),
-      getMenuTree().catch(() => []),
+      props.canReadMenu ? getMenuTree() : Promise.resolve([]),
     ]);
+    if (key !== request) return;
+    if (
+      cfg?.tenantId !== target.id ||
+      cfg.tenantCode !== target.tenantCode ||
+      cfg.tenantType !== 'ENTERPRISE' ||
+      !isIds(cfg.manualResourceIds) ||
+      !isIds(cfg.effectiveResourceIds) ||
+      !isIds(cfg.packageResourceIds) ||
+      !Array.isArray(opts) ||
+      opts.some((item) => !isId(item?.id) || !item.packageName || !item.packageCode) ||
+      (cfg.packageId != null && !opts.some((item) => item.id === cfg.packageId)) ||
+      !Array.isArray(tree)
+    ) {
+      throw new Error('产品包配置不完整，请重新加载核对。');
+    }
     config.value = cfg;
     options.value = opts;
     menuResources.value = tree;
     selectedPackageId.value = cfg.packageId ?? '';
-    ready = true;
-    await refreshPreview();
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : '产品包配置加载失败';
+  } catch (cause) {
+    if (key === request) error.value = tenantError(cause, '产品包配置读取失败，请重试。');
   } finally {
-    loading.value = false;
+    if (key === request) loading.value = false;
   }
+  if (key === request && config.value) await refreshPreview();
 }
 
-watch(open, (value) => {
-  if (value) void initialize();
-  else {
-    ready = false;
-    previewToken++;
-  }
+watch([open, () => props.tenant?.id, () => props.canReadMenu], initialize, { immediate: true });
+onBeforeUnmount(() => {
+  request++;
+  previewToken++;
 });
 
-watch(selectedPackageId, () => {
-  if (open.value && ready) void refreshPreview();
-});
-
-function clearSelection() {
-  selectedPackageId.value = '';
+function choose(id: string) {
+  if (saving.value || !config.value || id === selectedPackageId.value) return;
+  selectedPackageId.value = id;
+  void refreshPreview();
 }
-
 function togglePreviewExpand(id: string) {
   const next = new Set(previewExpandedIds.value);
   if (next.has(id)) next.delete(id);
   else next.add(id);
   previewExpandedIds.value = [...next];
 }
-
 function expandPreviewAll() {
   previewExpandedIds.value = collectPreviewExpandableIds(previewTree.value);
 }
-
 function collapsePreviewAll() {
   previewExpandedIds.value = [];
 }
 
 async function submit() {
-  if (!props.tenant) return;
+  const target = props.tenant;
+  const impact = preview.value;
+  if (
+    !canSubmit.value ||
+    !target ||
+    !impact ||
+    target.id !== impact.tenantId ||
+    !config.value ||
+    !validPreview(impact, config.value, selectedPackageId.value)
+  )
+    return;
   saving.value = true;
-  error.value = '';
   try {
-    await bindTenantPackage(props.tenant.id, selectedPackageId.value || null);
-    toast(`已更新「${props.tenant.tenantName}」的产品包配置`, { type: 'success' });
-    emit('saved');
+    const result = await bindTenantPackage(target.id, selectedPackageId.value || null, impact);
+    if (result?.tenantId !== target.id || (result.packageId ?? '') !== selectedPackageId.value) {
+      throw new Error('未能确认保存结果，请重新读取配置核对。');
+    }
+    toast('已更新「' + target.tenantName + '」的产品包配置', { type: 'success' });
     open.value = false;
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : '产品包配置保存失败';
+    emit('saved');
+  } catch (cause) {
+    error.value = tenantError(cause, '未确认保存结果，请重新读取配置后核对。');
   } finally {
     saving.value = false;
   }
@@ -157,29 +240,40 @@ async function submit() {
 <template>
   <LxDialog
     v-model:open="open"
+    :dismissible="!saving"
+    :close-on-outside="false"
     :description="tenant ? `${tenant.tenantName}（${tenant.tenantCode}）` : undefined"
     title="租户产品包配置"
     width="720px"
   >
     <div class="tenant-package-dialog">
-      <div v-if="error" class="form-error" role="alert">{{ error }}</div>
-      <div v-if="loading" class="state-box">正在加载产品包配置…</div>
-      <template v-else>
+      <div v-if="error" class="form-error" role="alert">
+        {{ error }} <LxButton size="sm" @click="initialize">重试</LxButton>
+      </div>
+      <div v-else-if="loading" class="state-box" role="status">正在加载产品包配置…</div>
+      <template v-else-if="config">
         <label class="field">
-          <span>产品包</span>
+          <span>当前产品包 · {{ config.packageName || '未绑定' }}</span>
           <LxSelect
-            v-model="selectedPackageId"
+            :model-value="selectedPackageId"
+            @update:model-value="choose"
             :disabled="saving"
             :options="selectOptions"
             filterable
             label="产品包"
           />
         </label>
+        <span v-if="!options.length" class="muted">暂无可用产品包。</span>
+        <div v-if="previewLoading" role="status" class="state-box">正在核对权限变更…</div>
+        <div v-else-if="previewError" role="alert" class="form-error">
+          {{ previewError }}
+          <LxButton size="sm" @click="refreshPreview">重试预览</LxButton>
+        </div>
 
         <section v-if="preview" aria-label="换包影响预览" class="impact-summary">
           <header class="impact-summary__header">
             <strong>影响预览</strong>
-            <span v-if="previewLoading" class="muted">计算中…</span>
+            <span v-if="!changed" class="muted">配置未变更</span>
             <span v-else-if="preview.packageName" class="muted">
               目标套餐：{{ preview.packageName }}
             </span>
@@ -210,14 +304,20 @@ async function submit() {
           </p>
         </section>
 
-        <section aria-label="菜单预览" class="menu-preview">
+        <label v-if="needsApproval" class="confirm">
+          <input v-model="confirmed" aria-label="确认回收权限" type="checkbox" :disabled="saving" />
+          我已核对{{
+            selectedPackageId ? '换包' : '解绑'
+          }}影响，确认回收权限。已清理的角色授权不会自动恢复。
+        </label>
+        <section v-if="preview" aria-label="菜单预览" class="menu-preview">
           <header class="menu-preview__header">
             <div class="menu-preview__title">
               <strong>菜单预览</strong>
               <span class="muted">
                 {{
                   preview && preview.packageResourceIds.length > 0
-                    ? `套餐闭包 ${preview.packageResourceIds.length} 项`
+                    ? `产品包资源 ${preview.packageResourceIds.length} 项`
                     : '当前无套餐菜单'
                 }}
               </span>
@@ -234,19 +334,28 @@ async function submit() {
               @toggle-expand="togglePreviewExpand"
             />
           </div>
-          <p v-else class="empty-preview">未选择产品包，企业权限池仅保留手工授权。</p>
+          <p v-else-if="!selectedPackageId" class="empty-preview">
+            未选择产品包，企业权限池仅保留手工授权。
+          </p>
+          <p v-else class="empty-preview">
+            {{
+              canReadMenu
+                ? '当前目录没有可显示的套餐菜单。'
+                : '当前账号无菜单目录查看权限，请核对上方权限变更数量。'
+            }}
+          </p>
         </section>
       </template>
     </div>
     <template #footer>
-      <LxButton variant="ghost" @click="open = false">取消</LxButton>
+      <LxButton variant="ghost" :disabled="saving" @click="open = false">取消</LxButton>
       <LxButton
-        :disabled="loading || saving || selectedPackageId === ''"
+        :disabled="loading || saving || !!error || selectedPackageId === ''"
         variant="secondary"
-        @click="clearSelection"
+        @click="choose('')"
         >清空
       </LxButton>
-      <LxButton :disabled="loading" :loading="saving" variant="primary" @click="submit"
+      <LxButton :disabled="!canSubmit" :loading="saving" variant="primary" @click="submit"
         >提交
       </LxButton>
     </template>
@@ -256,7 +365,19 @@ async function submit() {
 <style lang="scss" scoped>
 .tenant-package-dialog {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: var(--c-s4);
+}
+.confirm {
+  display: flex;
+  gap: var(--c-s2);
+  align-items: flex-start;
+  color: var(--c-warning-fg);
+  background: var(--c-warning-bg);
+  padding: var(--c-s3);
+  border-radius: var(--c-r-sm);
+  font-size: var(--c-text-md);
 }
 
 .form-error {
@@ -285,6 +406,7 @@ async function submit() {
 .impact-summary,
 .menu-preview {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--c-s3);
   padding: var(--c-s4);
   border: 1px solid var(--c-line);

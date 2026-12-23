@@ -12,6 +12,7 @@ import com.lucidx.system.app.service.RoleCommandService;
 import com.lucidx.system.app.service.RoleQueryService;
 import com.lucidx.system.app.vo.OrganizationDirectoryVO;
 import com.lucidx.system.app.vo.RoleDiffVO;
+import com.lucidx.system.app.vo.RoleGrantVO;
 import com.lucidx.system.app.vo.RoleVO;
 
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,8 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 角色管理接口。
  *
- * <p>授权提交的是「勾选节点」，服务端在 {@code RoleCommandService} 里做写时展开；
- * 预览接口走同一套展开逻辑，保证"看到的差集"与"落库的结果"用的是同一份计算。</p>
+ * <p>兼容子树展开及带原授权基线的精确快照。预览和保存使用同一授权策略。</p>
  */
 @RestController
 @RequestMapping("/system/role")
@@ -67,6 +67,12 @@ public class RoleController {
 		return R.ok(this.roleQueryService.detail(id));
 	}
 
+	@GetMapping(value = "/{id}", params = "view=resources")
+	@PreAuthorize("hasAuthority('system:role:list') and hasAuthority('system:role:assign')")
+	public R<RoleGrantVO> grantView(@PathVariable("id") long id) {
+		return R.ok(this.roleQueryService.grantView(id));
+	}
+
 	@PostMapping
 	@PreAuthorize("hasAuthority('system:role:create')")
 	public R<Long> create(@Validated @RequestBody RoleCreateCmd cmd) {
@@ -91,6 +97,10 @@ public class RoleController {
 	@PreAuthorize("hasAuthority('system:role:assign')")
 	public R<Integer> assignResources(@PathVariable("id") long id,
 			@Validated @RequestBody RoleResourceCmd cmd) {
+		if (cmd.getExpectedResourceIds() != null) {
+			return R.ok(this.roleCommandService.assignSnapshot(id, cmd.getTargetResourceIds(),
+				cmd.getExpectedResourceIds()));
+		}
 		return R.ok(this.roleCommandService.assignResources(id, cmd.getResourceIds()));
 	}
 
@@ -98,6 +108,10 @@ public class RoleController {
 	@PreAuthorize("hasAuthority('system:role:assign')")
 	public R<RoleDiffVO> previewResources(@PathVariable("id") long id,
 			@Validated @RequestBody RoleResourceCmd cmd) {
+		if (cmd.getExpectedResourceIds() != null) {
+			return R.ok(this.roleCommandService.previewSnapshot(id, cmd.getTargetResourceIds(),
+				cmd.getExpectedResourceIds()));
+		}
 		return R.ok(this.roleCommandService.previewResources(id, cmd.getResourceIds()));
 	}
 }

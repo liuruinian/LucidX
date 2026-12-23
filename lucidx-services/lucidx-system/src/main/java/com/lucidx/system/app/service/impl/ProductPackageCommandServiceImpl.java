@@ -87,7 +87,15 @@ public class ProductPackageCommandServiceImpl implements ProductPackageCommandSe
 		long roles = 0L;
 		long sessionInvalidated = 0L;
 		List<Long> tenantIds = this.tenantGateway.findIdsByPackageId(existing.getId());
+		int affected = 0;
 		for (Long tenantId : tenantIds) {
+			// 在等锁期间企业可能已经换包，不能再向它写入旧产品包的权限。
+			this.tenantGateway.lockPermissions(tenantId);
+			if (this.tenantGateway.findById(tenantId)
+					.filter(tenant -> existing.getId().equals(tenant.getPackageId())).isEmpty()) {
+				continue;
+			}
+			affected++;
 			TenantPoolChange change = this.tenantPoolSynchronizer.applyPackageChange(tenantId, newClosure);
 			roleGrants += change.cleanup().deletedRows();
 			roles += change.cleanup().affectedRoles();
@@ -102,7 +110,7 @@ public class ProductPackageCommandServiceImpl implements ProductPackageCommandSe
 		vo.setAddedCount(added.size());
 		vo.setRemovedCount(removed.size());
 		vo.setTotalResourceCount(newClosure.size());
-		vo.setAffectedTenants(tenantIds.size());
+		vo.setAffectedTenants(affected);
 		vo.setRoleGrantsToRevoke(roleGrants);
 		vo.setRolesAffected(roles);
 		vo.setSessionInvalidatedTenants(sessionInvalidated);
@@ -124,7 +132,7 @@ public class ProductPackageCommandServiceImpl implements ProductPackageCommandSe
 	}
 
 	private ProductPackage require(long packageId) {
-		return this.productPackageGateway.findById(packageId)
+		return this.productPackageGateway.findForUpdate(packageId)
 			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "产品包不存在: " + packageId));
 	}
 }

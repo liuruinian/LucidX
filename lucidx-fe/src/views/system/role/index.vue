@@ -1,94 +1,85 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { getMenuTree } from '@/api/menu';
-import {
-  assignRoleResources,
-  createRole,
-  deleteRole,
-  getRole,
-  getRolePage,
-  previewRoleResources,
-  updateRole,
-} from '@/api/role';
+import { isAxiosError } from 'axios';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { createRole, deleteRole, getRole, getRolePage, updateRole } from '@/api/role';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
+import LxIcon from '@/components/ui/LxIcon.vue';
 import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxStatusTag from '@/components/ui/LxStatusTag.vue';
-import LxSwitch from '@/components/ui/LxSwitch.vue';
 import { LxDataTable, type LxColumn } from '@/components/data';
 import LxFilterBar from '@/components/data/LxFilterBar.vue';
 import LxPagination from '@/components/data/LxPagination.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
 import { toast } from '@/composables/useToast';
 import { useTable } from '@/composables/useTable';
-import type { Resource, Role, RoleDiff } from '@/types/system';
-import RoleResourceTree from './components/RoleResourceTree.vue';
+import { useAuthStore } from '@/stores/auth';
+import type { Role } from '@/types/system';
 import RoleDataScopeFields from './components/RoleDataScopeFields.vue';
-import {
-  collectRoleExpandableIds,
-  collectRoleNodeIds,
-  expandedIdsForRoleSelection,
-  filterRoleResourceTree,
-  roleSelectionBreakdown,
-  selectableRoleIds,
-  toggleRoleSelection,
-} from './roleTree';
+import RoleGrantDialog from './components/RoleGrantDialog.vue';
 
 defineOptions({ name: 'RoleView' });
 
-const { rows, total, loading, error, pageNum, pageSize, load, applyFilters, changeSort } =
-  useTable<Role>({
-    fetchData: getRolePage,
-  });
+const auth = useAuthStore();
+const { rows, total, loading, error, pageNum, pageSize, load, applyFilters } = useTable<Role>({
+  fetchData: getRolePage,
+});
 const keyword = ref('');
 const status = ref('');
+const overview = computed(
+  () =>
+    rows.value.some((row) => row.readOnly) ||
+    (auth.profile?.tenantCode.toLowerCase() === 'platform' &&
+      !auth.actingTenantCode &&
+      auth.roles.some((role) => /^(?:ROLE_)?ADMIN$/i.test(role))),
+);
 const dialogOpen = ref(false);
 const saving = ref(false);
-const editingId = ref<string | null>(null);
+const editing = ref<Role | null>(null);
+const inspecting = computed(
+  () => !!editing.value && (overview.value || !auth.hasPermission('system:role:update')),
+);
 const detailLoading = ref(false);
-const detailReady = ref(true);
+const detailError = ref('');
 const scopeReady = ref(false);
 const formError = ref('');
+const codeError = ref('');
+const nameError = ref('');
+const assignTarget = ref<Role | null>(null);
+const deleteTarget = ref<Role | null>(null);
+const deleting = ref(false);
+const deleteError = ref('');
+const busy = computed(() => loading.value || saving.value || deleting.value);
+const locked = computed(() => busy.value || !!error.value);
 let editRequest = 0;
+
 const scopeLabels: Record<string, string> = {
-  ALL: '当前租户全部',
   SELF: '本人',
   DEPT: '主部门',
   DEPT_TREE: '主部门及子部门',
+  ALL: '当前租户全部',
   CUSTOM: '指定组织与部门',
 };
-
-const assignOpen = ref(false);
-const assigning = ref(false);
-const assigningRoleId = ref<string | null>(null);
-const assignLoading = ref(false);
-const assignError = ref('');
-const previewError = ref('');
-const previewing = ref(false);
-const resourceTree = ref<Resource[]>([]);
-const selectedResourceIds = ref<string[]>([]);
-const expandedIds = ref<string[]>([]);
-const linked = ref(true);
-const diff = ref<RoleDiff | null>(null);
-let previewTimer: number | undefined;
-let previewSeq = 0;
-
-const resourceTreeNodes = computed(() => filterRoleResourceTree(resourceTree.value));
-const selectedStats = computed(() =>
-  roleSelectionBreakdown(resourceTreeNodes.value, selectedResourceIds.value),
-);
-const resourceNames = computed(() => {
-  const map = new Map<string, string>();
-  const walk = (nodes: Resource[]) => {
-    for (const node of nodes) {
-      map.set(node.id, node.resourceName);
-      if (node.children?.length) walk(node.children);
-    }
-  };
-  walk(resourceTreeNodes.value);
-  return map;
-});
+const scopeOptions = Object.entries(scopeLabels).map(([value, label]) => ({ value, label }));
+const statuses = [
+  { value: 'ACTIVE', label: '启用' },
+  { value: 'DISABLED', label: '停用' },
+];
+const columns = computed<LxColumn<Role>[]>(() => [
+  ...(overview.value ? [{ id: 'tenant', header: '所属租户', width: 152, slot: 'tenant' }] : []),
+  { id: 'roleCode', header: '角色编码', key: 'roleCode', width: 163 },
+  { id: 'roleName', header: '角色名称', key: 'roleName', width: 146 },
+  { id: 'dataScope', header: '数据范围', key: 'dataScope', width: 130, slot: 'dataScope' },
+  {
+    id: 'protectedRole',
+    header: '受保护',
+    width: 75,
+    value: (row) => (row.protectedRole ? '是' : '否'),
+  },
+  { id: 'status', header: '状态', width: 80, slot: 'status' },
+  { id: 'actions', header: '操作', width: overview.value ? 175 : 208, slot: 'actions' },
+]);
 
 function emptyForm() {
   return {
@@ -100,702 +91,592 @@ function emptyForm() {
     status: 'ACTIVE',
   };
 }
-
 const form = reactive(emptyForm());
+const formLocked = computed(() => saving.value || detailLoading.value || !!detailError.value);
+const saveDisabled = computed(
+  () => formLocked.value || (form.dataScope === 'CUSTOM' && !scopeReady.value),
+);
+const scopeChanged = computed(
+  () =>
+    !!editing.value &&
+    (editing.value.status !== form.status ||
+      editing.value.dataScope !== form.dataScope ||
+      form.dataScope === 'CUSTOM'),
+);
 
-const columns: LxColumn<Role>[] = [
-  { id: 'roleCode', header: '角色编码', key: 'roleCode', width: 'medium' },
-  { id: 'roleName', header: '角色名称', key: 'roleName', width: 'medium' },
-  { id: 'dataScope', header: '数据范围', key: 'dataScope', width: 'short', slot: 'dataScope' },
-  {
-    id: 'protectedRole',
-    header: '受保护',
-    key: 'protectedRole',
-    width: 'short',
-    value: (row) => (row.protectedRole ? '是' : '否'),
-  },
-  { id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status' },
-  { id: 'actions', header: '操作', width: 'wide', slot: 'actions' },
-];
-
-function openCreate() {
-  editRequest++;
-  formError.value = '';
-  detailLoading.value = false;
-  detailReady.value = true;
-  editingId.value = null;
-  Object.assign(form, emptyForm());
-  dialogOpen.value = true;
+async function reload() {
+  if (loading.value) return;
+  try {
+    const result = await load();
+    if (result && !result.records.length && pageNum.value > 1) {
+      pageNum.value = Math.max(1, Math.ceil(Number(result.total) / pageSize.value));
+      await load();
+    }
+  } catch {
+    // useTable 在 error 中保留失败原因，列表提供独立重试。
+  }
 }
 
-async function openEdit(row: Role) {
+async function search(reset = false) {
+  if (busy.value) return;
+  if (reset) {
+    keyword.value = '';
+    status.value = '';
+  }
+  try {
+    await applyFilters({ keyword: keyword.value.trim(), status: status.value });
+  } catch {
+    // 与分页刷新使用同一错误提示。
+  }
+}
+
+function closeEditor() {
+  if (saving.value) return;
+  editRequest++;
+  dialogOpen.value = false;
+}
+
+async function openEditor(row: Role | null) {
+  if (locked.value || (!row && overview.value)) return;
   const current = ++editRequest;
-  editingId.value = row.id;
-  formError.value = '';
-  detailLoading.value = true;
-  detailReady.value = false;
-  Object.assign(form, emptyForm(), row);
+  editing.value = row;
+  formError.value = codeError.value = nameError.value = detailError.value = '';
+  scopeReady.value = false;
+  Object.assign(form, emptyForm());
   dialogOpen.value = true;
+  detailLoading.value = !!row;
+  if (!row) return;
   try {
     const detail = await getRole(row.id);
     if (current !== editRequest || !dialogOpen.value) return;
-    Object.assign(form, detail, {
+    if (detail.id !== row.id) throw new Error('角色详情已变化，请重新加载');
+    Object.assign(form, {
+      roleCode: detail.roleCode,
+      roleName: detail.roleName,
+      dataScope: detail.dataScope,
+      status: detail.status,
       scopeOrganizationIds: [...(detail.scopeOrganizationIds ?? [])],
       scopeDepartmentIds: [...(detail.scopeDepartmentIds ?? [])],
     });
-    detailReady.value = true;
   } catch (cause) {
-    if (current === editRequest)
-      formError.value = cause instanceof Error ? cause.message : '角色详情加载失败，请关闭后重试';
+    if (current === editRequest) detailError.value = message(cause, '角色详情读取失败，请重试');
   } finally {
     if (current === editRequest) detailLoading.value = false;
   }
 }
 
-watch(dialogOpen, (value) => {
-  if (!value) editRequest++;
-});
+function message(cause: unknown, fallback: string) {
+  return cause instanceof Error && !isAxiosError(cause) ? cause.message : fallback;
+}
 
 async function save() {
-  if (
-    saving.value ||
-    detailLoading.value ||
-    !detailReady.value ||
-    (form.dataScope === 'CUSTOM' && !scopeReady.value)
-  )
-    return;
+  if (!dialogOpen.value || overview.value || inspecting.value || saveDisabled.value) return;
+  const roleCode = form.roleCode.trim();
+  const roleName = form.roleName.trim();
   formError.value = '';
-  if (
-    !form.roleName.trim() ||
-    form.roleName.length > 64 ||
-    (!editingId.value && !/^[A-Z][A-Z0-9_]{2,63}$/.test(form.roleCode))
-  ) {
-    formError.value = '请输入有效角色名称与编码。编码为大写字母开头、3 至 64 位字母数字或下划线。';
+  codeError.value =
+    !editing.value && !/^[A-Z][A-Z0-9_]{2,63}$/.test(roleCode)
+      ? '以大写字母开头，使用 3 至 64 位大写字母、数字或下划线。'
+      : '';
+  nameError.value = !roleName || roleName.length > 64 ? '请输入 1 至 64 个字符的角色名称。' : '';
+  if (codeError.value || nameError.value) {
+    document.getElementById(codeError.value ? 'role-code' : 'role-name')?.focus();
     return;
   }
-  const custom = {
+  const payload = {
+    roleName,
+    dataScope: form.dataScope,
     scopeOrganizationIds: form.dataScope === 'CUSTOM' ? [...form.scopeOrganizationIds] : [],
     scopeDepartmentIds: form.dataScope === 'CUSTOM' ? [...form.scopeDepartmentIds] : [],
   };
+  if (payload.scopeDepartmentIds.length > 100 || payload.scopeOrganizationIds.length > 100) {
+    formError.value = '自定义组织和部门各自最多可选 100 项。';
+    return;
+  }
   saving.value = true;
   try {
-    if (editingId.value) {
-      await updateRole({
-        id: editingId.value,
-        roleName: form.roleName,
-        dataScope: form.dataScope,
-        ...custom,
-        status: form.status,
-      });
+    if (editing.value) {
+      await updateRole({ id: editing.value.id, status: form.status, ...payload });
       toast('角色已更新', { type: 'success' });
     } else {
-      await createRole({
-        roleCode: form.roleCode,
-        roleName: form.roleName,
-        dataScope: form.dataScope,
-        ...custom,
-      });
+      await createRole({ roleCode, ...payload });
       toast('角色已创建', { type: 'success' });
     }
     dialogOpen.value = false;
-    await load();
+    await reload();
   } catch (cause) {
-    formError.value = cause instanceof Error ? cause.message : '角色保存失败，请重试';
+    formError.value = message(cause, '尚未确认保存结果，请刷新角色列表核对。');
   } finally {
     saving.value = false;
   }
 }
 
-function clearPreviewTimer() {
-  if (previewTimer !== undefined) {
-    window.clearTimeout(previewTimer);
-    previewTimer = undefined;
-  }
+async function finishAssignment() {
+  assignTarget.value = null;
+  toast('资源授权已保存，权限已变更，请重新登录。', { type: 'success' });
+  await reload();
 }
 
-function closeAssign() {
-  assignOpen.value = false;
-  clearPreviewTimer();
-  previewSeq++;
+function askDelete(row: Role) {
+  if (overview.value || locked.value || row.protectedRole) return;
+  deleteTarget.value = row;
+  deleteError.value = '';
 }
 
-async function openAssign(row: Role) {
-  assigningRoleId.value = row.id;
-  assignOpen.value = true;
-  assignLoading.value = true;
-  assignError.value = '';
-  previewError.value = '';
-  diff.value = null;
-  linked.value = true;
-  expandedIds.value = [];
-  selectedResourceIds.value = [];
-  resourceTree.value = [];
-  clearPreviewTimer();
+async function remove() {
+  const role = deleteTarget.value;
+  if (!role || role.protectedRole || overview.value || locked.value) return;
+  deleting.value = true;
+  deleteError.value = '';
   try {
-    const [detail, tree] = await Promise.all([getRole(row.id), getMenuTree()]);
-    resourceTree.value = tree;
-    const treeNodes = filterRoleResourceTree(tree);
-    const selected = selectableRoleIds(treeNodes, detail.resourceIds ?? []);
-    selectedResourceIds.value = selected;
-    expandedIds.value = expandedIdsForRoleSelection(treeNodes, selected);
-  } catch (error) {
-    assignError.value = error instanceof Error ? error.message : '资源树加载失败';
+    await deleteRole(role.id);
+    deleteTarget.value = null;
+    toast('角色已删除，请重新登录。', { type: 'success' });
+    await reload();
+  } catch (cause) {
+    deleteError.value = message(cause, '尚未确认删除结果，请刷新角色列表核对。');
   } finally {
-    assignLoading.value = false;
+    deleting.value = false;
   }
 }
 
-async function preview() {
-  if (!assigningRoleId.value) return;
-  const seq = ++previewSeq;
-  previewing.value = true;
-  previewError.value = '';
-  try {
-    const result = await previewRoleResources(assigningRoleId.value, selectedResourceIds.value);
-    if (seq === previewSeq) diff.value = result;
-  } catch (error) {
-    if (seq === previewSeq) {
-      previewError.value = error instanceof Error ? error.message : '差集预览失败';
-    }
-  } finally {
-    if (seq === previewSeq) previewing.value = false;
-  }
-}
-
-watch(selectedResourceIds, () => {
-  if (!assignOpen.value || !assigningRoleId.value || assignLoading.value) return;
-  clearPreviewTimer();
-  previewTimer = window.setTimeout(() => {
-    void preview();
-  }, 250);
+onMounted(reload);
+onBeforeUnmount(() => {
+  editRequest++;
 });
-
-function toggleAssignResource(id: string) {
-  selectedResourceIds.value = toggleRoleSelection(
-    resourceTreeNodes.value,
-    selectedResourceIds.value,
-    id,
-    linked.value,
-  );
-}
-
-function toggleExpand(id: string) {
-  const next = new Set(expandedIds.value);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
-  expandedIds.value = [...next];
-}
-
-function expandAll() {
-  expandedIds.value = collectRoleExpandableIds(resourceTreeNodes.value);
-}
-
-function collapseAll() {
-  expandedIds.value = [];
-}
-
-function selectAll() {
-  selectedResourceIds.value = collectRoleNodeIds(resourceTreeNodes.value);
-}
-
-function invertSelection() {
-  const selected = new Set(selectedResourceIds.value);
-  selectedResourceIds.value = collectRoleNodeIds(resourceTreeNodes.value).filter(
-    (id) => !selected.has(id),
-  );
-}
-
-function summarizeIds(ids: string[]) {
-  const names = ids.map((id) => resourceNames.value.get(id) ?? id);
-  return names.length > 6
-    ? `${names.slice(0, 6).join('、')} 等 ${names.length} 项`
-    : names.join('、');
-}
-
-async function saveAssign() {
-  if (!assigningRoleId.value) return;
-  assigning.value = true;
-  assignError.value = '';
-  clearPreviewTimer();
-  try {
-    await assignRoleResources(assigningRoleId.value, selectedResourceIds.value);
-    toast('资源授权已保存', { type: 'success' });
-    closeAssign();
-    await load();
-  } catch (error) {
-    assignError.value = error instanceof Error ? error.message : '保存授权失败';
-  } finally {
-    assigning.value = false;
-  }
-}
-
-async function remove(row: Role) {
-  if (row.protectedRole) return;
-  if (!window.confirm(`确认删除角色「${row.roleName}」？`)) return;
-  try {
-    await deleteRole(row.id);
-    toast('角色已删除', { type: 'success' });
-    await load();
-  } catch (error) {
-    toast(error instanceof Error ? error.message : '删除失败', { type: 'error' });
-  }
-}
-
-onMounted(() => {
-  void load().catch(() => undefined);
-});
-onBeforeUnmount(clearPreviewTimer);
 </script>
 
 <template>
   <div class="role-page">
-    <LxPageHeader subtitle="维护角色、数据范围与资源授权。" title="角色管理">
+    <LxPageHeader
+      title="角色管理"
+      :subtitle="
+        overview
+          ? '全租户只读视图。使用目标企业的管理员账号登录后可维护角色及授权。'
+          : '维护当前租户的角色、数据范围与资源授权。'
+      "
+    >
       <template #actions>
-        <LxButton v-perm="'system:role:create'" variant="primary" @click="openCreate"
-          >新建角色
+        <LxButton
+          aria-label="刷新角色列表"
+          title="刷新角色列表"
+          icon-only
+          :disabled="busy"
+          @click="reload"
+        >
+          <LxIcon name="refresh" :size="16" />
         </LxButton>
+        <LxButton
+          v-if="!overview"
+          v-perm="'system:role:create'"
+          :disabled="locked"
+          variant="primary"
+          @click="openEditor(null)"
+          >新建角色</LxButton
+        >
       </template>
     </LxPageHeader>
-
-    <LxFilterBar
-      :loading="loading"
-      @reset="
-        keyword = '';
-        status = '';
-        applyFilters({});
-      "
-      @search="applyFilters({ keyword, status })"
-    >
-      <LxInput v-model="keyword" aria-label="角色关键字" placeholder="角色编码或名称" />
+    <LxFilterBar :loading="busy" @reset="search(true)" @search="search()">
+      <LxInput
+        v-model="keyword"
+        aria-label="角色关键字"
+        clearable
+        :placeholder="overview ? '角色或租户的编码、名称' : '角色编码或名称'"
+      />
       <LxSelect
         v-model="status"
-        :options="[
-          { value: '', label: '全部' },
-          { value: 'ACTIVE', label: '启用' },
-          { value: 'DISABLED', label: '停用' },
-        ]"
+        :options="[{ value: '', label: '全部状态' }, ...statuses]"
         label="角色状态"
       />
     </LxFilterBar>
-
     <div v-if="error" class="page-error" role="alert">
-      <span>角色列表加载失败，请重试。</span>
-      <LxButton size="sm" variant="secondary" @click="load">重新加载</LxButton>
+      <span>角色列表加载失败，已暂停操作。</span>
+      <LxButton size="sm" @click="reload">重新加载</LxButton>
     </div>
-
     <LxDataTable
       :columns="columns"
       :loading="loading"
       :row-key="(row: Role) => row.id"
       :rows="rows"
-      density="compact"
+      :empty-text="error ? '请重新加载角色列表' : '暂无匹配的角色'"
       label="角色列表"
-      @sort-change="changeSort"
+      density="compact"
     >
+      <template #tenant="{ row }">
+        <div class="tenant">
+          <span>{{ row.tenantName || '—' }}</span>
+          <code>{{ row.tenantCode }}</code>
+        </div>
+      </template>
       <template #dataScope="{ row }">
-        <span class="scope-tag">
-          {{ scopeLabels[row.dataScope] ?? '未知范围' }}
-        </span>
+        <span class="scope-tag">{{ scopeLabels[row.dataScope] ?? '未知范围' }}</span>
       </template>
-      <template #status="{ row }">
-        <LxStatusTag :status="row.status" />
-      </template>
+      <template #status="{ row }"><LxStatusTag :status="row.status" /></template>
       <template #actions="{ row }">
         <div class="table-actions">
-          <LxButton v-perm="'system:role:update'" size="sm" variant="ghost" @click="openEdit(row)"
-            >编辑
-          </LxButton>
-          <LxButton v-perm="'system:role:assign'" size="sm" variant="ghost" @click="openAssign(row)"
-            >资源授权
+          <LxButton :disabled="locked" size="sm" variant="ghost" @click="openEditor(row)">
+            {{ overview || !auth.hasPermission('system:role:update') ? '查看详情' : '编辑' }}
           </LxButton>
           <LxButton
+            v-perm="'system:role:assign'"
+            :disabled="locked"
+            size="sm"
+            variant="ghost"
+            @click="assignTarget = row"
+          >
+            {{ overview ? '查看授权' : '资源授权' }}
+          </LxButton>
+          <LxButton
+            v-if="!overview"
             v-perm="'system:role:delete'"
-            :disabled="row.protectedRole"
+            :disabled="row.protectedRole || locked"
+            :title="row.protectedRole ? '受保护角色不允许删除' : undefined"
             size="sm"
             variant="danger"
-            @click="remove(row)"
-            >删除
-          </LxButton>
+            @click="askDelete(row)"
+            >删除</LxButton
+          >
         </div>
       </template>
     </LxDataTable>
-    <LxPagination v-model:page="pageNum" v-model:size="pageSize" :total="total" @change="load" />
+    <LxPagination
+      v-model:page="pageNum"
+      v-model:size="pageSize"
+      :total="total"
+      :disabled="busy"
+      @change="reload"
+    />
 
     <LxDialog
-      v-model:open="dialogOpen"
+      :open="dialogOpen"
       :dismissible="!saving"
-      :title="editingId ? '编辑角色' : '新建角色'"
-      width="560px"
+      :close-on-outside="false"
+      :title="inspecting ? '角色详情' : editing ? '编辑角色' : '新建角色'"
+      :description="
+        editing?.tenantCode
+          ? editing.tenantCode + ' / ' + editing.roleCode
+          : '角色编码创建后不可修改。'
+      "
+      width="570px"
+      @update:open="
+        (value) => {
+          if (!value) closeEditor();
+        }
+      "
     >
-      <div v-if="formError" class="form-error" role="alert">{{ formError }}</div>
       <p v-if="detailLoading" role="status">正在加载角色数据范围…</p>
-      <form class="form-grid" @submit.prevent="save">
-        <label
-          >角色编码
-          <LxInput v-model="form.roleCode" :disabled="!!editingId" />
-        </label>
-        <label
-          >角色名称
-          <LxInput v-model="form.roleName" />
-        </label>
-        <label
-          >数据范围
-          <LxSelect
-            v-model="form.dataScope"
-            :options="[
-              { value: 'SELF', label: '本人' },
-              { value: 'DEPT', label: '主部门' },
-              { value: 'DEPT_TREE', label: '主部门及子部门' },
-              { value: 'ALL', label: '当前租户全部' },
-              { value: 'CUSTOM', label: '指定组织与部门' },
-            ]"
-            label="数据范围"
+      <div v-else-if="detailError" class="page-error" role="alert">
+        {{ detailError }}<LxButton size="sm" @click="openEditor(editing)">重试</LxButton>
+      </div>
+      <dl v-else-if="inspecting" class="role-details">
+        <dt>所属租户</dt>
+        <dd>{{ editing?.tenantName || auth.profile?.tenantCode }} {{ editing?.tenantCode }}</dd>
+        <dt>角色编码</dt>
+        <dd>{{ form.roleCode }}</dd>
+        <dt>角色名称</dt>
+        <dd>{{ form.roleName }}</dd>
+        <dt>数据范围</dt>
+        <dd>{{ scopeLabels[form.dataScope] }}</dd>
+        <template v-if="form.dataScope === 'CUSTOM'">
+          <dt>组织 ID</dt>
+          <dd>{{ form.scopeOrganizationIds.join('、') || '未指定' }}</dd>
+          <dt>部门 ID</dt>
+          <dd>{{ form.scopeDepartmentIds.join('、') || '未指定' }}</dd>
+        </template>
+        <dt>受保护</dt>
+        <dd>{{ editing?.protectedRole ? '是' : '否' }}</dd>
+        <dt>状态</dt>
+        <dd><LxStatusTag :status="form.status" /></dd>
+      </dl>
+      <form
+        v-else
+        id="role-form"
+        :inert="saving"
+        class="form-grid"
+        novalidate
+        @submit.prevent="save"
+      >
+        <div class="role-field">
+          <label for="role-code">角色编码</label>
+          <LxInput
+            id="role-code"
+            v-model="form.roleCode"
+            :disabled="!!editing"
+            :invalid="!!codeError"
+            placeholder="如 ROLE_AUDITOR"
+            :aria-describedby="codeError ? 'role-code-error' : undefined"
+            @update:model-value="codeError = formError = ''"
           />
-        </label>
+          <span v-if="codeError" id="role-code-error" class="field-error" role="alert">{{
+            codeError
+          }}</span>
+        </div>
+        <div class="role-field">
+          <label for="role-name">角色名称</label>
+          <LxInput
+            id="role-name"
+            v-model="form.roleName"
+            :invalid="!!nameError"
+            placeholder="请输入角色名称"
+            :aria-describedby="nameError ? 'role-name-error' : undefined"
+            @update:model-value="nameError = formError = ''"
+          />
+          <span v-if="nameError" id="role-name-error" class="field-error" role="alert">{{
+            nameError
+          }}</span>
+        </div>
+        <div class="role-field">
+          <label for="role-scope">数据范围</label>
+          <LxSelect
+            id="role-scope"
+            v-model="form.dataScope"
+            :options="scopeOptions"
+            label="数据范围"
+            @update:model-value="formError = ''"
+          />
+        </div>
+        <div v-if="editing" class="role-field">
+          <label for="role-status">状态</label>
+          <LxSelect
+            id="role-status"
+            v-model="form.status"
+            :options="statuses"
+            label="角色状态"
+            @update:model-value="formError = ''"
+          />
+        </div>
+        <p>数据范围仅作用于已授权的操作。主部门不包含兼职部门，全部范围不跨租户。</p>
         <RoleDataScopeFields
-          v-if="form.dataScope === 'CUSTOM' && !detailLoading && detailReady"
+          v-if="form.dataScope === 'CUSTOM'"
           v-model:departments="form.scopeDepartmentIds"
           v-model:organizations="form.scopeOrganizationIds"
           @ready="scopeReady = $event"
         />
-        <p>数据范围仅作用于该角色已获授权的操作。主部门范围不包含兼职部门，全部范围不跨租户。</p>
-        <label v-if="editingId"
-          >状态
-          <LxSelect
-            v-model="form.status"
-            :options="[
-              { value: 'ACTIVE', label: '启用' },
-              { value: 'DISABLED', label: '停用' },
-            ]"
-            label="角色状态"
-          />
-        </label>
+        <p v-if="scopeChanged" class="warning">
+          修改数据范围或状态将使当前租户旧会话失效，需重新登录。
+        </p>
+        <div v-if="formError" class="page-error" role="alert">{{ formError }}</div>
       </form>
       <template #footer>
-        <LxButton variant="ghost" @click="dialogOpen = false">取消</LxButton>
+        <LxButton :disabled="saving" variant="ghost" @click="closeEditor">{{
+          inspecting ? '关闭' : '取消'
+        }}</LxButton>
         <LxButton
-          :disabled="detailLoading || !detailReady || (form.dataScope === 'CUSTOM' && !scopeReady)"
+          v-if="!inspecting"
+          :disabled="saveDisabled"
           :loading="saving"
           variant="primary"
-          @click="save"
-          >保存
-        </LxButton>
+          type="submit"
+          form="role-form"
+          >保存</LxButton
+        >
       </template>
     </LxDialog>
 
+    <RoleGrantDialog
+      v-if="assignTarget"
+      :key="assignTarget.id"
+      :role="assignTarget"
+      :read-only="overview"
+      @close="assignTarget = null"
+      @saved="finishAssignment"
+    />
     <LxDialog
-      v-model:open="assignOpen"
-      description="勾选资源目录、菜单、按钮与接口；节点联动可级联勾选，保存时由服务端写时展开。"
-      title="资源授权"
-      width="820px"
+      :open="!!deleteTarget"
+      title="删除角色"
+      :dismissible="!deleting"
       @update:open="
         (value) => {
-          if (!value) closeAssign();
+          if (!value && !deleting) deleteTarget = null;
         }
       "
     >
-      <div class="assign-dialog">
-        <div v-if="assignError" class="form-error" role="alert">{{ assignError }}</div>
-        <div class="assign-toolbar">
-          <span class="assign-toolbar__hint"
-            >默认展开目录、折叠菜单；可逐级展开或使用“展开全部”。</span
-          >
-          <div class="assign-toolbar__actions">
-            <LxButton size="sm" variant="ghost" @click="expandAll">展开全部</LxButton>
-            <LxButton size="sm" variant="ghost" @click="collapseAll">收起全部</LxButton>
-            <span aria-hidden="true" class="assign-toolbar__divider" />
-            <label class="linkage-switch">
-              <LxSwitch v-model="linked" label="节点联动" />
-              <span>节点联动</span>
-            </label>
-            <LxButton size="sm" variant="secondary" @click="selectAll">全选</LxButton>
-            <LxButton size="sm" variant="secondary" @click="invertSelection">反选</LxButton>
-          </div>
-        </div>
-
-        <div class="assign-tree-shell">
-          <div v-if="assignLoading" class="assign-state">正在加载资源树…</div>
-          <div v-else-if="resourceTreeNodes.length" class="resource-tree">
-            <RoleResourceTree
-              :expanded-ids="expandedIds"
-              :model-value="selectedResourceIds"
-              :nodes="resourceTreeNodes"
-              @toggle="toggleAssignResource"
-              @toggle-expand="toggleExpand"
-            />
-          </div>
-          <div v-else class="assign-state">暂无可授权资源</div>
-          <footer class="assign-footer">
-            <span>
-              已选 {{ selectedStats.total }} 个资源 · 目录/菜单 {{ selectedStats.menu }} · 按钮
-              {{ selectedStats.button }} · 接口 {{ selectedStats.api }}
-            </span>
-            <span class="assign-footer__hint">保存时按服务端展开规则写入授权快照</span>
-          </footer>
-        </div>
-
-        <section aria-label="授权差集预览" class="diff-panel">
-          <header class="diff-panel__header">
-            <div class="diff-panel__title">
-              <strong>授权差集预览</strong>
-              <span class="muted">与已保存授权对比</span>
-            </div>
-            <LxButton :loading="previewing" size="sm" variant="secondary" @click="preview"
-              >预览差集
-            </LxButton>
-          </header>
-          <template v-if="diff">
-            <p
-              :class="{ 'is-unchanged': diff.added.length === 0 && diff.removed.length === 0 }"
-              class="diff-summary"
-            >
-              新增 {{ diff.added.length }} 项，移除 {{ diff.removed.length }} 项，保存后共
-              {{ diff.total }} 项。
-            </p>
-            <p v-if="diff.added.length" class="diff-line diff-line--added">
-              <span class="diff-tag">新增</span>{{ summarizeIds(diff.added) }}
-            </p>
-            <p v-if="diff.removed.length" class="diff-line diff-line--removed">
-              <span class="diff-tag">移除</span>{{ summarizeIds(diff.removed) }}
-            </p>
-            <p v-if="diff.added.length === 0 && diff.removed.length === 0" class="diff-line">
-              当前选择与已保存授权一致。
-            </p>
-          </template>
-          <p v-else class="diff-empty">切换勾选后会自动预览差集，也可以点击“预览差集”。</p>
-          <p v-if="previewError" class="form-error" role="alert">{{ previewError }}</p>
-        </section>
-      </div>
+      <p>确认删除角色「{{ deleteTarget?.roleName }}」（{{ deleteTarget?.roleCode }}）？</p>
+      <p class="warning">
+        删除会清理关联的用户绑定和权限，当前租户用户需重新登录。此操作不可恢复。
+      </p>
+      <div v-if="deleteError" class="page-error" role="alert">{{ deleteError }}</div>
       <template #footer>
-        <LxButton variant="ghost" @click="closeAssign">取消</LxButton>
-        <LxButton
-          :disabled="assignLoading"
-          :loading="assigning"
-          variant="primary"
-          @click="saveAssign"
-          >保存授权
-        </LxButton>
+        <LxButton :disabled="deleting" variant="ghost" @click="deleteTarget = null">取消</LxButton>
+        <LxButton :loading="deleting" variant="danger" @click="remove">确认删除</LxButton>
       </template>
     </LxDialog>
   </div>
 </template>
-
 <style lang="scss" scoped>
 .role-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--c-s4);
+  min-width: 0;
+  container-type: inline-size;
+  :deep(.lx-data-table__table) {
+    table-layout: fixed;
+  }
+  :deep(td),
+  :deep(th) {
+    padding: var(--c-s2) var(--c-s3);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :deep(.lx-data-table__state) {
+    text-align: center;
+  }
 }
-
+.tenant {
+  display: grid;
+  gap: var(--c-s1);
+  min-width: 0;
+  code {
+    font: var(--c-text-sm) var(--c-font-mono);
+    color: var(--c-ink-500);
+  }
+}
 .scope-tag {
   display: inline-flex;
-  height: 22px;
-  padding: 0 7px;
-  align-items: center;
-  border-radius: 4px;
+  padding: 2px 6px;
+  border-radius: var(--c-r-sm);
   background: var(--c-sunken);
   color: var(--c-ink-600);
   font-size: var(--c-text-sm);
 }
-
-.table-actions {
-  display: flex;
-  gap: var(--c-s1);
-}
-
+.table-actions,
 .page-error {
   display: flex;
-  padding: var(--c-s3) var(--c-s4);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--c-s3);
-  border: 1px solid color-mix(in srgb, var(--c-danger-fg) 30%, var(--c-line));
-  border-radius: var(--c-r-md);
+  gap: var(--c-s1);
+  flex-wrap: wrap;
+}
+.page-error,
+.warning {
+  padding: var(--c-s3);
+  border-radius: var(--c-r-sm);
+  font-size: var(--c-text-md);
+  overflow-wrap: anywhere;
+}
+.page-error {
   background: var(--c-danger-bg);
   color: var(--c-danger-fg);
-  font-size: var(--c-text-md);
+  justify-content: space-between;
 }
-
+.warning {
+  background: var(--c-warning-bg);
+  color: var(--c-warning-fg);
+}
+.role-details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--c-s3) var(--c-s5);
+  margin: 0;
+  dt {
+    color: var(--c-ink-500);
+  }
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--c-s4);
-}
-
-.form-grid label {
-  display: grid;
-  gap: var(--c-s2);
-  color: var(--c-ink-700);
-  font-size: var(--c-text-sm);
-}
-
-.assign-dialog {
-  display: grid;
-  gap: var(--c-s4);
-}
-
-.form-error {
-  padding: var(--c-s2) var(--c-s3);
-  border: 1px solid var(--c-danger-fg);
-  border-radius: var(--c-r-sm);
-  background: var(--c-danger-bg);
-  color: var(--c-danger-fg);
-  font-size: var(--c-text-sm);
-}
-
-.assign-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--c-s2);
-  color: var(--c-ink-600);
-  font-size: var(--c-text-sm);
-
-  &__hint {
-    flex: 1 1 auto;
+  > p,
+  > .page-error,
+  > .scope-fields {
+    grid-column: 1/-1;
+    margin: 0;
   }
-
-  &__actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--c-s1);
-  }
-
-  &__divider {
-    width: 1px;
-    height: 18px;
-    margin: 0 var(--c-s1);
-    background: var(--c-line);
-  }
-}
-
-.linkage-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--c-s2);
-  color: var(--c-ink-600);
-  font-size: var(--c-text-sm);
-  cursor: pointer;
-}
-
-.assign-tree-shell {
-  display: grid;
-  overflow: hidden;
-  border: 1px solid var(--c-line);
-  border-radius: var(--c-r-md);
-  background: var(--c-paper);
-}
-
-.resource-tree {
-  max-height: 360px;
-  padding: var(--c-s3);
-  overflow-y: auto;
-}
-
-.assign-state {
-  display: grid;
-  min-height: 140px;
-  padding: var(--c-s4);
-  place-items: center;
-  color: var(--c-ink-500);
-  font-size: var(--c-text-sm);
-}
-
-.assign-footer {
-  display: flex;
-  padding: var(--c-s2) var(--c-s4);
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--c-s2);
-  border-top: 1px solid var(--c-line);
-  background: var(--c-sunken);
-  color: var(--c-ink-500);
-  font-size: var(--c-text-sm);
-
-  &__hint {
-    color: var(--c-ink-400);
-  }
-}
-
-.diff-panel {
-  display: grid;
-  gap: var(--c-s2);
-  padding: var(--c-s3) var(--c-s4);
-  border: 1px solid var(--c-line);
-  border-radius: var(--c-r-md);
-  background: var(--c-sunken);
-
-  &__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--c-s3);
-  }
-
-  &__title {
-    display: flex;
-    align-items: baseline;
-    gap: var(--c-s2);
-    color: var(--c-ink-900);
+  > p:not(.warning) {
+    color: var(--c-ink-500);
     font-size: var(--c-text-sm);
   }
 }
-
-.muted {
-  color: var(--c-ink-500);
-  font-size: var(--c-text-sm);
-}
-
-.diff-summary {
-  margin: 0;
-  color: var(--c-info-fg);
-  font-size: var(--c-text-sm);
-  font-weight: 500;
-
-  &.is-unchanged {
-    color: var(--c-ink-600);
-    font-weight: 400;
+.role-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--c-s2);
+  label,
+  .field-error {
+    font-size: var(--c-text-md);
   }
-}
-
-.diff-line {
-  margin: 0;
-  color: var(--c-ink-600);
-  font-size: var(--c-text-sm);
-  line-height: 1.5;
-  word-break: break-all;
-
-  &--added .diff-tag {
-    background: var(--c-success-bg);
-    color: var(--c-success-fg);
-  }
-
-  &--removed .diff-tag {
-    background: var(--c-danger-bg);
+  .field-error {
     color: var(--c-danger-fg);
   }
 }
-
-.diff-tag {
-  display: inline-flex;
-  height: 18px;
-  margin-right: var(--c-s2);
-  padding: 0 5px;
-  align-items: center;
-  border-radius: 3px;
-  font-size: 10px;
-}
-
-.diff-empty {
-  margin: 0;
-  color: var(--c-ink-500);
-  font-size: var(--c-text-sm);
-}
-
-@media (max-width: 767px) {
+@media (max-width: 620px) {
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width:921px) {
+  .role-page :deep(.lx-data-table__table) {
+    display: block;
+    min-width: 0 !important;
+  }
+  .role-page :deep(thead) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .role-page :deep(tbody) {
+    display: block;
+  }
+  .role-page :deep(tbody tr) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--c-s2);
+    padding: var(--c-s3);
+    border-bottom: 1px solid var(--c-line);
+  }
+  .role-page :deep(td) {
+    border: 0;
+    padding: 0;
+    height: auto;
+    min-width: 0;
+  }
+  .role-page :deep([data-column='roleCode']) {
+    font: var(--c-text-sm) var(--c-font-mono);
+    color: var(--c-ink-500);
+  }
+  .role-page :deep([data-column='roleName']) {
+    order: -2;
+    font-weight: 600;
+  }
+  .role-page :deep([data-column='tenant']) {
+    flex-basis: 100%;
+    order: -1;
+  }
+  .role-page :deep([data-column='protectedRole']) {
+    font-size: var(--c-text-sm);
+    color: var(--c-ink-600);
+  }
+  .role-page :deep([data-column='protectedRole']::before) {
+    content: '受保护 ';
+  }
+  .role-page :deep([data-column='actions']) {
+    margin-left: auto;
+  }
+  .tenant {
+    display: flex;
+    gap: var(--c-s2);
+  }
+}
+@container (max-width:540px) {
+  .role-page :deep(.lx-page-header) {
+    gap: var(--c-s2);
+  }
+  .role-page :deep([data-column='roleCode']) {
+    flex-basis: 100%;
+  }
+  .role-page :deep([data-column='actions']) {
+    flex-basis: 100%;
+  }
+  .table-actions {
+    justify-content: flex-end;
   }
 }
 </style>

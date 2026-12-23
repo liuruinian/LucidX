@@ -33,11 +33,24 @@ public interface TenantGateway {
 	record PolicyTenant(Tenant tenant, String revision) {
 	}
 
+	/** 当前页按租户汇总的账号占用及资料版本，禁止返回用户明细。 */
+	record Usage(Long tenantId, Long usedAccounts, @Nullable OffsetDateTime updatedAt, Long sessionVersion) {
+		public String revision() {
+			return (this.updatedAt == null ? "" : this.updatedAt.toInstant().toString()) + "/" + this.sessionVersion;
+		}
+	}
+
+	List<Usage> usage(List<Long> tenantIds);
+
+	/** 返回仍然引用目标企业的核心数据类别，不读取凭据和业务内容。 */
+	List<String> dependencies(long tenantId);
+
 	Optional<Tenant> findByCode(String tenantCode);
 
 	boolean existsByCode(String tenantCode);
 
-	PageResult<Tenant> page(String keyword, String status, int pageNum, int pageSize);
+	PageResult<Tenant> page(@Nullable String keyword, @Nullable String status, @Nullable String validity,
+			int pageNum, int pageSize);
 
 	/**
 	 * 新建：编码唯一性由数据库部分唯一索引兜底，冲突时抛 {@code ErrorCode.CONFLICT}
@@ -77,6 +90,9 @@ public interface TenantGateway {
 	 * 用户名初始化等场景需要一次性拿全量启用租户
 	 */
 	List<Tenant> listActive();
+
+	/** 写事务内先锁定租户，再读取权限池及受影响的角色授权。 */
+	void lockPermissions(long tenantId);
 
 	/**
 	 * 递增会话版本（权限变更时调用）：不改变状态，只让旧令牌失效。

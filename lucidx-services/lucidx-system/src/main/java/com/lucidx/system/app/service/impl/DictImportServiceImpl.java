@@ -3,128 +3,123 @@ package com.lucidx.system.app.service.impl;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
-import com.lucidx.common.core.constant.LxConstants;
 import com.lucidx.common.core.util.IdGenerator;
 import com.lucidx.system.app.service.DictImportService;
 import com.lucidx.system.app.service.support.DictCsvCodec;
+import com.lucidx.system.app.service.support.DictCsvCodec.Row;
+import com.lucidx.system.app.service.support.DictWriteAccess;
 import com.lucidx.system.app.vo.DictImportErrorVO;
 import com.lucidx.system.app.vo.DictImportResultVO;
 import com.lucidx.system.domain.gateway.DictItemGateway;
+import com.lucidx.system.domain.gateway.DictItemGateway.Key;
 import com.lucidx.system.domain.gateway.DictTypeGateway;
 import com.lucidx.system.domain.model.entity.DictItem;
 import com.lucidx.system.domain.model.entity.DictType;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 字典 CSV 导入用例实现。
- *
- * <p>先完整校验并准备所有写入，只有零错误时才落库；事务保证数据库冲突等异常不会留下半份数据。</p>
- */
+/** 先校验完整文件，再按类型和值批量匹配。全部写入共用一次事务。 */
 @Service
+@Transactional
 public class DictImportServiceImpl implements DictImportService {
 
-	private final DictTypeGateway dictTypeGateway;
-	private final DictItemGateway dictItemGateway;
+	private final DictTypeGateway types;
+	private final DictItemGateway items;
 
-	public DictImportServiceImpl(DictTypeGateway dictTypeGateway, DictItemGateway dictItemGateway) {
-		this.dictTypeGateway = dictTypeGateway;
-		this.dictItemGateway = dictItemGateway;
+	public DictImportServiceImpl(DictTypeGateway types, DictItemGateway items) {
+		this.types = types;
+		this.items = items;
 	}
 
 	@Override
-	@Transactional
 	public DictImportResultVO importCsv(byte[] content, boolean upsert) {
-		List<String[]> rows = DictCsvCodec.parse(content);
+		return process(content, upsert, null);
+	}
+
+	@Override
+	public DictImportResultVO importCsv(byte[] content, boolean upsert, @Nullable String typeCode) {
+		return process(content, upsert, typeCode);
+	}
+
+	private DictImportResultVO process(byte[] content, boolean upsert, @Nullable String scope) {
+		DictWriteAccess.requirePlatform();
+		List<Row> rows = DictCsvCodec.read(content);
 		DictImportResultVO result = new DictImportResultVO();
 		result.setTotalRows(rows.size());
+		List<Key> keys = rows.stream().map(DictImportServiceImpl::key)
+			.filter(key -> scope == null || scope.equals(key.typeCode())).distinct().toList();
+		Set<String> codes = keys.stream().map(Key::typeCode).collect(Collectors.toSet());
+		Map<String, DictType> known = this.types.lockForItems(codes).stream()
+			.collect(Collectors.toMap(DictType::getTypeCode, Function.identity()));
+		Map<Key, DictItem> stored = this.items.lockByKeys(keys).stream()
+			.collect(Collectors.toMap(item -> new Key(item.getTypeCode(), item.getValue()), Function.identity()));
 
-		List<PreparedRow> preparedRows = new ArrayList<>();
-		Set<String> seenKeys = new HashSet<>();
-		for (int index = 0; index < rows.size(); index++) {
-			int rowNumber = index + 2;
-			String[] row = rows.get(index);
+		Set<Key> seen = new HashSet<>();
+		List<DictItem> inserts = new ArrayList<>();
+		List<DictItem> updates = new ArrayList<>();
+		for (Row row : rows) {
+			Key key = key(row);
 			try {
-				PreparedRow prepared = prepare(row, upsert, seenKeys);
-				preparedRows.add(prepared);
+				if (scope != null && !scope.equals(key.typeCode())) {
+					throw new ServiceException(ErrorCode.PARAM_INVALID, "类型编码与当前字典类型不一致");
+				}
+				DictType type = known.get(key.typeCode());
+				if (type == null) {
+					throw new ServiceException(ErrorCode.NOT_FOUND, "字典类型不存在，请先创建类型");
+				}
+				if (!seen.add(key)) {
+					throw new ServiceException(ErrorCode.CONFLICT, "同一类型的字典值在文件内重复");
+				}
+				DictItem original = stored.get(key);
+				if (original != null && !upsert) {
+					throw new ServiceException(ErrorCode.CONFLICT, "字典项值已存在，请核对导入模式");
+				}
+				DictItem target = prepare(row, type, key, original);
+				(original == null ? inserts : updates).add(target);
 			}
 			catch (ServiceException failure) {
-				result.getErrors().add(new DictImportErrorVO(rowNumber, failure.getMessage()));
+				result.getErrors().add(new DictImportErrorVO(row.line(), failure.getMessage()));
 			}
 		}
-
 		if (!result.getErrors().isEmpty()) {
 			result.setFailureCount(result.getErrors().size());
 			return result;
 		}
-
-		for (PreparedRow prepared : preparedRows) {
-			if (prepared.existing()) {
-				this.dictItemGateway.update(prepared.target());
-				result.setUpdateCount(result.getUpdateCount() + 1);
-			}
-			else {
-				this.dictItemGateway.insert(prepared.target());
-				result.setSuccessCount(result.getSuccessCount() + 1);
-			}
-		}
+		this.items.importItems(inserts, updates);
+		result.setSuccessCount(inserts.size());
+		result.setUpdateCount(updates.size());
 		return result;
 	}
 
-	private PreparedRow prepare(String[] row, boolean upsert, Set<String> seenKeys) {
-		String typeCode = trim(row[0]);
-		String label = trim(row[1]);
-		String value = trim(row[2]);
-		String sortText = trim(row[3]);
-		String status = trim(row[4]);
-		String remark = trim(row[5]);
+	private static Key key(Row row) {
+		return new Key(row.fields().get(0).trim(), row.fields().get(2).trim());
+	}
 
-		DictType type = this.dictTypeGateway.findByCode(typeCode)
-			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典类型不存在: " + typeCode));
-		String key = typeCode + "\u0000" + value;
-		if (!seenKeys.add(key)) {
-			throw new ServiceException(ErrorCode.CONFLICT, "文件内字典项值重复: " + typeCode + "=" + value);
-		}
-
-		int sortNo;
+	private static DictItem prepare(Row row, DictType type, Key key, @Nullable DictItem original) {
+		List<String> values = row.fields();
+		String sort = values.get(3).trim();
+		int rank;
 		try {
-			sortNo = sortText.isEmpty() ? 0 : Integer.parseInt(sortText);
+			rank = sort.isEmpty() ? 0 : Integer.parseInt(sort);
 		}
 		catch (NumberFormatException failure) {
-			throw new ServiceException(ErrorCode.PARAM_INVALID, "排序必须是整数", failure);
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "排序必须是有效整数", failure);
 		}
-		String normalizedStatus = status.isEmpty() ? LxConstants.STATUS_ACTIVE : status.toUpperCase();
-		if (!LxConstants.STATUS_ACTIVE.equals(normalizedStatus)
-			&& !LxConstants.STATUS_DISABLED.equals(normalizedStatus)) {
-			throw new ServiceException(ErrorCode.PARAM_INVALID, "状态只能是 ACTIVE 或 DISABLED");
-		}
-
-		DictItem existing = this.dictItemGateway.findByTypeAndValue(typeCode, value).orElse(null);
-		if (existing != null && !upsert) {
-			throw new ServiceException(ErrorCode.CONFLICT, "字典项值已存在: " + typeCode + "=" + value);
-		}
-
-		DictItem target;
-		if (existing != null) {
-			target = existing.update(label, value, sortNo, remark, type.isSystemFlag())
-				.changeStatus(normalizedStatus);
-		}
-		else {
-			target = DictItem.create(IdGenerator.nextId(), typeCode, label, value, sortNo, remark)
-				.changeStatus(normalizedStatus);
-		}
-		return new PreparedRow(existing != null, target);
-	}
-
-	private String trim(String value) {
-		return value == null ? "" : value.trim();
-	}
-
-	private record PreparedRow(boolean existing, DictItem target) {
+		String name = values.get(1);
+		String remark = values.get(5);
+		DictItem target = original == null
+				? DictItem.create(IdGenerator.nextId(), key.typeCode(), name, key.value(), rank, remark)
+				: original.update(name, key.value(), rank, remark, type.isSystemFlag());
+		String status = values.get(4).trim();
+		return target.changeStatus(status.isEmpty() ? "ACTIVE" : status);
 	}
 }

@@ -14,6 +14,8 @@ public class DictTypeVO implements Serializable {
 
 	private Long id;
 
+	private String revision;
+
 	private String typeCode;
 
 	private String typeName;

@@ -1,1227 +1,1078 @@
-<script lang="ts" setup>
-import { computed, onMounted, reactive, ref } from 'vue';
-import { exportDictCsv, getDictPage, importDictCsv } from '@/api/dict';
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue';
+import { exportDictCsv, getDictPage } from '@/api/dict';
 import { LxDataTable, type LxColumn } from '@/components/data';
 import LxPagination from '@/components/data/LxPagination.vue';
+import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
 import LxButton from '@/components/ui/LxButton.vue';
-import LxDialog from '@/components/ui/LxDialog.vue';
 import LxIcon from '@/components/ui/LxIcon.vue';
 import LxInput from '@/components/ui/LxInput.vue';
-import LxInputNumber from '@/components/ui/LxInputNumber.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxStatusTag from '@/components/ui/LxStatusTag.vue';
-import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
 import { useTable } from '@/composables/useTable';
 import { toast } from '@/composables/useToast';
-import { useDictStore } from '@/stores/dict';
 import { useAuthStore } from '@/stores/auth';
-import type { DictItem, DictImportResult, DictType } from '@/types/system';
+import { useDictStore } from '@/stores/dict';
+import type { DictItem, DictType } from '@/types/system';
+import DictConfirmDialog from './components/DictConfirmDialog.vue';
+import DictEditorDialog from './components/DictEditorDialog.vue';
+import DictImportDialog from './components/DictImportDialog.vue';
+import {
+  download,
+  errorMessage,
+  statuses,
+  type Change,
+  type Editor,
+  type Operation,
+} from './dictionary';
 
 defineOptions({ name: 'DictView' });
-
-const dictStore = useDictStore();
-const authStore = useAuthStore();
-const canImport = computed(
-  () =>
-    authStore.hasPermission('system:dict:create') && authStore.hasPermission('system:dict:update'),
+const store = useDictStore();
+const auth = useAuthStore();
+const canRead = computed(() => auth.hasPermission('system:dict:list'));
+const compatible = computed(
+  () => store.types.every((t) => !!t.revision) && rows.value.every((r) => !!r.revision),
 );
+const platform = computed(
+  () =>
+    canRead.value &&
+    compatible.value &&
+    auth.profile?.tenantCode === 'platform' &&
+    !auth.actingTenantCode,
+);
+const create = computed(() => platform.value && auth.hasPermission('system:dict:create'));
+const edit = computed(() => platform.value && auth.hasPermission('system:dict:update'));
+const remove = computed(() => platform.value && auth.hasPermission('system:dict:delete'));
+const readOnly = computed(() => !create.value && !edit.value && !remove.value);
+
 const typeKeyword = ref('');
 const typeStatus = ref('');
-const selectedTypeCode = ref('');
+const activeCode = ref('');
+const loadingTypes = ref(false);
+const visible = computed(() => {
+  const q = typeKeyword.value.trim().toLowerCase();
+  return store.types.filter(
+    (t) =>
+      (!typeStatus.value || typeStatus.value === t.status) &&
+      (!q || t.typeName.toLowerCase().includes(q) || t.typeCode.toLowerCase().includes(q)),
+  );
+});
+const current = computed(() => visible.value.find((t) => t.typeCode === activeCode.value));
+const typeList = ref<HTMLElement>();
+const expanded = ref(false);
+const longProfile = computed(
+  () =>
+    !!current.value &&
+    (current.value.typeName.length > 28 ||
+      (current.value.description?.length ?? 0) > 80 ||
+      current.value.description?.includes('\n')),
+);
+const choices = [{ value: '', label: '全部状态' }, ...statuses];
+
 const keyword = ref('');
 const status = ref('');
-const selectedIds = ref<string[]>([]);
-const tableRef = ref<{ clearSelection?: () => void }>();
-
-const table = useTable<DictItem>({
-  filters: { typeCode: '', keyword: '', status: '' },
-  fetchData: (query) =>
-    getDictPage({
-      ...query,
-      typeCode: String(query.filters.typeCode ?? ''),
-      keyword: String(query.filters.keyword ?? ''),
-      status: String(query.filters.status ?? ''),
-    }),
+const checked = ref<string[]>([]);
+const exporting = ref(false);
+const created = ref<Change['created']>();
+const editor = ref<Editor>();
+const operation = ref<Operation>();
+const importing = ref<DictType>();
+const table = ref<{
+  clearSelection: () => void;
+  getScrollElement: () => HTMLElement | undefined;
+}>();
+const {
+  rows,
+  loading,
+  error,
+  filters,
+  pageNum,
+  pageSize,
+  total,
+  load,
+  applyFilters,
+  sorts,
+  query,
+} = useTable<DictItem>({ fetchData: getDictPage });
+const busy = computed(() => loading.value || loadingTypes.value || exporting.value);
+const changed = computed(
+  () =>
+    keyword.value.trim() !== (filters.value.keyword ?? '') ||
+    status.value !== (filters.value.status ?? ''),
+);
+const selected = computed(() => {
+  const ids = new Set(checked.value);
+  return rows.value.filter((r) => r.typeCode === activeCode.value && ids.has(r.id));
 });
-
-const visibleTypes = computed(() => {
-  const query = typeKeyword.value.trim().toLowerCase();
-  return dictStore.types.filter((type) => {
-    const matchesKeyword =
-      !query || `${type.typeCode} ${type.typeName}`.toLowerCase().includes(query);
-    const matchesStatus = !typeStatus.value || type.status === typeStatus.value;
-    return matchesKeyword && matchesStatus;
-  });
-});
-
-const selectedType = computed(
-  () => dictStore.types.find((type) => type.typeCode === selectedTypeCode.value) ?? null,
+const toEnable = computed(() => selected.value.filter((r) => r.status === 'DISABLED'));
+const toDisable = computed(() => selected.value.filter((r) => r.status === 'ACTIVE'));
+const canDeleteRows = computed(
+  () => remove.value && !current.value?.systemFlag && !selected.value.some((row) => row.systemFlag),
 );
 
-const columns: LxColumn<DictItem>[] = [
-  { id: 'label', header: '标签', key: 'label', width: 'medium', slot: 'label' },
-  { id: 'value', header: '值', key: 'value', width: 'medium', mono: true },
-  { id: 'sortNo', header: '排序', key: 'sortNo', width: 'short', align: 'right' },
-  { id: 'status', header: '状态', key: 'status', width: 'short', slot: 'status' },
-  { id: 'remark', header: '备注', key: 'remark', width: 'medium' },
-  { id: 'actions', header: '操作', width: 'medium', slot: 'actions' },
-];
+const columns = computed<LxColumn<DictItem>[]>(() => [
+  { id: 'label', header: '标签', key: 'label', slot: 'label', sortable: true, width: 116 },
+  {
+    id: 'value',
+    header: '值',
+    key: 'value',
+    mono: true,
+    slot: 'value',
+    sortable: true,
+    width: 118,
+  },
+  {
+    id: 'sortNo',
+    header: '排序',
+    key: 'sortNo',
+    align: 'right',
+    sortable: true,
+    width: rows.value.some((r) => r.sortNo > 999999) ? 104 : 68,
+  },
+  { id: 'status', header: '状态', key: 'status', slot: 'status', sortable: true, width: 74 },
+  { id: 'remark', header: '备注', key: 'remark', slot: 'remark', width: 130 },
+  {
+    id: 'actions',
+    header: '操作',
+    slot: 'actions',
+    width: 66 + (edit.value ? 48 : 0) + (remove.value && !current.value?.systemFlag ? 52 : 0),
+  },
+]);
 
-const typeDialogOpen = ref(false);
-const editingTypeId = ref<string | null>(null);
-const typeForm = reactive({
-  typeCode: '',
-  typeName: '',
-  description: '',
-  status: 'ACTIVE' as DictType['status'],
-});
-const typeSaving = ref(false);
-const typeFormError = ref('');
-
-const itemDialogOpen = ref(false);
-const editingItemId = ref<string | null>(null);
-const itemForm = reactive({
-  typeCode: '',
-  label: '',
-  value: '',
-  sortNo: 0,
-  status: 'ACTIVE' as DictItem['status'],
-  remark: '',
-});
-const itemSaving = ref(false);
-const itemFormError = ref('');
-
-const importOpen = ref(false);
-const importFile = ref<File | null>(null);
-const importUpsert = ref('false');
-const importing = ref(false);
-const importResult = ref<DictImportResult | null>(null);
-
-const confirmOpen = ref(false);
-const confirmTitle = ref('');
-const confirmDescription = ref('');
-const confirmAction = ref<(() => Promise<void>) | null>(null);
-const confirming = ref(false);
-
-function typeIcon(type: DictType) {
-  if (type.typeCode.includes('tenant')) return 'building';
-  if (type.typeCode.includes('scope') || type.typeCode.includes('role')) return 'shield';
-  return 'book';
+function clearSelection() {
+  checked.value = [];
+  table.value?.clearSelection();
+}
+function resetScroll() {
+  const el = table.value?.getScrollElement();
+  if (el) el.scrollTop = 0;
 }
 
-async function loadTypes(force = true) {
+async function readItems(search = false) {
+  if (!current.value || !canRead.value) return;
+  clearSelection();
+  resetScroll();
   try {
-    await dictStore.loadTypes(force);
-    if (!selectedTypeCode.value && dictStore.types[0]) {
-      await selectType(dictStore.types[0].typeCode);
+    const result = search
+      ? await applyFilters({
+          typeCode: activeCode.value,
+          keyword: keyword.value.trim(),
+          status: status.value,
+        })
+      : await load();
+    if (!result) return;
+    const last = Math.max(1, Math.ceil(Number(result.total) / pageSize.value));
+    if (pageNum.value > last) {
+      pageNum.value = last;
+      if (Number(result.total) > 0) await load();
     }
-  } catch (error) {
-    toast(error instanceof Error ? error.message : '字典类型加载失败', { type: 'error' });
+    if (created.value && rows.value.some((row) => row.id === created.value?.id))
+      created.value = undefined;
+  } catch {
+    // useTable 只报告最后一次请求的错误。保留已提交条件供重试。
   }
 }
-
-async function selectType(typeCode: string) {
-  selectedTypeCode.value = typeCode;
+function search(reset = false) {
+  if (reset) {
+    keyword.value = '';
+    status.value = '';
+  }
+  created.value = undefined;
+  void readItems(true);
+}
+async function choose(type?: DictType) {
+  clearSelection();
+  expanded.value = false;
+  activeCode.value = type?.typeCode ?? '';
+  created.value = undefined;
   keyword.value = '';
   status.value = '';
-  selectedIds.value = [];
-  tableRef.value?.clearSelection?.();
-  await reloadItems();
+  sorts.value = [];
+  if (type) await readItems(true);
 }
-
-async function reloadItems() {
-  if (!selectedTypeCode.value) return;
+function reconcile() {
+  if (!current.value) void choose(visible.value[0]);
+}
+watch([typeKeyword, typeStatus], reconcile);
+watch(
+  [current, visible],
+  () => {
+    const list = typeList.value;
+    const active = list?.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (!list || !active) return;
+    const parent = list.getBoundingClientRect(),
+      child = active.getBoundingClientRect();
+    if (child.top < parent.top) list.scrollTop += child.top - parent.top;
+    else if (child.bottom > parent.bottom) list.scrollTop += child.bottom - parent.bottom;
+  },
+  { flush: 'post' },
+);
+function resetTypes() {
+  typeKeyword.value = '';
+  typeStatus.value = '';
+}
+async function refresh() {
+  if (loadingTypes.value || !canRead.value) return;
+  loadingTypes.value = true;
+  clearSelection();
+  const id = current.value?.id;
   try {
-    await table.applyFilters({
-      typeCode: selectedTypeCode.value,
-      keyword: keyword.value,
-      status: status.value,
-    });
-  } catch (error) {
-    toast(error instanceof Error ? error.message : '字典项加载失败', { type: 'error' });
+    await store.loadTypes(true);
+    if (!current.value || id !== current.value.id) await choose(current.value ?? visible.value[0]);
+    else await readItems();
+  } catch {
+    // 读取失败时 store 会清除旧树并设置 typesFailed。
+  } finally {
+    loadingTypes.value = false;
   }
 }
-
-function openTypeCreate() {
-  editingTypeId.value = null;
-  Object.assign(typeForm, { typeCode: '', typeName: '', description: '', status: 'ACTIVE' });
-  typeFormError.value = '';
-  typeDialogOpen.value = true;
-}
-
-function openTypeEdit(type: DictType) {
-  editingTypeId.value = type.id;
-  Object.assign(typeForm, {
-    typeCode: type.typeCode,
-    typeName: type.typeName,
-    description: type.description ?? '',
-    status: type.status,
-  });
-  typeFormError.value = '';
-  typeDialogOpen.value = true;
-}
-
-async function saveType() {
-  typeFormError.value = '';
-  if (!typeForm.typeCode.trim() || !typeForm.typeName.trim()) {
-    typeFormError.value = '请填写字典类型编码和名称';
+async function saved(change?: Change) {
+  operation.value = undefined;
+  editor.value = undefined;
+  clearSelection();
+  if (change) toast(change.message, { type: 'success' });
+  if (store.typesFailed) return;
+  if (change?.typeCode) {
+    const type = store.types.find((t) => t.typeCode === change.typeCode);
+    if (type && !visible.value.includes(type)) resetTypes();
+    if (type && activeCode.value !== type.typeCode) {
+      await choose(type);
+      return;
+    }
+  }
+  if (!current.value) {
+    await choose(visible.value[0]);
     return;
   }
-  typeSaving.value = true;
-  try {
-    if (editingTypeId.value) {
-      await dictStore.updateType({
-        id: editingTypeId.value,
-        typeName: typeForm.typeName,
-        description: typeForm.description,
-        status: typeForm.status,
-      });
-      toast('字典类型已更新', { type: 'success' });
-    } else {
-      await dictStore.createType({
-        typeCode: typeForm.typeCode,
-        typeName: typeForm.typeName,
-        description: typeForm.description,
-      });
-      selectedTypeCode.value = typeForm.typeCode;
-      toast('字典类型已创建', { type: 'success' });
-    }
-    typeDialogOpen.value = false;
-    await loadTypes(true);
-    if (selectedTypeCode.value) await reloadItems();
-  } catch (error) {
-    typeFormError.value = error instanceof Error ? error.message : '保存失败，请稍后重试';
-  } finally {
-    typeSaving.value = false;
+  created.value = change?.created;
+  if (created.value) pageNum.value = 1;
+  await readItems();
+}
+function showCreated() {
+  keyword.value = created.value?.value ?? '';
+  status.value = '';
+  search();
+}
+function closeAndRefresh() {
+  editor.value = undefined;
+  operation.value = undefined;
+  void refresh();
+}
+function batch(action: DictItem['status'] | 'delete') {
+  const type = current.value;
+  if (!type || busy.value || error.value || !selected.value.length) return;
+  if (action === 'delete' && canDeleteRows.value) {
+    operation.value = { kind: 'removeMany', type, rows: [...selected.value] };
+  } else if (action !== 'delete' && edit.value) {
+    const targets = action === 'ACTIVE' ? toEnable.value : toDisable.value;
+    if (targets.length)
+      operation.value = { kind: 'status', type, rows: [...targets], status: action };
   }
 }
-
-function openItemCreate() {
-  if (!selectedType.value) return;
-  editingItemId.value = null;
-  Object.assign(itemForm, {
-    typeCode: selectedType.value.typeCode,
-    label: '',
-    value: '',
-    sortNo: 0,
-    status: 'ACTIVE',
-    remark: '',
-  });
-  itemFormError.value = '';
-  itemDialogOpen.value = true;
-}
-
-function openItemEdit(row: DictItem) {
-  editingItemId.value = row.id;
-  Object.assign(itemForm, {
-    typeCode: row.typeCode,
-    label: row.label,
-    value: row.value,
-    sortNo: row.sortNo,
-    status: row.status,
-    remark: row.remark ?? '',
-  });
-  itemFormError.value = '';
-  itemDialogOpen.value = true;
-}
-
-async function saveItem() {
-  itemFormError.value = '';
-  if (!itemForm.label.trim() || !itemForm.value.trim()) {
-    itemFormError.value = '请填写标签和值';
-    return;
-  }
-  itemSaving.value = true;
-  try {
-    if (editingItemId.value) {
-      await dictStore.updateItem(
-        {
-          id: editingItemId.value,
-          label: itemForm.label,
-          value: itemForm.value,
-          sortNo: itemForm.sortNo,
-          status: itemForm.status,
-          remark: itemForm.remark,
-        },
-        itemForm.typeCode,
-      );
-      toast('字典项已更新', { type: 'success' });
-    } else {
-      await dictStore.createItem({
-        typeCode: itemForm.typeCode,
-        label: itemForm.label,
-        value: itemForm.value,
-        sortNo: itemForm.sortNo,
-        remark: itemForm.remark,
-      });
-      toast('字典项已创建', { type: 'success' });
-    }
-    itemDialogOpen.value = false;
-    await dictStore.loadTypes(true);
-    await reloadItems();
-  } catch (error) {
-    itemFormError.value = error instanceof Error ? error.message : '保存失败，请稍后重试';
-  } finally {
-    itemSaving.value = false;
-  }
-}
-
-function askConfirm(title: string, description: string, action: () => Promise<void>) {
-  confirmTitle.value = title;
-  confirmDescription.value = description;
-  confirmAction.value = action;
-  confirmOpen.value = true;
-}
-
-function removeType(type: DictType) {
-  askConfirm('删除字典类型', `确认删除「${type.typeName}」？删除后不可恢复。`, async () => {
-    await dictStore.removeType(type.id);
-    if (selectedTypeCode.value === type.typeCode) selectedTypeCode.value = '';
-    toast('字典类型已删除', { type: 'success' });
-    await loadTypes(true);
-  });
-}
-
-function removeItem(row: DictItem) {
-  askConfirm('删除字典项', `确认删除「${row.label}」？删除后不可恢复。`, async () => {
-    await dictStore.removeItem(row.id, row.typeCode);
-    selectedIds.value = [];
-    tableRef.value?.clearSelection?.();
-    toast('字典项已删除', { type: 'success' });
-    await dictStore.loadTypes(true);
-    await reloadItems();
-  });
-}
-
-async function batchChangeStatus(nextStatus: DictItem['status']) {
-  if (!selectedIds.value.length || !selectedTypeCode.value) return;
-  try {
-    const count = selectedIds.value.length;
-    await dictStore.changeStatus(selectedIds.value, nextStatus, selectedTypeCode.value);
-    selectedIds.value = [];
-    tableRef.value?.clearSelection?.();
-    toast(`已${nextStatus === 'ACTIVE' ? '启用' : '停用'} ${count} 项`, { type: 'success' });
-    await dictStore.loadTypes(true);
-    await reloadItems();
-  } catch (error) {
-    toast(error instanceof Error ? error.message : '批量操作失败', { type: 'error' });
-  }
-}
-
-function batchDelete() {
-  if (!selectedIds.value.length || !selectedTypeCode.value) return;
-  const count = selectedIds.value.length;
-  askConfirm('批量删除字典项', `确认删除选中的 ${count} 个字典项？删除后不可恢复。`, async () => {
-    await dictStore.batchRemove(selectedIds.value, selectedTypeCode.value);
-    selectedIds.value = [];
-    tableRef.value?.clearSelection?.();
-    toast(`已删除 ${count} 个字典项`, { type: 'success' });
-    await dictStore.loadTypes(true);
-    await reloadItems();
-  });
-}
-
-async function runConfirm() {
-  if (!confirmAction.value) return;
-  confirming.value = true;
-  try {
-    await confirmAction.value();
-    confirmOpen.value = false;
-  } catch (error) {
-    toast(error instanceof Error ? error.message : '操作失败', { type: 'error' });
-  } finally {
-    confirming.value = false;
-  }
-}
-
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
-async function exportCsv() {
+async function exportCsv(onlySelected: boolean) {
+  const type = current.value;
+  if (!type || busy.value || error.value || !canRead.value) return;
+  const ids = onlySelected ? selected.value.map((row) => row.id) : undefined;
+  if (ids && !ids.length) return;
+  exporting.value = true;
   try {
     const blob = await exportDictCsv({
-      typeCode: selectedTypeCode.value || undefined,
-      keyword: keyword.value || undefined,
-      status: status.value || undefined,
+      typeCode: type.typeCode,
+      keyword: String(filters.value.keyword ?? '') || undefined,
+      status: String(filters.value.status ?? '') || undefined,
+      ids,
+      orderBy: query.value.orderBy,
+      orderDirection: query.value.orderDirection,
     });
-    downloadBlob(blob, `dict-${selectedTypeCode.value || 'all'}-${Date.now()}.csv`);
-    toast('字典已导出', { type: 'success' });
-  } catch (error) {
-    toast(error instanceof Error ? error.message : '导出失败', { type: 'error' });
-  }
-}
-
-function openImport() {
-  importFile.value = null;
-  importUpsert.value = 'false';
-  importResult.value = null;
-  importOpen.value = true;
-}
-
-async function submitImport() {
-  if (!importFile.value) return;
-  importing.value = true;
-  importResult.value = null;
-  try {
-    const result = await importDictCsv(importFile.value, importUpsert.value === 'true');
-    importResult.value = result;
-    if (result.failureCount === 0) {
-      toast(`导入完成：新增 ${result.successCount}，更新 ${result.updateCount}`, {
-        type: 'success',
-      });
-      dictStore.invalidate();
-      await dictStore.loadTypes(true);
-      await reloadItems();
-    }
-  } catch (error) {
-    toast(error instanceof Error ? error.message : '导入失败', { type: 'error' });
+    download(blob, 'dict-' + type.typeCode + (onlySelected ? '-selected' : '') + '.csv');
+    toast('已导出' + (onlySelected ? '勾选的字典项' : '当前查询结果'), { type: 'success' });
+  } catch (cause) {
+    toast(errorMessage(cause, '导出失败，请重新查询后重试。'), { type: 'error' });
   } finally {
-    importing.value = false;
+    exporting.value = false;
   }
 }
-
-onMounted(() => loadTypes(true));
+onMounted(refresh);
 </script>
-
 <template>
   <div class="dict-page">
-    <LxPageHeader subtitle="维护全局字典类型与字典项，为业务页面提供统一枚举。" title="字典管理">
+    <LxPageHeader
+      title="字典管理"
+      :subtitle="
+        readOnly
+          ? '各企业共享全局字典，当前身份可查询和导出。'
+          : '统一维护各企业共享的业务选项。修改标签、值或状态会影响所有使用方。'
+      "
+    >
       <template #actions>
-        <LxButton v-if="canImport" variant="secondary" @click="openImport">导入 CSV</LxButton>
-        <LxButton v-perm="'system:dict:create'" variant="secondary" @click="openTypeCreate"
-          >新建类型
-        </LxButton>
         <LxButton
-          v-perm="'system:dict:create'"
-          :disabled="!selectedType"
-          variant="primary"
-          @click="openItemCreate"
+          v-if="canRead"
+          icon-only
+          aria-label="刷新字典"
+          title="刷新字典"
+          :disabled="busy"
+          @click="refresh"
+          ><LxIcon name="refresh" :size="16"
+        /></LxButton>
+        <LxButton v-if="create && edit" :disabled="busy || !current" @click="importing = current"
+          >导入 CSV</LxButton
         >
-          新建字典项
-        </LxButton>
+        <LxButton
+          v-if="create"
+          :disabled="loadingTypes || store.typesFailed"
+          @click="editor = { kind: 'type' }"
+          >新建类型</LxButton
+        >
+        <LxButton
+          v-if="create"
+          variant="primary"
+          :disabled="busy || !current || !!error"
+          @click="current && (editor = { kind: 'item', type: current })"
+          >新建字典项</LxButton
+        >
       </template>
     </LxPageHeader>
-
-    <div class="dict-workspace">
-      <aside class="dict-sidebar">
-        <div class="dict-sidebar__header">
-          <div>
-            <h2>字典类型</h2>
-            <p>{{ dictStore.types.length }} 个类型</p>
-          </div>
-          <LxButton
-            v-perm="'system:dict:create'"
-            aria-label="新建字典类型"
-            icon-only
-            size="sm"
-            variant="ghost"
-            @click="openTypeCreate"
+    <div v-if="!canRead" role="alert" class="notice error">当前账号没有查看字典的权限。</div>
+    <div v-else-if="store.typesFailed" class="notice error" role="alert">
+      字典类型加载失败，请重新读取。
+      <LxButton size="sm" @click="refresh">重新加载</LxButton>
+    </div>
+    <div v-else-if="loadingTypes && !store.types.length" class="state" role="status">
+      正在加载字典类型…
+    </div>
+    <div v-else-if="!store.types.length" class="state">
+      <h2>还没有字典类型</h2>
+      <p>{{ create ? '请先新建类型，再添加字典项。' : '请联系平台管理员维护全局字典。' }}</p>
+    </div>
+    <div v-else class="workspace" :aria-busy="loadingTypes || undefined">
+      <aside class="sidebar" aria-label="字典类型">
+        <header>
+          <h2>字典类型</h2>
+          <span>{{ visible.length }} / {{ store.types.length }}</span>
+          <LxButton v-if="typeKeyword || typeStatus" size="sm" variant="ghost" @click="resetTypes"
+            >清除筛选</LxButton
           >
-            <LxIcon :size="16" name="plus" />
-          </LxButton>
-        </div>
-        <div class="dict-sidebar__filters">
+        </header>
+        <div class="type-filters">
           <LxInput
             v-model="typeKeyword"
             aria-label="搜索字典类型"
-            clearable
+            :disabled="loadingTypes"
             placeholder="搜索类型编码或名称"
+            clearable
           />
           <LxSelect
             v-model="typeStatus"
-            :options="[
-              { value: '', label: '全部状态' },
-              { value: 'ACTIVE', label: '启用' },
-              { value: 'DISABLED', label: '停用' },
-            ]"
+            :disabled="loadingTypes"
             label="类型状态"
+            :options="choices"
           />
         </div>
-        <div class="dict-type-list">
+        <div ref="typeList" class="type-list">
           <button
-            v-for="type in visibleTypes"
+            v-for="type in visible"
             :key="type.id"
-            :class="{ 'is-active': type.typeCode === selectedTypeCode }"
             class="dict-type"
             type="button"
-            @click="selectType(type.typeCode)"
+            :aria-pressed="current?.id === type.id"
+            :disabled="loadingTypes"
+            :title="type.typeName + ' · ' + type.typeCode"
+            @click="type.id !== current?.id && choose(type)"
           >
-            <span class="dict-type__icon"><LxIcon :name="typeIcon(type)" :size="17" /></span>
-            <span class="dict-type__text">
-              <strong>{{ type.typeName }}</strong>
-              <small>{{ type.typeCode }}</small>
-            </span>
-            <span class="dict-type__count">{{ type.itemCount }}</span>
+            <span class="type-text"
+              ><strong>{{ type.typeName }}</strong
+              ><code>{{ type.typeCode }}</code></span
+            >
+            <span v-if="type.status === 'DISABLED'" class="stopped">停用</span>
+            <span class="counter">{{ type.itemCount }}</span>
           </button>
-          <div v-if="!visibleTypes.length" class="dict-sidebar__empty">没有匹配的字典类型</div>
         </div>
-        <p class="dict-sidebar__scroll-hint">左右滑动查看更多类型</p>
       </aside>
-
-      <section class="dict-main">
-        <template v-if="selectedType">
-          <header class="dict-main__header">
-            <div>
-              <div class="dict-main__title">
-                <h2>{{ selectedType.typeName }}</h2>
-                <LxStatusTag :status="selectedType.status" />
-                <span v-if="selectedType.systemFlag" class="system-badge">系统内置</span>
-              </div>
-              <p>{{ selectedType.description || '暂无类型说明' }}</p>
-              <code>{{ selectedType.typeCode }}</code>
+      <section class="main">
+        <template v-if="current">
+          <header class="type-heading" :class="{ compact: longProfile && !expanded }">
+            <div class="identity">
+              <h2>{{ current.typeName }}</h2>
+              <LxStatusTag :status="current.status" />
+              <span v-if="current.systemFlag" class="built-in">系统内置</span>
+              <code>{{ current.typeCode }}</code>
             </div>
-            <div class="dict-main__header-actions">
+            <div v-if="edit || remove || longProfile" class="type-actions">
               <LxButton
-                v-perm="'system:dict:update'"
+                v-if="longProfile"
+                variant="ghost"
+                size="sm"
+                :aria-expanded="expanded"
+                @click="expanded = !expanded"
+                >{{ expanded ? '收起资料' : '展开资料' }}</LxButton
+              >
+              <LxButton
+                v-if="edit"
                 size="sm"
                 variant="ghost"
-                @click="openTypeEdit(selectedType)"
-                >编辑类型
-              </LxButton>
+                :disabled="busy"
+                @click="editor = { kind: 'type', type: current }"
+                >编辑类型</LxButton
+              >
               <LxButton
-                v-if="!selectedType.systemFlag"
-                v-perm="'system:dict:delete'"
+                v-if="remove && !current.systemFlag"
                 size="sm"
                 variant="danger"
-                @click="removeType(selectedType)"
-                >删除类型
-              </LxButton>
+                :disabled="busy || Number(current.itemCount) !== 0 || !!error || Number(total) > 0"
+                :title="Number(current.itemCount) ? '请先处理此类型下的全部字典项' : undefined"
+                @click="operation = { kind: 'removeType', type: current }"
+                >删除类型</LxButton
+              >
             </div>
+            <p v-if="current.description" class="description">{{ current.description }}</p>
           </header>
-
-          <div class="dict-toolbar">
+          <div v-if="!compatible && !busy" class="notice warning" role="alert">
+            字典服务版本不一致。请先更新 System 服务，再刷新页面进行编辑或勾选导出。
+          </div>
+          <div v-if="current.status === 'DISABLED'" class="notice warning">
+            当前类型已停用。此处仍可查看字典项，业务选项列表暂时为空。
+          </div>
+          <div class="toolbar">
             <LxInput
               v-model="keyword"
               aria-label="搜索字典项"
               clearable
               placeholder="搜索标签或值"
-              @keyup.enter="reloadItems"
+              :disabled="loadingTypes || exporting"
+              @keydown.enter.prevent="!$event.isComposing && search()"
             />
             <LxSelect
               v-model="status"
-              :disabled="table.loading.value"
-              :options="[
-                { value: '', label: '全部状态' },
-                { value: 'ACTIVE', label: '启用' },
-                { value: 'DISABLED', label: '停用' },
-              ]"
               label="字典项状态"
+              :options="choices"
+              :disabled="loadingTypes || exporting"
             />
-            <LxButton :loading="table.loading.value" variant="secondary" @click="reloadItems"
-              >查询
-            </LxButton>
             <LxButton
-              :disabled="table.loading.value"
-              variant="ghost"
-              @click="
-                keyword = '';
-                status = '';
-                reloadItems();
+              variant="primary"
+              :loading="loading && !changed"
+              :disabled="loadingTypes || exporting"
+              @click="search()"
+              >查询</LxButton
+            >
+            <LxButton variant="ghost" :disabled="loadingTypes || exporting" @click="search(true)"
+              >重置</LxButton
+            >
+            <LxButton
+              variant="secondary"
+              :disabled="busy || !!error || !Number(total)"
+              @click="exportCsv(false)"
+              >导出查询结果</LxButton
+            >
+          </div>
+          <div v-if="changed" class="pending">筛选条件尚未提交，列表和导出仍使用上次查询条件。</div>
+          <div v-if="error" class="notice error" role="alert">
+            字典项加载失败，请重试。<LxButton size="sm" @click="readItems()">重新加载</LxButton>
+          </div>
+          <template v-else>
+            <div v-if="created && !loading" class="notice">
+              新建字典项不在当前页。<LxButton size="sm" @click="showCreated">查看新建项</LxButton>
+            </div>
+            <div v-if="selected.length && !loading && !loadingTypes" class="batch">
+              <strong>已选择 {{ selected.length }} 项</strong>
+              <LxButton
+                v-if="edit"
+                :disabled="busy || !toEnable.length"
+                size="sm"
+                @click="batch('ACTIVE')"
+                >批量启用</LxButton
+              >
+              <LxButton
+                v-if="edit"
+                :disabled="busy || !toDisable.length"
+                size="sm"
+                @click="batch('DISABLED')"
+                >批量停用</LxButton
+              >
+              <LxButton
+                v-if="canDeleteRows"
+                :disabled="busy"
+                size="sm"
+                variant="danger"
+                @click="batch('delete')"
+                >批量删除</LxButton
+              >
+              <LxButton :disabled="busy" size="sm" @click="exportCsv(true)">导出所选范围</LxButton>
+              <LxButton variant="ghost" size="sm" @click="clearSelection">取消选择</LxButton>
+            </div>
+            <LxDataTable
+              ref="table"
+              :key="current.id"
+              :columns="columns"
+              label="字典项列表"
+              density="compact"
+              :empty-text="
+                Number(current.itemCount)
+                  ? '没有匹配的字典项，请调整筛选条件'
+                  : create
+                    ? '该类型暂无字典项，可新建或导入 CSV'
+                    : '该类型暂无字典项'
               "
-              >重置
-            </LxButton>
-            <span class="dict-toolbar__count">共 {{ table.total.value }} 项</span>
-          </div>
-
-          <div v-if="selectedIds.length" class="dict-batchbar">
-            <span>已选择 {{ selectedIds.length }} 项</span>
-            <LxButton
-              v-perm="'system:dict:update'"
-              size="sm"
-              variant="secondary"
-              @click="batchChangeStatus('ACTIVE')"
-              >批量启用
-            </LxButton>
-            <LxButton
-              v-perm="'system:dict:update'"
-              size="sm"
-              variant="secondary"
-              @click="batchChangeStatus('DISABLED')"
-              >批量停用
-            </LxButton>
-            <LxButton v-perm="'system:dict:delete'" size="sm" variant="danger" @click="batchDelete"
-              >批量删除
-            </LxButton>
-            <LxButton v-perm="'system:dict:list'" size="sm" variant="ghost" @click="exportCsv"
-              >导出所选范围
-            </LxButton>
-          </div>
-
-          <div v-if="table.error.value" class="dict-error">
-            <span>字典项加载失败，请重试。</span>
-            <LxButton size="sm" variant="secondary" @click="reloadItems">重新加载</LxButton>
-          </div>
-
-          <LxDataTable
-            ref="tableRef"
-            :columns="columns"
-            :empty-text="
-              selectedType.itemCount
-                ? '没有匹配的字典项，请调整筛选条件'
-                : '该类型暂无字典项，点击右上角新建'
-            "
-            :loading="table.loading.value"
-            :row-key="(row: DictItem) => row.id"
-            :rows="table.rows.value"
-            density="compact"
-            label="字典项列表"
-            selectable
-            @selection-change="selectedIds = $event"
-            @sort-change="table.changeSort"
-          >
-            <template #label="{ row }">
-              <span class="dict-label">
-                <LxIcon v-if="row.systemFlag" :size="14" name="key" />
-                <strong>{{ row.label }}</strong>
-              </span>
-            </template>
-            <template #status="{ row }">
-              <LxStatusTag :status="row.status" />
-            </template>
-            <template #actions="{ row }">
-              <div class="table-actions">
-                <LxButton
-                  v-perm="'system:dict:update'"
-                  size="sm"
-                  variant="ghost"
-                  @click="openItemEdit(row)"
-                  >编辑
-                </LxButton>
-                <LxButton
-                  v-if="!row.systemFlag"
-                  v-perm="'system:dict:delete'"
-                  size="sm"
-                  variant="danger"
-                  @click="removeItem(row)"
-                  >删除
-                </LxButton>
-              </div>
-            </template>
-          </LxDataTable>
-          <LxPagination
-            v-model:page="table.pageNum.value"
-            v-model:size="table.pageSize.value"
-            :total="table.total.value"
-            @change="table.load"
-          />
+              :row-key="(row: DictItem) => row.id"
+              :rows="rows"
+              :loading="loading || loadingTypes"
+              :selectable="compatible"
+              :inert="loading || loadingTypes"
+              @selection-change="checked = $event"
+              @sort-change="
+                sorts = $event;
+                pageNum = 1;
+                readItems();
+              "
+            >
+              <template #label="{ row }"
+                ><strong class="truncated" :title="row.label">{{ row.label }}</strong></template
+              >
+              <template #value="{ row }"
+                ><code class="truncated" :title="row.value">{{ row.value }}</code></template
+              >
+              <template #status="{ row }"><LxStatusTag :status="row.status" /></template>
+              <template #remark="{ row }"
+                ><span class="remark" :title="row.remark || ''">{{
+                  row.remark || '—'
+                }}</span></template
+              >
+              <template #actions="{ row }"
+                ><div class="actions">
+                  <LxButton
+                    size="sm"
+                    variant="ghost"
+                    :disabled="busy"
+                    @click="current && (editor = { kind: 'view', type: current, item: row })"
+                    >详情</LxButton
+                  >
+                  <LxButton
+                    v-if="edit"
+                    size="sm"
+                    variant="ghost"
+                    :disabled="busy"
+                    @click="current && (editor = { kind: 'item', type: current, item: row })"
+                    >编辑</LxButton
+                  >
+                  <LxButton
+                    v-if="remove && !current.systemFlag && !row.systemFlag"
+                    size="sm"
+                    variant="danger"
+                    :disabled="busy"
+                    @click="operation = { kind: 'removeItem', type: current, rows: [row] }"
+                    >删除</LxButton
+                  >
+                </div></template
+              >
+            </LxDataTable>
+            <LxPagination
+              v-model:page="pageNum"
+              v-model:size="pageSize"
+              :total="total"
+              :disabled="busy"
+              @change="readItems()"
+            />
+          </template>
         </template>
-        <div v-else class="dict-main__empty">
-          <LxIcon :size="28" name="book" />
-          <h3>还没有字典类型</h3>
-          <p>先创建一个字典类型，再添加字典项。</p>
-          <LxButton v-perm="'system:dict:create'" variant="primary" @click="openTypeCreate"
-            >新建字典类型
-          </LxButton>
+        <div v-else class="state">
+          <h2>没有匹配的字典类型</h2>
+          <p>请调整左侧的名称、编码或状态条件。</p>
+          <LxButton @click="resetTypes">显示全部类型</LxButton>
         </div>
       </section>
     </div>
-
-    <LxDialog
-      v-model:open="typeDialogOpen"
-      :title="editingTypeId ? '编辑字典类型' : '新建字典类型'"
-      placement="right"
-      width="520px"
-    >
-      <form class="form-grid" @submit.prevent="saveType">
-        <label
-          >类型编码
-          <LxInput
-            v-model="typeForm.typeCode"
-            :disabled="!!editingTypeId"
-            placeholder="如 order_status"
-          />
-        </label>
-        <label
-          >类型名称
-          <LxInput v-model="typeForm.typeName" placeholder="如 订单状态" />
-        </label>
-        <label class="form-grid__full"
-          >说明
-          <LxInput v-model="typeForm.description" placeholder="可选" />
-        </label>
-        <label v-if="editingTypeId">
-          状态
-          <LxSelect
-            v-model="typeForm.status"
-            :options="[
-              { value: 'ACTIVE', label: '启用' },
-              { value: 'DISABLED', label: '停用' },
-            ]"
-            label="类型状态"
-          />
-        </label>
-        <p v-if="typeFormError" class="form-error form-grid__full" role="alert">
-          {{ typeFormError }}
-        </p>
-      </form>
-      <template #footer>
-        <LxButton variant="ghost" @click="typeDialogOpen = false">取消</LxButton>
-        <LxButton :loading="typeSaving" variant="primary" @click="saveType">保存</LxButton>
-      </template>
-    </LxDialog>
-
-    <LxDialog
-      v-model:open="itemDialogOpen"
-      :title="editingItemId ? '编辑字典项' : '新建字典项'"
-      placement="right"
-      width="560px"
-    >
-      <form class="form-grid" @submit.prevent="saveItem">
-        <label class="form-grid__full">
-          字典类型
-          <LxInput v-model="itemForm.typeCode" disabled />
-        </label>
-        <label
-          >标签
-          <LxInput v-model="itemForm.label" placeholder="如 待支付" />
-        </label>
-        <label
-          >值
-          <LxInput
-            v-model="itemForm.value"
-            :disabled="!!editingItemId && selectedType?.systemFlag"
-            placeholder="如 PENDING"
-          />
-        </label>
-        <label
-          >排序
-          <LxInputNumber v-model="itemForm.sortNo" :min="0" />
-        </label>
-        <label>
-          状态
-          <LxSelect
-            v-model="itemForm.status"
-            :options="[
-              { value: 'ACTIVE', label: '启用' },
-              { value: 'DISABLED', label: '停用' },
-            ]"
-            label="字典项状态"
-          />
-        </label>
-        <label class="form-grid__full"
-          >备注
-          <LxInput v-model="itemForm.remark" placeholder="可选" />
-        </label>
-        <p v-if="selectedType?.systemFlag" class="form-hint form-grid__full">
-          系统内置字典项不允许修改值或删除。
-        </p>
-        <p v-if="itemFormError" class="form-error form-grid__full" role="alert">
-          {{ itemFormError }}
-        </p>
-      </form>
-      <template #footer>
-        <LxButton variant="ghost" @click="itemDialogOpen = false">取消</LxButton>
-        <LxButton :loading="itemSaving" variant="primary" @click="saveItem">保存</LxButton>
-      </template>
-    </LxDialog>
-
-    <LxDialog v-model:open="importOpen" title="导入字典 CSV" width="640px">
-      <div class="import-panel">
-        <p class="import-panel__hint">
-          文件列：typeCode、label、value、sortNo、status、remark。单次最多 1000 行。
-        </p>
-        <label class="file-field">
-          <span>CSV 文件</span>
-          <input
-            accept=".csv,text/csv"
-            type="file"
-            @change="importFile = ($event.target as HTMLInputElement).files?.[0] ?? null"
-          />
-        </label>
-        <label class="import-panel__mode">
-          <span>导入模式</span>
-          <LxSelect
-            v-model="importUpsert"
-            :options="[
-              { value: 'false', label: '仅新增' },
-              { value: 'true', label: '新增 + 更新' },
-            ]"
-            label="导入模式"
-          />
-        </label>
-        <div
-          v-if="importResult"
-          :class="{ 'has-error': importResult.failureCount > 0 }"
-          class="import-result"
-        >
-          <strong>导入结果</strong>
-          <p>
-            总计 {{ importResult.totalRows }} 行，新增 {{ importResult.successCount }}，更新
-            {{ importResult.updateCount }}，失败 {{ importResult.failureCount }}。
-          </p>
-          <ul v-if="importResult.errors.length">
-            <li v-for="error in importResult.errors" :key="`${error.rowNumber}-${error.message}`">
-              第 {{ error.rowNumber }} 行：{{ error.message }}
-            </li>
-          </ul>
-        </div>
-      </div>
-      <template #footer>
-        <LxButton variant="ghost" @click="importOpen = false">关闭</LxButton>
-        <LxButton
-          :disabled="!importFile"
-          :loading="importing"
-          variant="primary"
-          @click="submitImport"
-          >开始导入
-        </LxButton>
-      </template>
-    </LxDialog>
-
-    <LxDialog v-model:open="confirmOpen" :title="confirmTitle" width="440px">
-      <p class="confirm-text">{{ confirmDescription }}</p>
-      <template #footer>
-        <LxButton variant="ghost" @click="confirmOpen = false">取消</LxButton>
-        <LxButton :loading="confirming" variant="danger" @click="runConfirm">确认</LxButton>
-      </template>
-    </LxDialog>
+    <DictEditorDialog
+      v-if="editor"
+      :target="editor"
+      @close="editor = undefined"
+      @saved="saved"
+      @refresh="closeAndRefresh"
+    />
+    <DictConfirmDialog
+      v-if="operation"
+      :target="operation"
+      @close="operation = undefined"
+      @saved="saved"
+      @refresh="closeAndRefresh"
+    />
+    <DictImportDialog
+      v-if="importing"
+      :type="importing"
+      @close="importing = undefined"
+      @imported="saved()"
+    />
   </div>
 </template>
-
 <style lang="scss" scoped>
 .dict-page {
   display: grid;
-  gap: var(--c-s5);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--c-s4);
+  color: var(--c-ink-700);
+  font-size: var(--c-text-md);
+  container: dict / inline-size;
 }
-
-.dict-workspace {
+h2,
+p {
+  margin: 0;
+}
+h2 {
+  color: var(--c-ink-900);
+  font-size: var(--c-text-xl);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+strong {
+  font-weight: 600;
+}
+code {
+  font-family: var(--c-font-mono);
+  font-size: var(--c-text-sm);
+  overflow-wrap: anywhere;
+}
+.workspace {
   display: grid;
-  min-height: 620px;
-  grid-template-columns: 264px minmax(0, 1fr);
-  overflow: hidden;
+  grid-template-columns: clamp(220px, 20%, 280px) minmax(0, 1fr);
   border: 1px solid var(--c-line);
   border-radius: var(--c-r-md);
-  background: var(--c-paper);
 }
-
-.dict-sidebar {
-  display: flex;
+.sidebar {
   min-width: 0;
-  padding: var(--c-s4);
-  flex-direction: column;
-  gap: var(--c-s4);
-  border-right: 1px solid var(--c-line);
   background: var(--c-sunken);
-
-  &__header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--c-s3);
-
-    h2 {
-      margin: 0;
-      color: var(--c-ink-900);
-      font-size: var(--c-text-xl);
-      font-weight: 600;
-    }
-
-    p {
-      margin: 4px 0 0;
-      color: var(--c-ink-500);
-      font-size: var(--c-text-sm);
-    }
+  padding: var(--c-s4);
+  border-right: 1px solid var(--c-line);
+  border-radius: var(--c-r-md) 0 0 var(--c-r-md);
+}
+.sidebar header,
+.type-heading,
+.identity,
+.type-actions,
+.actions,
+.batch,
+.notice,
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--c-s2);
+}
+.sidebar header {
+  min-height: var(--c-h-control-sm);
+  h2 {
+    font-size: var(--c-text-lg);
   }
-
-  &__filters {
-    display: grid;
-    gap: var(--c-s2);
-  }
-
-  &__empty {
-    padding: var(--c-s6) var(--c-s3);
-    color: var(--c-ink-500);
-    font-size: var(--c-text-md);
-    text-align: center;
-  }
-
-  &__scroll-hint {
-    display: none;
-    margin: 0;
-    color: var(--c-ink-500);
+  span {
     font-size: var(--c-text-sm);
-    text-align: center;
+    color: var(--c-ink-500);
+    font-variant-numeric: tabular-nums;
+  }
+  :deep(button) {
+    margin-left: auto;
   }
 }
-
-.dict-type-list {
+.type-filters,
+.type-list {
   display: grid;
-  min-height: 0;
-  overflow-y: auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--c-s2);
+  margin-top: var(--c-s3);
+}
+.type-list {
+  max-height: clamp(240px, 54dvh, 610px);
+  overflow: auto;
+  overscroll-behavior: contain;
   gap: var(--c-s1);
 }
-
 .dict-type {
   display: flex;
   width: 100%;
-  min-height: 52px;
-  padding: var(--c-s2) var(--c-s3);
+  min-width: 0;
   align-items: center;
-  gap: var(--c-s3);
+  gap: var(--c-s2);
+  padding: var(--c-s3);
+  cursor: pointer;
+  color: var(--c-ink-700);
+  background: transparent;
+  text-align: left;
   border: 1px solid transparent;
   border-radius: var(--c-r-sm);
-  background: transparent;
-  color: var(--c-ink-700);
-  text-align: left;
-  cursor: pointer;
-
   &:hover {
     background: var(--c-hover);
   }
-
-  &.is-active {
-    border-color: var(--c-line-strong);
+  &:focus-visible {
+    outline: 2px solid var(--c-brand-600);
+    outline-offset: -2px;
+  }
+  &[aria-pressed='true'] {
     background: var(--c-paper);
+    border-color: var(--c-line-strong);
+    box-shadow: inset 3px 0 var(--c-brand-600);
     color: var(--c-ink-900);
-    box-shadow: var(--c-e1);
-  }
-
-  &__icon {
-    display: grid;
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
-    place-items: center;
-    border-radius: var(--c-r-sm);
-    background: var(--c-sidebar-active);
-    color: var(--c-brand-700);
-  }
-
-  &__text {
-    display: grid;
-    min-width: 0;
-    flex: 1;
-    gap: 3px;
-
-    strong {
-      overflow: hidden;
-      font-size: var(--c-text-lg);
-      font-weight: 500;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    small {
-      overflow: hidden;
-      color: var(--c-ink-500);
-      font-family: var(--c-font-mono);
-      font-size: var(--c-text-sm);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-  }
-
-  &__count {
-    min-width: 24px;
-    color: var(--c-ink-500);
-    font-size: var(--c-text-sm);
-    font-variant-numeric: tabular-nums;
-    text-align: right;
   }
 }
-
-.dict-main {
+.type-text {
+  display: grid;
   min-width: 0;
-  padding: var(--c-s5);
-
-  &__header {
-    display: flex;
-    padding-bottom: var(--c-s4);
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--c-s4);
-    border-bottom: 1px solid var(--c-line);
+  gap: var(--c-s1);
+  flex: 1;
+  strong,
+  code {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
-
-  &__title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--c-s2);
-
-    h2 {
-      margin: 0;
-      color: var(--c-ink-900);
-      font-size: var(--c-text-2xl);
-      font-weight: 600;
-      letter-spacing: -0.025em;
-    }
+  strong {
+    font-size: var(--c-text-lg);
+    font-weight: 500;
   }
-
-  &__header p {
-    margin: 6px 0;
-    color: var(--c-ink-600);
-    font-size: var(--c-text-md);
-  }
-
-  &__header code {
+  code {
     color: var(--c-ink-500);
-    font-family: var(--c-font-mono);
-    font-size: var(--c-text-sm);
-  }
-
-  &__header-actions {
-    display: flex;
-    flex-shrink: 0;
-    gap: var(--c-s1);
-  }
-
-  &__empty {
-    display: grid;
-    min-height: 520px;
-    place-items: center;
-    align-content: center;
-    gap: var(--c-s3);
-    color: var(--c-ink-500);
-    text-align: center;
-
-    h3 {
-      margin: 0;
-      color: var(--c-ink-900);
-      font-size: var(--c-text-xl);
-    }
-
-    p {
-      margin: 0;
-    }
   }
 }
-
-.system-badge {
-  display: inline-flex;
-  height: 22px;
-  padding: 0 7px;
-  align-items: center;
-  border-radius: 4px;
-  background: var(--c-brand-50);
-  color: var(--c-brand-700);
+.counter {
+  font-variant-numeric: tabular-nums;
   font-size: var(--c-text-sm);
-  font-weight: 500;
+  color: var(--c-ink-600);
 }
-
-.dict-toolbar {
-  display: flex;
-  padding: var(--c-s3) var(--c-s4);
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--c-s2);
-  border: 1px solid var(--c-line);
-  border-radius: var(--c-r-md);
-  background: var(--c-sunken);
-
-  :deep(.lx-input) {
-    width: min(320px, 100%);
-  }
-
-  :deep(.lx-select-trigger) {
-    width: 140px;
-  }
-
-  &__count {
-    margin-left: auto;
-    color: var(--c-ink-500);
-    font-size: var(--c-text-sm);
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-.dict-batchbar {
-  display: flex;
-  margin-bottom: var(--c-s3);
-  padding: var(--c-s2) var(--c-s3);
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--c-s2);
-  border: 1px solid var(--c-line);
+.stopped,
+.built-in {
   border-radius: var(--c-r-sm);
-  background: var(--c-sunken);
-  color: var(--c-ink-700);
-  font-size: var(--c-text-md);
+  font-size: var(--c-text-sm);
+  padding: 2px 6px;
 }
-
-.dict-error {
-  display: flex;
-  margin-bottom: var(--c-s3);
-  padding: var(--c-s3);
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--c-s3);
-  border-radius: var(--c-r-sm);
-  background: var(--c-danger-bg);
-  color: var(--c-danger-fg);
-  font-size: var(--c-text-md);
-}
-
-.dict-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--c-ink-900);
-
-  svg {
-    color: var(--c-brand-700);
-  }
-}
-
-.table-actions {
-  display: flex;
-  gap: 2px;
-}
-
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--c-s4);
-
-  label {
-    display: grid;
-    gap: var(--c-s2);
-    color: var(--c-ink-700);
-    font-size: var(--c-text-md);
-    font-weight: 500;
-  }
-
-  &__full {
-    grid-column: 1 / -1;
-  }
-}
-
-.form-error,
-.form-hint {
-  margin: 0;
-  font-size: var(--c-text-md);
-}
-
-.form-error {
-  color: var(--c-danger-fg);
-}
-
-.form-hint {
+.stopped {
   color: var(--c-warning-fg);
+  background: var(--c-warning-bg);
 }
-
-.confirm-text {
-  margin: 0;
-  color: var(--c-ink-700);
-  font-size: var(--c-text-lg);
-  line-height: 1.6;
+.built-in {
+  color: var(--c-brand-700);
+  background: var(--c-brand-50);
 }
-
-.import-panel {
-  display: grid;
-  gap: var(--c-s4);
-
-  &__hint {
-    margin: 0;
-    padding: var(--c-s3);
-    border-radius: var(--c-r-sm);
-    background: var(--c-info-bg);
-    color: var(--c-info-fg);
-    font-size: var(--c-text-md);
-    line-height: 1.6;
-  }
-
-  &__mode,
-  .file-field {
-    display: grid;
-    gap: var(--c-s2);
-    color: var(--c-ink-700);
-    font-size: var(--c-text-md);
-    font-weight: 500;
-  }
-}
-
-.import-result {
+.main {
+  min-width: 0;
   padding: var(--c-s4);
-  border: 1px solid var(--c-line);
-  border-radius: var(--c-r-sm);
+  container: items / inline-size;
+}
+.type-heading {
+  justify-content: space-between;
+  padding-bottom: var(--c-s4);
+}
+.identity {
+  min-width: 0;
+  code {
+    color: var(--c-ink-500);
+  }
+}
+.description {
+  color: var(--c-ink-600);
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.type-actions,
+.actions {
+  gap: var(--c-s1);
+}
+.actions :deep(button) {
+  padding-inline: var(--c-s2);
+}
+.state {
+  display: grid;
+  min-height: 196px;
+  align-content: center;
+  justify-items: center;
+  gap: var(--c-s3);
+  text-align: center;
+  color: var(--c-ink-500);
+}
+.toolbar,
+.notice,
+.batch {
+  padding: var(--c-s3);
   background: var(--c-sunken);
-
-  &.has-error {
-    border-color: color-mix(in srgb, var(--c-danger-fg) 30%, var(--c-line));
-    background: var(--c-danger-bg);
-    color: var(--c-danger-fg);
+  border-radius: var(--c-r-md);
+  margin-bottom: var(--c-s3);
+}
+.toolbar {
+  :deep(.lx-input) {
+    flex: 1 1 165px;
+    min-width: 0;
+    max-width: 325px;
   }
-
-  p {
-    margin: var(--c-s2) 0 0;
+  :deep(.lx-select-trigger) {
+    width: 128px;
   }
-
-  ul {
-    max-height: 180px;
-    margin: var(--c-s2) 0 0;
-    padding-left: var(--c-s5);
-    overflow-y: auto;
-    font-size: var(--c-text-md);
+  :deep(> button:last-child) {
+    margin-left: auto;
   }
 }
-
-@media (max-width: 1100px) {
-  .dict-workspace {
-    grid-template-columns: 220px minmax(0, 1fr);
+.pending {
+  color: var(--c-ink-600);
+  margin-bottom: var(--c-s3);
+  font-size: var(--c-text-sm);
+}
+.notice {
+  justify-content: space-between;
+}
+.warning {
+  color: var(--c-warning-fg);
+  background: var(--c-warning-bg);
+}
+.error {
+  color: var(--c-danger-fg);
+  background: var(--c-danger-bg);
+}
+.batch {
+  color: var(--c-ink-900);
+  background: var(--c-brand-50);
+}
+.truncated,
+.compact h2,
+.compact .description {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.remark {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--c-ink-600);
+  font-size: var(--c-text-md);
+}
+.main {
+  :deep(.lx-data-table__table) {
+    min-width: 0 !important;
+    table-layout: fixed;
+  }
+  :deep(th),
+  :deep(td) {
+    padding: var(--c-s2);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :deep(.lx-data-table__selection) {
+    width: 36px;
+    min-width: 36px;
+    text-align: center;
+  }
+  :deep([data-column='label']),
+  :deep([data-column='value']),
+  :deep([data-column='remark']) {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  :deep(.lx-pagination__jump .lx-input) {
+    width: 86px;
+  }
+  :deep(input[type='checkbox']) {
+    accent-color: var(--c-brand-600);
+    width: 15px;
+    height: 15px;
   }
 }
-
-@media (max-width: 900px) {
-  .dict-workspace {
-    grid-template-columns: 1fr;
+@container dict (max-width:900px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
   }
-
-  .dict-sidebar {
+  .sidebar {
     border-right: 0;
     border-bottom: 1px solid var(--c-line);
+    border-radius: var(--c-r-md) var(--c-r-md) 0 0;
+    padding: var(--c-s3);
   }
-
-  .dict-type-list {
-    display: flex;
-    padding-bottom: var(--c-s1);
-    overflow-x: auto;
+  .type-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(108px, 28%);
+    margin-top: var(--c-s2);
   }
-
+  .type-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+    max-height: 148px;
+    margin-top: var(--c-s2);
+  }
   .dict-type {
-    min-width: 210px;
-  }
-
-  .dict-sidebar__scroll-hint {
-    display: block;
+    padding: var(--c-s2);
   }
 }
-
-@media (max-width: 640px) {
-  .dict-main {
-    padding: var(--c-s4) var(--c-s3);
-
-    &__header {
-      flex-direction: column;
-    }
-  }
-
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .dict-toolbar__count {
-    width: 100%;
-    margin-left: 0;
-  }
-
-  .dict-toolbar {
-    align-items: stretch;
-
+@container items (max-width:655px) {
+  .toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(112px, 32%);
     :deep(.lx-input),
     :deep(.lx-select-trigger) {
       width: 100%;
+      max-width: none;
     }
-
-    :deep(.lx-button) {
-      flex: 1;
+    :deep(> button:last-child) {
+      margin-left: 0;
+      grid-column: 1/-1;
     }
+  }
+  .main :deep(.lx-data-table__table),
+  .main :deep(thead),
+  .main :deep(tbody) {
+    display: block;
+  }
+  .main :deep(thead tr) {
+    display: flex;
+    align-items: center;
+    gap: var(--c-s2);
+    padding: 0 var(--c-s2);
+    border-bottom: 1px solid var(--c-line);
+  }
+  .main :deep(th) {
+    display: flex;
+    align-items: center;
+    width: auto !important;
+    min-width: 0 !important;
+    justify-content: center;
+    padding: 0;
+    flex: 1;
+    border: 0;
+  }
+  .main :deep(th.lx-data-table__selection) {
+    flex: 0 0 22px;
+  }
+  .main :deep(th[data-column='actions']),
+  .main :deep(th[data-column='remark']) {
+    display: none;
+  }
+  .main :deep(tbody tr) {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    grid-template-areas: 'check label status' '. value rank' '. remark remark' '. actions actions';
+    padding: var(--c-s3) var(--c-s2);
+    column-gap: var(--c-s2);
+    row-gap: var(--c-s1);
+    align-items: center;
+    border-bottom: 1px solid var(--c-line);
+  }
+  .main :deep(tbody tr:last-child) {
+    border-bottom: 0;
+  }
+  .main :deep(td) {
+    height: auto;
+    min-width: 0;
+    width: auto;
+    border: 0;
+    padding: 0;
+  }
+  .main :deep(td.lx-data-table__selection) {
+    grid-area: check;
+    min-width: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .main :deep(td[data-column='label']) {
+    grid-area: label;
+  }
+  .main :deep(td[data-column='value']) {
+    grid-area: value;
+    color: var(--c-ink-600);
+  }
+  .main :deep(td[data-column='sortNo']) {
+    grid-area: rank;
+    font-size: var(--c-text-sm);
+    color: var(--c-ink-500);
+  }
+  .main :deep(td[data-column='sortNo'])::before {
+    content: '排序 ';
+  }
+  .main :deep(td[data-column='status']) {
+    grid-area: status;
+    justify-self: end;
+  }
+  .main :deep(td[data-column='remark']) {
+    grid-area: remark;
+  }
+  .main :deep(td[data-column='actions']) {
+    grid-area: actions;
+  }
+  .main :deep(.lx-data-table__state) {
+    grid-column: 1/-1;
+  }
+  .actions {
+    justify-content: flex-end;
+  }
+  .actions :deep(button) {
+    min-height: 34px;
+  }
+}
+@container dict (max-width:540px) {
+  .main {
+    padding: var(--c-s3);
+  }
+  .type-list {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    max-height: 142px;
+    grid-auto-rows: 68px;
+    scroll-snap-type: y proximity;
+  }
+  .dict-type {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    scroll-snap-align: start;
+    gap: var(--c-s1);
+  }
+  .type-text {
+    display: contents;
+    strong {
+      font-size: var(--c-text-md);
+      grid-column: 1;
+      grid-row: 1;
+    }
+    code {
+      grid-column: 1/-1;
+      grid-row: 2;
+      font-size: var(--c-text-sm);
+    }
+  }
+  .counter {
+    font-size: var(--c-text-sm);
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .stopped {
+    padding: 0 var(--c-s1);
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .dict-type:has(.stopped) code {
+    grid-column: 1;
+  }
+  .type-heading {
+    gap: var(--c-s2);
+    padding-bottom: var(--c-s3);
+  }
+  .toolbar {
+    padding: var(--c-s2);
+  }
+  .type-filters :deep(.lx-select-trigger) {
+    width: 100%;
+    min-width: 0;
+  }
+}
+@container dict (max-width:360px) {
+  .dict-page :deep(.lx-page-header__actions) {
+    gap: var(--c-s1);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    button:not(.is-icon) {
+      padding-inline: var(--c-s2);
+    }
+  }
+}
+@container items (min-width:460px) and (max-width:655px) {
+  .toolbar {
+    grid-template-columns: minmax(0, 1fr) 112px auto auto auto;
+  }
+  .toolbar :deep(> button:last-child) {
+    grid-column: auto;
   }
 }
 </style>

@@ -1,5 +1,6 @@
 package com.lucidx.system.app.assembler;
 
+import com.lucidx.system.app.service.support.DictRevision;
 import com.lucidx.system.app.vo.DictTypeVO;
 import com.lucidx.system.domain.model.entity.DictType;
 
@@ -13,6 +14,7 @@ public final class DictTypeAssembler {
 
 	public static DictTypeVO toVO(DictType dictType, long itemCount) {
 		DictTypeVO vo = new DictTypeVO();
+		vo.setRevision(DictRevision.type(dictType, itemCount));
 		vo.setId(dictType.getId());
 		vo.setTypeCode(dictType.getTypeCode());
 		vo.setTypeName(dictType.getTypeName());

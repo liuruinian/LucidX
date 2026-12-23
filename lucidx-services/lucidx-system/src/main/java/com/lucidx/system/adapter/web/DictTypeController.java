@@ -2,12 +2,15 @@ package com.lucidx.system.adapter.web;
 
 import java.util.List;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 import com.lucidx.common.core.R;
 import com.lucidx.system.app.dto.DictTypeCreateCmd;
 import com.lucidx.system.app.dto.DictTypeUpdateCmd;
 import com.lucidx.system.app.service.DictTypeCommandService;
 import com.lucidx.system.app.service.DictTypeQueryService;
 import com.lucidx.system.app.vo.DictTypeVO;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -41,8 +44,8 @@ public class DictTypeController {
 	@GetMapping("/tree")
 	@PreAuthorize("hasAuthority('system:dict:list')")
 	public R<List<DictTypeVO>> tree(@RequestParam(value = "keyword", required = false) String keyword,
-			@RequestParam(value = "status", required = false) String status) {
-		return R.ok(this.dictTypeQueryService.tree(keyword, status));
+			@RequestParam(value = "status", required = false) String status, HttpServletRequest request) {
+		return R.ok(this.dictTypeQueryService.tree(DictItemController.keyword(keyword, request), status));
 	}
 
 	@PostMapping
@@ -60,8 +63,9 @@ public class DictTypeController {
 
 	@DeleteMapping("/{id}")
 	@PreAuthorize("hasAuthority('system:dict:delete')")
-	public R<Void> delete(@PathVariable("id") long id) {
-		this.dictTypeCommandService.delete(id);
+	public R<Void> delete(@PathVariable("id") long id,
+			@RequestParam(value = "expectedRevision", required = false) @Nullable String expectedRevision) {
+		this.dictTypeCommandService.delete(id, expectedRevision);
 		return R.ok();
 	}
 }

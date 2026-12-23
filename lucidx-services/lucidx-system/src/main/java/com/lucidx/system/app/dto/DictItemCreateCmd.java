@@ -28,6 +28,9 @@ public class DictItemCreateCmd {
 	@Min(value = 0, message = "排序不能小于 0")
 	private int sortNo;
 
+	@Pattern(regexp = "(?i)ACTIVE|DISABLED", message = "状态只能是 ACTIVE 或 DISABLED")
+	private String status;
+
 	@Size(max = 255, message = "备注不超过 255 字符")
 	private String remark;
 }

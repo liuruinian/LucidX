@@ -5,13 +5,16 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.R;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.dto.PageResult;
+import com.lucidx.common.web.filter.XssRequestWrapper;
 import com.lucidx.system.app.dto.DictBatchDeleteCmd;
 import com.lucidx.system.app.dto.DictBatchStatusCmd;
 import com.lucidx.system.app.dto.DictItemCreateCmd;
@@ -23,6 +26,7 @@ import com.lucidx.system.app.service.DictItemQueryService;
 import com.lucidx.system.app.service.support.DictCsvCodec;
 import com.lucidx.system.app.vo.DictImportResultVO;
 import com.lucidx.system.app.vo.DictItemVO;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -41,6 +45,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.util.HtmlUtils;
+import org.springframework.web.util.WebUtils;
 
 /**
  * 字典项管理接口。
@@ -58,7 +64,7 @@ public class DictItemController {
 
 	public DictItemController(DictItemCommandService dictItemCommandService,
 			DictItemQueryService dictItemQueryService,
-					DictImportService dictImportService) {
+			DictImportService dictImportService) {
 		this.dictItemCommandService = dictItemCommandService;
 		this.dictItemQueryService = dictItemQueryService;
 		this.dictImportService = dictImportService;
@@ -66,7 +72,8 @@ public class DictItemController {
 
 	@GetMapping("/page")
 	@PreAuthorize("hasAuthority('system:dict:list')")
-	public R<PageResult<DictItemVO>> page(@Valid DictPageQuery query) {
+	public R<PageResult<DictItemVO>> page(@Valid DictPageQuery query, HttpServletRequest request) {
+		query.setKeyword(keyword(query.getKeyword(), request));
 		return R.ok(this.dictItemQueryService.page(query));
 	}
 
@@ -91,32 +98,39 @@ public class DictItemController {
 
 	@DeleteMapping("/{id}")
 	@PreAuthorize("hasAuthority('system:dict:delete')")
-	public R<Void> delete(@PathVariable("id") long id) {
-		this.dictItemCommandService.delete(id);
+	public R<Void> delete(@PathVariable("id") long id,
+			@RequestParam(value = "expectedRevision", required = false) @Nullable String expectedRevision) {
+		this.dictItemCommandService.delete(id, expectedRevision);
 		return R.ok();
 	}
 
 	@PutMapping("/batch/status")
 	@PreAuthorize("hasAuthority('system:dict:update')")
 	public R<Void> changeStatus(@Validated @RequestBody DictBatchStatusCmd cmd) {
-		this.dictItemCommandService.changeStatus(cmd.getIds(), cmd.getStatus());
+		this.dictItemCommandService.changeStatus(cmd);
 		return R.ok();
 	}
 
 	@PostMapping("/batch/delete")
 	@PreAuthorize("hasAuthority('system:dict:delete')")
 	public R<Void> batchDelete(@Validated @RequestBody DictBatchDeleteCmd cmd) {
-		this.dictItemCommandService.batchDelete(cmd.getIds());
+		this.dictItemCommandService.batchDelete(cmd);
 		return R.ok();
 	}
 
 	@PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	@PreAuthorize("hasAuthority('system:dict:create') and hasAuthority('system:dict:update')")
 	public R<DictImportResultVO> importCsv(
-		@RequestPart("file") MultipartFile file,
-		@RequestParam(value = "upsert", defaultValue = "false") boolean upsert) {
+			@RequestPart("file") MultipartFile file,
+			@RequestParam(value = "upsert", defaultValue = "false") boolean upsert,
+			@RequestParam(value = "typeCode", required = false) @Nullable String typeCode) {
+		String name = file.getOriginalFilename();
+		if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(".csv")
+				|| file.isEmpty() || file.getSize() > DictCsvCodec.MAX_BYTES) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "请选择非空 CSV 文件，最大 1 MiB");
+		}
 		try {
-			return R.ok(this.dictImportService.importCsv(file.getBytes(), upsert));
+			return R.ok(this.dictImportService.importCsv(file.getBytes(), upsert, typeCode));
 		}
 		catch (IOException failure) {
 			throw new ServiceException(ErrorCode.PARAM_INVALID, "读取 CSV 文件失败", failure);
@@ -125,10 +139,11 @@ public class DictItemController {
 
 	@GetMapping("/export")
 	@PreAuthorize("hasAuthority('system:dict:list')")
-	public ResponseEntity<byte[]> export(@RequestParam(value = "typeCode", required = false) String typeCode,
-			@RequestParam(value = "keyword", required = false) String keyword,
-					@RequestParam(value = "status", required = false) String status) {
-		List<DictItemVO> rows = this.dictItemQueryService.listForExport(typeCode, keyword, status);
+	public ResponseEntity<byte[]> export(@Valid DictPageQuery query, HttpServletRequest request,
+			@RequestParam(value = "ids", required = false) @Nullable List<Long> ids) {
+		query.setKeyword(keyword(query.getKeyword(), request));
+		String typeCode = query.getTypeCode();
+		List<DictItemVO> rows = this.dictItemQueryService.listForExport(query, ids);
 		List<String[]> values = rows.stream()
 			.map(row -> new String[]{row.getTypeCode(), row.getLabel(), row.getValue(),
 				String.valueOf(row.getSortNo()), row.getStatus(), row.getRemark() == null ? "" : row.getRemark()})
@@ -141,5 +156,10 @@ public class DictItemController {
 			.header(HttpHeaders.CONTENT_DISPOSITION,
 				ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build().toString())
 			.body(content);
+	}
+
+	static @Nullable String keyword(@Nullable String value, HttpServletRequest request) {
+		return value != null && WebUtils.getNativeRequest(request, XssRequestWrapper.class) != null
+				? HtmlUtils.htmlUnescape(value) : value;
 	}
 }

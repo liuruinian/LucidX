@@ -1,5 +1,6 @@
 package com.lucidx.system.app.assembler;
 
+import com.lucidx.system.app.service.support.DictRevision;
 import com.lucidx.system.app.vo.DictItemVO;
 import com.lucidx.system.domain.model.entity.DictItem;
 
@@ -13,6 +14,7 @@ public final class DictItemAssembler {
 
 	public static DictItemVO toVO(DictItem dictItem, boolean systemFlag) {
 		DictItemVO vo = new DictItemVO();
+		vo.setRevision(DictRevision.item(dictItem));
 		vo.setId(dictItem.getId());
 		vo.setTypeCode(dictItem.getTypeCode());
 		vo.setLabel(dictItem.getLabel());

@@ -35,6 +35,27 @@ class DictCsvCodecTest {
 	}
 
 	@Test
+	void rejectsEmptyDataInvalidEncodingAndMalformedQuotes() {
+		String header = "typeCode,label,value,sortNo,status,remark\n";
+		for (String body : List.of("", "  \r\n", "state,\"名称\"丢失,OPEN,0,,", "state,错\"误,x,1,,")) {
+			assertThatThrownBy(() -> DictCsvCodec.parse((header + body).getBytes(StandardCharsets.UTF_8)))
+				.isInstanceOf(ServiceException.class);
+		}
+		byte[] invalid = (header + "state,x,OPEN,0,,").getBytes(StandardCharsets.UTF_8);
+		invalid[header.length() + 6] = (byte) 0xff;
+		assertThatThrownBy(() -> DictCsvCodec.parse(invalid))
+			.isInstanceOf(ServiceException.class).hasMessageContaining("UTF-8");
+	}
+
+	@Test
+	void downloadedCellsAreTextAndCanBeReimportedWithoutChangingValues() {
+		String[] row = {"order_status", "=1+2", "-1", "1", "ACTIVE", "'+说明"};
+		byte[] output = DictCsvCodec.render(List.<String[]>of(row));
+		assertThat(new String(output, StandardCharsets.UTF_8)).contains("'=1+2", "'-1");
+		assertThat(DictCsvCodec.parse(output).getFirst()).containsExactly(row);
+	}
+
+	@Test
 	void invalidHeaderShouldBeRejected() {
 		String csv = "type,label,value,sortNo,status,remark\n";
 		assertThatThrownBy(() -> DictCsvCodec.parse(csv.getBytes(StandardCharsets.UTF_8)))

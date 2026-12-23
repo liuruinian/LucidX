@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import lombok.Data;
@@ -15,7 +16,11 @@ import lombok.Data;
 public class DictItemUpdateCmd {
 
 	@NotNull(message = "字典项主键不能为空")
+	@Positive
 	private Long id;
+
+	@Size(max = 96)
+	private String expectedRevision;
 
 	@NotBlank(message = "标签不能为空")
 	@Size(max = 128, message = "标签不超过 128 字符")

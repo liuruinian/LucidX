@@ -2,6 +2,7 @@ package com.lucidx.system.infrastructure.gateway.impl;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.lucidx.common.core.ErrorCode;
@@ -10,6 +11,7 @@ import com.lucidx.system.domain.gateway.DictTypeGateway;
 import com.lucidx.system.domain.model.entity.DictType;
 import com.lucidx.system.infrastructure.dataobject.DictTypeDO;
 import com.lucidx.system.infrastructure.mapper.DictTypeMapper;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
@@ -42,6 +44,22 @@ public class DictTypeGatewayImpl implements DictTypeGateway {
 	}
 
 	@Override
+	public Optional<DictType> findForUpdate(long id) {
+		return Optional.ofNullable(this.dictTypeMapper.selectOne(Wrappers.<DictTypeDO>lambdaQuery()
+			.eq(DictTypeDO::getId, id).last("FOR UPDATE"))).map(DictTypeConverter::toDomain);
+	}
+
+	@Override
+	public List<DictType> lockForItems(Set<String> codes) {
+		if (codes.isEmpty()) {
+			return List.of();
+		}
+		return this.dictTypeMapper.selectList(Wrappers.<DictTypeDO>lambdaQuery()
+			.in(DictTypeDO::getTypeCode, codes).orderByAsc(DictTypeDO::getId).last("FOR SHARE"))
+			.stream().map(DictTypeConverter::toDomain).toList();
+	}
+
+	@Override
 	public boolean existsByCode(String typeCode) {
 		return this.dictTypeMapper.exists(Wrappers.<DictTypeDO>lambdaQuery()
 			.eq(DictTypeDO::getTypeCode, typeCode));
@@ -49,11 +67,12 @@ public class DictTypeGatewayImpl implements DictTypeGateway {
 
 	@Override
 	public List<DictType> list(String keyword, String status) {
+		String pattern = pattern(keyword);
 		return this.dictTypeMapper.selectList(Wrappers.<DictTypeDO>lambdaQuery()
-				.and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
-					.apply("lower(type_code) like lower({0})", "%" + keyword + "%")
+				.and(pattern != null, wrapper -> wrapper
+					.apply("lower(type_code) like lower({0})", pattern)
 					.or()
-					.apply("lower(type_name) like lower({0})", "%" + keyword + "%"))
+					.apply("lower(type_name) like lower({0})", pattern))
 				.eq(status != null && !status.isBlank(), DictTypeDO::getStatus, status)
 				.orderByAsc(DictTypeDO::getTypeCode)).stream()
 			.map(DictTypeConverter::toDomain)
@@ -89,5 +108,10 @@ public class DictTypeGatewayImpl implements DictTypeGateway {
 		if (rows == 0) {
 			throw new ServiceException(ErrorCode.NOT_FOUND, "字典类型不存在或已删除: " + id);
 		}
+	}
+
+	static @Nullable String pattern(@Nullable String keyword) {
+		return keyword == null || keyword.isBlank() ? null
+				: "%" + keyword.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
 	}
 }

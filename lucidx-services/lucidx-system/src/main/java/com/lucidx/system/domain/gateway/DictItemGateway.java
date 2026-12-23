@@ -16,10 +16,15 @@ public interface DictItemGateway {
 
 	Optional<DictItem> findByTypeAndValue(String typeCode, String value);
 
+	List<DictItem> lockByIds(List<Long> ids);
+
+	List<DictItem> lockByKeys(List<Key> keys);
+
 	PageResult<DictItem> page(String typeCode, String keyword, String status,
 			int pageNum, int pageSize, String orderBy, String orderDirection);
 
-	List<DictItem> list(String typeCode, String keyword, String status);
+	List<DictItem> exportRows(String typeCode, String keyword, String status, List<Long> ids,
+			String orderBy, String direction);
 
 	List<DictItem> listActiveByType(String typeCode);
 
@@ -32,4 +37,13 @@ public interface DictItemGateway {
 	void update(DictItem dictItem);
 
 	void deleteById(long id);
+
+	void deleteItems(List<Long> ids);
+
+	void changeStatus(List<Long> ids, String status);
+
+	void importItems(List<DictItem> inserts, List<DictItem> updates);
+
+	record Key(String typeCode, String value) {
+	}
 }

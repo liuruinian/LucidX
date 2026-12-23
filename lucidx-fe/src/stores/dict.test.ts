@@ -89,6 +89,58 @@ describe('dict store', () => {
     expect(getDictItems).toHaveBeenCalledTimes(2);
   });
 
+  it('旧请求晚到不会覆盖写入后重新读取的选项，并发读取只发一次', async () => {
+    const store = useDictStore();
+    let finish!: (rows: DictItem[]) => void;
+    vi.mocked(getDictItems).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const old = store.loadItems('tenant_status');
+    const concurrent = store.loadItems('tenant_status');
+    expect(getDictItems).toHaveBeenCalledTimes(1);
+    store.invalidate('tenant_status');
+    const updated = [{ ...items[0]!, label: '现有选项' }];
+    vi.mocked(getDictItems).mockResolvedValueOnce(updated);
+    const visible = await store.loadItems('tenant_status');
+    visible[0]!.label = '调用方修改';
+    finish(items);
+    await Promise.all([old, concurrent]);
+    expect((await store.loadItems('tenant_status'))[0]?.label).toBe('现有选项');
+    expect(getDictItems).toHaveBeenCalledTimes(2);
+  });
+
+  it('树刷新时只接受最近一次结果', async () => {
+    const store = useDictStore();
+    let finish!: (rows: DictType[]) => void;
+    vi.mocked(getDictTypeTree).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const older = store.loadTypes(true);
+    await store.loadTypes(true);
+    finish([]);
+    await older;
+    expect(store.types).toEqual(types);
+  });
+
+  it('成功写入后读取失败单独报告，清除旧的类型列表', async () => {
+    const store = useDictStore();
+    await store.loadTypes();
+    vi.mocked(getDictTypeTree).mockRejectedValueOnce(new Error('中断'));
+    await expect(
+      store.createItem({ typeCode: 'tenant_status', label: '测试', value: 'TEST', sortNo: 0 }),
+    ).resolves.toBe('11');
+    expect(store.typesFailed).toBe(true);
+    expect(store.types).toEqual([]);
+    await store.loadTypes();
+    expect(store.typesFailed).toBe(false);
+    expect(store.types).toEqual(types);
+    expect(createDictItem).toHaveBeenCalledTimes(1);
+  });
+
   it('calls real APIs and refreshes type counts after item changes', async () => {
     const store = useDictStore();
     await store.createItem({

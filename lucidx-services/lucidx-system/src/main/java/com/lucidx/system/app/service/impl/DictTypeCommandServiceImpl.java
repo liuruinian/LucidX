@@ -6,9 +6,12 @@ import com.lucidx.common.core.util.IdGenerator;
 import com.lucidx.system.app.dto.DictTypeCreateCmd;
 import com.lucidx.system.app.dto.DictTypeUpdateCmd;
 import com.lucidx.system.app.service.DictTypeCommandService;
+import com.lucidx.system.app.service.support.DictRevision;
+import com.lucidx.system.app.service.support.DictWriteAccess;
 import com.lucidx.system.domain.gateway.DictItemGateway;
 import com.lucidx.system.domain.gateway.DictTypeGateway;
 import com.lucidx.system.domain.model.entity.DictType;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,9 +33,7 @@ public class DictTypeCommandServiceImpl implements DictTypeCommandService {
 	@Override
 	@Transactional
 	public long create(DictTypeCreateCmd cmd) {
-		if (this.dictTypeGateway.existsByCode(cmd.getTypeCode())) {
-			throw new ServiceException(ErrorCode.CONFLICT, "字典类型编码已存在: " + cmd.getTypeCode());
-		}
+		DictWriteAccess.requirePlatform();
 		DictType dictType = DictType.create(IdGenerator.nextId(), cmd.getTypeCode(),
 			cmd.getTypeName(), cmd.getDescription());
 		this.dictTypeGateway.insert(dictType);
@@ -42,7 +43,8 @@ public class DictTypeCommandServiceImpl implements DictTypeCommandService {
 	@Override
 	@Transactional
 	public void update(DictTypeUpdateCmd cmd) {
-		DictType current = require(cmd.getId());
+		DictWriteAccess.requirePlatform();
+		DictType current = require(cmd.getId(), cmd.getExpectedRevision());
 		DictType updated = current.updateProfile(cmd.getTypeName(), cmd.getDescription());
 		if (cmd.getStatus() != null && !cmd.getStatus().isBlank()) {
 			updated = updated.changeStatus(cmd.getStatus());
@@ -53,7 +55,18 @@ public class DictTypeCommandServiceImpl implements DictTypeCommandService {
 	@Override
 	@Transactional
 	public void delete(long id) {
-		DictType dictType = require(id);
+		remove(id, null);
+	}
+
+	@Override
+	@Transactional
+	public void delete(long id, @Nullable String expectedRevision) {
+		remove(id, expectedRevision);
+	}
+
+	private void remove(long id, @Nullable String expectedRevision) {
+		DictWriteAccess.requirePlatform();
+		DictType dictType = require(id, expectedRevision);
 		dictType.checkDeletable();
 		if (this.dictItemGateway.countByType(dictType.getTypeCode()) > 0) {
 			throw new ServiceException(ErrorCode.CONFLICT,
@@ -62,8 +75,13 @@ public class DictTypeCommandServiceImpl implements DictTypeCommandService {
 		this.dictTypeGateway.deleteById(id);
 	}
 
-	private DictType require(long id) {
-		return this.dictTypeGateway.findById(id)
+	private DictType require(long id, @Nullable String expectedRevision) {
+		DictType current = this.dictTypeGateway.findForUpdate(id)
 			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典类型不存在: " + id));
+		if (expectedRevision != null) {
+			long count = this.dictItemGateway.countByType(current.getTypeCode());
+			DictRevision.check(DictRevision.type(current, count), expectedRevision);
+		}
+		return current;
 	}
 }

@@ -1,142 +1,171 @@
 package com.lucidx.system.app.service.support;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
+import com.lucidx.common.datascope.ProtectedCsv;
 
-/**
- * 字典 CSV 编解码器。
- *
- * <p>只处理本模块固定的六列格式，避免为简单导入导出引入额外依赖；支持引号、转义引号、
- * 字段内逗号与换行。导出使用 UTF-8 BOM，Excel 打开不乱码。</p>
- */
+/** 六列字典 CSV。保留每条记录的实际起始行号，兼容带 BOM 的 UTF-8 和字段内换行。 */
 public final class DictCsvCodec {
 
+	public static final int MAX_BYTES = 1024 * 1024;
+	public static final int MAX_ROWS = 1000;
 	public static final List<String> HEADER = List.of("typeCode", "label", "value", "sortNo", "status", "remark");
+
+	private static final String EXPORT_HEADER = "\uFEFF" + HEADER.stream().map(ProtectedCsv::cell)
+		.collect(Collectors.joining(",")) + "\r\n";
 
 	private DictCsvCodec() {
 	}
 
 	public static List<String[]> parse(byte[] content) {
-		if (content == null || content.length == 0) {
-			throw new ServiceException(ErrorCode.PARAM_INVALID, "CSV 文件内容不能为空");
+		return read(content).stream().map(row -> row.fields().toArray(String[]::new)).toList();
+	}
+
+	public static List<Row> read(byte[] content) {
+		if (content == null || content.length == 0 || content.length > MAX_BYTES) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "CSV 文件不能为空且不能超过 1 MiB");
 		}
-		String text = new String(content, StandardCharsets.UTF_8);
-		if (text.startsWith("\uFEFF")) {
-			text = text.substring(1);
+		String text;
+		try {
+			text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(content)).toString();
 		}
-		List<List<String>> records = parseRecords(text);
-		if (records.isEmpty()) {
-			throw new ServiceException(ErrorCode.PARAM_INVALID, "CSV 文件没有数据");
+		catch (CharacterCodingException failure) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "请使用 UTF-8 编码的 CSV 文件", failure);
 		}
-		List<String> header = records.get(0);
-		if (header.size() != HEADER.size()) {
-			throw new ServiceException(ErrorCode.PARAM_INVALID, "CSV 表头必须为: " + String.join(",", HEADER));
+		if (text.indexOf('\0') >= 0) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "CSV 文件包含无效字符");
 		}
+		boolean exported = text.startsWith(EXPORT_HEADER);
+		List<Row> records = parseRecords(text.startsWith("\uFEFF") ? text.substring(1) : text, exported);
+		if (records.size() < 2) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "CSV 需要表头和至少一行数据");
+		}
+		List<String> header = records.getFirst().fields();
 		for (int index = 0; index < HEADER.size(); index++) {
 			if (!HEADER.get(index).equalsIgnoreCase(header.get(index).trim())) {
 				throw new ServiceException(ErrorCode.PARAM_INVALID,
 					"CSV 第 " + (index + 1) + " 列表头应为 " + HEADER.get(index));
 			}
 		}
-		List<String[]> rows = new ArrayList<>();
-		for (int index = 1; index < records.size(); index++) {
-			List<String> record = records.get(index);
-			if (record.stream().allMatch(String::isBlank)) {
-				continue;
-			}
-			if (record.size() != HEADER.size()) {
-				throw new ServiceException(ErrorCode.PARAM_INVALID,
-					"CSV 第 " + (index + 1) + " 行列数不正确，应为 " + HEADER.size() + " 列");
-			}
-			rows.add(record.toArray(String[]::new));
-		}
-		if (rows.size() > 1000) {
-			throw new ServiceException(ErrorCode.PARAM_INVALID, "CSV 单次导入不能超过 1000 行");
-		}
-		return rows;
+		return List.copyOf(records.subList(1, records.size()));
 	}
 
 	public static byte[] render(List<String[]> rows) {
-		StringBuilder out = new StringBuilder("\uFEFF");
-		out.append(String.join(",", HEADER)).append("\r\n");
+		StringBuilder out = new StringBuilder(EXPORT_HEADER);
 		for (String[] row : rows) {
-			List<String> values = new ArrayList<>(HEADER.size());
 			for (int index = 0; index < HEADER.size(); index++) {
-				values.add(escape(index < row.length ? row[index] : ""));
+				if (index > 0) {
+					out.append(',');
+				}
+				String value = index < row.length && row[index] != null ? row[index] : "";
+				out.append(ProtectedCsv.cell(value.startsWith("'") ? "'" + value : value));
 			}
-			out.append(String.join(",", values)).append("\r\n");
+			out.append("\r\n");
 		}
 		return out.toString().getBytes(StandardCharsets.UTF_8);
 	}
 
-	private static List<List<String>> parseRecords(String text) {
-		List<List<String>> records = new ArrayList<>();
-		List<String> row = new ArrayList<>();
+	private static List<Row> parseRecords(String text, boolean exported) {
+		List<Row> records = new ArrayList<>();
+		List<String> fields = new ArrayList<>();
 		StringBuilder field = new StringBuilder();
-		boolean inQuotes = false;
-		boolean fieldStarted = false;
-		for (int index = 0; index < text.length(); index++) {
-			char current = text.charAt(index);
-			if (inQuotes) {
-				if (current == '"') {
-					if (index + 1 < text.length() && text.charAt(index + 1) == '"') {
-						field.append('"');
-						index++;
-					}
-					else {
-						inQuotes = false;
-					}
+		int line = 1;
+		int start = 1;
+		boolean quoted = false;
+		boolean closed = false;
+		for (int index = 0; index <= text.length(); index++) {
+			boolean end = index == text.length();
+			char current = end ? '\n' : text.charAt(index);
+			boolean paired = current == '\r' && index + 1 < text.length() && text.charAt(index + 1) == '\n';
+			if (current == '"' && !end) {
+				if (quoted && index + 1 < text.length() && text.charAt(index + 1) == '"') {
+					field.append('"');
+					index++;
+				}
+				else if (quoted) {
+					quoted = false;
+					closed = true;
+				}
+				else if (closed || !field.isEmpty()) {
+					throw invalid(line, "双引号位置无效");
 				}
 				else {
-					field.append(current);
+					quoted = true;
 				}
 				continue;
 			}
-			if (current == ',') {
-				row.add(field.toString());
-				field.setLength(0);
-				fieldStarted = false;
-			}
-			else if (current == '\n' || current == '\r') {
-				row.add(field.toString());
-				records.add(row);
-				row = new ArrayList<>();
-				field.setLength(0);
-				fieldStarted = false;
-				if (current == '\r' && index + 1 < text.length() && text.charAt(index + 1) == '\n') {
-					index++;
+			boolean newline = current == '\n' || current == '\r';
+			if (quoted) {
+				if (end) {
+					throw invalid(start, "引号未闭合");
+				}
+				field.append(current);
+				if (paired) {
+					field.append('\n');
 				}
 			}
-			else if (current == '"' && !fieldStarted && field.length() == 0) {
-				inQuotes = true;
-				fieldStarted = true;
+			else if (newline || current == ',') {
+				String value = field.toString();
+				// 本系统导出会为公式类文本加前缀，原有前导单引号另行转义。
+				if (exported && value.startsWith("'") && (value.startsWith("''")
+						|| ProtectedCsv.cell(value.substring(1)).startsWith("\"'"))) {
+					value = value.substring(1);
+				}
+				fields.add(value);
+				field.setLength(0);
+				closed = false;
+				if (fields.size() > HEADER.size()) {
+					throw invalid(start, "应为 6 列");
+				}
+				if (newline) {
+					addRecord(records, fields, start);
+					fields.clear();
+					start = line + 1;
+				}
+			}
+			else if (closed) {
+				throw invalid(line, "结束引号后应为分隔符或换行");
 			}
 			else {
 				field.append(current);
-				fieldStarted = true;
 			}
-		}
-		if (inQuotes) {
-			throw new ServiceException(ErrorCode.PARAM_INVALID, "CSV 存在未闭合的引号");
-		}
-		if (fieldStarted || field.length() > 0 || !row.isEmpty()) {
-			row.add(field.toString());
-			records.add(row);
+			if (newline) {
+				line++;
+				if (paired) {
+					index++;
+				}
+			}
 		}
 		return records;
 	}
 
-	private static String escape(String value) {
-		if (value == null) {
-			return "";
+	private static void addRecord(List<Row> records, List<String> fields, int start) {
+		if (fields.stream().allMatch(String::isBlank)) {
+			return;
 		}
-		if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
-			return "\"" + value.replace("\"", "\"\"") + "\"";
+		if (fields.size() != HEADER.size()) {
+			throw invalid(start, "应为 6 列");
 		}
-		return value;
+		if (records.size() > MAX_ROWS) {
+			throw invalid(start, "单次导入不能超过 1000 行");
+		}
+		records.add(new Row(start, fields));
+	}
+
+	private static ServiceException invalid(int line, String reason) {
+		return new ServiceException(ErrorCode.PARAM_INVALID, "CSV 第 " + line + " 行" + reason);
+	}
+
+	public record Row(int line, List<String> fields) {
+		public Row {
+			fields = List.copyOf(fields);
+		}
 	}
 }

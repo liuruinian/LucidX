@@ -294,6 +294,7 @@ export type ResourceUpdateInput = Pick<
 
 export interface DictType {
   id: string;
+  revision?: string;
   typeCode: string;
   typeName: string;
   description?: string;
@@ -304,6 +305,7 @@ export interface DictType {
 
 export interface DictItem {
   id: string;
+  revision?: string;
   typeCode: string;
   label: string;
   value: string;
@@ -324,11 +326,13 @@ export interface DictTypeCreateInput {
 
 export type DictTypeUpdateInput = Pick<DictTypeCreateInput, 'typeName' | 'description'> & {
   id: string;
+  expectedRevision?: string;
   status: DictType['status'];
 };
 
 export interface DictItemCreateInput {
   typeCode: string;
+  status?: DictItem['status'];
   label: string;
   value: string;
   sortNo: number;
@@ -340,8 +344,14 @@ export type DictItemUpdateInput = Pick<
   'label' | 'value' | 'sortNo' | 'remark'
 > & {
   id: string;
+  expectedRevision?: string;
   status: DictItem['status'];
 };
+
+export interface DictSelection {
+  typeCode: string;
+  expectedRevisions: Record<string, string>;
+}
 
 export interface DictImportResult {
   totalRows: number;

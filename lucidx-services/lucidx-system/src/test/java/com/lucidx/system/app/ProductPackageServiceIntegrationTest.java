@@ -12,6 +12,7 @@ import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.system.app.dto.ProductPackageCreateCmd;
 import com.lucidx.system.app.dto.ProductPackageImpactCmd;
+import com.lucidx.system.app.dto.ProductPackagePageQuery;
 import com.lucidx.system.app.dto.ProductPackageUpdateCmd;
 import com.lucidx.system.app.dto.ResourceCreateCmd;
 import com.lucidx.system.app.dto.TenantPackageBindCmd;
@@ -29,8 +30,11 @@ import com.lucidx.system.app.vo.TenantVO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -43,7 +47,10 @@ import static org.awaitility.Awaitility.await;
  * 产品包 + 租户套餐 + 权限池 + 角色授权收敛端到端验收。
  */
 @DisplayName("产品包与租户套餐端到端")
+@Import(PolicySnapshotIntegrationTest.SqlMeasurement.class)
 class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
+
+	private static final Logger log = LoggerFactory.getLogger(ProductPackageServiceIntegrationTest.class);
 
 	/**
 	 * 用户菜单闭包：1 MENU + 5 BUTTON + 10 API
@@ -79,6 +86,8 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
 
 	private final PlatformTransactionManager transactions;
 
+	private final PolicySnapshotIntegrationTest.Statements statements;
+
 	@Autowired
 	ProductPackageServiceIntegrationTest(
 		JdbcTemplate jdbcTemplate,
@@ -88,7 +97,8 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
 		TenantResourceService tenantResourceService,
 		TenantQueryService tenantQueryService,
 		ResourceCommandService resourceCommandService,
-		PlatformTransactionManager transactions
+		PlatformTransactionManager transactions,
+		PolicySnapshotIntegrationTest.Statements statements
 	) {
 		super(jdbcTemplate);
 		this.productPackageCommandService = productPackageCommandService;
@@ -98,6 +108,7 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
 		this.tenantQueryService = tenantQueryService;
 		this.resourceCommandService = resourceCommandService;
 		this.transactions = transactions;
+		this.statements = statements;
 	}
 
 	private static TenantPackageBindCmd bindCmd(Long packageId) {
@@ -161,6 +172,268 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
 			.isInstanceOf(ServiceException.class)
 			.extracting(failure -> ((ServiceException) failure).getCode())
 			.isEqualTo(ErrorCode.CONFLICT.getCode());
+	}
+
+	@Test
+	void failureInALaterBatchRollsBackEarlierGrantsSessionsAndProductChanges() {
+		long id = createPackage("rollback_batch", "事务前", List.of(1200L));
+		try {
+			// 末批让 PostgreSQL 拒绝越界的版本更新，验证前一批已经执行的回收同样回滚。
+			this.jdbcTemplate.update("""
+				insert into lx_sys_tenant(id,tenant_code,tenant_name,package_id,session_version)
+				select 893000+n,'rollback-'||n,'回滚企业'||n,?,case when n=129 then ? else 0 end
+				from generate_series(1,129) n
+				""", id, Long.MAX_VALUE);
+			this.jdbcTemplate.update("""
+				insert into lx_sys_tenant_resource(tenant_id,resource_id,grant_source)
+				select 893000+n,1200,'PACKAGE' from generate_series(1,129) n
+				""");
+			insertRole(894001L, 893001L);
+			insertRoleResources(894001L, Set.of(1200L));
+			ProductPackageUpdateCmd change = update(id, "不能部分更新", List.of(1300L));
+			change.setExpectedRevision(this.productPackageQueryService.detail(id).getRevision());
+			change.setExpectedImpact(this.productPackageQueryService.previewImpact(preview(id, List.of(1300L))));
+			assertThatThrownBy(() -> this.productPackageCommandService.update(change))
+				.hasRootCauseInstanceOf(java.sql.SQLException.class);
+			assertThat(this.productPackageQueryService.detail(id).getPackageName()).isEqualTo("事务前");
+			assertThat(this.productPackageQueryService.detail(id).getResourceIds()).containsExactly(1200L);
+			assertThat(tenantVersion(893001L)).isZero();
+			assertThat(tenantVersion(893129L)).isEqualTo(Long.MAX_VALUE);
+			assertThat(this.tenantResourceService.poolResourceIds(893001L)).containsExactly(1200L);
+			assertThat(this.tenantResourceService.poolResourceIds(893129L)).containsExactly(1200L);
+			assertThat(roleResourceIds(894001L)).containsExactly(1200L);
+		}
+		finally {
+			this.jdbcTemplate.update("delete from lx_sys_role_resource where role_id=894001");
+			this.jdbcTemplate.update("delete from lx_sys_role where id=894001");
+			this.jdbcTemplate.update("delete from lx_sys_tenant_resource where tenant_id between 893001 and 893129");
+			this.jdbcTemplate.update("delete from lx_sys_tenant where id between 893001 and 893129");
+		}
+	}
+
+	@Test
+	void metadataOnlyPreservesSessionsAndRejectsIncompleteOrInconsistentConfirmation() {
+		long id = createPackage("details_only", "资料版", List.of(1200L));
+		this.tenantPackageService.bind(9401L, bindCmd(id));
+		long version = tenantVersion(9401L);
+		ProductPackageUpdateCmd change = update(id, "资料版更名", List.of(1200L));
+		change.setExpectedRevision(this.productPackageQueryService.detail(id).getRevision());
+		assertThatThrownBy(() -> this.productPackageCommandService.update(change))
+			.isInstanceOfSatisfying(ServiceException.class,
+				error -> assertThat(error.getCode()).isEqualTo(ErrorCode.PARAM_INVALID.getCode()));
+		ProductPackageImpactVO impact = this.productPackageQueryService.previewImpact(preview(id, List.of(1200L)));
+		assertThat(impact.isChanged()).isFalse();
+		change.setExpectedImpact(impact);
+		impact.setAffectedTenants(8L);
+		assertThatThrownBy(() -> this.productPackageCommandService.update(change)).isInstanceOf(ServiceException.class);
+		impact.setAffectedTenants(0L);
+		assertThat(this.productPackageCommandService.update(change)).isEqualTo(impact);
+		assertThat(tenantVersion(9401L)).isEqualTo(version);
+		assertThat(this.productPackageQueryService.detail(id).getPackageName()).isEqualTo("资料版更名");
+	}
+
+	@Test
+	void synchronizesAcrossBatchBoundaryWithoutDroppingManualGrantsOrInvalidatingUnaffectedTenants() {
+		long id = createPackage("bulk", "批量同步", List.of(1200L));
+		try {
+			this.jdbcTemplate.update("""
+				insert into lx_sys_tenant(id,tenant_code,tenant_name,package_id)
+				select 891000+n,'bulk-'||n,'批量企业'||n,? from generate_series(1,129) n
+				""", id);
+			this.jdbcTemplate.update("""
+				insert into lx_sys_role(id,tenant_id,role_code,role_name)
+				select 892000+n,891000+n,'STAFF','成员' from generate_series(1,129) n
+				""");
+			this.jdbcTemplate.update("""
+				insert into lx_sys_role_resource(role_id,resource_id)
+				select 892000+n,1200 from generate_series(1,129) n
+				""");
+			this.jdbcTemplate.update("""
+				insert into lx_sys_tenant_resource(tenant_id,resource_id,grant_source)
+				select 891000+n,1200,case when n in (1,129) then 'MANUAL' else 'PACKAGE' end
+				from generate_series(1,129) n
+				""");
+			this.jdbcTemplate.update("""
+				insert into lx_sys_tenant_resource(tenant_id,resource_id,grant_source)
+				values (891001,1300,'MANUAL'),(891129,1300,'MANUAL')
+				""");
+			ProductPackageImpactVO impact = this.productPackageQueryService.previewImpact(preview(id, List.of(1300L)));
+			assertThat(impact.getAffectedTenants()).isEqualTo(129);
+			assertThat(impact.getRoleGrantsToRevoke()).isEqualTo(127);
+			assertThat(impact.getRolesAffected()).isEqualTo(127);
+			assertThat(impact.getSessionInvalidatedTenants()).isEqualTo(127);
+			ProductPackageUpdateCmd change = update(id, "已变更", List.of(1300L));
+			change.setExpectedRevision(this.productPackageQueryService.detail(id).getRevision());
+			change.setExpectedImpact(impact);
+			assertThat(this.productPackageCommandService.update(change)).isEqualTo(impact);
+			assertThat(tenantVersion(891001L)).isZero();
+			assertThat(tenantVersion(891129L)).isZero();
+			assertThat(tenantVersion(891128L)).isOne();
+			assertThat(roleResourceIds(892129L)).containsExactly(1200L);
+			assertThat(roleResourceIds(892128L)).isEmpty();
+			assertThat(sourceCount(891129L, "MANUAL")).isEqualTo(2);
+			assertThat(this.jdbcTemplate.queryForObject("""
+				select count(*) from lx_sys_tenant_resource
+				where tenant_id between 891001 and 891129 and resource_id=1300
+				""", Long.class)).isEqualTo(129);
+		}
+		finally {
+			this.jdbcTemplate.update("delete from lx_sys_role_resource where role_id between 892001 and 892129");
+			this.jdbcTemplate.update("delete from lx_sys_role where tenant_id between 891001 and 891129");
+			this.jdbcTemplate.update("delete from lx_sys_tenant_resource where tenant_id between 891001 and 891129");
+			this.jdbcTemplate.update("delete from lx_sys_tenant where id between 891001 and 891129");
+		}
+	}
+
+	@Test
+	void subscriberListFiltersOnlyTheRequestedPackageAndDeletionChecksItsRevision() {
+		long first = createPackage("sub_first", "订阅甲", List.of(1200L));
+		long second = createPackage("sub_second", "订阅乙", List.of(1300L));
+		this.tenantPackageService.bind(9401L, bindCmd(first));
+		this.tenantPackageService.bind(9402L, bindCmd(second));
+		ProductPackagePageQuery query = new ProductPackagePageQuery();
+		query.setKeyword(" PKG-tenant ");
+		assertThat(this.productPackageQueryService.subscribers(first, query).records()).singleElement()
+			.satisfies(item -> assertThat(item.tenantCode()).isEqualTo("pkg-tenant-a"));
+		query.setKeyword("租户B");
+		assertThat(this.productPackageQueryService.subscribers(first, query).total()).isZero();
+		this.tenantPackageService.bind(9401L, bindCmd(null));
+		String revision = this.productPackageQueryService.detail(first).getRevision();
+		this.productPackageCommandService.update(update(first, "更新过的甲", List.of(1200L)));
+		assertThatThrownBy(() -> this.productPackageCommandService.delete(first, revision))
+			.isInstanceOf(ServiceException.class).hasMessageContaining("重新加载");
+		this.productPackageCommandService.delete(first, this.productPackageQueryService.detail(first).getRevision());
+		assertThatThrownBy(() -> this.productPackageQueryService.detail(first)).isInstanceOf(ServiceException.class);
+	}
+
+	@Test
+	void pageAndImpactReadCostDoNotGrowForEachPackageOrSubscriberInABatch() {
+		long id = createPackage("meter", "查询计划", List.of(1200L));
+		this.tenantPackageService.bind(9401L, bindCmd(id));
+		ProductPackagePageQuery page = new ProductPackagePageQuery();
+		ProductPackageImpactCmd check = preview(id, List.of(1300L));
+		int one = this.statements.count(() -> this.productPackageQueryService.page(page));
+		int onePreview = this.statements.count(() -> this.productPackageQueryService.previewImpact(check));
+		try {
+			for (int index = 1; index <= 9; index++) {
+				createPackage("meter_" + index, "计量套餐" + index, List.of(1200L));
+				ensureTenant(880000L + index, "meter-" + index, "计量企业" + index, "ENTERPRISE");
+				this.tenantPackageService.bind(880000L + index, bindCmd(id));
+			}
+			int ten = this.statements.count(() ->
+				assertThat(this.productPackageQueryService.page(page).records()).hasSize(10));
+			int tenPreview = this.statements.count(() ->
+				assertThat(this.productPackageQueryService.previewImpact(check).getAffectedTenants()).isEqualTo(10));
+			log.info("PACKAGE_SQL page1={} page10={} preview1={} preview10={}", one, ten, onePreview, tenPreview);
+			assertThat(ten).isEqualTo(one);
+			assertThat(tenPreview).isEqualTo(onePreview);
+		}
+		finally {
+			this.jdbcTemplate.update("delete from lx_sys_tenant_resource where tenant_id between 880001 and 880009");
+			this.jdbcTemplate.update("delete from lx_sys_tenant where id between 880001 and 880009");
+		}
+	}
+
+	@Test
+	void filtersLiteralKeywordsAndBindingStatusBeforeCountingAndPaging() {
+		long id = createPackage("plan_a", "增长 50% A&B", List.of(1200L, 1201L, 1810L));
+		createPackage("planxa", "另一个套餐", List.of(1300L));
+		this.tenantPackageService.bind(9401L, bindCmd(id));
+		this.tenantPackageService.bind(9402L, bindCmd(id));
+		ProductPackagePageQuery query = new ProductPackagePageQuery();
+		query.setPageSize(1);
+		for (String keyword : List.of(" PLAN_A ", "_", "%", "A&B")) {
+			query.setKeyword(keyword);
+			assertThat(this.productPackageQueryService.page(query).total()).as(keyword).isOne();
+		}
+		query.setKeyword(null);
+		query.setBinding("BOUND");
+		assertThat(this.productPackageQueryService.page(query).total()).isOne();
+		ProductPackageVO item = this.productPackageQueryService.page(query).records().getFirst();
+		assertThat(item.getPackageCode()).isEqualTo("plan_a");
+		assertThat(item.getTenantCount()).isEqualTo(2);
+		assertThat(item.getResourceIds()).containsExactly(1200L, 1201L, 1810L);
+		assertThat(item.getRevision()).isNotBlank().isEqualTo(this.productPackageQueryService.detail(id).getRevision());
+		query.setBinding("UNBOUND");
+		assertThat(this.productPackageQueryService.page(query).records().getFirst().getPackageCode())
+			.isEqualTo("planxa");
+	}
+
+	@Test
+	void staleProfileAndPreviewCannotOverwriteAnotherOperatorsChanges() {
+		long id = createPackage("original", "原套餐", List.of(1200L));
+		ProductPackageVO original = this.productPackageQueryService.detail(id);
+		ProductPackageUpdateCmd first = update(id, "已改名", List.of(1200L));
+		ProductPackageImpactCmd check = preview(id, List.of(1200L));
+		check.setExpectedRevision(original.getRevision());
+		first.setExpectedRevision(original.getRevision());
+		first.setExpectedImpact(this.productPackageQueryService.previewImpact(check));
+		this.productPackageCommandService.update(first);
+		assertThatThrownBy(() -> this.productPackageQueryService.previewImpact(check))
+			.isInstanceOf(ServiceException.class);
+		first.setPackageName("过期窗口");
+		assertThatThrownBy(() -> this.productPackageCommandService.update(first))
+			.isInstanceOfSatisfying(ServiceException.class,
+				ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.CONFLICT.getCode()));
+		assertThat(this.productPackageQueryService.detail(id).getPackageName()).isEqualTo("已改名");
+	}
+
+	@Test
+	void replacementOfAnAffectedTenantWithTheSameCountsRequiresNewConfirmation() {
+		long id = createPackage("base_plan", "基础计划", List.of(1200L));
+		this.tenantPackageService.bind(9401L, bindCmd(id));
+		ProductPackageUpdateCmd change = update(id, "基础计划", List.of(1300L));
+		change.setExpectedRevision(this.productPackageQueryService.detail(id).getRevision());
+		change.setExpectedImpact(this.productPackageQueryService.previewImpact(preview(id, change.getResourceIds())));
+		this.tenantPackageService.bind(9401L, bindCmd(null));
+		this.tenantPackageService.bind(9402L, bindCmd(id));
+		long version = tenantVersion(9402L);
+		assertThatThrownBy(() -> this.productPackageCommandService.update(change))
+			.isInstanceOfSatisfying(ServiceException.class,
+				ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.CONFLICT.getCode()));
+		assertThat(tenantVersion(9402L)).isEqualTo(version);
+		assertThat(this.tenantResourceService.poolResourceIds(9402L)).containsExactly(1200L);
+		assertThat(this.productPackageQueryService.detail(id).getResourceIds()).containsExactly(1200L);
+	}
+
+	@Test
+	void disabledResourcesCannotBeAddedAndPlatformBranchesStayOutsideThePackage() {
+		long id = createPackage("keep", "保留旧授权", List.of(1201L));
+		try {
+			this.jdbcTemplate.update("update lx_sys_resource set status = 'DISABLED' where id = 1201");
+			this.jdbcTemplate.update("""
+				insert into lx_sys_resource (id,parent_id,resource_type,scope,resource_code,resource_name)
+				values (765432,1100,'BUTTON','T','test:platform:child','平台目录子项')
+				""");
+			assertThatThrownBy(() -> createPackage("bad", "不能新增停用", List.of(1201L)))
+				.isInstanceOf(ServiceException.class);
+			assertThatThrownBy(() -> createPackage("bad_branch", "不能增加平台子项", List.of(765432L)))
+				.isInstanceOf(ServiceException.class);
+			this.productPackageCommandService.update(update(id, "改名保留原项", List.of(1201L)));
+			assertThat(this.productPackageQueryService.detail(id).getResourceIds()).containsExactly(1201L);
+			this.productPackageCommandService.update(update(id, "移除旧项", List.of(1200L)));
+			assertThatThrownBy(() -> this.productPackageCommandService.update(update(id, "不能加回", List.of(1201L))))
+				.isInstanceOf(ServiceException.class);
+		}
+		finally {
+			this.jdbcTemplate.update("update lx_sys_resource set status = 'ACTIVE' where id = 1201");
+			this.jdbcTemplate.update("delete from lx_sys_resource where id=765432");
+		}
+	}
+
+	private static ProductPackageImpactCmd preview(long id, List<Long> selected) {
+		ProductPackageImpactCmd input = new ProductPackageImpactCmd();
+		input.setPackageId(id);
+		input.setResourceIds(selected);
+		return input;
+	}
+
+	private static ProductPackageUpdateCmd update(long id, String name, List<Long> selected) {
+		ProductPackageUpdateCmd input = new ProductPackageUpdateCmd();
+		input.setId(id);
+		input.setPackageName(name);
+		input.setResourceIds(selected);
+		return input;
 	}
 
 	@Test

@@ -34,6 +34,11 @@ public class PackageResourceClosureService {
 	}
 
 	public Set<Long> resolveSelected(Collection<Long> selectedIds) {
+		return resolveSelected(selectedIds, Set.of());
+	}
+
+	/** 已下线资源可保留原有绑定或显式移除，不能加入新套餐或被重新授予。 */
+	public Set<Long> resolveSelected(Collection<Long> selectedIds, Set<Long> existing) {
 		if (selectedIds == null || selectedIds.isEmpty()) {
 			throw new ServiceException(ErrorCode.PARAM_INVALID, "请至少选择一个资源");
 		}
@@ -49,9 +54,7 @@ public class PackageResourceClosureService {
 				throw new ServiceException(ErrorCode.PARAM_INVALID, "资源不存在: " + selectedId);
 			}
 			Resource node = byId.get(selectedId);
-			if (node.platformOnly()) {
-				throw new ServiceException(ErrorCode.OPERATION_REJECTED, "平台专属资源不能加入企业套餐");
-			}
+			validatePath(node, byId, existing.contains(selectedId));
 			selected.add(selectedId);
 		}
 		if (selected.size() > MAX_RESOURCES_PER_PACKAGE) {
@@ -59,5 +62,23 @@ public class PackageResourceClosureService {
 				"产品包资源数超过上限 " + MAX_RESOURCES_PER_PACKAGE + "，请检查资源树粒度");
 		}
 		return selected;
+	}
+
+	private static void validatePath(Resource node, Map<Long, Resource> resources, boolean existing) {
+		Set<Long> visited = new LinkedHashSet<>();
+		Resource current = node;
+		while (current != null && visited.add(current.getId())) {
+			if (!"T".equals(current.getScope())) {
+				throw new ServiceException(ErrorCode.OPERATION_REJECTED, "平台专属资源及其下级不能加入企业套餐");
+			}
+			if (!existing && !current.active()) {
+				throw new ServiceException(ErrorCode.OPERATION_REJECTED, "不能新增已停用资源或其下级，请重新核对");
+			}
+			if (Long.valueOf(0).equals(current.getParentId())) {
+				return;
+			}
+			current = resources.get(current.getParentId());
+		}
+		throw new ServiceException(ErrorCode.PARAM_INVALID, "资源路径不完整，请核对资源目录");
 	}
 }

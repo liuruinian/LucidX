@@ -3,6 +3,7 @@ package com.lucidx.system.app.service;
 import com.lucidx.system.app.dto.ProductPackageCreateCmd;
 import com.lucidx.system.app.dto.ProductPackageUpdateCmd;
 import com.lucidx.system.app.vo.ProductPackageImpactVO;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 产品包写用例。
@@ -23,4 +24,6 @@ public interface ProductPackageCommandService {
 	 * 物理删除产品包；仍被租户绑定时拒绝
 	 */
 	void delete(long packageId);
+
+	void delete(long packageId, @Nullable String expectedRevision);
 }

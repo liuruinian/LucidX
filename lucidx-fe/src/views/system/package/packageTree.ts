@@ -1,4 +1,4 @@
-import type { Resource } from '@/types/system';
+import type { ProductPackageImpact, Resource } from '@/types/system';
 
 export interface PackagePreviewNode {
   id: string;
@@ -83,14 +83,15 @@ function collectSubtreeIds(node: Resource): string[] {
   return ids;
 }
 
-function reconcileAncestors(nodes: Resource[], selected: Set<string>): void {
-  for (const node of nodes) {
-    if (!node.children?.length) continue;
-    reconcileAncestors(node.children, selected);
-    const allChildrenSelected = node.children.every((child) => selected.has(child.id));
-    if (allChildrenSelected) selected.add(node.id);
-    else selected.delete(node.id);
+export function availablePackageIds(nodes: Resource[]) {
+  const ids = new Set<string>();
+  function walk(node: Resource) {
+    if (node.scope !== 'T' || node.status !== 'ACTIVE') return;
+    ids.add(node.id);
+    node.children?.forEach(walk);
   }
+  nodes.forEach(walk);
+  return ids;
 }
 
 export function orderSelection(nodes: Resource[], selected: Set<string>): string[] {
@@ -106,8 +107,8 @@ export function orderSelection(nodes: Resource[], selected: Set<string>): string
 }
 
 /**
- * 勾选联动：节点联动开启时，勾选/取消目录会级联子孙，并在所有子节点选中时自动勾选父节点；
- * 关闭时只切换当前节点。
+ * 上级可能有独立权限。联动只处理本次操作的分支，不改写上级或其他分支。
+ * 部分选择时点击补全可用子项。历史停用项只能显式移除或恢复原选择。
  */
 export function togglePackageSelection(
   nodes: Resource[],
@@ -120,20 +121,123 @@ export function togglePackageSelection(
   const target = findPackageNode(nodes, targetId);
   if (!target) return orderSelection(nodes, next);
 
+  const available = availablePackageIds(nodes);
+  if (!available.has(targetId)) {
+    next.delete(targetId);
+    return orderSelection(nodes, next);
+  }
   if (!linked) {
     if (next.has(targetId)) next.delete(targetId);
     else next.add(targetId);
     return orderSelection(nodes, next);
   }
 
-  const subtreeIds = collectSubtreeIds(target);
-  if (next.has(targetId)) {
+  const subtreeIds = collectSubtreeIds(target).filter((id) => available.has(id));
+  if (subtreeIds.every((id) => next.has(id))) {
     for (const id of subtreeIds) next.delete(id);
   } else {
     for (const id of subtreeIds) next.add(id);
   }
-  reconcileAncestors(nodes, next);
   return orderSelection(nodes, next);
+}
+
+/** 搜索只保留命中项和必要的目录路径，批量操作只使用 matches。 */
+export function narrowPackageTree(
+  nodes: Resource[],
+  keyword: string,
+  type: string,
+  selected?: Set<string>,
+) {
+  const term = keyword.trim().toLowerCase();
+  const matches = new Set<string>();
+  const visit = (list: Resource[]): Resource[] =>
+    list.flatMap((node) => {
+      const hit =
+        (!type || type === node.resourceType) &&
+        (!selected || selected.has(node.id)) &&
+        (!term ||
+          [
+            node.resourceName,
+            node.resourceCode,
+            node.perms,
+            node.routePath,
+            node.apiPattern,
+            node.httpMethod,
+          ].some((text) => text?.toLowerCase().includes(term)));
+      if (hit) matches.add(node.id);
+      const children = visit(node.children ?? []);
+      return hit || children.length ? [{ ...node, children }] : [];
+    });
+  return { nodes: visit(nodes), matches };
+}
+
+export function applySelectionToMatches(
+  nodes: Resource[],
+  current: string[],
+  matches: Set<string>,
+  mode: 'all' | 'invert' | 'clear',
+) {
+  const selected = new Set(current);
+  const active = availablePackageIds(nodes);
+  for (const id of matches) {
+    if (!active.has(id)) continue;
+    if (mode === 'clear' || (mode === 'invert' && selected.has(id))) selected.delete(id);
+    else selected.add(id);
+  }
+  return orderSelection(nodes, selected);
+}
+
+export function packageStats(nodes: Resource[], selected: Set<string>) {
+  const counts = new Map<string, { selected: number; total: number }>();
+  function visit(node: Resource) {
+    const stat = { selected: selected.has(node.id) ? 1 : 0, total: 1 };
+    for (const child of node.children ?? []) {
+      const detail = visit(child);
+      stat.selected += detail.selected;
+      stat.total += detail.total;
+    }
+    counts.set(node.id, stat);
+    return stat;
+  }
+  nodes.forEach(visit);
+  return counts;
+}
+
+export function sameIds(actual: string[], expected: string[]) {
+  if (!Array.isArray(actual) || actual.length !== expected.length) return false;
+  const set = new Set(actual);
+  return set.size === expected.length && expected.every((id) => set.has(id));
+}
+
+export function validateImpact(
+  value: ProductPackageImpact,
+  id: string,
+  original: string[],
+  target: string[],
+) {
+  if (value?.packageId !== id || !value.impactRevision || typeof value.impactRevision !== 'string')
+    return false;
+  const old = new Set(original),
+    next = new Set(target);
+  const added = target.filter((item) => !old.has(item)),
+    removed = original.filter((item) => !next.has(item));
+  const counts = [
+    value.affectedTenants,
+    value.sessionInvalidatedTenants,
+    value.rolesAffected,
+    value.roleGrantsToRevoke,
+  ];
+  return (
+    sameIds(value.addedResources, added) &&
+    sameIds(value.removedResources, removed) &&
+    value.addedCount === added.length &&
+    value.removedCount === removed.length &&
+    value.totalResourceCount === target.length &&
+    value.changed === !!(added.length || removed.length) &&
+    counts.every((n) => /^\d+$/.test(String(n)) && Number.isSafeInteger(Number(n))) &&
+    Number(value.sessionInvalidatedTenants) <= Number(value.affectedTenants) &&
+    Number(value.rolesAffected) <= Number(value.roleGrantsToRevoke)
+  );
 }
 
 /** 把后端资源快照映射为产品包树上的可勾选资源集合（DIR/MENU/BUTTON/API） */

@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.lucidx.common.core.ErrorCode;
@@ -13,72 +12,64 @@ import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.app.dto.ProductPackageImpactCmd;
 import com.lucidx.system.app.dto.ProductPackagePageQuery;
 import com.lucidx.system.app.service.ProductPackageQueryService;
+import com.lucidx.system.app.service.support.PackageImpactService;
 import com.lucidx.system.app.service.support.PackageResourceClosureService;
-import com.lucidx.system.app.service.support.TenantPoolChange;
-import com.lucidx.system.app.service.support.TenantPoolSynchronizer;
+import com.lucidx.system.app.vo.PackageSubscriberVO;
 import com.lucidx.system.app.vo.ProductPackageImpactVO;
 import com.lucidx.system.app.vo.ProductPackageOptionVO;
 import com.lucidx.system.app.vo.ProductPackageVO;
 import com.lucidx.system.domain.gateway.ProductPackageGateway;
-import com.lucidx.system.domain.gateway.ResourceGateway;
-import com.lucidx.system.domain.gateway.TenantGateway;
+import com.lucidx.system.domain.gateway.ProductPackageGateway.BindingCount;
+import com.lucidx.system.domain.gateway.ProductPackageGateway.ResourceLink;
+import com.lucidx.system.domain.gateway.ProductPackageGateway.Subscriber;
 import com.lucidx.system.domain.model.entity.ProductPackage;
-import com.lucidx.system.domain.model.entity.Resource;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 产品包读用例实现。
- */
+/** 同一次查询的资料、显式资源及绑定数量来自一致的数据库视图。 */
 @Service
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class ProductPackageQueryServiceImpl implements ProductPackageQueryService {
 
-	private final ProductPackageGateway productPackageGateway;
-	private final TenantGateway tenantGateway;
-	private final ResourceGateway resourceGateway;
-	private final PackageResourceClosureService closureService;
-	private final TenantPoolSynchronizer tenantPoolSynchronizer;
+	private final ProductPackageGateway packages;
+	private final PackageResourceClosureService resources;
+	private final PackageImpactService impacts;
 
-	public ProductPackageQueryServiceImpl(ProductPackageGateway productPackageGateway,
-			TenantGateway tenantGateway,
-					ResourceGateway resourceGateway,
-					PackageResourceClosureService closureService,
-					TenantPoolSynchronizer tenantPoolSynchronizer) {
-		this.productPackageGateway = productPackageGateway;
-		this.tenantGateway = tenantGateway;
-		this.resourceGateway = resourceGateway;
-		this.closureService = closureService;
-		this.tenantPoolSynchronizer = tenantPoolSynchronizer;
-	}
-
-	private static List<Long> difference(Set<Long> left, Set<Long> right) {
-		Set<Long> result = new TreeSet<>(left);
-		result.removeAll(right);
-		return List.copyOf(result);
+	public ProductPackageQueryServiceImpl(ProductPackageGateway packages, PackageResourceClosureService resources,
+			PackageImpactService impacts) {
+		this.packages = packages;
+		this.resources = resources;
+		this.impacts = impacts;
 	}
 
 	@Override
 	public PageResult<ProductPackageVO> page(ProductPackagePageQuery query) {
-		PageResult<ProductPackage> result = this.productPackageGateway.page(query.getKeyword(),
+		PageResult<ProductPackage> result = this.packages.page(query.getKeyword(), query.getBinding(),
 			query.getPageNum(), query.getPageSize());
-		Map<Long, Resource> resources = resourcesById();
-		List<ProductPackageVO> records = result.records().stream()
-			.map(pkg -> toVO(pkg, this.productPackageGateway.findResourceIds(pkg.getId()), resources))
+		return PageResult.of(views(result.records()), result.total(), result.pageNum(), result.pageSize());
+	}
+
+	@Override
+	public ProductPackageVO detail(long packageId) {
+		return views(List.of(require(packageId))).getFirst();
+	}
+
+	@Override
+	public PageResult<PackageSubscriberVO> subscribers(long packageId, ProductPackagePageQuery query) {
+		require(packageId);
+		PageResult<Subscriber> result = this.packages.subscribers(packageId, query.getKeyword(),
+			query.getPageNum(), query.getPageSize());
+		List<PackageSubscriberVO> records = result.records().stream()
+			.map(item -> new PackageSubscriberVO(item.tenantId(), item.tenantCode(), item.tenantName(), item.status()))
 			.toList();
 		return PageResult.of(records, result.total(), result.pageNum(), result.pageSize());
 	}
 
 	@Override
-	public ProductPackageVO detail(long packageId) {
-		ProductPackage productPackage = require(packageId);
-		return toVO(productPackage, this.productPackageGateway.findResourceIds(packageId), resourcesById());
-	}
-
-	@Override
 	public List<ProductPackageOptionVO> options() {
-		return this.productPackageGateway.listAll().stream().map(pkg -> {
+		return this.packages.listAll().stream().map(pkg -> {
 			ProductPackageOptionVO vo = new ProductPackageOptionVO();
 			vo.setId(pkg.getId());
 			vo.setPackageCode(pkg.getPackageCode());
@@ -89,82 +80,63 @@ public class ProductPackageQueryServiceImpl implements ProductPackageQueryServic
 
 	@Override
 	public ProductPackageImpactVO previewImpact(ProductPackageImpactCmd cmd) {
-		ProductPackage existing = cmd.getPackageId() == null ? null : require(cmd.getPackageId());
-		Set<Long> newClosure = this.closureService.resolveSelected(cmd.getResourceIds());
-		Set<Long> oldClosure = existing == null ? Set.of()
-			: this.productPackageGateway.findResourceIds(existing.getId());
-		List<Long> added = difference(newClosure, oldClosure);
-		List<Long> removed = difference(oldClosure, newClosure);
-		List<Long> tenantIds = existing == null ? List.of()
-			: this.tenantGateway.findIdsByPackageId(existing.getId());
-
-		long roleGrants = 0L;
-		long roles = 0L;
-		long sessionInvalidated = 0L;
-		for (Long tenantId : tenantIds) {
-			TenantPoolChange change = this.tenantPoolSynchronizer.previewPackageChange(tenantId, newClosure);
-			roleGrants += change.cleanup().deletedRows();
-			roles += change.cleanup().affectedRoles();
-			if (change.sessionInvalidated()) {
-				sessionInvalidated++;
-			}
+		Set<Long> original = Set.of();
+		if (cmd.getPackageId() != null) {
+			ProductPackage existing = require(cmd.getPackageId());
+			original = this.packages.findResourceIds(existing.getId());
+			PackageImpactService.requireRevision(existing, original, cmd.getExpectedRevision());
 		}
-		ProductPackageImpactVO vo = new ProductPackageImpactVO();
-		vo.setPackageId(cmd.getPackageId());
-		vo.setAddedResources(added);
-		vo.setRemovedResources(removed);
-		vo.setAddedCount(added.size());
-		vo.setRemovedCount(removed.size());
-		vo.setTotalResourceCount(newClosure.size());
-		vo.setAffectedTenants(tenantIds.size());
-		vo.setRoleGrantsToRevoke(roleGrants);
-		vo.setRolesAffected(roles);
-		vo.setSessionInvalidatedTenants(sessionInvalidated);
-		vo.setChanged(!added.isEmpty() || !removed.isEmpty() || roleGrants > 0);
-		return vo;
+		Set<Long> target = this.resources.resolveSelected(cmd.getResourceIds(), original);
+		return this.impacts.preview(cmd.getPackageId(), original, target);
 	}
 
-	private ProductPackageVO toVO(ProductPackage productPackage, Set<Long> resourceIds,
-			Map<Long, Resource> resources) {
-		int menuCount = 0;
-		int buttonCount = 0;
-		int apiCount = 0;
-		for (Long resourceId : resourceIds) {
-			Resource resource = resources.get(resourceId);
-			if (resource == null) {
-				continue;
+	private List<ProductPackageVO> views(List<ProductPackage> records) {
+		if (records.isEmpty()) {
+			return List.of();
+		}
+		List<Long> ids = records.stream().map(ProductPackage::getId).toList();
+		Map<Long, List<ResourceLink>> grouped = this.packages.links(ids).stream()
+			.collect(Collectors.groupingBy(ResourceLink::packageId));
+		Map<Long, Long> counts = this.packages.counts(ids).stream()
+			.collect(Collectors.toMap(BindingCount::packageId, BindingCount::total));
+		return records.stream().map(pkg -> toVO(pkg, grouped.getOrDefault(pkg.getId(), List.of()),
+			counts.getOrDefault(pkg.getId(), 0L))).toList();
+	}
+
+	private static ProductPackageVO toVO(ProductPackage plan, List<ResourceLink> links, long tenantCount) {
+		int menus = 0;
+		int buttons = 0;
+		int apis = 0;
+		Set<Long> ids = new TreeSet<>();
+		for (ResourceLink link : links) {
+			ids.add(link.resourceId());
+			if ("DIR".equals(link.resourceType()) || "MENU".equals(link.resourceType())) {
+				menus++;
 			}
-			if (resource.isDir() || resource.isMenu()) {
-				menuCount++;
+			else if ("BUTTON".equals(link.resourceType())) {
+				buttons++;
 			}
-			else if ("BUTTON".equals(resource.getResourceType())) {
-				buttonCount++;
-			}
-			else if ("API".equals(resource.getResourceType())) {
-				apiCount++;
+			else if ("API".equals(link.resourceType())) {
+				apis++;
 			}
 		}
 		ProductPackageVO vo = new ProductPackageVO();
-		vo.setId(productPackage.getId());
-		vo.setPackageCode(productPackage.getPackageCode());
-		vo.setPackageName(productPackage.getPackageName());
-		vo.setRemark(productPackage.getRemark());
-		vo.setResourceIds(new TreeSet<>(resourceIds).stream().toList());
-		vo.setMenuCount(menuCount);
-		vo.setButtonCount(buttonCount);
-		vo.setApiCount(apiCount);
-		vo.setTotalResourceCount(resourceIds.size());
-		vo.setTenantCount(this.tenantGateway.countByPackageId(productPackage.getId()));
+		vo.setId(plan.getId());
+		vo.setPackageCode(plan.getPackageCode());
+		vo.setPackageName(plan.getPackageName());
+		vo.setRemark(plan.getRemark());
+		vo.setResourceIds(List.copyOf(ids));
+		vo.setRevision(PackageImpactService.revision(plan, ids));
+		vo.setMenuCount(menus);
+		vo.setButtonCount(buttons);
+		vo.setApiCount(apis);
+		vo.setTotalResourceCount(ids.size());
+		vo.setTenantCount(tenantCount);
 		return vo;
 	}
 
-	private Map<Long, Resource> resourcesById() {
-		return this.resourceGateway.findAllNodes().stream()
-			.collect(Collectors.toMap(Resource::getId, Function.identity(), (first, second) -> first));
-	}
-
 	private ProductPackage require(long packageId) {
-		return this.productPackageGateway.findById(packageId)
-			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "产品包不存在: " + packageId));
+		return this.packages.findById(packageId)
+			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "产品包不存在或已删除"));
 	}
 }

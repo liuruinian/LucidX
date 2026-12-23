@@ -8,6 +8,11 @@ import {
   collectPreviewExpandableIds,
   expandedIdsForSelection,
   filterPackageTree,
+  narrowPackageTree,
+  packageStats,
+  availablePackageIds,
+  applySelectionToMatches,
+  validateImpact,
   selectableIdsFromResources,
   selectionBreakdown,
   togglePackageSelection,
@@ -88,6 +93,75 @@ function fixture(): Resource[] {
 }
 
 describe('packageTree', () => {
+  it('检索目录会保留路径，但批量修改只操作命中项，保留隐藏选择', () => {
+    const tree = filterPackageTree(fixture());
+    const found = narrowPackageTree(tree, ' 新建用户 ', '', undefined);
+    expect(collectPackageNodeIds(found.nodes)).toEqual(['1000', '1200', '1201']);
+    expect([...found.matches]).toEqual(['1201']);
+    const selected = applySelectionToMatches(tree, ['1300'], found.matches, 'all');
+    expect(selected).toEqual(['1201', '1300']);
+    expect(applySelectionToMatches(tree, selected, found.matches, 'invert')).toEqual(['1300']);
+    expect(applySelectionToMatches(tree, selected, found.matches, 'clear')).toEqual(['1300']);
+    expect(narrowPackageTree(tree, '', 'API', new Set(selected)).nodes).toHaveLength(0);
+    expect(availablePackageIds(tree).size).toBe(5);
+    expect(packageStats(tree, new Set(selected)).get('1200')).toMatchObject({
+      selected: 1,
+      total: 3,
+    });
+  });
+  it('接口路径、权限标识和只看已选可以组合检索', () => {
+    const tree = filterPackageTree(fixture());
+    const api = tree[0].children![0].children![1];
+    api.apiPattern = '/system/member/page';
+    api.perms = 'member:observe';
+    expect([...narrowPackageTree(tree, '/MEMBER', 'API', new Set(['1810'])).matches]).toEqual([
+      '1810',
+    ]);
+    expect([...narrowPackageTree(tree, 'observe', '').matches]).toEqual(['1810']);
+    expect(narrowPackageTree(tree, 'observe', 'BUTTON').matches.size).toBe(0);
+  });
+  it('拒绝和编辑目标、精确增减集合或角色计数不符的影响预览', () => {
+    const actual = {
+      packageId: '1',
+      addedResources: ['3'],
+      removedResources: ['4'],
+      addedCount: 1,
+      removedCount: 1,
+      totalResourceCount: 2,
+      affectedTenants: '1',
+      roleGrantsToRevoke: '2',
+      rolesAffected: '1',
+      sessionInvalidatedTenants: '1',
+      changed: true,
+      impactRevision: 'impact',
+    };
+    const check = (value: typeof actual) => validateImpact(value, '1', ['2', '4'], ['2', '3']);
+    expect(check(actual)).toBe(true);
+    for (const data of [
+      { ...actual, packageId: '2' },
+      { ...actual, removedResources: ['2'] },
+      { ...actual, addedCount: 2 },
+      { ...actual, rolesAffected: '3' },
+      { ...actual, impactRevision: '' },
+      { ...actual, changed: false },
+    ]) {
+      expect(check(data)).toBe(false);
+    }
+  });
+  it('联动仅修改目标分支，编辑另一菜单不能清除精确分配的上级', () => {
+    const tree = filterPackageTree(fixture());
+    expect(togglePackageSelection(tree, ['1200'], '1300', true)).toEqual(['1200', '1300']);
+    expect(togglePackageSelection(tree, ['1200'], '1200', true)).toEqual(['1200', '1201', '1810']);
+    expect(togglePackageSelection(tree, ['1201'], '1810', true)).toEqual(['1201', '1810']);
+  });
+  it('全选和联动不会新增停用资源，允许保留并单独移除旧绑定', () => {
+    const tree = filterPackageTree(fixture());
+    tree[0].children![0].children![0].status = 'DISABLED';
+    expect(togglePackageSelection(tree, [], '1200', true)).toEqual(['1200', '1810']);
+    expect(togglePackageSelection(tree, [], '1201', false)).toEqual([]);
+    expect(togglePackageSelection(tree, ['1201'], '1300', true)).toEqual(['1201', '1300']);
+    expect(togglePackageSelection(tree, ['1201'], '1201', false)).toEqual([]);
+  });
   it('keeps tenant scope DIR/MENU/BUTTON/API and filters platform-only subtrees', () => {
     const tree = filterPackageTree(fixture());
 
@@ -106,9 +180,9 @@ describe('packageTree', () => {
     let selected = togglePackageSelection(tree, [], '1000', true);
     expect(selected).toEqual(['1000', '1200', '1201', '1810', '1300']);
 
-    // 取消单个按钮：菜单与目录联动取消，其他子节点保持选中
+    // 取消单个按钮仍保留菜单与目录自身的授权。
     selected = togglePackageSelection(tree, selected, '1201', true);
-    expect(selected).toEqual(['1810', '1300']);
+    expect(selected).toEqual(['1000', '1200', '1810', '1300']);
 
     // 关闭联动：只切换当前节点
     selected = togglePackageSelection(tree, [], '1300', false);

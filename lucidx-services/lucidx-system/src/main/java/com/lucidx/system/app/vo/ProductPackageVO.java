@@ -21,6 +21,8 @@ public class ProductPackageVO implements Serializable {
 
 	private String remark;
 
+	private String revision;
+
 	/**
 	 * 展开后的完整资源闭包
 	 */

@@ -7,6 +7,7 @@ import java.util.Set;
 
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.domain.model.entity.ProductPackage;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 产品包持久化端口。
@@ -16,7 +17,34 @@ import com.lucidx.system.domain.model.entity.ProductPackage;
  */
 public interface ProductPackageGateway {
 
-	PageResult<ProductPackage> page(String keyword, int pageNum, int pageSize);
+	record ResourceLink(Long packageId, Long resourceId, @Nullable String resourceType) {
+	}
+
+	record BindingCount(Long packageId, Long total) {
+	}
+
+	record Subscriber(Long tenantId, String tenantCode, String tenantName, String status) {
+	}
+
+	record Impact(Long tenantId, Long sessionVersion, Long grants, Long roles, boolean poolChanged) {
+		public boolean invalidatesSession() {
+			return this.poolChanged || this.grants > 0;
+		}
+	}
+
+	PageResult<ProductPackage> page(@Nullable String keyword, @Nullable String binding, int pageNum, int pageSize);
+
+	List<ResourceLink> links(List<Long> packageIds);
+
+	List<BindingCount> counts(List<Long> packageIds);
+
+	PageResult<Subscriber> subscribers(long packageId, @Nullable String keyword, int pageNum, int pageSize);
+
+	List<Long> subscriberBatch(long packageId, long afterId, int size, boolean lock);
+
+	List<Impact> impacts(long packageId, List<Long> tenantIds, Set<Long> target);
+
+	void synchronize(long packageId, List<Impact> impacts);
 
 	Optional<ProductPackage> findById(long packageId);
 

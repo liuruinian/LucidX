@@ -146,6 +146,7 @@ export interface TenantDeletion {
 
 export interface ProductPackage {
   id: string;
+  revision?: string;
   packageCode: string;
   packageName: string;
   remark?: string;
@@ -165,6 +166,7 @@ export interface ProductPackageOption {
 
 export interface ProductPackageImpact {
   packageId?: string | null;
+  impactRevision?: string;
   addedResources: string[];
   removedResources: string[];
   addedCount: number;
@@ -189,6 +191,15 @@ export interface ProductPackageUpdateInput {
   packageName: string;
   remark?: string;
   resourceIds: string[];
+  expectedRevision?: string;
+  expectedImpact?: ProductPackageImpact;
+}
+
+export interface PackageSubscriber {
+  tenantId: string;
+  tenantCode: string;
+  tenantName: string;
+  status: string;
 }
 
 export interface TenantPackageConfig {

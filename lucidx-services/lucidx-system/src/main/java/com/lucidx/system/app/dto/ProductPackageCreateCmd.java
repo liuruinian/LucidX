@@ -4,13 +4,15 @@ import java.util.List;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import lombok.Data;
 
 /**
- * 新建产品包入参：勾选目录/菜单节点，服务端写时展开完整资源闭包。
+ * 新建产品包，保存经校验的显式资源选择。
  */
 @Data
 public class ProductPackageCreateCmd {
@@ -27,6 +29,7 @@ public class ProductPackageCreateCmd {
 	@Size(max = 500, message = "产品包备注不超过 500 字符")
 	private String remark;
 
-	@NotEmpty(message = "请至少选择一个目录或菜单")
-	private List<Long> resourceIds;
+	@NotEmpty(message = "请至少选择一个资源")
+	@Size(max = 2000, message = "产品包资源不能超过 2000 项")
+	private List<@NotNull @Positive Long> resourceIds;
 }

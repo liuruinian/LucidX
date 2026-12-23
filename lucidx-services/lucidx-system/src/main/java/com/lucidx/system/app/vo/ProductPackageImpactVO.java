@@ -15,6 +15,9 @@ public class ProductPackageImpactVO implements Serializable {
 
 	private Long packageId;
 
+	/** 标记此次预览所依据的绑定企业、会话版本和资源影响，不向无租户权限的调用者返回企业身份。 */
+	private String impactRevision;
+
 	private List<Long> addedResources;
 
 	private List<Long> removedResources;

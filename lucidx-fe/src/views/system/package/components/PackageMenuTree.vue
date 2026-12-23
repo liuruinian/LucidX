@@ -1,221 +1,219 @@
-<script lang="ts" setup>
-import { computed } from 'vue';
+<script setup lang="ts">
+import LxIcon from '@/components/ui/LxIcon.vue';
 import type { Resource } from '@/types/system';
-import { PACKAGE_RESOURCE_TYPE_LABELS } from '../packageTree';
+import { PACKAGE_RESOURCE_TYPE_LABELS, type packageStats } from '../packageTree';
 
 defineOptions({ name: 'PackageMenuTree' });
-
 const props = withDefaults(
   defineProps<{
     nodes: Resource[];
-    modelValue?: string[];
-    expandedIds?: string[];
+    selected: Set<string>;
+    allowed: Set<string>;
+    expanded: Set<string>;
+    matches: Set<string>;
+    stats: ReturnType<typeof packageStats>;
+    linked: boolean;
+    readonly: boolean;
     depth?: number;
   }>(),
-  { modelValue: () => [], expandedIds: () => [], depth: 0 },
+  { depth: 0 },
 );
-
-const emit = defineEmits<{
-  'update:modelValue': [value: string[]];
-  toggle: [id: string];
-  'toggle-expand': [id: string];
-}>();
-
-const selected = computed(() => new Set(props.modelValue));
-const expanded = computed(() => new Set(props.expandedIds));
-
-const statsById = computed(() => {
-  const map = new Map<string, { selected: number; total: number }>();
-  const walk = (node: Resource): { selected: number; total: number } => {
-    const stat = {
-      selected: selected.value.has(node.id) ? 1 : 0,
-      total: 1,
-    };
-    for (const child of node.children ?? []) {
-      const childStat = walk(child);
-      stat.selected += childStat.selected;
-      stat.total += childStat.total;
-    }
-    map.set(node.id, stat);
-    return stat;
-  };
-  for (const node of props.nodes) walk(node);
-  return map;
-});
-
-function isGranularNode(node: Resource) {
-  return node.resourceType === 'BUTTON' || node.resourceType === 'API';
-}
-
-function statText(node: Resource) {
-  const stat = statsById.value.get(node.id);
-  if (!stat) return '';
-  return stat.selected > 0 ? `${stat.selected}/${stat.total}` : `${stat.total} 项`;
-}
-
-function statActive(node: Resource) {
-  return (statsById.value.get(node.id)?.selected ?? 0) > 0;
+const emit = defineEmits<{ toggle: [id: string]; 'toggle-expand': [id: string] }>();
+function partial(id: string) {
+  const counts = props.stats.get(id);
+  return props.linked && !!counts && counts.selected > 0 && counts.selected < counts.total;
 }
 </script>
-
 <template>
-  <ul
-    :aria-label="depth === 0 ? '产品包菜单列表' : undefined"
-    class="package-menu-tree"
-    role="tree"
-  >
-    <li v-for="node in nodes" :key="node.id" class="package-menu-tree__node" role="treeitem">
-      <div :style="{ paddingLeft: `${depth * 18}px` }" class="package-menu-tree__row">
+  <ul class="package-menu-tree" :aria-label="depth === 0 ? '产品包资源树' : undefined">
+    <li v-for="node of nodes" :key="node.id">
+      <div class="node" :style="{ '--depth': Math.min(depth, 5) }">
         <button
           v-if="node.children?.length"
-          :aria-expanded="expanded.has(node.id)"
-          :aria-label="`${expanded.has(node.id) ? '收起' : '展开'} ${node.resourceName}`"
-          class="package-menu-tree__toggle"
+          class="expander"
           type="button"
+          :aria-expanded="expanded.has(node.id)"
+          :aria-label="(expanded.has(node.id) ? '收起 ' : '展开 ') + node.resourceName"
           @click="emit('toggle-expand', node.id)"
         >
-          {{ expanded.has(node.id) ? '▾' : '▸' }}
+          <LxIcon :name="expanded.has(node.id) ? 'chevronDown' : 'chevronRight'" :size="14" />
         </button>
-        <span v-else aria-hidden="true" class="package-menu-tree__spacer" />
-        <label class="package-menu-tree__label">
+        <span v-else class="space" aria-hidden="true" />
+        <label :class="{ path: !matches.has(node.id) }">
           <input
-            :aria-label="`${node.resourceName}（${node.resourceCode}）`"
-            :checked="selected.has(node.id)"
             type="checkbox"
+            :value="node.id"
+            :aria-label="node.resourceName + '（' + node.resourceCode + '）'"
+            :checked="selected.has(node.id)"
+            :indeterminate="partial(node.id)"
+            :disabled="
+              readonly || !matches.has(node.id) || (!allowed.has(node.id) && !selected.has(node.id))
+            "
             @change="emit('toggle', node.id)"
           />
-          <span class="package-menu-tree__name">{{ node.resourceName }}</span>
-          <span
-            v-if="isGranularNode(node)"
-            :class="`is-${node.resourceType.toLowerCase()}`"
-            class="package-menu-tree__type"
-            >{{ PACKAGE_RESOURCE_TYPE_LABELS[node.resourceType] }}</span
+          <span class="name">{{ node.resourceName }}</span>
+          <span class="tag" :class="{ api: node.resourceType === 'API' }">{{
+            PACKAGE_RESOURCE_TYPE_LABELS[node.resourceType]
+          }}</span>
+          <span v-if="!matches.has(node.id)" class="tag">路径</span>
+          <span v-if="!allowed.has(node.id)" class="tag muted">{{
+            node.status === 'ACTIVE' ? '上级停用' : '已停用'
+          }}</span>
+          <span v-if="partial(node.id) && selected.has(node.id)" class="tag selected"
+            >本级已选</span
           >
-          <span class="package-menu-tree__code">{{ node.resourceCode }}</span>
+          <code :title="node.resourceCode">{{ node.resourceCode }}</code>
         </label>
         <span
-          v-if="node.children?.length"
-          :class="{ 'is-active': statActive(node) }"
-          class="package-menu-tree__stat"
-          >{{ statText(node) }}</span
+          v-if="(stats.get(node.id)?.total ?? 0) > 1"
+          class="count"
+          :class="{ used: (stats.get(node.id)?.selected ?? 0) > 0 }"
         >
+          {{ stats.get(node.id)?.selected }}/{{ stats.get(node.id)?.total }}
+        </span>
       </div>
       <PackageMenuTree
         v-if="node.children?.length && expanded.has(node.id)"
-        :depth="depth + 1"
-        :expanded-ids="expandedIds"
-        :model-value="modelValue"
         :nodes="node.children"
+        :depth="depth + 1"
+        :selected="selected"
+        :allowed="allowed"
+        :expanded="expanded"
+        :matches="matches"
+        :linked="linked"
+        :stats="stats"
+        :readonly="readonly"
         @toggle="emit('toggle', $event)"
         @toggle-expand="emit('toggle-expand', $event)"
-        @update:model-value="emit('update:modelValue', $event)"
       />
     </li>
   </ul>
 </template>
-
-<style lang="scss" scoped>
+<style scoped lang="scss">
 .package-menu-tree {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
   margin: 0;
   padding: 0;
-  gap: 2px;
+  min-width: 0;
   list-style: none;
-
-  &__row {
-    display: flex;
-    min-height: 30px;
-    padding-right: var(--c-s2);
-    align-items: center;
-    gap: var(--c-s1);
-    border-radius: var(--c-r-sm);
-
-    &:hover {
-      background: var(--c-hover);
-    }
+}
+.node {
+  display: flex;
+  align-items: center;
+  gap: var(--c-s1);
+  min-height: 34px;
+  padding: 2px var(--c-s2) 2px calc(var(--depth) * 17px);
+  border-radius: var(--c-r-sm);
+  &:hover {
+    background: var(--c-hover);
   }
-
-  &__toggle {
-    display: grid;
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    flex-shrink: 0;
-    place-items: center;
-    border: 0;
-    border-radius: var(--c-r-sm);
-    background: transparent;
-    color: var(--c-ink-500);
-    font-size: 13px;
-    line-height: 1;
-    cursor: pointer;
-
-    &:focus-visible {
-      outline: 2px solid var(--c-brand-500);
-      outline-offset: 1px;
-    }
-  }
-
-  &__spacer {
-    width: 22px;
-    flex-shrink: 0;
-  }
-
-  &__label {
-    display: flex;
-    min-width: 0;
-    flex: 1;
-    align-items: center;
-    gap: var(--c-s2);
-    color: var(--c-ink-800);
-    font-size: var(--c-text-md);
-    cursor: pointer;
-  }
-
-  &__name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__type {
-    display: inline-flex;
-    height: 18px;
-    padding: 0 5px;
-    flex-shrink: 0;
-    align-items: center;
-    border-radius: 3px;
+}
+.space,
+.expander {
+  width: 23px;
+  flex-shrink: 0;
+}
+.expander {
+  display: grid;
+  place-items: center;
+  height: 26px;
+  color: var(--c-ink-500);
+  background: transparent;
+  border: 0;
+  border-radius: var(--c-r-sm);
+  cursor: pointer;
+  &:hover {
     background: var(--c-sunken);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--c-brand-500);
+  }
+}
+label {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--c-s2);
+  font-size: var(--c-text-md);
+  cursor: pointer;
+  color: var(--c-ink-900);
+  &:has(input:disabled) {
+    cursor: default;
+  }
+  &.path {
     color: var(--c-ink-500);
-    font-size: 10px;
-    line-height: 1;
-
-    &.is-api {
-      background: var(--c-info-bg);
-      color: var(--c-info-fg);
-    }
   }
-
-  &__code {
-    overflow: hidden;
-    flex-shrink: 1;
-    color: var(--c-ink-400);
-    font-family: var(--c-font-mono);
-    font-size: 11px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__stat {
+  input {
+    width: 15px;
+    height: 15px;
+    margin: 0;
     flex-shrink: 0;
-    color: var(--c-ink-400);
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-
-    &.is-active {
-      color: var(--c-brand-600);
-      font-weight: 500;
-    }
+    accent-color: var(--c-brand-600);
+  }
+}
+.name {
+  overflow-wrap: anywhere;
+}
+.tag {
+  flex-shrink: 0;
+  padding: 2px 5px;
+  border-radius: var(--c-r-sm);
+  font-size: var(--c-text-xs);
+  background: var(--c-sunken);
+  color: var(--c-ink-600);
+  &.api,
+  &.selected {
+    background: var(--c-info-bg);
+    color: var(--c-info-fg);
+  }
+  &.muted {
+    background: var(--c-warning-bg);
+    color: var(--c-warning-fg);
+  }
+}
+code {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--c-text-sm);
+  font-family: var(--c-font-mono);
+  color: var(--c-ink-500);
+  overflow-wrap: anywhere;
+}
+.count {
+  font-size: var(--c-text-sm);
+  color: var(--c-ink-500);
+  font-variant-numeric: tabular-nums;
+}
+.used {
+  color: var(--c-brand-700);
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .node {
+    padding: var(--c-s1) 0 var(--c-s1) calc(var(--depth) * 9px);
+    align-items: flex-start;
+  }
+  .space,
+  .expander {
+    width: 18px;
+    height: 22px;
+  }
+  label {
+    gap: var(--c-s1);
+    flex-wrap: wrap;
+  }
+  .name {
+    max-width: calc(100% - 23px);
+  }
+  code {
+    flex-basis: 100%;
+    padding-left: 19px;
+  }
+  .count {
+    padding-top: 3px;
   }
 }
 </style>

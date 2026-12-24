@@ -56,9 +56,21 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 	}
 
 	@Override
+	public void delete(long id, long expectedVersion) {
+		this.sync.deliver(this.changes.delete(id, expectedVersion));
+	}
+
+	@Override
 	public ApiKeySecretVO rotateSecret(long id) {
 		String secret = ApiKeyGenerator.generateSecret();
 		ApiKeySyncLease lease = this.changes.rotateSecret(id, this.cipher.encrypt(secret));
+		return showOnce(this.sync.deliver(lease), secret);
+	}
+
+	@Override
+	public ApiKeySecretVO rotateSecret(long id, long expectedVersion) {
+		String secret = ApiKeyGenerator.generateSecret();
+		ApiKeySyncLease lease = this.changes.rotateSecret(id, this.cipher.encrypt(secret), expectedVersion);
 		return showOnce(this.sync.deliver(lease), secret);
 	}
 
@@ -70,6 +82,11 @@ public class ApiKeyCommandServiceImpl implements ApiKeyCommandService {
 	@Override
 	public void unbind(long id) {
 		this.sync.deliver(this.changes.unbind(id));
+	}
+
+	@Override
+	public void unbind(long id, long expectedVersion) {
+		this.sync.deliver(this.changes.unbind(id, expectedVersion));
 	}
 
 	@Override

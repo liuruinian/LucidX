@@ -202,6 +202,8 @@ async function loadKeys() {
   try {
     await table.load();
   } catch (error) {
+    table.rows.value = [];
+    table.total.value = 0;
     toast(error instanceof Error ? error.message : 'API-Key 列表加载失败', { type: 'error' });
   }
 }
@@ -211,6 +213,8 @@ async function loadRoutes() {
     await routeTable.load();
     routesLoaded.value = true;
   } catch (error) {
+    routeTable.rows.value = [];
+    routeTable.total.value = 0;
     toast(error instanceof Error ? error.message : 'API 路由加载失败', { type: 'error' });
   }
 }
@@ -227,9 +231,11 @@ function applyKeyFilters() {
       status: keyStatus.value,
       bindStatus: keyBindStatus.value,
     })
-    .catch((error) =>
-      toast(error instanceof Error ? error.message : '查询失败', { type: 'error' }),
-    );
+    .catch((error) => {
+      table.rows.value = [];
+      table.total.value = 0;
+      toast(error instanceof Error ? error.message : '查询失败', { type: 'error' });
+    });
 }
 
 function resetKeyFilters() {
@@ -242,9 +248,11 @@ function resetKeyFilters() {
 function applyRouteFilters() {
   routeTable
     .applyFilters({ keyword: routeKeyword.value.trim(), status: routeStatus.value })
-    .catch((error) =>
-      toast(error instanceof Error ? error.message : '查询失败', { type: 'error' }),
-    );
+    .catch((error) => {
+      routeTable.rows.value = [];
+      routeTable.total.value = 0;
+      toast(error instanceof Error ? error.message : '查询失败', { type: 'error' });
+    });
 }
 
 function resetRouteFilters() {
@@ -273,7 +281,10 @@ async function submitKeyForm(payload: ApiKeyCreateInput | ApiKeyUpdateInput) {
   formSaving.value = true;
   try {
     if ('id' in payload) {
-      await updateApiKey(payload);
+      await updateApiKey({
+        ...payload,
+        expectedVersion: editingItem.value?.version,
+      });
       toast('API Key 已更新', { type: 'success' });
     } else {
       const result = await createApiKey(payload);
@@ -337,7 +348,7 @@ async function saveBind() {
   }
   bindSaving.value = true;
   try {
-    await bindApiKey(bindTarget.value.id, bindUserId.value);
+    await bindApiKey(bindTarget.value.id, bindUserId.value, bindTarget.value.version);
     toast('用户绑定成功，消费者标签已同步', { type: 'success' });
     bindOpen.value = false;
     await loadKeys();
@@ -361,7 +372,7 @@ function unbind(item: ApiKeyItem) {
     '解绑用户',
     `确认解除“${item.customerName}”与当前用户的绑定？解绑后该 AppKey 将无法调用任何接口。`,
     async () => {
-      await unbindApiKey(item.id);
+      await unbindApiKey(item.id, item.version);
       toast('已解绑，消费者标签已收紧为 __none__', { type: 'success' });
       await loadKeys();
     },
@@ -376,7 +387,7 @@ function toggleStatus(item: ApiKeyItem) {
     `${actionText} API Key`,
     `确认${actionText}“${item.customerName}”的 API Key？${next === 0 ? '禁用后该 AppKey 将立即无法访问。' : '启用后仍需已绑定且已授权才能访问。'}`,
     async () => {
-      await changeApiKeyStatus(item.id, next);
+      await changeApiKeyStatus(item.id, next, item.version);
       toast(`API Key 已${actionText}`, { type: 'success' });
       await loadKeys();
     },
@@ -406,7 +417,11 @@ async function saveAuthorize(ids: string[]) {
   if (!authorizeTarget.value) return;
   authorizeSaving.value = true;
   try {
-    const result = await saveApiKeyAuthorization(authorizeTarget.value.id, ids);
+    const result = await saveApiKeyAuthorization(
+      authorizeTarget.value.id,
+      ids,
+      authorizeTarget.value.version,
+    );
     toast(`API 授权已保存，当前生效 ${result.effectiveRoutes.length} 条路由`, { type: 'success' });
     authorizeOpen.value = false;
     await loadKeys();
@@ -423,7 +438,7 @@ function rotateSecret(item: ApiKeyItem) {
     '更新副本',
     `将为 ${item.appKey} 生成新的 Secret 并覆盖 APISIX HMAC 凭证，旧 Secret 会立即失效。请确认已通知调用方。`,
     async () => {
-      const result = await rotateApiKeySecret(item.id);
+      const result = await rotateApiKeySecret(item.id, item.version);
       secretResult.value = result;
       secretOpen.value = true;
       toast('Secret 已轮换，旧 Secret 已失效', { type: 'success' });
@@ -449,7 +464,7 @@ function removeKey(item: ApiKeyItem) {
     '删除 API Key',
     `将同步删除 APISIX Consumer / HMAC 凭证，并删除“${item.customerName}”的 API Key 记录。操作不可恢复。`,
     async () => {
-      await deleteApiKey(item.id);
+      await deleteApiKey(item.id, item.version);
       toast('API Key 已删除并清理 APISIX 凭证', { type: 'success' });
       await loadKeys();
     },
@@ -494,7 +509,10 @@ async function submitRouteForm(payload: OpenApiRouteCreateInput | OpenApiRouteUp
   routeSaving.value = true;
   try {
     if ('id' in payload) {
-      await updateOpenApiRoute(payload);
+      await updateOpenApiRoute({
+        ...payload,
+        expectedVersion: editingRoute.value?.version,
+      });
       toast('API 路由已更新，请重新同步生效', { type: 'success' });
     } else {
       await createOpenApiRoute(payload);
@@ -514,7 +532,7 @@ function removeRoute(route: OpenApiRoute) {
     '删除 API 路由',
     `将立即停用 APISIX 路由“${route.routeKey}”，并删除本地配置。同步时勾选“清理已下线路由”可彻底删除网关侧配置。`,
     async () => {
-      await deleteOpenApiRoute(route.id);
+      await deleteOpenApiRoute(route.id, route.version);
       toast('API 路由已删除，APISIX 路由已停用', { type: 'success' });
       await loadRoutes();
       await loadKeys();
@@ -849,53 +867,58 @@ onBeforeUnmount(() => {
         <LxButton size="sm" variant="secondary" @click="loadRoutes">重新加载</LxButton>
       </div>
 
-      <LxDataTable
-        :columns="routeColumns"
-        :loading="routeTable.loading.value"
-        :row-key="(row: OpenApiRoute) => row.id"
-        :rows="routeTable.rows.value"
-        density="compact"
-        empty-text="还没有 OpenAPI 路由，点击右上角“新建 API 路由”配置接口"
-        label="API 路由列表"
-        @sort-change="routeTable.changeSort"
-      >
-        <template #acl="{ row }">
-          <LxStatusTag
-            :label="row.aclEnabled ? '已启用' : '未启用'"
-            :status="row.aclEnabled ? 'ACTIVE' : 'DISABLED'"
-          />
-        </template>
-        <template #routeStatus="{ row }">
-          <LxStatusTag :status="row.status" />
-        </template>
-        <template #routeSync="{ row }">
-          <LxStatusTag :label="syncLabel(row.syncStatus)" :status="syncTagStatus(row.syncStatus)" />
-        </template>
-        <template #routeActions="{ row }">
-          <div class="table-actions">
-            <LxButton
-              v-perm="'system:apikey:update'"
-              size="sm"
-              variant="ghost"
-              @click="openEditRoute(row)"
-              >编辑
-            </LxButton>
-            <LxButton
-              v-perm="'system:apikey:delete'"
-              size="sm"
-              variant="danger"
-              @click="removeRoute(row)"
-              >删除
-            </LxButton>
-          </div>
-        </template>
-      </LxDataTable>
-      <LxPagination
-        v-model:page="routeTable.pageNum.value"
-        v-model:size="routeTable.pageSize.value"
-        :total="routeTable.total.value"
-        @change="routeTable.load"
-      />
+      <div class="ak-route-table">
+        <LxDataTable
+          :columns="routeColumns"
+          :loading="routeTable.loading.value"
+          :row-key="(row: OpenApiRoute) => row.id"
+          :rows="routeTable.rows.value"
+          density="compact"
+          empty-text="还没有 OpenAPI 路由，点击右上角“新建 API 路由”配置接口"
+          label="API 路由列表"
+          @sort-change="routeTable.changeSort"
+        >
+          <template #acl="{ row }">
+            <LxStatusTag
+              :label="row.aclEnabled ? '已启用' : '未启用'"
+              :status="row.aclEnabled ? 'ACTIVE' : 'DISABLED'"
+            />
+          </template>
+          <template #routeStatus="{ row }">
+            <LxStatusTag :status="row.status" />
+          </template>
+          <template #routeSync="{ row }">
+            <LxStatusTag
+              :label="syncLabel(row.syncStatus)"
+              :status="syncTagStatus(row.syncStatus)"
+            />
+          </template>
+          <template #routeActions="{ row }">
+            <div class="table-actions">
+              <LxButton
+                v-perm="'system:apikey:update'"
+                size="sm"
+                variant="ghost"
+                @click="openEditRoute(row)"
+                >编辑
+              </LxButton>
+              <LxButton
+                v-perm="'system:apikey:delete'"
+                size="sm"
+                variant="danger"
+                @click="removeRoute(row)"
+                >删除
+              </LxButton>
+            </div>
+          </template>
+        </LxDataTable>
+        <LxPagination
+          v-model:page="routeTable.pageNum.value"
+          v-model:size="routeTable.pageSize.value"
+          :total="routeTable.total.value"
+          @change="routeTable.load"
+        />
+      </div>
     </section>
 
     <ApiKeyFormDialog
@@ -1567,6 +1590,121 @@ onBeforeUnmount(() => {
   .ak-secret__row,
   .ak-kv > div {
     grid-template-columns: 1fr;
+  }
+
+  .ak-page :deep(.lx-data-table__table),
+  .ak-page :deep(thead),
+  .ak-page :deep(tbody) {
+    display: block;
+  }
+
+  .ak-page :deep(thead tr) {
+    display: none;
+  }
+
+  .ak-page :deep(tbody tr) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'customer status'
+      'appkey bind'
+      'tenant contact'
+      'updated updated'
+      'actions actions';
+    gap: var(--c-s2);
+    padding: var(--c-s3);
+    border-bottom: 1px solid var(--c-line);
+  }
+
+  .ak-page :deep(tbody td) {
+    display: block;
+    width: auto !important;
+    min-width: 0 !important;
+    height: auto;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ak-page :deep(tbody td[data-column='customer']) {
+    grid-area: customer;
+  }
+  .ak-page :deep(tbody td[data-column='appKey']) {
+    grid-area: appkey;
+  }
+  .ak-page :deep(tbody td[data-column='status']) {
+    grid-area: status;
+    justify-self: end;
+  }
+  .ak-page :deep(tbody td[data-column='bind']) {
+    grid-area: bind;
+    justify-self: end;
+  }
+  .ak-page :deep(tbody td[data-column='tenant']) {
+    grid-area: tenant;
+  }
+  .ak-page :deep(tbody td[data-column='contact']) {
+    grid-area: contact;
+    justify-self: end;
+  }
+  .ak-page :deep(tbody td[data-column='updatedAt']) {
+    grid-area: updated;
+    color: var(--c-ink-500);
+  }
+  .ak-page :deep(tbody td[data-column='actions']) {
+    grid-area: actions;
+  }
+
+  .ak-page :deep(tbody td[data-column='routeKey']) {
+    grid-area: customer;
+  }
+  .ak-page :deep(tbody td[data-column='routeName']) {
+    grid-area: appkey;
+  }
+  .ak-page :deep(tbody td[data-column='method']) {
+    grid-area: status;
+    justify-self: end;
+  }
+  .ak-page :deep(tbody td[data-column='uri']) {
+    grid-area: bind;
+  }
+  .ak-page :deep(tbody td[data-column='upstream']) {
+    grid-area: tenant;
+  }
+  .ak-page :deep(tbody td[data-column='acl']) {
+    grid-area: status;
+    justify-self: end;
+  }
+  .ak-page :deep(tbody td[data-column='routeStatus']) {
+    grid-area: contact;
+  }
+  .ak-page :deep(tbody td[data-column='routeSync']) {
+    grid-area: updated;
+    justify-self: end;
+  }
+  .ak-route-table :deep(tbody td[data-column='acl']) {
+    display: none;
+  }
+
+  .ak-page :deep(.ak-actions) {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--c-line);
+    padding-top: var(--c-s2);
+  }
+
+  .ak-page :deep(.ak-menu) {
+    position: fixed;
+    right: var(--c-s3);
+    bottom: var(--c-s3);
+    top: auto;
+    max-height: calc(100dvh - var(--c-s6));
+    overflow: auto;
+  }
+
+  .ak-page :deep(.lx-pagination) {
+    padding-top: var(--c-s3);
   }
 }
 </style>

@@ -57,6 +57,7 @@ export interface ApiKeyCreateInput {
 
 export interface ApiKeyUpdateInput extends Omit<ApiKeyCreateInput, 'customerCode'> {
   id: string;
+  expectedVersion?: string;
 }
 
 export interface ApiKeySecretResult {
@@ -118,6 +119,7 @@ export interface OpenApiRouteCreateInput {
 
 export interface OpenApiRouteUpdateInput extends OpenApiRouteCreateInput {
   id: string;
+  expectedVersion?: string;
 }
 
 export interface ApiKeyAuthorization {

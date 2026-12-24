@@ -21,5 +21,7 @@ public interface OpenApiRouteService {
 
 	void delete(long id);
 
+	void delete(long id, long expectedVersion);
+
 	OpenApiRouteSyncResultVO sync(OpenApiRouteSyncCmd cmd);
 }

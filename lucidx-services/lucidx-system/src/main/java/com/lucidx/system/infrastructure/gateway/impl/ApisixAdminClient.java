@@ -63,7 +63,10 @@ public class ApisixAdminClient implements ApisixAdminPort {
 	@Override
 	public void preflight() {
 		JsonNode root = page(1, 10);
-		if (!root.path("list").isArray()) {
+		JsonNode list = root.path("list");
+		JsonNode total = root.path("total");
+		if (!list.isArray() && !(total.isIntegralNumber() && total.intValue() == 0
+				&& list.isObject() && list.size() == 0)) {
 			throw invalidList();
 		}
 	}
@@ -157,7 +160,12 @@ public class ApisixAdminClient implements ApisixAdminPort {
 			JsonNode root = page(number, PAGE_SIZE);
 			JsonNode count = root.path("total");
 			JsonNode list = root.path("list");
-			if (!count.isIntegralNumber() || !count.canConvertToInt() || !list.isArray()) {
+			if (count.isIntegralNumber() && count.intValue() == 0
+					&& (list.isArray() || list.isObject())) {
+				return List.of();
+			}
+			if (!count.isIntegralNumber() || !count.canConvertToInt()
+					|| (!list.isArray() && !(count.intValue() == 0 && list.isObject() && list.size() == 0))) {
 				throw invalidList();
 			}
 			int current = count.intValue();

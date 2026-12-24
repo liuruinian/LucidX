@@ -47,8 +47,8 @@ export function updateApiKey(input: ApiKeyUpdateInput) {
   return http.put<void>('/system/apikey', input);
 }
 
-export function deleteApiKey(id: string) {
-  return http.delete<void>(`/system/apikey/${id}`);
+export function deleteApiKey(id: string, expectedVersion?: string) {
+  return http.delete<void>(`/system/apikey/${id}`, { params: { expectedVersion } });
 }
 
 export async function getApiKeyCredential(id: string): Promise<ApiKeyCredential> {
@@ -56,21 +56,26 @@ export async function getApiKeyCredential(id: string): Promise<ApiKeyCredential>
   return response as unknown as ApiKeyCredential;
 }
 
-export async function rotateApiKeySecret(id: string): Promise<ApiKeySecretResult> {
-  const response = await http.post<ApiKeySecretResult>(`/system/apikey/${id}/rotate-secret`);
+export async function rotateApiKeySecret(
+  id: string,
+  expectedVersion?: string,
+): Promise<ApiKeySecretResult> {
+  const response = await http.post<ApiKeySecretResult>(`/system/apikey/${id}/rotate-secret`, null, {
+    params: { expectedVersion },
+  });
   return response as unknown as ApiKeySecretResult;
 }
 
-export function bindApiKey(id: string, userId: string) {
-  return http.put<void>(`/system/apikey/${id}/bind`, { userId });
+export function bindApiKey(id: string, userId: string, expectedVersion?: string) {
+  return http.put<void>(`/system/apikey/${id}/bind`, { userId, expectedVersion });
 }
 
-export function unbindApiKey(id: string) {
-  return http.put<void>(`/system/apikey/${id}/unbind`);
+export function unbindApiKey(id: string, expectedVersion?: string) {
+  return http.put<void>(`/system/apikey/${id}/unbind`, { expectedVersion });
 }
 
-export function changeApiKeyStatus(id: string, status: number) {
-  return http.put<void>(`/system/apikey/${id}/status`, { status });
+export function changeApiKeyStatus(id: string, status: number, expectedVersion?: string) {
+  return http.put<void>(`/system/apikey/${id}/status`, { status, expectedVersion });
 }
 
 export async function getApiKeyAuthorization(id: string): Promise<ApiKeyAuthorization> {
@@ -81,8 +86,12 @@ export async function getApiKeyAuthorization(id: string): Promise<ApiKeyAuthoriz
 export async function saveApiKeyAuthorization(
   id: string,
   routeIds: string[],
+  expectedVersion?: string,
 ): Promise<ApiKeySyncResult> {
-  const response = await http.put<ApiKeySyncResult>(`/system/apikey/${id}/routes`, { routeIds });
+  const response = await http.put<ApiKeySyncResult>(`/system/apikey/${id}/routes`, {
+    routeIds,
+    expectedVersion,
+  });
   return response as unknown as ApiKeySyncResult;
 }
 
@@ -128,8 +137,8 @@ export function updateOpenApiRoute(input: OpenApiRouteUpdateInput) {
   return http.put<void>('/system/apikey/routes', input);
 }
 
-export function deleteOpenApiRoute(id: string) {
-  return http.delete<void>(`/system/apikey/routes/${id}`);
+export function deleteOpenApiRoute(id: string, expectedVersion?: string) {
+  return http.delete<void>(`/system/apikey/routes/${id}`, { params: { expectedVersion } });
 }
 
 export async function syncOpenApiRoutes(

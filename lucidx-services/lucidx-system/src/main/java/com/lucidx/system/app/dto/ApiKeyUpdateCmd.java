@@ -3,6 +3,7 @@ package com.lucidx.system.app.dto;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 import lombok.Data;
@@ -15,6 +16,9 @@ public class ApiKeyUpdateCmd {
 
 	@NotNull(message = "主键不能为空")
 	private Long id;
+
+	@PositiveOrZero(message = "版本不能为空且不能为负数")
+	private Long expectedVersion;
 
 	@NotBlank(message = "客户名称不能为空")
 	@Size(max = 128, message = "客户名称不超过 128 字符")

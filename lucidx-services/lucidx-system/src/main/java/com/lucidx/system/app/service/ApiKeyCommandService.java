@@ -19,11 +19,17 @@ public interface ApiKeyCommandService {
 
 	void delete(long id);
 
+	void delete(long id, long expectedVersion);
+
 	ApiKeySecretVO rotateSecret(long id);
+
+	ApiKeySecretVO rotateSecret(long id, long expectedVersion);
 
 	void bind(long id, ApiKeyBindCmd cmd);
 
 	void unbind(long id);
+
+	void unbind(long id, long expectedVersion);
 
 	void changeStatus(long id, ApiKeyStatusCmd cmd);
 

@@ -3,6 +3,7 @@ package com.lucidx.system.adapter.web;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import org.jspecify.annotations.Nullable;
 
 import com.lucidx.common.core.R;
 import com.lucidx.common.dto.PageResult;
@@ -97,8 +98,14 @@ public class ApiKeyController {
 
 	@DeleteMapping("/{id}")
 	@PreAuthorize("hasAuthority('system:apikey:delete')")
-	public R<Void> delete(@PathVariable("id") long id) {
-		this.commandService.delete(id);
+	public R<Void> delete(@PathVariable("id") long id,
+			@RequestParam(value = "expectedVersion", required = false) @Nullable Long expectedVersion) {
+		if (expectedVersion == null) {
+			this.commandService.delete(id);
+		}
+		else {
+			this.commandService.delete(id, expectedVersion);
+		}
 		return R.ok();
 	}
 
@@ -110,8 +117,10 @@ public class ApiKeyController {
 
 	@PostMapping("/{id}/rotate-secret")
 	@PreAuthorize("hasAuthority('system:apikey:update')")
-	public R<ApiKeySecretVO> rotateSecret(@PathVariable("id") long id) {
-		return R.ok(this.commandService.rotateSecret(id));
+	public R<ApiKeySecretVO> rotateSecret(@PathVariable("id") long id,
+			@RequestParam(value = "expectedVersion", required = false) @Nullable Long expectedVersion) {
+		return R.ok(expectedVersion == null ? this.commandService.rotateSecret(id)
+			: this.commandService.rotateSecret(id, expectedVersion));
 	}
 
 	@PutMapping("/{id}/bind")
@@ -175,8 +184,14 @@ public class ApiKeyController {
 
 	@DeleteMapping("/routes/{id}")
 	@PreAuthorize("hasAuthority('system:apikey:delete')")
-	public R<Void> deleteRoute(@PathVariable("id") long id) {
-		this.routeService.delete(id);
+	public R<Void> deleteRoute(@PathVariable("id") long id,
+			@RequestParam(value = "expectedVersion", required = false) @Nullable Long expectedVersion) {
+		if (expectedVersion == null) {
+			this.routeService.delete(id);
+		}
+		else {
+			this.routeService.delete(id, expectedVersion);
+		}
 		return R.ok();
 	}
 

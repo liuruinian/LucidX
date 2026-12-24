@@ -1,6 +1,7 @@
 package com.lucidx.system.app.dto;
 
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -14,4 +15,7 @@ public class OpenApiRouteUpdateCmd extends OpenApiRouteCreateCmd {
 
 	@NotNull(message = "主键不能为空")
 	private Long id;
+
+	@PositiveOrZero(message = "版本不能为负数")
+	private Long expectedVersion;
 }

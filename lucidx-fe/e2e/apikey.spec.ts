@@ -92,7 +92,7 @@ test('API-Key 全链路：建路由、同步 ACL、绑定授权、签名访问�
   await keyRow.getByRole('menuitem', { name: '绑定用户', exact: true }).click();
   dialog = page.getByRole('dialog');
   await dialog.getByRole('combobox', { name: '绑定用户' }).click();
-  await page.getByRole('option', { name: /admin/ }).click();
+  await page.getByRole('option', { name: '平台管理员（admin）', exact: true }).click();
   await dialog.getByRole('button', { name: '确认绑定', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(keyRow).toContainText('admin');

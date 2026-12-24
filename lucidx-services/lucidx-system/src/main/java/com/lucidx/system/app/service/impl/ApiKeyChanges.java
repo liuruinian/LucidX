@@ -71,7 +71,10 @@ public class ApiKeyChanges {
 	@Audited(operation = "system:apikey:update", targetType = "APIKEY")
 	public void update(ApiKeyUpdateCmd cmd) {
 		this.jsonSupport.validateExtJson(cmd.getExtJson());
-		ApiKeyBind bind = requireBind(cmd.getId());
+		ApiKeyBind bind = requireVersion(cmd.getId(), cmd.getExpectedVersion());
+		if (cmd.getExpectedVersion() != null && cmd.getExpectedVersion() != bind.getVersion()) {
+			throw new ServiceException(ErrorCode.CONFLICT, "API-Key 已被其他操作修改，请刷新后重试");
+		}
 		ApiKeyBind updated = bind.updateInfo(cmd.getCustomerName(), cmd.getCustomerType(),
 			cmd.getContactPerson(),
 			cmd.getContactPhone(), cmd.getContactEmail(), cmd.getRegion(), cmd.getRemark(), cmd.getExtJson());
@@ -80,7 +83,11 @@ public class ApiKeyChanges {
 
 	@Audited(operation = "system:apikey:delete", targetType = "APIKEY")
 	public ApiKeySyncLease delete(long id) {
-		ApiKeyBind bind = requireBind(id);
+		return delete(id, null);
+	}
+
+	public ApiKeySyncLease delete(long id, @Nullable Long expectedVersion) {
+		ApiKeyBind bind = requireVersion(id, expectedVersion);
 		if (bind.enabled()) {
 			this.bindGateway.update(bind.changeStatus(0));
 		}
@@ -89,14 +96,18 @@ public class ApiKeyChanges {
 
 	@Audited(operation = "system:apikey:rotate", targetType = "APIKEY")
 	public ApiKeySyncLease rotateSecret(long id, String cipher) {
-		ApiKeyBind bind = requireBind(id);
+		return rotateSecret(id, cipher, null);
+	}
+
+	public ApiKeySyncLease rotateSecret(long id, String cipher, @Nullable Long expectedVersion) {
+		ApiKeyBind bind = requireVersion(id, expectedVersion);
 		this.bindGateway.update(bind.rotateSecret(cipher));
 		return claim(id, Action.CREDENTIAL);
 	}
 
 	@Audited(operation = "system:apikey:bind", targetType = "APIKEY")
 	public ApiKeySyncLease bind(long id, ApiKeyBindCmd cmd) {
-		ApiKeyBind bind = requireBind(id);
+		ApiKeyBind bind = requireVersion(id, cmd.getExpectedVersion());
 		long tenantId = bind.getTenantId() != null ? bind.getTenantId() : TenantContextHolder.tenantId();
 		User user = this.userGateway.findByIdAndTenant(cmd.getUserId(), tenantId)
 			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND,
@@ -111,7 +122,11 @@ public class ApiKeyChanges {
 
 	@Audited(operation = "system:apikey:unbind", targetType = "APIKEY")
 	public ApiKeySyncLease unbind(long id) {
-		ApiKeyBind bind = requireBind(id);
+		return unbind(id, null);
+	}
+
+	public ApiKeySyncLease unbind(long id, @Nullable Long expectedVersion) {
+		ApiKeyBind bind = requireVersion(id, expectedVersion);
 		ApiKeyBind updated = bind.unbind(currentOperator(), OffsetDateTime.now());
 		this.bindGateway.update(updated);
 		return claim(id, Action.LABELS);
@@ -119,7 +134,7 @@ public class ApiKeyChanges {
 
 	@Audited(operation = "system:apikey:status", targetType = "APIKEY")
 	public ApiKeySyncLease changeStatus(long id, ApiKeyStatusCmd cmd) {
-		ApiKeyBind bind = requireBind(id);
+		ApiKeyBind bind = requireVersion(id, cmd.getExpectedVersion());
 		ApiKeyBind updated = bind.changeStatus(cmd.getStatus());
 		this.bindGateway.update(updated);
 		return claim(id, Action.LABELS);
@@ -127,7 +142,7 @@ public class ApiKeyChanges {
 
 	@Audited(operation = "system:apikey:authorize", targetType = "APIKEY")
 	public ApiKeySyncLease saveRoutes(long id, ApiKeyAuthorizeCmd cmd) {
-		requireBind(id);
+		requireVersion(id, cmd.getExpectedVersion());
 		List<Long> requested = cmd.getRouteIds() == null ? List.of()
 			: cmd.getRouteIds().stream().filter(Objects::nonNull).distinct().toList();
 		Set<Long> activeIds = this.routeGateway.listActive().stream()
@@ -154,6 +169,14 @@ public class ApiKeyChanges {
 	private ApiKeyBind requireBind(long id) {
 		return this.bindGateway.findById(id)
 			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "API-Key 不存在或不属于当前租户: " + id));
+	}
+
+	private ApiKeyBind requireVersion(long id, @Nullable Long expectedVersion) {
+		ApiKeyBind bind = requireBind(id);
+		if (expectedVersion != null && expectedVersion.longValue() != bind.getVersion()) {
+			throw new ServiceException(ErrorCode.CONFLICT, "API-Key 已被其他操作修改，请刷新后重试");
+		}
+		return bind;
 	}
 
 	private String nextUniqueAppKey() {

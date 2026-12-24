@@ -196,4 +196,49 @@ describe('ApiKeyView', () => {
     expect(document.body.textContent).toContain('全部路由同步成功');
     wrapper.unmount();
   });
+
+  it('请求失败时隐藏旧的密钥行，重试继续使用已提交的筛选', async () => {
+    const wrapper = mount(ApiKeyView, {
+      attachTo: document.body,
+      global: { plugins: [setupPinia()], directives: { vPerm } },
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain('客户 A');
+    vi.mocked(getApiKeyPage).mockRejectedValueOnce(new Error('network'));
+    await wrapper.get('[aria-label="搜索 API Key"]').setValue('expired');
+    await wrapper
+      .findAll('button')
+      .find((node) => node.text() === '查询')
+      ?.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('API-Key 列表加载失败');
+    expect(wrapper.find('tbody [data-column="customer"]').exists()).toBe(false);
+    vi.mocked(getApiKeyPage).mockResolvedValueOnce({
+      records: [],
+      total: '0',
+      pageNum: 1,
+      pageSize: 10,
+    });
+    await wrapper
+      .findAll('button')
+      .find((node) => node.text() === '重新加载')
+      ?.trigger('click');
+    await flushPromises();
+    expect(vi.mocked(getApiKeyPage).mock.calls.at(-1)?.[0].filters).toMatchObject({
+      keyword: 'expired',
+    });
+  });
+
+  it('路由加载失败时清空旧路由，页面显示明确的重试入口', async () => {
+    const wrapper = mount(ApiKeyView, {
+      attachTo: document.body,
+      global: { plugins: [setupPinia()], directives: { vPerm } },
+    });
+    await flushPromises();
+    vi.mocked(getOpenApiRoutePage).mockRejectedValueOnce(new Error('network'));
+    await wrapper.findAll('.ak-tab')[1]?.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('API 路由加载失败');
+    expect(wrapper.text()).not.toContain('user_page');
+  });
 });

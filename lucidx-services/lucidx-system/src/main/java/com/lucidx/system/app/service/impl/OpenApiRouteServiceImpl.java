@@ -25,6 +25,7 @@ import com.lucidx.system.domain.gateway.OpenApiRouteGateway;
 import com.lucidx.system.domain.model.entity.OpenApiRoute;
 import com.lucidx.system.domain.model.value.ApisixManagedRoute;
 import com.lucidx.system.domain.model.value.ApisixRouteSpec;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -95,6 +96,7 @@ public class OpenApiRouteServiceImpl implements OpenApiRouteService {
 	@Transactional
 	public void update(OpenApiRouteUpdateCmd cmd) {
 		OpenApiRoute route = require(cmd.getId());
+		checkVersion(route, cmd.getExpectedVersion());
 		if (!route.getRouteKey().equals(cmd.getRouteKey() == null ? "" : cmd.getRouteKey().trim())) {
 			throw new ServiceException(ErrorCode.PARAM_INVALID, "路由标识不可修改");
 		}
@@ -106,7 +108,17 @@ public class OpenApiRouteServiceImpl implements OpenApiRouteService {
 
 	@Override
 	public void delete(long id) {
+		delete(id, null);
+	}
+
+	@Override
+	public void delete(long id, long expectedVersion) {
+		delete(id, Long.valueOf(expectedVersion));
+	}
+
+	private void delete(long id, @Nullable Long expectedVersion) {
 		OpenApiRoute route = require(id);
+		checkVersion(route, expectedVersion);
 		// 立即停用 APISIX 路由，避免本地删除后到下一次同步前仍被调用
 		this.apisixAdmin.disableRoute(route.apisixRouteId());
 		this.routeGateway.deleteById(id);
@@ -188,6 +200,12 @@ public class OpenApiRouteServiceImpl implements OpenApiRouteService {
 	private OpenApiRoute require(long id) {
 		return this.routeGateway.findById(id)
 			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "API 路由不存在或已删除: " + id));
+	}
+
+	private static void checkVersion(OpenApiRoute route, @Nullable Long expectedVersion) {
+		if (expectedVersion != null && expectedVersion.longValue() != route.getVersion()) {
+			throw new ServiceException(ErrorCode.CONFLICT, "API 路由已被其他操作修改，请刷新后重试");
+		}
 	}
 
 	private RouteSyncErrorVO error(String routeKey, String message) {

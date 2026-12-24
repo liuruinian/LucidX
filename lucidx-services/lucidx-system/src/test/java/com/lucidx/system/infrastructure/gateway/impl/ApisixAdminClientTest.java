@@ -55,6 +55,12 @@ class ApisixAdminClientTest {
 	}
 
 	@Test
+	void preflightAcceptsEmptyApisixRouteObject() {
+		this.stub.respond(200, "{\"total\":0,\"list\":{}}");
+		this.client.preflight();
+	}
+
+	@Test
 	@DisplayName("写入 Consumer 与 HMAC 凭证的路径和 body 符合 APISIX 3.21")
 	void consumerAndCredentialWireFormat() throws Exception {
 		this.client.upsertConsumer("ak_demo", Map.of("ak_routes", "user_list", "lucidx-managed", "true"));
@@ -128,11 +134,17 @@ class ApisixAdminClientTest {
 
 	@Test
 	void listRejectsExcessiveTotalsAndIncompleteResultsBeforeCleanup() {
-		for (String payload : List.of("{\"total\":50001,\"list\":[]}", "{\"list\":{}}",
+		for (String payload : List.of("{\"total\":50001,\"list\":[]}", "{\"total\":1,\"list\":{}}",
 				"{\"total\":1,\"list\":[]}", "{\"list\":[],\"padding\":\"" + "x".repeat(4_194_304) + "\"}")) {
 			this.stub.respond(200, payload);
 			assertThatThrownBy(this.client::listManagedRoutes).isInstanceOf(ServiceException.class);
 		}
+	}
+
+	@Test
+	void emptyApisixRouteListMayUseAnObjectInsteadOfAnArray() {
+		this.stub.respond(200, "{\"total\":0,\"list\":{}}");
+		assertThat(this.client.listManagedRoutes()).isEmpty();
 	}
 
 	@Test

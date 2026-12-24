@@ -16,8 +16,12 @@ import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
 import com.lucidx.system.app.dto.ApiKeyAuthorizeCmd;
 import com.lucidx.system.app.dto.ApiKeyBindCmd;
+import com.lucidx.system.app.dto.ApiKeyAuthorizeCmd;
+import com.lucidx.system.app.dto.ApiKeyStatusCmd;
 import com.lucidx.system.app.dto.ApiKeyCreateCmd;
 import com.lucidx.system.app.dto.ApiKeyPageQuery;
+import com.lucidx.system.app.dto.ApiKeyUpdateCmd;
+import com.lucidx.system.app.dto.OpenApiRouteUpdateCmd;
 import com.lucidx.system.app.dto.OpenApiRouteCreateCmd;
 import com.lucidx.system.app.dto.OpenApiRouteSyncCmd;
 import com.lucidx.system.app.dto.UserUpdateCmd;
@@ -135,6 +139,68 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 		this.userCommandService = userCommandService;
 		this.reconciler = reconciler;
 		this.statements = statements;
+	}
+
+	@Test
+	void staleEditVersionCannotOverwriteNewerCustomerProfile() {
+		TenantContextHolder.runWith(TENANT_A, () -> {
+			long id = this.commandService.create(createCmd("StaleEdit")).getId();
+			ApiKeyVO loaded = this.queryService.detail(id);
+			ApiKeyUpdateCmd first = updateCmd(id, "窗口一", loaded.getVersion());
+			this.commandService.update(first);
+			ApiKeyUpdateCmd stale = updateCmd(id, "过时窗口", loaded.getVersion());
+			assertThatThrownBy(() -> this.commandService.update(stale))
+				.isInstanceOf(ServiceException.class).hasMessageContaining("其他操作修改");
+			assertThat(this.queryService.detail(id).getCustomerName()).isEqualTo("窗口一");
+		});
+	}
+
+	@Test
+	void staleOperationalCommandsCannotOverwriteApiKeyOrRouteState() {
+		TenantContextHolder.runWith(TENANT_A, () -> {
+			long id = this.commandService.create(createCmd("StaleOperations")).getId();
+			long version = this.queryService.detail(id).getVersion();
+			ApiKeyBindCmd bind = new ApiKeyBindCmd();
+			bind.setUserId(USER_A);
+			bind.setExpectedVersion(version);
+			this.commandService.bind(id, bind);
+			ApiKeyStatusCmd status = new ApiKeyStatusCmd();
+			status.setStatus(0);
+			status.setExpectedVersion(version);
+			assertThatThrownBy(() -> this.commandService.changeStatus(id, status))
+				.isInstanceOf(ServiceException.class).hasMessageContaining("其他操作修改");
+			ApiKeyAuthorizeCmd authorize = new ApiKeyAuthorizeCmd();
+			authorize.setRouteIds(List.of());
+			authorize.setExpectedVersion(version);
+			assertThatThrownBy(() -> this.commandService.saveRoutes(id, authorize))
+				.isInstanceOf(ServiceException.class).hasMessageContaining("其他操作修改");
+		});
+		TenantContextHolder.runWith(TENANT_A, () -> {
+			long routeId = this.routeService.create(routeCmd("stale_route"));
+			OpenApiRouteUpdateCmd update = new OpenApiRouteUpdateCmd();
+			update.setId(routeId);
+			update.setRouteKey("stale_route");
+			update.setRouteName("新名称");
+			update.setHttpMethod("GET");
+			update.setUri("/stale");
+			update.setUpstreamNodes(List.of(new UpstreamNode("demo-app", 5678, 1)));
+			update.setExpectedVersion(0L);
+			this.routeService.update(update);
+			update.setRouteName("旧窗口");
+			update.setExpectedVersion(0L);
+			assertThatThrownBy(() -> this.routeService.update(update))
+				.isInstanceOf(ServiceException.class).hasMessageContaining("其他操作修改");
+			assertThatThrownBy(() -> this.routeService.delete(routeId, 0L))
+				.isInstanceOf(ServiceException.class).hasMessageContaining("其他操作修改");
+		});
+	}
+
+	private static ApiKeyUpdateCmd updateCmd(long id, String name, long version) {
+		ApiKeyUpdateCmd cmd = new ApiKeyUpdateCmd();
+		cmd.setId(id);
+		cmd.setCustomerName(name);
+		cmd.setExpectedVersion(version);
+		return cmd;
 	}
 
 	@Test

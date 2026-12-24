@@ -198,8 +198,9 @@ public class ApiKeyBindGatewayImpl implements ApiKeyBindGateway {
 	}
 
 	private void requireBinding(long id) {
-		if (TenantContextHolder.require().platformWide()
-				|| !this.bindMapper.exists(Wrappers.<ApiKeyBindDO>lambdaQuery().eq(ApiKeyBindDO::getId, id))) {
+		ApiKeyBind bind = findById(id).orElse(null);
+		if (bind == null || (TenantContextHolder.require().platformWide()
+				&& !TenantContextHolder.tenantId().equals(bind.getTenantId()))) {
 			throw new ServiceException(ErrorCode.NOT_FOUND, "API-Key 不存在或不属于当前租户");
 		}
 	}

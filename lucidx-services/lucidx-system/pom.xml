@@ -161,6 +161,30 @@
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
         </dependency>
+
+        <!-- 拓展功能: 工作流 -->
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-workflow</artifactId>
+        </dependency>
+
+        <!-- 拓展功能: 规则引擎 -->
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-rule</artifactId>
+        </dependency>
+
+        <!-- 拓展功能: 集成 -->
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-integration</artifactId>
+        </dependency>
+
+        <!-- 拓展功能: 报表 -->
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-report</artifactId>
+        </dependency>
     </dependencies>
 
     <build>

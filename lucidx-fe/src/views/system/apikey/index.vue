@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
   bindApiKey,
   changeApiKeyStatus,
@@ -61,6 +61,7 @@ const keyBindStatus = ref('');
 const routeKeyword = ref('');
 const routeStatus = ref('');
 const openMenuId = ref<string | null>(null);
+const menuStyle = ref<Record<string, string>>({});
 
 function numberOrEmpty(value: unknown): number | '' {
   if (value === '' || value === null || value === undefined) return '';
@@ -570,21 +571,46 @@ async function runRouteSync() {
   }
 }
 
-function toggleMenu(id: string) {
-  openMenuId.value = openMenuId.value === id ? null : id;
+function toggleMenu(id: string, event: MouseEvent) {
+  if (openMenuId.value === id) {
+    closeMenu();
+    return;
+  }
+  const trigger = event.currentTarget as HTMLElement | null;
+  const bounds = trigger?.getBoundingClientRect();
+  if (!bounds) return;
+  const right = Math.max(12, window.innerWidth - bounds.right);
+  const below = bounds.bottom + 4;
+  menuStyle.value = { top: `${below}px`, right: `${right}px` };
+  openMenuId.value = id;
+  void nextTick(() => {
+    const menu = document.querySelector<HTMLElement>('.ak-menu');
+    if (!menu) return;
+    const menuBounds = menu.getBoundingClientRect();
+    const top =
+      menuBounds.bottom > window.innerHeight - 12
+        ? Math.max(12, bounds.top - menuBounds.height - 4)
+        : below;
+    menuStyle.value = { top: `${top}px`, right: `${right}px` };
+  });
 }
 
 function closeMenu() {
   openMenuId.value = null;
+  menuStyle.value = {};
 }
 
 onMounted(() => {
   document.addEventListener('click', closeMenu);
+  window.addEventListener('scroll', closeMenu, true);
+  window.addEventListener('resize', closeMenu);
   void loadKeys();
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener('click', closeMenu);
+  window.removeEventListener('scroll', closeMenu, true);
+  window.removeEventListener('resize', closeMenu);
 });
 </script>
 
@@ -757,11 +783,11 @@ onBeforeUnmount(() => {
                 :aria-expanded="openMenuId === row.id"
                 size="sm"
                 variant="ghost"
-                @click="toggleMenu(row.id)"
+                @click="toggleMenu(row.id, $event)"
                 >更多
                 <LxIcon :size="13" name="chevronDown" />
               </LxButton>
-              <div v-if="openMenuId === row.id" class="ak-menu" role="menu">
+              <div v-if="openMenuId === row.id" :style="menuStyle" class="ak-menu" role="menu">
                 <button role="menuitem" type="button" @click="openCredential(row)">凭证</button>
                 <button
                   v-perm="'system:apikey:update'"
@@ -1322,12 +1348,12 @@ onBeforeUnmount(() => {
 }
 
 .ak-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
+  position: fixed;
   z-index: var(--c-z-popover);
   display: grid;
   min-width: 168px;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
   padding: 6px;
   border: 1px solid var(--c-line);
   border-radius: var(--c-r-md);
@@ -1695,12 +1721,7 @@ onBeforeUnmount(() => {
   }
 
   .ak-page :deep(.ak-menu) {
-    position: fixed;
-    right: var(--c-s3);
-    bottom: var(--c-s3);
-    top: auto;
     max-height: calc(100dvh - var(--c-s6));
-    overflow: auto;
   }
 
   .ak-page :deep(.lx-pagination) {

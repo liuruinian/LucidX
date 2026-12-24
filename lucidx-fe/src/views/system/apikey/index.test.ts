@@ -241,4 +241,25 @@ describe('ApiKeyView', () => {
     expect(wrapper.text()).toContain('API 路由加载失败');
     expect(wrapper.text()).not.toContain('user_page');
   });
+
+  it('更多菜单脱离表格裁剪层并在视口内定位', async () => {
+    const wrapper = mount(ApiKeyView, {
+      attachTo: document.body,
+      global: { plugins: [setupPinia()], directives: { perm: vPerm } },
+    });
+    await flushPromises();
+
+    const moreButton = wrapper
+      .findAll('.ak-actions button')
+      .find((button) => button.text().includes('更多'));
+    await moreButton?.trigger('click');
+    await flushPromises();
+
+    const menu = document.body.querySelector('.ak-menu') as HTMLElement;
+    expect(menu).not.toBeNull();
+    expect(menu.style.top).toMatch(/px$/);
+    expect(menu.style.right).toMatch(/px$/);
+
+    wrapper.unmount();
+  });
 });

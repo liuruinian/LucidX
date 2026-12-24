@@ -89,6 +89,16 @@ test('API-Key 全链路：建路由、同步 ACL、绑定授权、签名访问�
 
   // 3. 绑定同租户用户（未授权前仍应被 ACL 拒绝）
   await keyRow.getByRole('button', { name: /更多/ }).click();
+  const moreMenu = page.getByRole('menu');
+  await expect(moreMenu).toBeVisible();
+  expect(await moreMenu.evaluate((element) => getComputedStyle(element).position)).toBe('fixed');
+  const menuBounds = await moreMenu.boundingBox();
+  expect((menuBounds?.x ?? -1) + (menuBounds?.width ?? 0)).toBeLessThanOrEqual(
+    await page.evaluate(() => innerWidth),
+  );
+  expect((menuBounds?.y ?? -1) + (menuBounds?.height ?? 0)).toBeLessThanOrEqual(
+    await page.evaluate(() => innerHeight),
+  );
   await keyRow.getByRole('menuitem', { name: '绑定用户', exact: true }).click();
   dialog = page.getByRole('dialog');
   await dialog.getByRole('combobox', { name: '绑定用户' }).click();

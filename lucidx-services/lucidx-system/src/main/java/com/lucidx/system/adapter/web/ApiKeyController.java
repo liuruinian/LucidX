@@ -3,7 +3,6 @@ package com.lucidx.system.adapter.web;
 import java.util.List;
 
 import jakarta.validation.Valid;
-import org.jspecify.annotations.Nullable;
 
 import com.lucidx.common.core.R;
 import com.lucidx.common.dto.PageResult;
@@ -31,6 +30,7 @@ import com.lucidx.system.app.vo.BindUserVO;
 import com.lucidx.system.app.vo.GatewayDebugVO;
 import com.lucidx.system.app.vo.OpenApiRouteSyncResultVO;
 import com.lucidx.system.app.vo.OpenApiRouteVO;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;

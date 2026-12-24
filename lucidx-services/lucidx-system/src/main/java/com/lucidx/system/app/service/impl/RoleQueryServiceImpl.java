@@ -44,7 +44,8 @@ public class RoleQueryServiceImpl implements RoleQueryService {
 	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
 	public PageResult<RoleVO> page(RolePageQuery query) {
 		PageResult<RoleGateway.PageItem> result = this.roleGateway.pageWithTenant(
-			query.getKeyword(), query.getStatus(), query.getPageNum(), query.getPageSize());
+			query.getKeyword(), query.getStatus(), query.getPageNum(), query.getPageSize(),
+			query.getOrderBy(), query.getOrderDirection());
 		boolean readOnly = TenantContextHolder.require().platformWide();
 		List<RoleVO> records = result.records().stream().map(item -> {
 			RoleVO role = RoleAssembler.toVO(item.role());

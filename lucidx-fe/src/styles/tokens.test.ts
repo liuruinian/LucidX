@@ -50,4 +50,17 @@ describe('design token architecture', () => {
     expect(semantic).toContain(":root[data-theme='dark']");
     expect(semantic).toContain('--c-canvas: #0b0f11');
   });
+
+  it('keeps continuous loading motion optional without removing status feedback', () => {
+    const button = read(join(srcRoot, 'components', 'ui', 'LxButton.vue'));
+    const table = read(join(srcRoot, 'components', 'data', 'LxDataTable.vue'));
+
+    for (const component of [button, table]) {
+      expect(component).toContain('@media (prefers-reduced-motion: reduce)');
+      expect(component).toContain('animation: none');
+    }
+    expect(button).toContain('opacity: 0');
+    expect(button).toContain('aria-busy');
+    expect(table).toContain('aria-busy');
+  });
 });

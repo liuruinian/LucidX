@@ -1,18 +1,28 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import LxIcon from '@/components/ui/LxIcon.vue';
 import SidebarMenu from './components/SidebarMenu.vue';
 import { useAppearanceStore } from '@/stores/appearance';
 import { useAuthStore } from '@/stores/auth';
 import { useMenuStore } from '@/stores/menu';
+import { useWorkspaceStore } from '@/stores/workspace';
 
 const route = useRoute();
 const router = useRouter();
 const menuStore = useMenuStore();
+const workspace = useWorkspaceStore();
 const appearance = useAppearanceStore();
 const authStore = useAuthStore();
 const mobileOpen = ref(false);
+const isMobile = ref(window.matchMedia?.('(max-width: 900px)').matches ?? false);
+const sidebar = ref<HTMLElement>();
+const content = ref<HTMLElement>();
+const mobileClose = ref<HTMLButtonElement>();
+const menuButton = ref<HTMLButtonElement>();
+const mobileQuery = window.matchMedia?.('(max-width: 900px)');
+let previousOverflow = '';
+let restoreFocusOnClose = true;
 const themeLabel = computed(() => (appearance.theme === 'light' ? '浅色' : '深色'));
 const identity = computed(() =>
   authStore.profile ? `${authStore.profile.tenantCode} / ${authStore.profile.username}` : '未登录',
@@ -29,16 +39,91 @@ const breadcrumb = computed(() => {
 watch(
   () => route.fullPath,
   () => {
-    mobileOpen.value = false;
+    const movedFromMobileNavigation = isMobile.value && mobileOpen.value;
+    if (typeof route.meta.resourceCode === 'string') workspace.recordVisit(route.meta.resourceCode);
+    closeMobileNavigation(false);
+    if (movedFromMobileNavigation) void nextTick(() => content.value?.focus());
   },
 );
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') mobileOpen.value = false;
+watch(mobileOpen, async (open) => {
+  if (open) {
+    previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    await nextTick();
+    mobileClose.value?.focus();
+    return;
+  }
+
+  document.body.style.overflow = previousOverflow;
+  if (restoreFocusOnClose) {
+    await nextTick();
+    menuButton.value?.focus();
+  }
+  restoreFocusOnClose = true;
+});
+
+watch(isMobile, (mobile) => {
+  if (!mobile && mobileOpen.value) closeMobileNavigation(false);
+});
+
+function onMediaChange(event: MediaQueryListEvent) {
+  isMobile.value = event.matches;
 }
 
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
+function openMobileNavigation() {
+  if (!isMobile.value || mobileOpen.value) return;
+  restoreFocusOnClose = true;
+  mobileOpen.value = true;
+}
+
+function closeMobileNavigation(restoreFocus = true) {
+  if (!mobileOpen.value) return;
+  restoreFocusOnClose = restoreFocus;
+  mobileOpen.value = false;
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (!mobileOpen.value) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeMobileNavigation();
+    return;
+  }
+  if (event.key !== 'Tab' || !sidebar.value) return;
+
+  const focusable = [
+    ...sidebar.value.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+    ),
+  ].filter(
+    (element) => !element.hasAttribute('hidden') && element.getAttribute('aria-hidden') !== 'true',
+  );
+  if (!focusable.length) {
+    event.preventDefault();
+    sidebar.value.focus();
+    return;
+  }
+
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || !sidebar.value.contains(active))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (active === last || !sidebar.value.contains(active))) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown);
+  mobileQuery?.removeEventListener?.('change', onMediaChange);
+  if (mobileOpen.value) document.body.style.overflow = previousOverflow;
+});
 window.addEventListener('keydown', onKeydown);
+mobileQuery?.addEventListener?.('change', onMediaChange);
 
 async function logout() {
   try {
@@ -59,10 +144,21 @@ async function logout() {
       aria-label="关闭导航"
       class="basic-layout__scrim"
       type="button"
-      @click="mobileOpen = false"
+      @click="closeMobileNavigation()"
     />
 
-    <aside :data-open="mobileOpen || undefined" class="basic-layout__sidebar">
+    <aside
+      :id="isMobile ? 'mobile-navigation' : undefined"
+      :aria-hidden="isMobile && !mobileOpen ? 'true' : undefined"
+      :aria-label="mobileOpen ? '导航菜单' : undefined"
+      :aria-modal="mobileOpen || undefined"
+      :data-open="mobileOpen || undefined"
+      :role="mobileOpen ? 'dialog' : undefined"
+      :tabindex="mobileOpen ? -1 : undefined"
+      class="basic-layout__sidebar"
+      ref="sidebar"
+      :inert="isMobile && !mobileOpen ? true : undefined"
+    >
       <div class="basic-layout__brand">
         <span aria-hidden="true" class="basic-layout__brand-mark">
           <svg fill="none" viewBox="0 0 28 28">
@@ -76,10 +172,11 @@ async function logout() {
         </span>
         <span class="basic-layout__brand-name">LucidX</span>
         <button
+          ref="mobileClose"
           aria-label="关闭导航"
           class="basic-layout__mobile-close"
           type="button"
-          @click="mobileOpen = false"
+          @click="closeMobileNavigation()"
         >
           <LxIcon :size="18" name="close" />
         </button>
@@ -119,24 +216,28 @@ async function logout() {
       </div>
     </aside>
 
-    <div class="basic-layout__body">
+    <div :inert="mobileOpen ? true : undefined" class="basic-layout__body">
       <header class="basic-layout__topbar">
         <div class="basic-layout__topbar-left">
           <button
+            ref="menuButton"
             :aria-expanded="mobileOpen"
+            aria-controls="mobile-navigation"
             aria-label="打开导航"
             class="basic-layout__icon-button basic-layout__menu-button"
             type="button"
-            @click="mobileOpen = true"
+            @click="openMobileNavigation"
           >
             <LxIcon :size="19" name="menu" />
           </button>
           <span class="basic-layout__crumb">{{ breadcrumb }}</span>
+          <span class="basic-layout__mobile-workspace" :title="tenantCode">{{ tenantCode }}</span>
         </div>
         <div class="basic-layout__actions">
           <span class="basic-layout__identity">{{ identity }}</span>
           <button
             :aria-label="`切换到${themeLabel === '浅色' ? '深色' : '浅色'}主题`"
+            :aria-pressed="appearance.theme === 'dark'"
             :title="`切换到${themeLabel === '浅色' ? '深色' : '浅色'}主题`"
             class="basic-layout__theme"
             data-testid="theme-toggle"
@@ -158,7 +259,7 @@ async function logout() {
         </div>
       </header>
 
-      <main class="basic-layout__content">
+      <main ref="content" class="basic-layout__content" tabindex="-1">
         <div class="basic-layout__sheet">
           <RouterView />
         </div>
@@ -395,6 +496,20 @@ async function logout() {
     white-space: nowrap;
   }
 
+  &__mobile-workspace {
+    display: none;
+    min-width: 0;
+    max-width: 120px;
+    overflow: hidden;
+    padding: 2px var(--c-s2);
+    border: 1px solid var(--c-line);
+    border-radius: var(--c-r-pill);
+    color: var(--c-ink-600);
+    font-size: var(--c-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   &__identity {
     margin-right: var(--c-s1);
     color: var(--c-ink-500);
@@ -425,6 +540,7 @@ async function logout() {
   }
 
   &__content {
+    outline: none;
     height: calc(100vh - var(--c-h-topbar));
     padding: 0 var(--c-sheet-inset) var(--c-sheet-inset) 0;
     overflow: auto;
@@ -479,6 +595,10 @@ async function logout() {
 
     &__identity {
       display: none;
+    }
+
+    &__mobile-workspace {
+      display: inline-block;
     }
 
     &__content {

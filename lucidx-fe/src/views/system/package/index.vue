@@ -19,11 +19,22 @@ import PackageDeleteDialog from './components/PackageDeleteDialog.vue';
 
 defineOptions({ name: 'PackageView' });
 const auth = useAuthStore();
-const { rows, total, loading, error, pageNum, pageSize, filters, load, applyFilters } =
-  useTable<ProductPackage>({ fetchData: getPackagePage });
+const {
+  rows,
+  total,
+  loading,
+  error,
+  pageNum,
+  pageSize,
+  filters,
+  sorts,
+  load,
+  applyFilters,
+  changeSort,
+} = useTable<ProductPackage>({ urlKey: 'package', fetchData: getPackagePage });
 const table = ref<{ getScrollElement: () => HTMLElement | undefined }>();
-const keyword = ref('');
-const binding = ref('');
+const keyword = ref(String(filters.value.keyword ?? ''));
+const binding = ref(String(filters.value.binding ?? ''));
 const created = ref('');
 const editor = ref<{ mode: 'view' | 'copy' | 'edit' | 'create'; target?: ProductPackage }>();
 const removing = ref<ProductPackage>();
@@ -40,13 +51,28 @@ const pending = computed(
     keyword.value.trim() !== (filters.value.keyword ?? '') ||
     binding.value !== (filters.value.binding ?? ''),
 );
+const hasFilters = computed(() =>
+  Object.values(filters.value).some((value) => String(value ?? '').trim().length > 0),
+);
+
+watch(filters, (current) => {
+  keyword.value = String(current.keyword ?? '');
+  binding.value = String(current.binding ?? '');
+});
 const locked = computed(() => loading.value || !!error.value);
 const columns: LxColumn<ProductPackage>[] = [
-  { id: 'packageCode', header: '产品包名称 / 编码', slot: 'identity', width: 193 },
+  {
+    id: 'packageCode',
+    header: '产品包名称 / 编码',
+    slot: 'identity',
+    width: 193,
+    sortable: true,
+    sortField: 'package_name',
+  },
   { id: 'resourceStats', header: '资源统计', slot: 'stats', width: 197 },
   { id: 'tenantCount', header: '绑定租户', slot: 'subscribers', width: 100 },
-  { id: 'remark', header: '备注', slot: 'remark', width: 199 },
-  { id: 'actions', header: '操作', slot: 'actions', width: 204 },
+  { id: 'remark', header: '备注', slot: 'remark', width: 199, sortable: true, sortField: 'remark' },
+  { id: 'actions', header: '操作', slot: 'actions', width: 'auto' },
 ];
 watch([pageNum, pageSize, filters], () => {
   const scroll = table.value?.getScrollElement();
@@ -173,7 +199,11 @@ onMounted(reload);
         :rows="rows"
         density="compact"
         label="产品包列表"
-        empty-text="没有匹配的产品包，请调整筛选条件"
+        :filtered="hasFilters"
+        :empty-text="hasFilters ? '没有匹配的产品包，请调整筛选条件' : '暂无产品包'"
+        :sorts="sorts"
+        scroll-memory-key="package"
+        @sort-change="changeSort"
       >
         <template #identity="{ row }"
           ><div class="pair">

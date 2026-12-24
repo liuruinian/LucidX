@@ -96,6 +96,34 @@ class AssetIntegrationTest extends AbstractPersistenceIntegrationTest {
 	}
 
 	@Test
+	void pageHonorsWhitelistedAssetSorting() throws Exception {
+		try (var actor = new BusinessActor(this.jdbcTemplate, this.permissions, "system:asset")) {
+			try {
+				actor.execute(() -> {
+					var alpha = command();
+					alpha.setCode("ALPHA");
+					alpha.setName("首位资产");
+					this.commands.create(alpha);
+					var zulu = command();
+					zulu.setCode("ZULU");
+					zulu.setName("末位资产");
+					this.commands.create(zulu);
+					var query = new AssetPageQuery();
+					query.setOrderBy("code");
+					query.setOrderDirection("ASC");
+					assertThat(this.queries.page(query).records())
+						.extracting(com.lucidx.system.app.vo.AssetVO::code)
+						.containsExactly("ALPHA", "ZULU");
+				});
+			}
+			finally {
+				this.jdbcTemplate.update("delete from lx_demo_asset where tenant_id in (?, ?)",
+						actor.tenant(), actor.otherTenant());
+			}
+		}
+	}
+
+	@Test
 	void sensitiveValuesRequireWritePermissionAndAreMaskedOrHiddenOnRead() throws Exception {
 		try (var actor = new BusinessActor(this.jdbcTemplate, this.permissions, "system:asset")) {
 			try {

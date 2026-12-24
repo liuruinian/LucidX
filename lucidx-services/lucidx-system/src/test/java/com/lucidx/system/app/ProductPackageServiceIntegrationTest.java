@@ -175,6 +175,18 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
 	}
 
 	@Test
+	void pageHonorsWhitelistedPackageSorting() {
+		createPackage("alpha_plan", "首位套餐", List.of(1200L));
+		createPackage("zulu_plan", "末位套餐", List.of(1200L));
+		ProductPackagePageQuery query = new ProductPackagePageQuery();
+		query.setOrderBy("package_code");
+		query.setOrderDirection("ASC");
+		assertThat(this.productPackageQueryService.page(query).records())
+			.extracting(ProductPackageVO::getPackageCode)
+			.containsExactly("alpha_plan", "zulu_plan");
+	}
+
+	@Test
 	void failureInALaterBatchRollsBackEarlierGrantsSessionsAndProductChanges() {
 		long id = createPackage("rollback_batch", "事务前", List.of(1200L));
 		try {

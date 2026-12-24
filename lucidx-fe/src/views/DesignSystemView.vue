@@ -5,6 +5,7 @@ import LxInput from '@/components/ui/LxInput.vue';
 import LxSelect from '@/components/ui/LxSelect.vue';
 import LxStatusTag from '@/components/ui/LxStatusTag.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
+import designDocumentUrl from '../../../DESIGN.md?url';
 
 const inputValue = ref('LucidX');
 const selected = ref('MENU');
@@ -12,7 +13,13 @@ const selected = ref('MENU');
 
 <template>
   <div class="design-view">
-    <LxPageHeader subtitle="Framed Sheet Workspace 的色彩、排版与组件规范。" title="设计系统" />
+    <LxPageHeader subtitle="Framed Sheet Workspace 的色彩、排版与组件规范。" title="设计系统">
+      <template #actions>
+        <a :href="designDocumentUrl" class="design-document-link" rel="noreferrer" target="_blank">
+          查看完整设计规范
+        </a>
+      </template>
+    </LxPageHeader>
 
     <section class="design-section">
       <div class="design-section__heading">
@@ -83,6 +90,30 @@ const selected = ref('MENU');
 .design-view {
   display: grid;
   gap: var(--c-s8);
+}
+
+.design-document-link {
+  display: inline-flex;
+  height: var(--c-h-control);
+  padding: 0 var(--c-s3);
+  align-items: center;
+  border: 1px solid var(--c-control-border);
+  border-radius: var(--c-r-sm);
+  background: var(--c-paper);
+  color: var(--c-ink-700);
+  font-size: var(--c-text-md);
+  text-decoration: none;
+
+  &:hover {
+    border-color: var(--c-ink-400);
+    background: var(--c-hover);
+    color: var(--c-ink-900);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--c-brand-500);
+    outline-offset: 2px;
+  }
 }
 
 .design-section {

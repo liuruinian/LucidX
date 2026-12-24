@@ -1,6 +1,7 @@
 package com.lucidx.system.infrastructure.gateway.impl;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -59,15 +60,18 @@ public class ApiKeyBindGatewayImpl implements ApiKeyBindGateway {
 
 	@Override
 	public PageResult<ApiKeySummary> page(@Nullable String keyword, @Nullable Integer status,
-			@Nullable Integer bindStatus, int pageNum, int pageSize) {
+			@Nullable Integer bindStatus, int pageNum, int pageSize, @Nullable String orderBy,
+			@Nullable String orderDirection) {
 		IPage<ApiKeySummary> page = this.bindMapper.selectBindPage(
-			new Page<>(pageNum, pageSize), null, keyword, status, bindStatus);
+			new Page<>(pageNum, pageSize), null, keyword, status, bindStatus,
+			orderBy == null ? null : orderBy.trim().toLowerCase(Locale.ROOT),
+			"DESC".equalsIgnoreCase(orderDirection));
 		return PageResult.of(List.copyOf(page.getRecords()), page.getTotal(), pageNum, pageSize);
 	}
 
 	@Override
 	public Optional<ApiKeySummary> summary(long id) {
-		return this.bindMapper.selectBindPage(new Page<>(1, 1, false), id, null, null, null)
+		return this.bindMapper.selectBindPage(new Page<>(1, 1, false), id, null, null, null, null, false)
 			.getRecords().stream().findFirst();
 	}
 

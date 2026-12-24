@@ -47,7 +47,8 @@ public class TenantQueryServiceImpl implements TenantQueryService {
 	@Override
 	public PageResult<TenantVO> page(TenantPageQuery query) {
 		PageResult<Tenant> result = this.tenantGateway.page(query.getKeyword(), query.getStatus(),
-			query.getValidity(), query.getPageNum(), query.getPageSize());
+			query.getValidity(), query.getPageNum(), query.getPageSize(), query.getOrderBy(),
+			query.getOrderDirection());
 		Map<Long, String> packageNames = packageNames(result.records().stream()
 			.map(Tenant::getPackageId)
 			.filter(Objects::nonNull)

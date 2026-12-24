@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { isAxiosError } from 'axios';
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { createRole, deleteRole, getRole, getRolePage, updateRole } from '@/api/role';
 import LxButton from '@/components/ui/LxButton.vue';
 import LxDialog from '@/components/ui/LxDialog.vue';
@@ -22,11 +22,32 @@ import RoleGrantDialog from './components/RoleGrantDialog.vue';
 defineOptions({ name: 'RoleView' });
 
 const auth = useAuthStore();
-const { rows, total, loading, error, pageNum, pageSize, load, applyFilters } = useTable<Role>({
+const {
+  rows,
+  total,
+  loading,
+  error,
+  pageNum,
+  pageSize,
+  filters,
+  sorts,
+  load,
+  applyFilters,
+  changeSort,
+} = useTable<Role>({
+  urlKey: 'role',
   fetchData: getRolePage,
 });
-const keyword = ref('');
-const status = ref('');
+const keyword = ref(String(filters.value.keyword ?? ''));
+const status = ref(String(filters.value.status ?? ''));
+const hasFilters = computed(() =>
+  Object.values(filters.value).some((value) => String(value ?? '').trim().length > 0),
+);
+
+watch(filters, (current) => {
+  keyword.value = String(current.keyword ?? '');
+  status.value = String(current.status ?? '');
+});
 const overview = computed(
   () =>
     rows.value.some((row) => row.readOnly) ||
@@ -67,18 +88,51 @@ const statuses = [
   { value: 'DISABLED', label: '停用' },
 ];
 const columns = computed<LxColumn<Role>[]>(() => [
-  ...(overview.value ? [{ id: 'tenant', header: '所属租户', width: 152, slot: 'tenant' }] : []),
-  { id: 'roleCode', header: '角色编码', key: 'roleCode', width: 163 },
-  { id: 'roleName', header: '角色名称', key: 'roleName', width: 146 },
-  { id: 'dataScope', header: '数据范围', key: 'dataScope', width: 130, slot: 'dataScope' },
+  ...(overview.value
+    ? [
+        {
+          id: 'tenant',
+          header: '所属租户',
+          width: 152,
+          slot: 'tenant',
+          sortable: true,
+          sortField: 'tenant_name',
+        },
+      ]
+    : []),
+  {
+    id: 'roleCode',
+    header: '角色编码',
+    key: 'roleCode',
+    width: 163,
+    sortable: true,
+    sortField: 'role_code',
+  },
+  {
+    id: 'roleName',
+    header: '角色名称',
+    key: 'roleName',
+    width: 146,
+    sortable: true,
+    sortField: 'role_name',
+  },
+  {
+    id: 'dataScope',
+    header: '数据范围',
+    key: 'dataScope',
+    width: 130,
+    slot: 'dataScope',
+    sortable: true,
+    sortField: 'data_scope',
+  },
   {
     id: 'protectedRole',
     header: '受保护',
     width: 75,
     value: (row) => (row.protectedRole ? '是' : '否'),
   },
-  { id: 'status', header: '状态', width: 80, slot: 'status' },
-  { id: 'actions', header: '操作', width: overview.value ? 175 : 208, slot: 'actions' },
+  { id: 'status', header: '状态', width: 80, slot: 'status', sortable: true, sortField: 'status' },
+  { id: 'actions', header: '操作', width: 'auto', slot: 'actions' },
 ]);
 
 function emptyForm() {
@@ -298,9 +352,13 @@ onBeforeUnmount(() => {
       :loading="loading"
       :row-key="(row: Role) => row.id"
       :rows="rows"
-      :empty-text="error ? '请重新加载角色列表' : '暂无匹配的角色'"
+      :filtered="hasFilters"
+      :empty-text="error ? '请重新加载角色列表' : hasFilters ? '暂无匹配的角色' : '暂无角色'"
       label="角色列表"
       density="compact"
+      :sorts="sorts"
+      scroll-memory-key="role"
+      @sort-change="changeSort"
     >
       <template #tenant="{ row }">
         <div class="tenant">

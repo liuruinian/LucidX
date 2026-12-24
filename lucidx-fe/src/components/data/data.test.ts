@@ -1,3 +1,4 @@
+import { nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import LxSelect from '@/components/ui/LxSelect.vue';
@@ -29,6 +30,40 @@ describe('LxDataTable', () => {
     expect(wrapper.emitted('sort-change')).toEqual([[[{ field: 'name', direction: 'asc' }]]]);
   });
 
+  it('hydrates server sorting from restored URL state', async () => {
+    const wrapper = mount(LxDataTable, {
+      props: {
+        rows,
+        columns,
+        rowKey: (row: (typeof rows)[number]) => row.id,
+        sorts: [{ field: 'name', direction: 'desc' }],
+      },
+    });
+
+    expect(wrapper.get('th[data-column="name"]').attributes('aria-sort')).toBe('descending');
+
+    await wrapper.setProps({ sorts: [{ field: 'name', direction: 'asc' }] });
+    expect(wrapper.get('th[data-column="name"]').attributes('aria-sort')).toBe('ascending');
+  });
+
+  it('maps display column ids to stable backend sort fields', async () => {
+    const wrapper = mount(LxDataTable, {
+      props: {
+        rows,
+        columns: [
+          { id: 'displayName', header: '名称', key: 'name', sortable: true, sortField: 'name' },
+        ],
+        rowKey: (row: (typeof rows)[number]) => row.id,
+        sorts: [{ field: 'name', direction: 'desc' }],
+      },
+    });
+
+    expect(wrapper.get('th[data-column="displayName"]').attributes('aria-sort')).toBe('descending');
+    await wrapper.get('.lx-data-table__sort').trigger('click');
+    await wrapper.get('.lx-data-table__sort').trigger('click');
+    expect(wrapper.emitted('sort-change')?.at(-1)).toEqual([[{ field: 'name', direction: 'asc' }]]);
+  });
+
   it('emits selected row ids and renders the empty state', async () => {
     const wrapper = mount(LxDataTable, {
       props: { rows, columns, rowKey: (row: (typeof rows)[number]) => row.id, selectable: true },
@@ -39,7 +74,64 @@ describe('LxDataTable', () => {
     expect(wrapper.emitted('selection-change')).toEqual([[['1']]]);
 
     await wrapper.setProps({ rows: [] });
+    expect(wrapper.text()).toContain('暂无数据');
+
+    await wrapper.setProps({ filtered: true });
     expect(wrapper.text()).toContain('没有匹配的记录');
+  });
+
+  it('restores table scroll memory after rows are ready', async () => {
+    window.sessionStorage.setItem('lucidx-table-scroll:users', '321');
+    const wrapper = mount(LxDataTable, {
+      props: {
+        rows,
+        columns,
+        rowKey: (row: (typeof rows)[number]) => row.id,
+        loading: true,
+        scrollMemoryKey: 'users',
+      },
+    });
+    const scroll = wrapper.get('.lx-data-table__scroll').element as HTMLElement;
+
+    await wrapper.setProps({ loading: false });
+    await nextTick();
+    expect(scroll.scrollTop).toBe(321);
+
+    scroll.scrollTop = 123;
+    wrapper.unmount();
+    expect(window.sessionStorage.getItem('lucidx-table-scroll:users')).toBe('123');
+  });
+
+  it('saves scroll memory before refresh or pagehide', () => {
+    const wrapper = mount(LxDataTable, {
+      props: {
+        rows,
+        columns,
+        rowKey: (row: (typeof rows)[number]) => row.id,
+        scrollMemoryKey: 'refresh-users',
+      },
+    });
+    const scroll = wrapper.get('.lx-data-table__scroll').element as HTMLElement;
+
+    scroll.scrollTop = 246;
+    window.dispatchEvent(new Event('pagehide'));
+
+    expect(window.sessionStorage.getItem('lucidx-table-scroll:refresh-users')).toBe('246');
+  });
+
+  it('does not reserve a fixed width for auto action columns', () => {
+    const wrapper = mount(LxDataTable, {
+      props: {
+        rows,
+        columns: [...columns, { id: 'actions', header: '操作', slot: 'actions', width: 'auto' }],
+        rowKey: (row: (typeof rows)[number]) => row.id,
+      },
+    });
+
+    expect(wrapper.get('th[data-column="actions"]').attributes('style')).toContain('width: auto');
+    expect(wrapper.get('th[data-column="actions"]').attributes('style')).toContain(
+      'min-width: max-content',
+    );
   });
 });
 

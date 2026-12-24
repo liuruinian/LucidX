@@ -210,6 +210,40 @@ class FileAndInboxIntegrationTest extends AbstractPersistenceIntegrationTest {
 		}
 	}
 
+	@Test
+	void fileAndInboxPagesHonorWhitelistedSorting() throws Exception {
+		try (BusinessActor owner = new BusinessActor(this.jdbcTemplate, this.permissions, "system:file");
+			BusinessActor recipient = new BusinessActor(this.jdbcTemplate, this.permissions, "system:notification")) {
+			owner.execute(() -> {
+				this.files.upload("alpha.txt", "text/plain", CONTENT.length, new ByteArrayInputStream(CONTENT));
+				this.files.upload("zulu.txt", "text/plain", CONTENT.length, new ByteArrayInputStream(CONTENT));
+				PageQuery query = new PageQuery();
+				query.setOrderBy("file_name");
+				query.setOrderDirection("ASC");
+				assertThat(this.files.page(query).records())
+					.extracting(FileVO::fileName)
+					.containsExactly("alpha.txt", "zulu.txt");
+			});
+
+			UUID zulu = UUID.randomUUID();
+			UUID alpha = UUID.randomUUID();
+			recipient.execute(() -> {
+				this.publisher.enqueue(Notice.inbox(alpha, recipient.tenant(), recipient.user(), "Alpha", "正文"));
+				this.publisher.enqueue(Notice.inbox(zulu, recipient.tenant(), recipient.user(), "Zulu", "正文"));
+			});
+			this.dispatcher.dispatch(10);
+			recipient.execute(() -> {
+				PageQuery query = new PageQuery();
+				query.setOrderBy("subject");
+				query.setOrderDirection("ASC");
+				assertThat(this.inbox.page(query).records())
+					.extracting(InboxVO::subject)
+					.containsExactly("Alpha", "Zulu");
+			});
+			this.jdbcTemplate.update("delete from lx_notify_inbox where delivery_id in (?, ?)", zulu, alpha);
+		}
+	}
+
 	@TestConfiguration(proxyBeanMethods = false)
 	static class Storage {
 		@Bean

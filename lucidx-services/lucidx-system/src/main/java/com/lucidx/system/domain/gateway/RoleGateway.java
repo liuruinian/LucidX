@@ -29,7 +29,12 @@ public interface RoleGateway {
 	}
 
 	PageResult<PageItem> pageWithTenant(@Nullable String keyword, @Nullable String status,
-			int pageNum, int pageSize);
+			int pageNum, int pageSize, @Nullable String orderBy, @Nullable String orderDirection);
+
+	default PageResult<PageItem> pageWithTenant(@Nullable String keyword, @Nullable String status,
+			int pageNum, int pageSize) {
+		return pageWithTenant(keyword, status, pageNum, pageSize, null, null);
+	}
 
 	default PageResult<Role> page(@Nullable String keyword, @Nullable String status,
 			int pageNum, int pageSize) {

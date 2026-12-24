@@ -1,6 +1,7 @@
 import { createPinia } from 'pinia';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import { getRolePage } from '@/api/role';
 import * as users from '@/api/user';
 import { useAuthStore } from '@/stores/auth';
@@ -106,6 +107,50 @@ beforeEach(() => {
 });
 
 describe('用户管理', () => {
+  it('从 URL 恢复查询条件，并为只读操作列保留自适应宽度', async () => {
+    vi.mocked(users.getUserPage).mockResolvedValue({ ...page, total: '120', readOnly: true });
+    const pinia = createPinia();
+    useAuthStore(pinia).profile = {
+      userId: '12',
+      tenantId: '1',
+      tenantCode: 'platform',
+      username: 'admin',
+      roles: ['ROLE_ADMIN'],
+      permissions: ['*'],
+      sessionVersion: 0,
+      isolation: 'ROW',
+    };
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/system/user', name: 'system:user:list', component: { template: '<div />' } },
+      ],
+    });
+    await router.push(
+      '/system/user?user_page=2&user_size=20&user_keyword=restored&user_status=ACTIVE&user_sort=username&user_direction=desc',
+    );
+    await router.isReady();
+    const wrapper = mount(UserView, {
+      attachTo: document.body,
+      global: { plugins: [pinia, router], directives: { perm: vPerm } },
+    });
+    await flushPromises();
+
+    expect(wrapper.get('input[aria-label="用户关键字"]').element.value).toBe('restored');
+    expect(vi.mocked(users.getUserPage).mock.calls.at(-1)?.[0]).toMatchObject({
+      pageNum: 2,
+      pageSize: 20,
+      orderBy: 'username',
+      orderDirection: 'DESC',
+      filters: { keyword: 'restored', status: 'ACTIVE' },
+    });
+    expect(wrapper.get('th[data-column="username"]').attributes('aria-sort')).toBe('descending');
+    expect(wrapper.get('th[data-column="actions"]').attributes('style')).toContain('width: auto');
+    expect(btn('新建用户')).toBeUndefined();
+    expect(btn('编辑')).toBeUndefined();
+    wrapper.unmount();
+  });
+
   it('新查询失败时收起旧用户、额度和分页，重试沿用已提交的条件', async () => {
     vi.mocked(users.getUserPage)
       .mockResolvedValueOnce({ ...page, total: '1001', usedAccounts: '3' })

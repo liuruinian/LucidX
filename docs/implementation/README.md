@@ -2,6 +2,26 @@
 
 起点为 `083e9db`，基线修复分别对应 `41b077d`、`f9cb2f6`。已提交部分可用 `git show --stat <提交>` 查看。经用户授权，按验证时保存的源码快照分别提交安全加固 `7889546`、生成器 `b2890e8`、SaaS 公共能力 `1df87b5` 和可选扩展 `b28927c`。阶段 5 的[本地性能复验](performance-2026-12-22.md)已在隔离环境通过。各阶段本地证据目录 `.tmp/verification/s<阶段>-workspace/` 保存 `files.txt`、`changes.diff`、源码摘要和本次验证结果，不包含用户新增的工作准则文件。这里记录实际执行的验证，CI 配置和待执行项目不作为验收结果。当前商业发布判定为 **No-Go**。
 
+## SaaS 成熟化阶段 B · 管理体验与可访问性
+
+2026-12-24 在阶段 A 基线 `61ca714` 上实施。改动覆盖移动抽屉焦点管理、reduced-motion 静态加载播报、工作台信息架构、列表 URL 状态、服务端排序、滚动记忆、筛选空态与设计系统文档。未修改 Flyway 或外部 API 契约；排序复用既有 `PageQuery.orderBy/orderDirection`，在 System 内部 gateway 与 mapper 增加白名单和稳定次级排序。
+
+- 移动抽屉具备 `inert`、`aria-hidden`、对话框语义、焦点陷阱、Escape 恢复、背景滚动锁定和路由后的焦点迁移。
+- 工作台标注指标租户范围，优先显示角色名称，并持久化固定与最近访问快捷入口。
+- 核心列表恢复筛选、分页、排序和滚动位置；同路由多表 URL 状态相互隔离，API Key 页签可分享与前进/后退。
+- 用户、角色、租户、产品包、API Key、OpenAPI 路由、资产、文件和站内消息支持真实服务端排序；非法字段回退到稳定默认顺序。
+- 独立审查的 10 项 Important 问题全部修复并保留 RED→GREEN 回归；3 项 Minor 问题记录待后续治理。
+
+| 本阶段本机执行的检查 | 实测结果 |
+| --- | --- |
+| `npm.cmd --prefix lucidx-fe run type-check`、`lint`、`test:unit`、`format:check`、`build`、`test:e2e:fixtures` | 类型、Lint、格式和生产构建通过；61 个测试文件、342 项单测与 15 条浏览器夹具全部通过。 |
+| `mvnw.cmd -B -ntp -pl lucidx-services/lucidx-system -am test -Dlucidx.testcontainers=true` | System 及依赖模块 473 项测试通过，0 失败、0 错误、0 跳过。 |
+| `mvnw.cmd -B -ntp -f .github/quality/pom.xml validate` | PMD 与 Checkstyle 通过，0 Checkstyle 违规。 |
+| `python .github/scripts/check_secrets.py`、`check_baseline.py`、`git diff --check` | 扫描 1586 个文件零违规；基线与空白检查通过。 |
+| `python -m unittest discover -s .github/scripts -p 'test_*.py'` | 180 项运行，3 项因本机缺少 `pwsh` 报环境错误；其余通过，未修改测试或门禁。 |
+
+本阶段未提交、未推送、未创建分支或合并；工作区变更保留在 `feat/lucidx-saas-platform`。
+
 ## 阶段 6、7 和 9 · 本地发布演练
 
 [候选快照与验收记录](release-2026-12-22.md)对应依赖更新后的工作区，包括最终候选回归、负载复测、

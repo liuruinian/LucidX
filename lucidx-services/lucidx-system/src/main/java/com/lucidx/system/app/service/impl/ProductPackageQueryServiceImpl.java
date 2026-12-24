@@ -47,7 +47,7 @@ public class ProductPackageQueryServiceImpl implements ProductPackageQueryServic
 	@Override
 	public PageResult<ProductPackageVO> page(ProductPackagePageQuery query) {
 		PageResult<ProductPackage> result = this.packages.page(query.getKeyword(), query.getBinding(),
-			query.getPageNum(), query.getPageSize());
+			query.getPageNum(), query.getPageSize(), query.getOrderBy(), query.getOrderDirection());
 		return PageResult.of(views(result.records()), result.total(), result.pageNum(), result.pageSize());
 	}
 

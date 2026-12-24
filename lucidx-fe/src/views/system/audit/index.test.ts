@@ -207,6 +207,21 @@ describe('AuditView', () => {
     expect(wrapper.text()).toContain('租户 ID 必须是正整数');
   });
 
+  it('distinguishes a filtered empty result from an empty audit log', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    vi.mocked(getAuditPage).mockResolvedValueOnce({ records: [], nextCursor: null });
+
+    await setInput(wrapper, '操作标识', 'system:role:update');
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === '查询')
+      ?.trigger('click');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('没有匹配的审计记录');
+  });
+
   it('resets filters and shows export errors returned by the server', async () => {
     vi.mocked(exportAudits).mockRejectedValue(new Error('审计导出最多 1000 条，请缩小筛选范围'));
     const wrapper = mountView();

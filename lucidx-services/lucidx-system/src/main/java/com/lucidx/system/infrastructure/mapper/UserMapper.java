@@ -39,11 +39,32 @@ public interface UserMapper extends BaseMapper<UserDO> {
 			</if>
 			<if test="status != null">AND u.status = #{status}</if>
 		</where>
-		ORDER BY u.created_at DESC, u.id DESC
+		<choose>
+			<when test="orderBy == 'username'">
+				ORDER BY lower(u.username) <if test="descending">DESC</if><if test="!descending">ASC</if>, u.id ASC
+			</when>
+			<when test="orderBy == 'nickname'">
+				ORDER BY lower(u.nickname) <if test="descending">DESC</if><if test="!descending">ASC</if>, u.id ASC
+			</when>
+			<when test="orderBy == 'status'">
+				ORDER BY u.status <if test="descending">DESC</if><if test="!descending">ASC</if>, u.id ASC
+			</when>
+			<when test="orderBy == 'created_at'">
+				ORDER BY u.created_at <if test="descending">DESC</if><if test="!descending">ASC</if>, u.id ASC
+			</when>
+			<when test="orderBy == 'tenant_code'">
+				ORDER BY lower(t.tenant_code) <if test="descending">DESC</if><if test="!descending">ASC</if>, u.id ASC
+			</when>
+			<when test="orderBy == 'tenant_name'">
+				ORDER BY lower(t.tenant_name) <if test="descending">DESC</if><if test="!descending">ASC</if>, u.id ASC
+			</when>
+			<otherwise>ORDER BY u.created_at DESC, u.id DESC</otherwise>
+		</choose>
 		</script>
 		""")
 	List<PageItem> managementPage(Page<PageItem> page, @Param("keyword") @Nullable String keyword,
-			@Param("status") @Nullable String status, @Param("overview") boolean overview);
+			@Param("status") @Nullable String status, @Param("overview") boolean overview,
+			@Param("orderBy") @Nullable String orderBy, @Param("descending") boolean descending);
 
 	@Select("""
 		<script>

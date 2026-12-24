@@ -3,9 +3,11 @@ package com.lucidx.system.infrastructure.gateway.impl;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucidx.common.core.ErrorCode;
@@ -50,21 +52,46 @@ public class ProductPackageGatewayImpl implements ProductPackageGateway {
 
 	@Override
 	public PageResult<ProductPackage> page(@Nullable String keyword, @Nullable String binding, int pageNum,
-			int pageSize) {
+			int pageSize, @Nullable String orderBy, @Nullable String orderDirection) {
 		String pattern = pattern(keyword);
 		String subscribed = "select 1 from lx_sys_tenant t where t.package_id = lx_sys_product_package.id";
-		Page<ProductPackageDO> page = this.productPackageMapper.selectPage(new Page<>(pageNum, pageSize),
-			Wrappers.<ProductPackageDO>lambdaQuery()
-				.and(pattern != null, wrapper -> wrapper
+		LambdaQueryWrapper<ProductPackageDO> wrapper = Wrappers.<ProductPackageDO>lambdaQuery()
+				.and(pattern != null, query -> query
 					.apply("lower(package_code) like lower({0})", pattern)
 					.or()
 					.apply("lower(package_name) like lower({0})", pattern))
 				.exists("BOUND".equals(binding), subscribed)
 				.notExists("UNBOUND".equals(binding), subscribed)
-				.orderByDesc(ProductPackageDO::getCreatedAt)
-				.orderByDesc(ProductPackageDO::getId));
+				;
+		applyOrder(wrapper, orderBy, orderDirection);
+		Page<ProductPackageDO> page = this.productPackageMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
 		List<ProductPackage> records = page.getRecords().stream().map(ProductPackageConverter::toDomain).toList();
 		return PageResult.of(records, page.getTotal(), pageNum, pageSize);
+	}
+
+	private void applyOrder(LambdaQueryWrapper<ProductPackageDO> wrapper, @Nullable String orderBy,
+			@Nullable String orderDirection) {
+		String field = orderBy == null ? "" : orderBy.trim().toLowerCase(Locale.ROOT);
+		boolean desc = "DESC".equalsIgnoreCase(orderDirection);
+		switch (field) {
+			case "package_code" -> order(wrapper, desc, ProductPackageDO::getPackageCode);
+			case "package_name" -> order(wrapper, desc, ProductPackageDO::getPackageName);
+			case "remark" -> order(wrapper, desc, ProductPackageDO::getRemark);
+			case "created_at" -> order(wrapper, desc, ProductPackageDO::getCreatedAt);
+			case "updated_at" -> order(wrapper, desc, ProductPackageDO::getUpdatedAt);
+			default -> wrapper.orderByDesc(ProductPackageDO::getCreatedAt);
+		}
+		wrapper.orderByDesc(ProductPackageDO::getId);
+	}
+
+	private void order(LambdaQueryWrapper<ProductPackageDO> wrapper, boolean desc,
+			com.baomidou.mybatisplus.core.toolkit.support.SFunction<ProductPackageDO, ?> column) {
+		if (desc) {
+			wrapper.orderByDesc(column);
+		}
+		else {
+			wrapper.orderByAsc(column);
+		}
 	}
 
 	@Override

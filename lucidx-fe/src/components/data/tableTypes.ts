@@ -1,4 +1,4 @@
-export type LxColumnWidth = 'short' | 'medium' | 'long' | 'wide' | 'flex';
+export type LxColumnWidth = 'short' | 'medium' | 'long' | 'wide' | 'flex' | 'auto';
 
 export interface LxColumn<T> {
   id: string;
@@ -6,6 +6,7 @@ export interface LxColumn<T> {
   key?: keyof T;
   width?: LxColumnWidth | number;
   sortable?: boolean;
+  sortField?: string;
   align?: 'left' | 'center' | 'right';
   mono?: boolean;
   value?: (row: T) => unknown;

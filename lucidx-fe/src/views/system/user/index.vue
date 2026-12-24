@@ -31,22 +31,34 @@ const used = ref<number>();
 const maximum = ref<number>();
 const table = ref<{ getScrollElement: () => HTMLElement | undefined }>();
 let request = 0;
-const { rows, total, loading, error, pageNum, pageSize, filters, load, applyFilters } =
-  useTable<User>({
-    fetchData: async (query) => {
-      const seq = ++request;
-      const result = await getUserPage(query);
-      if (seq === request) {
-        serverReadOnly.value = result.readOnly === true;
-        used.value = result.usedAccounts == null ? undefined : Number(result.usedAccounts);
-        maximum.value = result.maxUsers ?? undefined;
-        ready.value = true;
-      }
-      return result;
-    },
-  });
-const keyword = ref('');
-const status = ref('');
+const {
+  rows,
+  total,
+  loading,
+  error,
+  pageNum,
+  pageSize,
+  filters,
+  sorts,
+  load,
+  applyFilters,
+  changeSort,
+} = useTable<User>({
+  urlKey: 'user',
+  fetchData: async (query) => {
+    const seq = ++request;
+    const result = await getUserPage(query);
+    if (seq === request) {
+      serverReadOnly.value = result.readOnly === true;
+      used.value = result.usedAccounts == null ? undefined : Number(result.usedAccounts);
+      maximum.value = result.maxUsers ?? undefined;
+      ready.value = true;
+    }
+    return result;
+  },
+});
+const keyword = ref(String(filters.value.keyword ?? ''));
+const status = ref(String(filters.value.status ?? ''));
 const dialogOpen = ref(false);
 const editingUser = ref<User>();
 const exporting = ref(false);
@@ -81,6 +93,14 @@ const pendingFilters = computed(
     keyword.value.trim() !== (filters.value.keyword ?? '') ||
     status.value !== (filters.value.status ?? ''),
 );
+const hasFilters = computed(() =>
+  Object.values(filters.value).some((value) => String(value ?? '').trim().length > 0),
+);
+
+watch(filters, (current) => {
+  keyword.value = String(current.keyword ?? '');
+  status.value = String(current.status ?? '');
+});
 const hiddenNewUser = ref('');
 
 watch([pageNum, pageSize, filters], () => {
@@ -89,12 +109,30 @@ watch([pageNum, pageSize, filters], () => {
 });
 
 const columns = computed<LxColumn<User>[]>(() => [
-  ...(overview.value ? [{ id: 'tenant', header: '所属租户', slot: 'tenant', width: 162 }] : []),
-  { id: 'username', header: '用户名 / 昵称', slot: 'identity', width: 165 },
+  ...(overview.value
+    ? [
+        {
+          id: 'tenant',
+          header: '所属租户',
+          slot: 'tenant',
+          width: 162,
+          sortable: true,
+          sortField: 'tenant_name',
+        },
+      ]
+    : []),
+  {
+    id: 'username',
+    header: '用户名 / 昵称',
+    slot: 'identity',
+    width: 165,
+    sortable: true,
+    sortField: 'username',
+  },
   { id: 'contact', header: '邮箱 / 手机号', slot: 'contact', width: 199 },
   { id: 'membership', header: '主部门 / 岗位', slot: 'membership', width: 147 },
-  { id: 'status', header: '状态', width: 74, slot: 'status' },
-  { id: 'actions', header: '操作', slot: 'actions', width: overview.value ? 175 : 371 },
+  { id: 'status', header: '状态', width: 74, slot: 'status', sortable: true, sortField: 'status' },
+  { id: 'actions', header: '操作', slot: 'actions', width: 'auto' },
 ]);
 
 function contact(user: User, key: 'email' | 'mobile') {
@@ -334,7 +372,11 @@ onMounted(reload);
         :rows="rows"
         label="用户列表"
         density="compact"
-        empty-text="暂无匹配的用户"
+        :filtered="hasFilters"
+        :empty-text="hasFilters ? '暂无匹配的用户' : '暂无用户'"
+        :sorts="sorts"
+        scroll-memory-key="user"
+        @sort-change="changeSort"
       >
         <template #tenant="{ row }">
           <div class="pair">

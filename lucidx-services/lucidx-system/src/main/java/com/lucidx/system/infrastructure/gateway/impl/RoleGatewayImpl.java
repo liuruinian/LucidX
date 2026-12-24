@@ -72,16 +72,20 @@ public class RoleGatewayImpl implements RoleGateway {
 
 	@Override
 	public PageResult<PageItem> pageWithTenant(@Nullable String keyword, @Nullable String status,
-			int pageNum, int pageSize) {
+			int pageNum, int pageSize, @Nullable String orderBy, @Nullable String orderDirection) {
 		String pattern = keyword == null || keyword.isBlank() ? null : "%" + keyword + "%";
 		String state = status == null || status.isBlank() ? null : status;
 		boolean overview = TenantContextHolder.require().platformWide();
 		List<RolePageRow> rows = this.roleMapper.selectPageWithTotal(
-			new Page<>(pageNum, pageSize, false), pattern, state, overview);
+			new Page<>(pageNum, pageSize, false), pattern, state, overview,
+			orderBy == null ? null : orderBy.trim().toLowerCase(java.util.Locale.ROOT),
+			"DESC".equalsIgnoreCase(orderDirection));
 		List<RolePageRow> counted = rows;
 		if (rows.isEmpty() && pageNum > 1) {
 			// 超出最后一页时没有窗口值，仅此情况补读首条。
-			counted = this.roleMapper.selectPageWithTotal(new Page<>(1, 1, false), pattern, state, overview);
+			counted = this.roleMapper.selectPageWithTotal(new Page<>(1, 1, false), pattern, state, overview,
+				orderBy == null ? null : orderBy.trim().toLowerCase(java.util.Locale.ROOT),
+				"DESC".equalsIgnoreCase(orderDirection));
 		}
 		long total = counted.isEmpty() ? 0L : counted.getFirst().getRowTotal();
 		List<PageItem> records = rows.stream()

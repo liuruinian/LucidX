@@ -2,8 +2,10 @@ package com.lucidx.system.infrastructure.gateway.impl;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucidx.common.core.ErrorCode;
@@ -14,6 +16,7 @@ import com.lucidx.system.domain.model.entity.OpenApiRoute;
 import com.lucidx.system.infrastructure.dataobject.OpenApiRouteDO;
 import com.lucidx.system.infrastructure.mapper.ApiKeyRouteMapper;
 import com.lucidx.system.infrastructure.mapper.OpenApiRouteMapper;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
@@ -42,19 +45,50 @@ public class OpenApiRouteGatewayImpl implements OpenApiRouteGateway {
 	}
 
 	@Override
-	public PageResult<OpenApiRoute> page(String keyword, String status, int pageNum, int pageSize) {
-		Page<OpenApiRouteDO> page = this.routeMapper.selectPage(new Page<>(pageNum, pageSize),
-			Wrappers.<OpenApiRouteDO>lambdaQuery()
-				.and(keyword != null && !keyword.isBlank(), wrapper -> wrapper
+	public PageResult<OpenApiRoute> page(String keyword, String status, int pageNum, int pageSize,
+			@Nullable String orderBy, @Nullable String orderDirection) {
+		LambdaQueryWrapper<OpenApiRouteDO> wrapper = Wrappers.<OpenApiRouteDO>lambdaQuery()
+				.and(keyword != null && !keyword.isBlank(), query -> query
 					.apply("lower(route_key) like lower({0})", "%" + keyword + "%")
 					.or()
 					.apply("lower(route_name) like lower({0})", "%" + keyword + "%")
 					.or()
 					.apply("lower(uri) like lower({0})", "%" + keyword + "%"))
 				.eq(status != null && !status.isBlank(), OpenApiRouteDO::getStatus, status)
-				.orderByDesc(OpenApiRouteDO::getUpdatedAt));
+				;
+		applyOrder(wrapper, orderBy, orderDirection);
+		Page<OpenApiRouteDO> page = this.routeMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
 		List<OpenApiRoute> records = page.getRecords().stream().map(this.converter::toDomain).toList();
 		return PageResult.of(records, page.getTotal(), pageNum, pageSize);
+	}
+
+	private void applyOrder(LambdaQueryWrapper<OpenApiRouteDO> wrapper, @Nullable String orderBy,
+			@Nullable String orderDirection) {
+		String field = orderBy == null ? "" : orderBy.trim().toLowerCase(Locale.ROOT);
+		boolean desc = "DESC".equalsIgnoreCase(orderDirection);
+		switch (field) {
+			case "route_key" -> order(wrapper, desc, OpenApiRouteDO::getRouteKey);
+			case "route_name" -> order(wrapper, desc, OpenApiRouteDO::getRouteName);
+			case "module" -> order(wrapper, desc, OpenApiRouteDO::getModule);
+			case "http_method" -> order(wrapper, desc, OpenApiRouteDO::getHttpMethod);
+			case "uri" -> order(wrapper, desc, OpenApiRouteDO::getUri);
+			case "status" -> order(wrapper, desc, OpenApiRouteDO::getStatus);
+			case "sync_status" -> order(wrapper, desc, OpenApiRouteDO::getSyncStatus);
+			case "created_at" -> order(wrapper, desc, OpenApiRouteDO::getCreatedAt);
+			case "updated_at" -> order(wrapper, desc, OpenApiRouteDO::getUpdatedAt);
+			default -> wrapper.orderByDesc(OpenApiRouteDO::getUpdatedAt);
+		}
+		wrapper.orderByDesc(OpenApiRouteDO::getId);
+	}
+
+	private void order(LambdaQueryWrapper<OpenApiRouteDO> wrapper, boolean desc,
+			com.baomidou.mybatisplus.core.toolkit.support.SFunction<OpenApiRouteDO, ?> column) {
+		if (desc) {
+			wrapper.orderByDesc(column);
+		}
+		else {
+			wrapper.orderByAsc(column);
+		}
 	}
 
 	@Override

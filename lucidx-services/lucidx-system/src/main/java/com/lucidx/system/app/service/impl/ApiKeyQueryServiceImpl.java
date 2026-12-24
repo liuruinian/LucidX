@@ -42,7 +42,8 @@ public class ApiKeyQueryServiceImpl implements ApiKeyQueryService {
 	@Override
 	public PageResult<ApiKeyVO> page(ApiKeyPageQuery query) {
 		PageResult<ApiKeySummary> page = this.bindGateway.page(query.getKeyword(), query.getStatus(),
-			query.getBindStatus(), query.getPageNum(), query.getPageSize());
+			query.getBindStatus(), query.getPageNum(), query.getPageSize(), query.getOrderBy(),
+			query.getOrderDirection());
 		List<ApiKeyVO> records = page.records().stream().map(this::toVO).toList();
 		return PageResult.of(records, page.total(), page.pageNum(), page.pageSize());
 	}

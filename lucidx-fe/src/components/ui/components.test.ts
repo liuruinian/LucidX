@@ -46,6 +46,21 @@ describe('LxButton', () => {
     expect(button.attributes('disabled')).toBeDefined();
     expect(button.attributes('aria-busy')).toBe('true');
     expect(wrapper.find('.lx-button__progress').exists()).toBe(true);
+    expect(wrapper.text()).toContain('提交');
+  });
+
+  it('announces loading through a static live status without changing the button name', () => {
+    const wrapper = mount(LxButton, {
+      attachTo: document.body,
+      props: { loading: true },
+      slots: { default: '提交' },
+    });
+
+    expect(wrapper.get('button').text()).toBe('提交');
+    const status = document.querySelector('.lx-button__status');
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.getAttribute('aria-live')).toBe('polite');
+    expect(status?.textContent).toBe('正在处理');
   });
 });
 

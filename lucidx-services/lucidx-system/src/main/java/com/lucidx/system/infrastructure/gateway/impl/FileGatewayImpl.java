@@ -1,6 +1,7 @@
 package com.lucidx.system.infrastructure.gateway.impl;
 
 import java.util.List;
+import java.util.Locale;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -38,7 +39,9 @@ public class FileGatewayImpl implements FileGateway {
 
 	@Override
 	public PageResult<FileObject> page(PageQuery query) {
-		IPage<FileObjectDO> page = this.mapper.page(new Page<>(query.getPageNum(), query.getPageSize()));
+		IPage<FileObjectDO> page = this.mapper.page(new Page<>(query.getPageNum(), query.getPageSize()),
+				query.getOrderBy() == null ? null : query.getOrderBy().trim().toLowerCase(Locale.ROOT),
+				"DESC".equalsIgnoreCase(query.getOrderDirection()));
 		List<FileObject> files = page.getRecords().stream()
 			.map(this::requireVisible)
 			.toList();

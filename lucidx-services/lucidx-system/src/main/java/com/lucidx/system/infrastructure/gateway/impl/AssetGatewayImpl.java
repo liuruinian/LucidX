@@ -2,6 +2,7 @@
 package com.lucidx.system.infrastructure.gateway.impl;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntSupplier;
@@ -17,6 +18,7 @@ import com.lucidx.system.domain.model.entity.Asset;
 import com.lucidx.system.infrastructure.converter.AssetConverter;
 import com.lucidx.system.infrastructure.dataobject.AssetDO;
 import com.lucidx.system.infrastructure.mapper.AssetMapper;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.dao.DuplicateKeyException;
@@ -36,8 +38,11 @@ public class AssetGatewayImpl implements AssetGateway {
 	}
 
 	@Override
-	public PageResult<Asset> page(String code, int pageNum, int pageSize) {
-		IPage<AssetDO> page = this.mapper.page(new Page<AssetDO>(pageNum, pageSize), code);
+	public PageResult<Asset> page(String code, int pageNum, int pageSize, @Nullable String orderBy,
+			@Nullable String orderDirection) {
+		IPage<AssetDO> page = this.mapper.page(new Page<AssetDO>(pageNum, pageSize), code,
+				orderBy == null ? null : orderBy.trim().toLowerCase(Locale.ROOT),
+				"DESC".equalsIgnoreCase(orderDirection));
 		List<Asset> records = page.getRecords().stream()
 			.map(AssetConverter::toDomain)
 			.toList();

@@ -60,6 +60,9 @@ const nextCursor = ref<string | null>(null);
 const filters = ref<AuditFilterParams>({});
 const loading = ref(false);
 const error = ref('');
+const hasFilters = computed(() =>
+  Object.values(filters.value).some((value) => String(value ?? '').trim().length > 0),
+);
 
 const columns: LxColumn<AuditRecord>[] = [
   {
@@ -261,6 +264,8 @@ onMounted(reload);
       :row-key="(row: AuditRecord) => row.eventId"
       :rows="rows"
       density="compact"
+      :filtered="hasFilters"
+      :empty-text="hasFilters ? '没有匹配的审计记录，请调整筛选条件' : '暂无审计记录'"
       label="审计记录列表"
     >
       <template #outcome="{ row }">

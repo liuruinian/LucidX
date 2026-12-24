@@ -44,7 +44,8 @@ public class UserQueryServiceImpl implements UserQueryService {
 	@Override
 	public PageResult<UserVO> page(UserPageQuery query) {
 		PageResult<UserGateway.PageItem> result = this.userGateway.managementPage(
-			query.getKeyword(), query.getStatus(), query.getPageNum(), query.getPageSize());
+			query.getKeyword(), query.getStatus(), query.getPageNum(), query.getPageSize(),
+			query.getOrderBy(), query.getOrderDirection());
 		Map<Long, UserMembershipSummary> summaries = this.memberships.summaries(result.records()
 				.stream().map(UserGateway.PageItem::id).toList());
 		List<UserVO> records = result.records().stream().map(UserAssembler::toVO).toList();

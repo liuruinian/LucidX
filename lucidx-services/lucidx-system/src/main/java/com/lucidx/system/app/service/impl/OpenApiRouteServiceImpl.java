@@ -73,7 +73,7 @@ public class OpenApiRouteServiceImpl implements OpenApiRouteService {
 	@Override
 	public PageResult<OpenApiRouteVO> page(OpenApiRoutePageQuery query) {
 		PageResult<OpenApiRoute> page = this.routeGateway.page(query.getKeyword(), query.getStatus(),
-			query.getPageNum(), query.getPageSize());
+			query.getPageNum(), query.getPageSize(), query.getOrderBy(), query.getOrderDirection());
 		return PageResult.of(page.records().stream().map(OpenApiRouteServiceImpl::toVO).toList(),
 			page.total(), page.pageNum(), page.pageSize());
 	}

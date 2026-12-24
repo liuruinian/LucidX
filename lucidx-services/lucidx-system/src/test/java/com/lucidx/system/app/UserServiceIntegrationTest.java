@@ -223,6 +223,31 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 	}
 
 	@Test
+	void managementPageHonorsWhitelistedSortingAndFallsBackForUnknownColumns() {
+		as(TENANT_A, () -> this.userCommandService.create(sample("zulu")));
+		as(TENANT_A, () -> this.userCommandService.create(sample("alpha")));
+		UserPageQuery ascending = new UserPageQuery();
+		ascending.setOrderBy("username");
+		ascending.setOrderDirection("ASC");
+		assertThat(as(TENANT_A, () -> this.userQueryService.page(ascending)).records())
+			.extracting(UserVO::getUsername)
+			.containsExactly("alpha", "zulu");
+
+		UserPageQuery descending = new UserPageQuery();
+		descending.setOrderBy("username");
+		descending.setOrderDirection("DESC");
+		assertThat(as(TENANT_A, () -> this.userQueryService.page(descending)).records())
+			.extracting(UserVO::getUsername)
+			.containsExactly("zulu", "alpha");
+
+		UserPageQuery invalid = new UserPageQuery();
+		invalid.setOrderBy("username; drop table lx_sys_user");
+		assertThat(as(TENANT_A, () -> this.userQueryService.page(invalid)).records())
+			.extracting(UserVO::getUsername)
+			.containsExactly("alpha", "zulu");
+	}
+
+	@Test
 	void accountQuotaRequiresAnExistingSingleTenant() {
 		LxTenant overview = LxTenant.platformWide(1L, "platform", 0L);
 		assertThatThrownBy(() -> as(overview, () -> this.users.accountQuota(false)))

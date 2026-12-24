@@ -1,6 +1,6 @@
 <!-- lucidx-codegen:v1 system:asset -->
 <script lang="ts" setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { deleteAsset, getAssetPage } from '@/api/asset';
 import { type LxColumn, LxDataTable, LxPagination } from '@/components/data';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
@@ -15,32 +15,39 @@ import AssetTools from './AssetTools.vue';
 defineOptions({ name: 'AssetView' });
 
 const columns: LxColumn<Asset>[] = [
-  { id: 'code', header: '资产编号', key: 'code', mono: true },
-  { id: 'name', header: '资产名称', key: 'name' },
-  { id: 'quantity', header: '数量', key: 'quantity' },
+  { id: 'code', header: '资产编号', key: 'code', mono: true, sortable: true },
+  { id: 'name', header: '资产名称', key: 'name', sortable: true },
+  { id: 'quantity', header: '数量', key: 'quantity', sortable: true },
   {
     id: 'enabled',
     header: '启用',
     value: (row) => (row.enabled ? '是' : '否'),
+    sortable: true,
   },
-  { id: 'email', header: '联系邮箱', key: 'email' },
-  { id: 'actions', header: '操作', width: 'long', slot: 'actions' },
+  { id: 'email', header: '联系邮箱', key: 'email', sortable: true },
+  { id: 'actions', header: '操作', width: 'auto', slot: 'actions' },
 ];
 
-const table = useTable<Asset>({ fetchData: getAssetPage });
+const table = useTable<Asset>({ urlKey: 'asset', fetchData: getAssetPage });
+const hasFilters = computed(() => String(table.filters.value.code ?? '').trim().length > 0);
 const editing = ref<Asset>();
 const formOpen = ref(false);
 const removing = ref<Asset>();
 const deleting = ref(false);
 const deleteError = ref('');
-const loadError = ref('');
+const loadError = computed(() =>
+  table.error.value instanceof Error
+    ? table.error.value.message
+    : table.error.value
+      ? '加载失败，请重试'
+      : '',
+);
 
 async function refresh() {
-  loadError.value = '';
   try {
     await table.load();
-  } catch (cause) {
-    loadError.value = cause instanceof Error ? cause.message : '加载失败，请重试';
+  } catch {
+    // useTable 保留最新错误，模板提供重试入口。
   }
 }
 
@@ -92,7 +99,11 @@ onMounted(refresh);
         </LxButton>
       </template>
     </LxPageHeader>
-    <AssetFilter :loading="table.loading.value" @search="search" />
+    <AssetFilter
+      :code="String(table.filters.value.code ?? '')"
+      :loading="table.loading.value"
+      @search="search"
+    />
     <p v-if="loadError" role="alert">{{ loadError }}</p>
     <LxDataTable
       v-else
@@ -100,8 +111,12 @@ onMounted(refresh);
       :loading="table.loading.value"
       :row-key="(row: Asset) => row.id"
       :rows="table.rows.value"
-      empty-text="没有匹配的资产"
+      :filtered="hasFilters"
+      :empty-text="hasFilters ? '没有匹配的资产' : '暂无资产'"
       label="资产列表"
+      :sorts="table.sorts.value"
+      scroll-memory-key="asset"
+      @sort-change="table.changeSort"
     >
       <template #actions="{ row }">
         <div class="actions">

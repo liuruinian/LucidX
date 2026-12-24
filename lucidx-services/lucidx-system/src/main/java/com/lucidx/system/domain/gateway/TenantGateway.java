@@ -50,7 +50,12 @@ public interface TenantGateway {
 	boolean existsByCode(String tenantCode);
 
 	PageResult<Tenant> page(@Nullable String keyword, @Nullable String status, @Nullable String validity,
-			int pageNum, int pageSize);
+			int pageNum, int pageSize, @Nullable String orderBy, @Nullable String orderDirection);
+
+	default PageResult<Tenant> page(@Nullable String keyword, @Nullable String status, @Nullable String validity,
+			int pageNum, int pageSize) {
+		return page(keyword, status, validity, pageNum, pageSize, null, null);
+	}
 
 	/**
 	 * 新建：编码唯一性由数据库部分唯一索引兜底，冲突时抛 {@code ErrorCode.CONFLICT}

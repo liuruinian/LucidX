@@ -25,9 +25,6 @@ defineOptions({ name: 'TenantView' });
 const router = useRouter();
 const auth = useAuthStore();
 const table = ref<{ getScrollElement: () => HTMLElement | undefined }>();
-const keyword = ref('');
-const status = ref('');
-const validity = ref('');
 const created = ref('');
 const provisionOpen = ref(false);
 const packageDialogOpen = ref(false);
@@ -36,15 +33,30 @@ const edit = ref<{ tenant?: Tenant }>();
 const action = ref<{ tenant: Tenant; mode: 'status' | 'delete' | 'detail' }>();
 const provisioningEnabled = ref(false);
 let request = 0;
-const { rows, total, loading, error, pageNum, pageSize, filters, load, applyFilters } =
-  useTable<Tenant>({
-    fetchData: async (query) => {
-      const seq = ++request;
-      const data = await getTenantPage(query);
-      if (seq === request) provisioningEnabled.value = data.provisioningEnabled === true;
-      return data;
-    },
-  });
+const {
+  rows,
+  total,
+  loading,
+  error,
+  pageNum,
+  pageSize,
+  filters,
+  sorts,
+  load,
+  applyFilters,
+  changeSort,
+} = useTable<Tenant>({
+  urlKey: 'tenant',
+  fetchData: async (query) => {
+    const seq = ++request;
+    const data = await getTenantPage(query);
+    if (seq === request) provisioningEnabled.value = data.provisioningEnabled === true;
+    return data;
+  },
+});
+const keyword = ref(String(filters.value.keyword ?? ''));
+const status = ref(String(filters.value.status ?? ''));
+const validity = ref(String(filters.value.validity ?? ''));
 const locked = computed(() => loading.value || !!error.value);
 const pending = computed(
   () =>
@@ -52,6 +64,15 @@ const pending = computed(
     status.value !== (filters.value.status ?? '') ||
     validity.value !== (filters.value.validity ?? ''),
 );
+const hasFilters = computed(() =>
+  Object.values(filters.value).some((value) => String(value ?? '').trim().length > 0),
+);
+
+watch(filters, (current) => {
+  keyword.value = String(current.keyword ?? '');
+  status.value = String(current.status ?? '');
+  validity.value = String(current.validity ?? '');
+});
 const platform = computed(() => auth.profile?.tenantCode === 'platform' && !auth.actingTenantCode);
 const provisionOperator = computed(
   () =>
@@ -63,12 +84,19 @@ const provisionOperator = computed(
 );
 const canProvision = computed(() => provisionOperator.value && provisioningEnabled.value);
 const columns: LxColumn<Tenant>[] = [
-  { id: 'tenantCode', header: '租户名称 / 编码', slot: 'tenant', width: 174 },
+  {
+    id: 'tenantCode',
+    header: '租户名称 / 编码',
+    slot: 'tenant',
+    width: 174,
+    sortable: true,
+    sortField: 'tenant_name',
+  },
   { id: 'contact', header: '联系人 / 电话', slot: 'contact', width: 134 },
   { id: 'package', header: '产品包 / 绑定域名', slot: 'package', width: 163 },
   { id: 'limits', header: '账号用量 / 到期日', slot: 'limits', width: 134 },
-  { id: 'status', header: '状态', slot: 'status', width: 71 },
-  { id: 'actions', header: '操作', slot: 'actions', width: 277 },
+  { id: 'status', header: '状态', slot: 'status', width: 71, sortable: true, sortField: 'status' },
+  { id: 'actions', header: '操作', slot: 'actions', width: 'auto' },
 ];
 
 watch([pageNum, pageSize, filters], () => {
@@ -229,7 +257,11 @@ onMounted(reload);
         :rows="rows"
         density="compact"
         label="租户列表"
-        empty-text="没有匹配的租户，请调整查询条件"
+        :filtered="hasFilters"
+        :empty-text="hasFilters ? '没有匹配的租户，请调整查询条件' : '暂无租户'"
+        :sorts="sorts"
+        scroll-memory-key="tenant"
+        @sort-change="changeSort"
       >
         <template #tenant="{ row }">
           <div class="pair tenant-name">

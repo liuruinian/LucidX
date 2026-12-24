@@ -37,11 +37,38 @@ public interface RoleMapper extends BaseMapper<RoleDO> {
 				AND r.status = #{status}
 			</if>
 		</where>
-		ORDER BY r.created_at DESC, r.id DESC
+		<choose>
+			<when test="orderBy == 'role_code'">
+				ORDER BY lower(r.role_code) <if test="descending">DESC</if><if test="!descending">ASC</if>, r.id ASC
+			</when>
+			<when test="orderBy == 'role_name'">
+				ORDER BY lower(r.role_name) <if test="descending">DESC</if><if test="!descending">ASC</if>, r.id ASC
+			</when>
+			<when test="orderBy == 'data_scope'">
+				ORDER BY r.data_scope <if test="descending">DESC</if><if test="!descending">ASC</if>, r.id ASC
+			</when>
+			<when test="orderBy == 'protected_role'">
+				ORDER BY r.protected <if test="descending">DESC</if><if test="!descending">ASC</if>, r.id ASC
+			</when>
+			<when test="orderBy == 'status'">
+				ORDER BY r.status <if test="descending">DESC</if><if test="!descending">ASC</if>, r.id ASC
+			</when>
+			<when test="orderBy == 'created_at'">
+				ORDER BY r.created_at <if test="descending">DESC</if><if test="!descending">ASC</if>, r.id ASC
+			</when>
+			<when test="orderBy == 'tenant_code'">
+				ORDER BY lower(t.tenant_code) <if test="descending">DESC</if><if test="!descending">ASC</if>, r.id ASC
+			</when>
+			<when test="orderBy == 'tenant_name'">
+				ORDER BY lower(t.tenant_name) <if test="descending">DESC</if><if test="!descending">ASC</if>, r.id ASC
+			</when>
+			<otherwise>ORDER BY r.created_at DESC, r.id DESC</otherwise>
+		</choose>
 		</script>
 		""")
 	List<RolePageRow> selectPageWithTotal(Page<RolePageRow> page,
 			@Param("keyword") @Nullable String keyword, @Param("status") @Nullable String status,
-			@Param("overview") boolean overview);
+			@Param("overview") boolean overview, @Param("orderBy") @Nullable String orderBy,
+			@Param("descending") boolean descending);
 
 }

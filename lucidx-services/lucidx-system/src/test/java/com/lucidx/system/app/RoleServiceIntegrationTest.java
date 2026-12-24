@@ -126,6 +126,18 @@ class RoleServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 	}
 
 	@Test
+	void pageHonorsWhitelistedRoleSorting() {
+		as(TENANT_A, () -> this.roleCommandService.create(roleCmd("ROLE_ALPHA", "首位")));
+		as(TENANT_A, () -> this.roleCommandService.create(roleCmd("ROLE_ZULU", "末位")));
+		RolePageQuery query = new RolePageQuery();
+		query.setOrderBy("role_code");
+		query.setOrderDirection("ASC");
+		assertThat(as(TENANT_A, () -> this.roleQueryService.page(query)).records())
+			.extracting(RoleVO::getRoleCode)
+			.containsExactly("ROLE_ALPHA", "ROLE_ZULU");
+	}
+
+	@Test
 	void grantViewLimitsEnterpriseToPoolAndIncludesDisabledParentPaths() {
 		long id = as(TENANT_A, () -> this.roleCommandService.create(roleCmd("ROLE_TREE", "权限树")));
 		this.jdbcTemplate.update("""

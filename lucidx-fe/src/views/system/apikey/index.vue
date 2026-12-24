@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import {
   bindApiKey,
   changeApiKeyStatus,
@@ -52,7 +53,9 @@ import OpenApiRouteFormDialog from './components/OpenApiRouteFormDialog.vue';
 defineOptions({ name: 'ApiKeyView' });
 
 const authStore = useAuthStore();
-const activeTab = ref<'keys' | 'routes'>('keys');
+const route = useRoute();
+const router = useRouter();
+const activeTab = ref<'keys' | 'routes'>(route.query.tab === 'routes' ? 'routes' : 'keys');
 const routesLoaded = ref(false);
 
 const keyKeyword = ref('');
@@ -70,6 +73,7 @@ function numberOrEmpty(value: unknown): number | '' {
 }
 
 const table = useTable<ApiKeyItem>({
+  urlKey: 'apikey_keys',
   filters: { keyword: '', status: '', bindStatus: '' },
   fetchData: (query) =>
     getApiKeyPage({
@@ -81,6 +85,7 @@ const table = useTable<ApiKeyItem>({
 });
 
 const routeTable = useTable<OpenApiRoute>({
+  urlKey: 'apikey_routes',
   filters: { keyword: '', status: '' },
   fetchData: (query) =>
     getOpenApiRoutePage({
@@ -90,10 +95,65 @@ const routeTable = useTable<OpenApiRoute>({
     }),
 });
 
+keyKeyword.value = String(table.filters.value.keyword ?? '');
+keyStatus.value = String(table.filters.value.status ?? '');
+keyBindStatus.value = String(table.filters.value.bindStatus ?? '');
+routeKeyword.value = String(routeTable.filters.value.keyword ?? '');
+routeStatus.value = String(routeTable.filters.value.status ?? '');
+const hasKeyFilters = computed(() =>
+  Object.values(table.filters.value).some((value) => String(value ?? '').trim().length > 0),
+);
+const hasRouteFilters = computed(() =>
+  Object.values(routeTable.filters.value).some((value) => String(value ?? '').trim().length > 0),
+);
+
+watch(table.filters, (current) => {
+  keyKeyword.value = String(current.keyword ?? '');
+  keyStatus.value = String(current.status ?? '');
+  keyBindStatus.value = String(current.bindStatus ?? '');
+});
+watch(routeTable.filters, (current) => {
+  routeKeyword.value = String(current.keyword ?? '');
+  routeStatus.value = String(current.status ?? '');
+});
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    const next = tab === 'routes' ? 'routes' : 'keys';
+    if (next === activeTab.value) return;
+    activeTab.value = next;
+    if (next === 'routes' && !routesLoaded.value) void loadRoutes();
+  },
+);
+
 const keyColumns: LxColumn<ApiKeyItem>[] = [
-  { id: 'customer', header: '客户', width: 'long', slot: 'customer' },
-  { id: 'appKey', header: 'AppKey', key: 'appKey', width: 'long', mono: true, slot: 'appKey' },
-  { id: 'status', header: '状态', width: 'short', slot: 'status' },
+  {
+    id: 'customer',
+    header: '客户',
+    width: 'long',
+    slot: 'customer',
+    sortable: true,
+    sortField: 'customer_name',
+  },
+  {
+    id: 'appKey',
+    header: 'AppKey',
+    key: 'appKey',
+    width: 'long',
+    mono: true,
+    slot: 'appKey',
+    sortable: true,
+    sortField: 'app_key',
+  },
+  {
+    id: 'status',
+    header: '状态',
+    width: 'short',
+    slot: 'status',
+    sortable: true,
+    sortField: 'status',
+  },
   { id: 'bind', header: '绑定用户', width: 'medium', slot: 'bind' },
   { id: 'tenant', header: '租户', width: 'short', slot: 'tenant' },
   { id: 'contact', header: '联系人', width: 'short', slot: 'contact' },
@@ -102,21 +162,68 @@ const keyColumns: LxColumn<ApiKeyItem>[] = [
     header: '更新时间',
     width: 'medium',
     value: (row) => formatTime(row.updatedAt),
+    sortable: true,
+    sortField: 'updated_at',
   },
-  { id: 'actions', header: '操作', width: 280, slot: 'actions' },
+  { id: 'actions', header: '操作', width: 'auto', slot: 'actions' },
 ];
 
 const routeColumns: LxColumn<OpenApiRoute>[] = [
-  { id: 'routeKey', header: '路由标识', key: 'routeKey', width: 120, mono: true },
-  { id: 'routeName', header: '名称', key: 'routeName', width: 120 },
-  { id: 'module', header: '模块', key: 'module', width: 80 },
-  { id: 'method', header: '方法', key: 'httpMethod', width: 64, mono: true },
-  { id: 'uri', header: '路径', key: 'uri', width: 170, mono: true },
+  {
+    id: 'routeKey',
+    header: '路由标识',
+    key: 'routeKey',
+    width: 120,
+    mono: true,
+    sortable: true,
+    sortField: 'route_key',
+  },
+  {
+    id: 'routeName',
+    header: '名称',
+    key: 'routeName',
+    width: 120,
+    sortable: true,
+    sortField: 'route_name',
+  },
+  { id: 'module', header: '模块', key: 'module', width: 80, sortable: true, sortField: 'module' },
+  {
+    id: 'method',
+    header: '方法',
+    key: 'httpMethod',
+    width: 64,
+    mono: true,
+    sortable: true,
+    sortField: 'http_method',
+  },
+  {
+    id: 'uri',
+    header: '路径',
+    key: 'uri',
+    width: 170,
+    mono: true,
+    sortable: true,
+    sortField: 'uri',
+  },
   { id: 'upstream', header: '上游', width: 120, value: (row) => upstreamText(row) },
   { id: 'acl', header: 'ACL', width: 72, slot: 'acl' },
-  { id: 'status', header: '状态', width: 72, slot: 'routeStatus' },
-  { id: 'sync', header: '同步', width: 80, slot: 'routeSync' },
-  { id: 'actions', header: '操作', width: 112, slot: 'routeActions' },
+  {
+    id: 'status',
+    header: '状态',
+    width: 72,
+    slot: 'routeStatus',
+    sortable: true,
+    sortField: 'status',
+  },
+  {
+    id: 'sync',
+    header: '同步',
+    width: 80,
+    slot: 'routeSync',
+    sortable: true,
+    sortField: 'sync_status',
+  },
+  { id: 'actions', header: '操作', width: 'auto', slot: 'routeActions' },
 ];
 
 const formOpen = ref(false);
@@ -222,6 +329,11 @@ async function loadRoutes() {
 
 function switchTab(tab: 'keys' | 'routes') {
   activeTab.value = tab;
+  void router.replace({
+    path: route.path,
+    query: { ...route.query, tab },
+    hash: route.hash,
+  });
   if (tab === 'routes' && !routesLoaded.value) void loadRoutes();
 }
 
@@ -604,7 +716,8 @@ onMounted(() => {
   document.addEventListener('click', closeMenu);
   window.addEventListener('scroll', closeMenu, true);
   window.addEventListener('resize', closeMenu);
-  void loadKeys();
+  if (activeTab.value === 'routes') void loadRoutes();
+  else void loadKeys();
 });
 
 onBeforeUnmount(() => {
@@ -715,8 +828,15 @@ onBeforeUnmount(() => {
         :row-key="(row: ApiKeyItem) => row.id"
         :rows="table.rows.value"
         density="compact"
-        empty-text="还没有 API Key，点击右上角“新建 API Key”创建并同步到 APISIX"
+        :filtered="hasKeyFilters"
+        :empty-text="
+          hasKeyFilters
+            ? '没有匹配的 API Key，请调整查询条件'
+            : '还没有 API Key，点击右上角“新建 API Key”创建并同步到 APISIX'
+        "
         label="API Key 列表"
+        :sorts="table.sorts.value"
+        scroll-memory-key="apikey-keys"
         @sort-change="table.changeSort"
       >
         <template #customer="{ row }">
@@ -900,8 +1020,15 @@ onBeforeUnmount(() => {
           :row-key="(row: OpenApiRoute) => row.id"
           :rows="routeTable.rows.value"
           density="compact"
-          empty-text="还没有 OpenAPI 路由，点击右上角“新建 API 路由”配置接口"
+          :filtered="hasRouteFilters"
+          :empty-text="
+            hasRouteFilters
+              ? '没有匹配的 OpenAPI 路由，请调整查询条件'
+              : '还没有 OpenAPI 路由，点击右上角“新建 API 路由”配置接口'
+          "
           label="API 路由列表"
+          :sorts="routeTable.sorts.value"
+          scroll-memory-key="apikey-routes"
           @sort-change="routeTable.changeSort"
         >
           <template #acl="{ row }">

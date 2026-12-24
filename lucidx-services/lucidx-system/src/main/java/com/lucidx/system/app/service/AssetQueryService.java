@@ -34,7 +34,8 @@ public class AssetQueryService {
 	}
 
 	public PageResult<AssetVO> page(AssetPageQuery query) {
-		PageResult<Asset> page = this.gateway.page(query.getCode(), query.getPageNum(), query.getPageSize());
+		PageResult<Asset> page = this.gateway.page(query.getCode(), query.getPageNum(), query.getPageSize(),
+				query.getOrderBy(), query.getOrderDirection());
 		FieldPolicySnapshot policy = this.fields.policy("system:asset:list");
 		List<AssetVO> records = page.records().stream()
 			.map(row -> project(row, policy))

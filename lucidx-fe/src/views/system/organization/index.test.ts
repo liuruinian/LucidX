@@ -236,4 +236,24 @@ describe('A1 directory management', () => {
       keyword: '失效',
     });
   });
+
+  it(' distinguishes a filtered empty result from an empty organization list', async () => {
+    const wrapper = render('organization');
+    await flushPromises();
+    vi.mocked(api.getOrganizationPage).mockResolvedValueOnce({
+      records: [],
+      total: '0',
+      pageNum: 1,
+      pageSize: 10,
+    });
+
+    await wrapper.find('[aria-label="组织关键字"]').setValue('不存在');
+    await wrapper
+      .findAll('button')
+      .find((node) => node.text() === '查询')!
+      .trigger('click');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('没有匹配的组织');
+  });
 });

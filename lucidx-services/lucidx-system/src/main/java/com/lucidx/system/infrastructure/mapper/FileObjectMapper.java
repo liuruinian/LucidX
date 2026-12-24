@@ -19,8 +19,28 @@ public interface FileObjectMapper {
 	int insert(@Param("file") FileObject file, @Param("actor") String actor);
 
 	@DataScope("system:file:list")
-	@Select("select * from lx_file_object order by id desc")
-	IPage<FileObjectDO> page(IPage<FileObjectDO> page);
+	@Select("""
+		<script>
+		select * from lx_file_object
+		<choose>
+			<when test="orderBy == 'file_name'">
+				order by lower(file_name) <if test="descending">desc</if><if test="!descending">asc</if>, id asc
+			</when>
+			<when test="orderBy == 'media_type'">
+				order by lower(media_type) <if test="descending">desc</if><if test="!descending">asc</if>, id asc
+			</when>
+			<when test="orderBy == 'byte_size'">
+				order by byte_size <if test="descending">desc</if><if test="!descending">asc</if>, id asc
+			</when>
+			<when test="orderBy == 'created_at'">
+				order by created_at <if test="descending">desc</if><if test="!descending">asc</if>, id asc
+			</when>
+			<otherwise>order by id desc</otherwise>
+		</choose>
+		</script>
+		""")
+	IPage<FileObjectDO> page(IPage<FileObjectDO> page, @Param("orderBy") String orderBy,
+			@Param("descending") boolean descending);
 
 	@DataScope("system:file:download")
 	@Select("select * from lx_file_object where id = #{id}")

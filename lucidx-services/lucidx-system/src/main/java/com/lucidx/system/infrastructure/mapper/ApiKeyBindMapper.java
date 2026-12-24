@@ -53,12 +53,43 @@ public interface ApiKeyBindMapper extends BaseMapper<ApiKeyBindDO> {
 			and b.bind_status = #{bindStatus}
 			</if>
 		</where>
-		order by b.updated_at desc, b.id desc
+		<choose>
+			<when test="orderBy == 'customer_code'">
+				order by lower(b.customer_code) <if test="descending">desc</if><if test="!descending">asc</if>, b.id asc
+			</when>
+			<when test="orderBy == 'customer_name'">
+				order by lower(b.customer_name) <if test="descending">desc</if><if test="!descending">asc</if>, b.id asc
+			</when>
+			<when test="orderBy == 'app_key'">
+				order by lower(b.app_key) <if test="descending">desc</if><if test="!descending">asc</if>, b.id asc
+			</when>
+			<when test="orderBy == 'status'">
+				order by b.status <if test="descending">desc</if><if test="!descending">asc</if>, b.id asc
+			</when>
+			<when test="orderBy == 'bind_status'">
+				order by b.bind_status <if test="descending">desc</if><if test="!descending">asc</if>, b.id asc
+			</when>
+			<when test="orderBy == 'contact_person'">
+				order by lower(b.contact_person)
+				<if test="descending">desc</if><if test="!descending">asc</if>, b.id asc
+			</when>
+			<when test="orderBy == 'tenant_code'">
+				order by lower(t.tenant_code) <if test="descending">desc</if><if test="!descending">asc</if>, b.id asc
+			</when>
+			<when test="orderBy == 'created_at'">
+				order by b.created_at <if test="descending">desc</if><if test="!descending">asc</if>, b.id asc
+			</when>
+			<when test="orderBy == 'updated_at'">
+				order by b.updated_at <if test="descending">desc</if><if test="!descending">asc</if>, b.id asc
+			</when>
+			<otherwise>order by b.updated_at desc, b.id desc</otherwise>
+		</choose>
 		</script>
 		""")
 	IPage<ApiKeySummary> selectBindPage(Page<ApiKeySummary> page, @Param("id") @Nullable Long id,
 			@Param("keyword") @Nullable String keyword, @Param("status") @Nullable Integer status,
-			@Param("bindStatus") @Nullable Integer bindStatus);
+			@Param("bindStatus") @Nullable Integer bindStatus, @Param("orderBy") @Nullable String orderBy,
+			@Param("descending") boolean descending);
 
 	@Select("""
 		select

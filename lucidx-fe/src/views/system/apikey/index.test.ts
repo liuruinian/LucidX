@@ -1,6 +1,7 @@
 import { createPinia } from 'pinia';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import { createApiKey, getApiKeyPage, getOpenApiRoutePage, syncOpenApiRoutes } from '@/api/apikey';
 import { vPerm } from '@/directives/permission';
 import { useAuthStore } from '@/stores/auth';
@@ -52,6 +53,16 @@ function setupPinia() {
     sessionVersion: 0,
   };
   return pinia;
+}
+
+async function setupPlugins() {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/system/apikey', name: 'system:apikey', component: { template: '<div />' } }],
+  });
+  await router.push('/system/apikey');
+  await router.isReady();
+  return [setupPinia(), router];
 }
 
 const sampleApiKey = 'Aa9!' + crypto.randomUUID().slice(0, 10);
@@ -123,7 +134,7 @@ describe('ApiKeyView', () => {
   it('renders key list and creates a key showing secret once', async () => {
     const wrapper = mount(ApiKeyView, {
       attachTo: document.body,
-      global: { plugins: [setupPinia()], directives: { perm: vPerm } },
+      global: { plugins: await setupPlugins(), directives: { perm: vPerm } },
     });
     await flushPromises();
 
@@ -163,7 +174,7 @@ describe('ApiKeyView', () => {
   it('switches to API routes and requires ACL confirmation before sync', async () => {
     const wrapper = mount(ApiKeyView, {
       attachTo: document.body,
-      global: { plugins: [setupPinia()], directives: { perm: vPerm } },
+      global: { plugins: await setupPlugins(), directives: { perm: vPerm } },
     });
     await flushPromises();
 
@@ -200,7 +211,7 @@ describe('ApiKeyView', () => {
   it('请求失败时隐藏旧的密钥行，重试继续使用已提交的筛选', async () => {
     const wrapper = mount(ApiKeyView, {
       attachTo: document.body,
-      global: { plugins: [setupPinia()], directives: { vPerm } },
+      global: { plugins: await setupPlugins(), directives: { perm: vPerm } },
     });
     await flushPromises();
     expect(wrapper.text()).toContain('客户 A');
@@ -232,7 +243,7 @@ describe('ApiKeyView', () => {
   it('路由加载失败时清空旧路由，页面显示明确的重试入口', async () => {
     const wrapper = mount(ApiKeyView, {
       attachTo: document.body,
-      global: { plugins: [setupPinia()], directives: { vPerm } },
+      global: { plugins: await setupPlugins(), directives: { perm: vPerm } },
     });
     await flushPromises();
     vi.mocked(getOpenApiRoutePage).mockRejectedValueOnce(new Error('network'));
@@ -245,7 +256,7 @@ describe('ApiKeyView', () => {
   it('更多菜单脱离表格裁剪层并在视口内定位', async () => {
     const wrapper = mount(ApiKeyView, {
       attachTo: document.body,
-      global: { plugins: [setupPinia()], directives: { perm: vPerm } },
+      global: { plugins: await setupPlugins(), directives: { perm: vPerm } },
     });
     await flushPromises();
 
@@ -261,5 +272,53 @@ describe('ApiKeyView', () => {
     expect(menu.style.right).toMatch(/px$/);
 
     wrapper.unmount();
+  });
+});
+
+describe('API Key 页签 URL', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    vi.clearAllMocks();
+    vi.mocked(getApiKeyPage).mockResolvedValue({ records: [], total: '0' });
+    vi.mocked(getOpenApiRoutePage).mockResolvedValue({ records: [], total: '0' });
+  });
+
+  async function render(path = '/system/apikey') {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/system/apikey', name: 'system:apikey', component: { template: '<div />' } },
+      ],
+    });
+    await router.push(path);
+    await router.isReady();
+    const wrapper = mount(ApiKeyView, {
+      attachTo: document.body,
+      global: { plugins: [setupPinia(), router], directives: { perm: vPerm } },
+    });
+    await flushPromises();
+    return { wrapper, router };
+  }
+
+  it('restores the active tab from the URL and loads that table', async () => {
+    const { wrapper } = await render('/system/apikey?tab=routes');
+
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toContain('API 路由');
+    expect(getOpenApiRoutePage).toHaveBeenCalled();
+    expect(wrapper.find('[aria-label="API 路由筛选"]').exists()).toBe(true);
+  });
+
+  it('persists tab changes and follows browser navigation', async () => {
+    const { wrapper, router } = await render('/system/apikey?tab=routes');
+    const keysTab = wrapper.findAll('[role="tab"]').find((tab) => tab.text().includes('密钥列表'))!;
+
+    await keysTab.trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.query.tab).toBe('keys');
+    expect(keysTab.attributes('aria-selected')).toBe('true');
+
+    await router.push('/system/apikey?tab=routes');
+    await flushPromises();
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toContain('API 路由');
   });
 });

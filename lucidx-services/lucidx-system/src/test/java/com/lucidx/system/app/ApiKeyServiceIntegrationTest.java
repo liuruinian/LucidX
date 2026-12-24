@@ -21,6 +21,7 @@ import com.lucidx.system.app.dto.ApiKeyPageQuery;
 import com.lucidx.system.app.dto.ApiKeyStatusCmd;
 import com.lucidx.system.app.dto.ApiKeyUpdateCmd;
 import com.lucidx.system.app.dto.OpenApiRouteCreateCmd;
+import com.lucidx.system.app.dto.OpenApiRoutePageQuery;
 import com.lucidx.system.app.dto.OpenApiRouteSyncCmd;
 import com.lucidx.system.app.dto.OpenApiRouteUpdateCmd;
 import com.lucidx.system.app.dto.UserUpdateCmd;
@@ -151,6 +152,29 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 			assertThatThrownBy(() -> this.commandService.update(stale))
 				.isInstanceOf(ServiceException.class).hasMessageContaining("其他操作修改");
 			assertThat(this.queryService.detail(id).getCustomerName()).isEqualTo("窗口一");
+		});
+	}
+
+	@Test
+	void keyAndRoutePagesHonorWhitelistedSorting() {
+		TenantContextHolder.runWith(TENANT_A, () -> {
+			this.commandService.create(createCmd("ALPHA"));
+			this.commandService.create(createCmd("ZULU"));
+			ApiKeyPageQuery keys = new ApiKeyPageQuery();
+			keys.setOrderBy("customer_code");
+			keys.setOrderDirection("ASC");
+			assertThat(this.queryService.page(keys).records())
+				.extracting(ApiKeyVO::getCustomerCode)
+				.containsExactly("ALPHA", "ZULU");
+
+			this.routeService.create(routeCmd("alpha_route"));
+			this.routeService.create(routeCmd("zulu_route"));
+			OpenApiRoutePageQuery routes = new OpenApiRoutePageQuery();
+			routes.setOrderBy("route_key");
+			routes.setOrderDirection("ASC");
+			assertThat(this.routeService.page(routes).records())
+				.extracting(com.lucidx.system.app.vo.OpenApiRouteVO::getRouteKey)
+				.containsExactly("alpha_route", "zulu_route");
 		});
 	}
 

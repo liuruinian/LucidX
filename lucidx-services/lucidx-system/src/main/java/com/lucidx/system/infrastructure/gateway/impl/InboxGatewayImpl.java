@@ -1,5 +1,7 @@
 package com.lucidx.system.infrastructure.gateway.impl;
 
+import java.util.Locale;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucidx.common.core.ErrorCode;
@@ -25,7 +27,9 @@ public class InboxGatewayImpl implements InboxGateway {
 
 	@Override
 	public PageResult<InboxMessage> page(long recipient, PageQuery query) {
-		IPage<InboxMessage> result = this.mapper.page(new Page<>(query.getPageNum(), query.getPageSize()), recipient);
+		IPage<InboxMessage> result = this.mapper.page(new Page<>(query.getPageNum(), query.getPageSize()), recipient,
+				query.getOrderBy() == null ? null : query.getOrderBy().trim().toLowerCase(Locale.ROOT),
+				"DESC".equalsIgnoreCase(query.getOrderDirection()));
 		return PageResult.of(result.getRecords(), result.getTotal(), query);
 	}
 

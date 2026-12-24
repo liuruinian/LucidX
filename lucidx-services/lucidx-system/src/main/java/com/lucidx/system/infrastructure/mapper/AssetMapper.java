@@ -20,10 +20,28 @@ public interface AssetMapper {
 		\s\s<if test="code != null and code != ''">
 		\s\s\s\swhere code = #{code}
 		\s\s</if>
-		\s\sorder by id desc
+		\s\s<choose>
+		\s\s\t<when test="orderBy == 'code'">
+		\s\s\t\torder by lower(code) <if test="descending">desc</if><if test="!descending">asc</if>, id asc
+		\s\s\t</when>
+		\s\s\t<when test="orderBy == 'name'">
+		\s\s\t\torder by lower(name) <if test="descending">desc</if><if test="!descending">asc</if>, id asc
+		\s\s\t</when>
+		\s\s\t<when test="orderBy == 'quantity'">
+		\s\s\t\torder by quantity <if test="descending">desc</if><if test="!descending">asc</if>, id asc
+		\s\s\t</when>
+		\s\s\t<when test="orderBy == 'enabled'">
+		\s\s\t\torder by enabled <if test="descending">desc</if><if test="!descending">asc</if>, id asc
+		\s\s\t</when>
+		\s\s\t<when test="orderBy == 'email'">
+		\s\s\t\torder by lower(email) <if test="descending">desc</if><if test="!descending">asc</if>, id asc
+		\s\s\t</when>
+		\s\s\t<otherwise>order by id desc</otherwise>
+		\s\s</choose>
 		</script>
 		""")
-	IPage<AssetDO> page(IPage<AssetDO> page, @Param("code") String code);
+	IPage<AssetDO> page(IPage<AssetDO> page, @Param("code") String code,
+			@Param("orderBy") String orderBy, @Param("descending") boolean descending);
 
 	@DataScope("system:asset:list")
 	@Select("select * from lx_demo_asset where id = #{id}")

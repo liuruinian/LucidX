@@ -25,7 +25,13 @@ public interface ApiKeyBindGateway {
 	boolean existsByCustomerCode(String customerCode);
 
 	PageResult<ApiKeySummary> page(@Nullable String keyword, @Nullable Integer status,
-		@Nullable Integer bindStatus, int pageNum, int pageSize);
+		@Nullable Integer bindStatus, int pageNum, int pageSize, @Nullable String orderBy,
+		@Nullable String orderDirection);
+
+	default PageResult<ApiKeySummary> page(@Nullable String keyword, @Nullable Integer status,
+		@Nullable Integer bindStatus, int pageNum, int pageSize) {
+		return page(keyword, status, bindStatus, pageNum, pageSize, null, null);
+	}
 
 	Optional<ApiKeySummary> summary(long id);
 

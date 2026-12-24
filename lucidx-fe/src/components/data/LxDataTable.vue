@@ -1,5 +1,5 @@
 <script generic="T extends object" lang="ts" setup>
-import { computed, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   type ColumnDef,
   getCoreRowModel,
@@ -23,6 +23,9 @@ const props = withDefaults(
     density?: 'standard' | 'compact';
     maxHeight?: string;
     emptyText?: string;
+    filtered?: boolean;
+    sorts?: LxSort[];
+    scrollMemoryKey?: string;
     rowDisabled?: (row: T) => boolean;
   }>(),
   {
@@ -31,7 +34,10 @@ const props = withDefaults(
     selectable: false,
     density: 'standard',
     maxHeight: '520px',
-    emptyText: '没有匹配的记录，请调整筛选条件',
+    emptyText: undefined,
+    filtered: false,
+    sorts: undefined,
+    scrollMemoryKey: undefined,
     rowDisabled: undefined,
   },
 );
@@ -46,6 +52,10 @@ const sorting = ref<SortingState>([]);
 const selection = ref<RowSelectionState>({});
 const scroll = ref<HTMLElement>();
 const body = ref<HTMLTableSectionElement>();
+const emptyLabel = computed(
+  () => props.emptyText ?? (props.filtered ? '没有匹配的记录，请调整筛选条件' : '暂无数据'),
+);
+let restoredKey = '';
 
 const WIDTH_TOKENS: Record<string, number> = {
   short: 96,
@@ -59,10 +69,7 @@ const definitions = computed<ColumnDef<T, unknown>[]>(() =>
   props.columns.map((column) => ({
     id: column.id,
     header: column.header,
-    size:
-      typeof column.width === 'number'
-        ? column.width
-        : (WIDTH_TOKENS[column.width ?? 'medium'] ?? 140),
+    size: column.width === 'auto' ? 0 : columnSize(column),
     accessorFn: (row: T) => (column.value ? column.value(row) : column.key ? row[column.key] : ''),
     enableSorting: !!column.sortable,
     sortDescFirst: false,
@@ -94,7 +101,7 @@ const table = useVueTable({
     emit(
       'sort-change',
       sorting.value.map((item) => ({
-        field: item.id,
+        field: props.columns.find((column) => column.id === item.id)?.sortField ?? item.id,
         direction: item.desc ? 'desc' : 'asc',
       })),
     );
@@ -108,6 +115,20 @@ const table = useVueTable({
   },
 });
 
+watch(
+  () => props.sorts,
+  (sorts) => {
+    if (!sorts) return;
+    sorting.value = sorts.flatMap((sort) => {
+      const column = props.columns.find(
+        (candidate) => (candidate.sortField ?? candidate.id) === sort.field,
+      );
+      return column ? [{ id: column.id, desc: sort.direction === 'desc' }] : [];
+    });
+  },
+  { immediate: true, deep: true },
+);
+
 const tableRows = computed(() => table.getRowModel().rows);
 const allSelected = computed(() => table.getIsAllPageRowsSelected());
 const someSelected = computed(() => table.getIsSomePageRowsSelected());
@@ -117,10 +138,60 @@ function valueOf(row: T, column: LxColumn<T>) {
 }
 
 function widthOf(column: LxColumn<T>) {
+  if (column.width === 'auto') return 0;
+  return columnSize(column);
+}
+
+function columnSize(column: LxColumn<T>) {
   return typeof column.width === 'number'
     ? column.width
     : (WIDTH_TOKENS[column.width ?? 'medium'] ?? 140);
 }
+
+function widthStyle(column: LxColumn<T>) {
+  return column.width === 'auto'
+    ? { width: 'auto', minWidth: 'max-content' }
+    : { width: `${widthOf(column)}px`, minWidth: `${widthOf(column)}px` };
+}
+
+function storageKey() {
+  return props.scrollMemoryKey ? `lucidx-table-scroll:${props.scrollMemoryKey}` : '';
+}
+
+function restoreScroll() {
+  const key = storageKey();
+  if (!key || props.loading || restoredKey === key || !scroll.value) return;
+  try {
+    const saved = Number(window.sessionStorage.getItem(key) ?? '0');
+    if (Number.isFinite(saved) && saved >= 0) scroll.value.scrollTop = saved;
+  } catch {
+    // 滚动记忆不可用时不影响表格阅读。
+  }
+  restoredKey = key;
+}
+
+function saveScroll() {
+  const key = storageKey();
+  if (!key || !scroll.value) return;
+  try {
+    window.sessionStorage.setItem(key, String(scroll.value.scrollTop));
+  } catch {
+    // 滚动记忆不可用时不影响表格阅读。
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('pagehide', saveScroll);
+  void nextTick(restoreScroll);
+});
+watch(
+  () => [props.loading, props.scrollMemoryKey],
+  () => nextTick(restoreScroll),
+);
+onBeforeUnmount(() => {
+  window.removeEventListener('pagehide', saveScroll);
+  saveScroll();
+});
 
 function sortState(column: LxColumn<T>) {
   const state = table.getColumn(column.id)?.getIsSorted();
@@ -184,7 +255,7 @@ defineOptions({ name: 'LxDataTable' });
               :aria-sort="column.sortable ? sortState(column) : undefined"
               :data-column="column.id"
               :data-align="column.align || 'left'"
-              :style="{ width: `${widthOf(column)}px`, minWidth: `${widthOf(column)}px` }"
+              :style="widthStyle(column)"
             >
               <button
                 v-if="column.sortable"
@@ -258,9 +329,9 @@ defineOptions({ name: 'LxDataTable' });
               <slot name="empty">
                 <div class="lx-data-table__empty">
                   <span aria-hidden="true" class="lx-data-table__empty-icon">
-                    <LxIcon :size="18" name="search" />
+                    <LxIcon :size="18" :name="filtered ? 'search' : 'grid'" />
                   </span>
-                  <span>{{ emptyText }}</span>
+                  <span>{{ emptyLabel }}</span>
                 </div>
               </slot>
             </td>
@@ -425,6 +496,13 @@ defineOptions({ name: 'LxDataTable' });
 @media (pointer: coarse) {
   .lx-data-table[data-density='compact'] {
     --lx-row-height: var(--c-h-row);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-data-table__skeleton {
+    animation: none;
+    opacity: 1;
   }
 }
 

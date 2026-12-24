@@ -32,7 +32,13 @@ public interface ProductPackageGateway {
 		}
 	}
 
-	PageResult<ProductPackage> page(@Nullable String keyword, @Nullable String binding, int pageNum, int pageSize);
+	PageResult<ProductPackage> page(@Nullable String keyword, @Nullable String binding, int pageNum,
+			int pageSize, @Nullable String orderBy, @Nullable String orderDirection);
+
+	default PageResult<ProductPackage> page(@Nullable String keyword, @Nullable String binding, int pageNum,
+			int pageSize) {
+		return page(keyword, binding, pageNum, pageSize, null, null);
+	}
 
 	List<ResourceLink> links(List<Long> packageIds);
 

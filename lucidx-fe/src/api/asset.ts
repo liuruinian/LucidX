@@ -16,6 +16,8 @@ export function getAssetPage(query: LxTableQuery): Promise<LxTablePage<Asset>> {
   const params = {
     pageNum: query.pageNum,
     pageSize: query.pageSize,
+    orderBy: query.orderBy,
+    orderDirection: query.orderDirection,
     code: query.filters.code || undefined,
   };
   return http.get<unknown, LxTablePage<Asset>>(`${endpoint}/page`, { params });

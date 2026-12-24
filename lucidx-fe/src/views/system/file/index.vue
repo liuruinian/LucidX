@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import { deleteFile, downloadFile, getFiles, uploadFile } from '@/api/saas';
 import { type LxColumn, LxDataTable, LxPagination } from '@/components/data';
@@ -14,16 +14,43 @@ import type { StoredFile } from '@/types/saas';
 defineOptions({ name: 'FileView' });
 
 const columns: LxColumn<StoredFile>[] = [
-  { id: 'name', header: '文件名', key: 'fileName', width: 'long' },
-  { id: 'type', header: '文件类型', key: 'mediaType', width: 'medium' },
-  { id: 'size', header: '大小', value: fileSize, align: 'right', width: 'medium' },
+  {
+    id: 'name',
+    header: '文件名',
+    key: 'fileName',
+    width: 'long',
+    sortable: true,
+    sortField: 'file_name',
+  },
+  {
+    id: 'type',
+    header: '文件类型',
+    key: 'mediaType',
+    width: 'medium',
+    sortable: true,
+    sortField: 'media_type',
+  },
+  {
+    id: 'size',
+    header: '大小',
+    value: fileSize,
+    align: 'right',
+    width: 'medium',
+    sortable: true,
+    sortField: 'byte_size',
+  },
   { id: 'digest', header: 'SHA-256', slot: 'digest', mono: true, width: 'wide' },
-  { id: 'actions', header: '操作', slot: 'actions', width: 'long' },
+  { id: 'actions', header: '操作', slot: 'actions', width: 'auto' },
 ];
 
-const { rows, pageNum, pageSize, total, loading, load } = useTable({ fetchData: getFiles });
+const { rows, pageNum, pageSize, total, loading, error, sorts, load, changeSort } = useTable({
+  urlKey: 'file',
+  fetchData: getFiles,
+});
 const picker = ref<HTMLInputElement>();
-const loadError = ref('');
+const loadError = computed(() =>
+  error.value instanceof Error ? error.value.message : error.value ? '加载文件失败，请重试' : '',
+);
 const pending = ref<StoredFile>();
 const deleteError = ref('');
 const deleting = ref(false);
@@ -41,11 +68,10 @@ function fileSize(file: StoredFile) {
 }
 
 async function refresh() {
-  loadError.value = '';
   try {
     await load();
-  } catch (cause) {
-    loadError.value = cause instanceof Error ? cause.message : '加载文件失败，请重试';
+  } catch {
+    // useTable 保留最新错误，模板提供重试入口。
   }
 }
 
@@ -143,6 +169,9 @@ onMounted(refresh);
       :rows="rows"
       empty-text="暂无文件"
       label="文件列表"
+      :sorts="sorts"
+      scroll-memory-key="file"
+      @sort-change="changeSort"
     >
       <template #digest="{ row }">
         <details>

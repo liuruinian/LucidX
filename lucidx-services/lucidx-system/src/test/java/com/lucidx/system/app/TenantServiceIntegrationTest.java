@@ -150,6 +150,18 @@ class TenantServiceIntegrationTest {
 	}
 
 	@Test
+	void pageHonorsWhitelistedTenantSorting() {
+		this.tenantCommandService.create(cmd("alpha", "首位企业"));
+		this.tenantCommandService.create(cmd("zulu", "末位企业"));
+		TenantPageQuery query = new TenantPageQuery();
+		query.setOrderBy("tenant_code");
+		query.setOrderDirection("ASC");
+		assertThat(this.tenantQueryService.page(query).records())
+			.extracting(TenantVO::getTenantCode)
+			.containsExactly("alpha", "zulu");
+	}
+
+	@Test
 	void pageMatchesLiteralKeywordsAndContactsWithoutTreatingWildcardsAsPatterns() {
 		TenantCreateCmd special = cmd("acme_1", "研发 A&B 50%");
 		special.setContactPerson("李工");

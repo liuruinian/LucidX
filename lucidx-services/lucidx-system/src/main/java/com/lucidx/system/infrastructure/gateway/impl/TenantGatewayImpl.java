@@ -1,8 +1,10 @@
 package com.lucidx.system.infrastructure.gateway.impl;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucidx.common.core.ErrorCode;
@@ -104,13 +106,12 @@ public class TenantGatewayImpl implements TenantGateway {
 
 	@Override
 	public PageResult<Tenant> page(@Nullable String keyword, @Nullable String status, @Nullable String validity,
-			int pageNum, int pageSize) {
+			int pageNum, int pageSize, @Nullable String orderBy, @Nullable String orderDirection) {
 		String pattern = keyword == null || keyword.isBlank() ? null
 				: "%" + keyword.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-		Page<TenantDO> page = this.tenantMapper.selectPage(new Page<>(pageNum, pageSize),
-			Wrappers.<TenantDO>lambdaQuery()
+		LambdaQueryWrapper<TenantDO> wrapper = Wrappers.<TenantDO>lambdaQuery()
 				// 大小写不敏感搜索：{0} 是参数占位符，不拼接字符串
-				.and(pattern != null, wrapper -> wrapper
+				.and(pattern != null, query -> query
 					.apply("lower(tenant_code) like lower({0})", pattern)
 					.or()
 					.apply("lower(tenant_name) like lower({0})", pattern)
@@ -121,10 +122,39 @@ public class TenantGatewayImpl implements TenantGateway {
 				.apply("EXPIRED".equals(validity), "expire_at <= current_timestamp")
 				.apply("EXPIRING".equals(validity),
 					"expire_at > current_timestamp and expire_at <= current_timestamp + interval '720 hours'")
-				.orderByDesc(TenantDO::getCreatedAt)
-				.orderByDesc(TenantDO::getId));
+				;
+		applyOrder(wrapper, orderBy, orderDirection);
+		Page<TenantDO> page = this.tenantMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
 		List<Tenant> records = page.getRecords().stream().map(TenantConverter::toDomain).toList();
 		return PageResult.of(records, page.getTotal(), pageNum, pageSize);
+	}
+
+	private void applyOrder(LambdaQueryWrapper<TenantDO> wrapper, @Nullable String orderBy,
+			@Nullable String orderDirection) {
+		String field = orderBy == null ? "" : orderBy.trim().toLowerCase(Locale.ROOT);
+		boolean desc = "DESC".equalsIgnoreCase(orderDirection);
+		switch (field) {
+			case "tenant_code" -> order(wrapper, desc, TenantDO::getTenantCode);
+			case "tenant_name" -> order(wrapper, desc, TenantDO::getTenantName);
+			case "status" -> order(wrapper, desc, TenantDO::getStatus);
+			case "expire_at" -> order(wrapper, desc, TenantDO::getExpireAt);
+			case "max_users" -> order(wrapper, desc, TenantDO::getMaxUsers);
+			case "contact_person" -> order(wrapper, desc, TenantDO::getContactPerson);
+			case "created_at" -> order(wrapper, desc, TenantDO::getCreatedAt);
+			case "updated_at" -> order(wrapper, desc, TenantDO::getUpdatedAt);
+			default -> wrapper.orderByDesc(TenantDO::getCreatedAt);
+		}
+		wrapper.orderByDesc(TenantDO::getId);
+	}
+
+	private void order(LambdaQueryWrapper<TenantDO> wrapper, boolean desc,
+			com.baomidou.mybatisplus.core.toolkit.support.SFunction<TenantDO, ?> column) {
+		if (desc) {
+			wrapper.orderByDesc(column);
+		}
+		else {
+			wrapper.orderByAsc(column);
+		}
 	}
 
 	@Override

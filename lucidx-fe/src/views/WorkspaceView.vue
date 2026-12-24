@@ -10,15 +10,21 @@ import LxIcon from '@/components/ui/LxIcon.vue';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useMenuStore } from '@/stores/menu';
+import { useWorkspaceStore } from '@/stores/workspace';
 import type { NavNode } from '@/types/navigation';
 import type { Resource } from '@/types/system';
 
 const authStore = useAuthStore();
 const menuStore = useMenuStore();
+const workspace = useWorkspaceStore();
 const loading = ref(true);
 const loadError = ref(false);
 const lastUpdated = ref<Date | null>(null);
 const stats = ref<Partial<Record<'tenants' | 'users' | 'roles' | 'resources', number>>>({});
+const roleNames = ref<Record<string, string>>({});
+const platformScope = computed(
+  () => authStore.profile?.tenantCode.toLowerCase() === 'platform' && !authStore.actingTenantCode,
+);
 
 const identity = computed(() => ({
   username: authStore.profile?.username ?? '—',
@@ -26,6 +32,13 @@ const identity = computed(() => ({
   roles: authStore.profile?.roles ?? [],
   permissions: authStore.profile?.permissions ?? [],
 }));
+
+const roleItems = computed(() =>
+  identity.value.roles.map((code) => ({
+    code,
+    name: roleNames.value[code] ?? fallbackRoleName(code),
+  })),
+);
 
 const quickLinks = computed(() => {
   const leaves: NavNode[] = [];
@@ -36,7 +49,13 @@ const quickLinks = computed(() => {
     });
   };
   walk(menuStore.navTree);
-  return leaves.slice(0, 6);
+  const byCode = new Map(leaves.map((node) => [node.resourceCode, node]));
+  const ordered = [
+    ...workspace.pinned.map((code) => byCode.get(code)),
+    ...workspace.recent.map((code) => byCode.get(code)),
+    ...leaves,
+  ].filter((node): node is NavNode => !!node);
+  return [...new Map(ordered.map((node) => [node.resourceCode, node])).values()].slice(0, 6);
 });
 
 const firstPage = { pageNum: 1, pageSize: 1, filters: {} };
@@ -48,6 +67,7 @@ const metricCards = computed(() =>
       icon: 'building',
       tone: 'teal',
       permission: 'system:tenant:list',
+      scope: platformScope.value ? '平台范围' : '当前租户',
       read: async () => Number((await getTenantPage(firstPage)).total),
     },
     {
@@ -56,6 +76,7 @@ const metricCards = computed(() =>
       icon: 'users',
       tone: 'blue',
       permission: 'system:user:list',
+      scope: platformScope.value ? '平台范围' : '当前租户',
       read: async () => Number((await getUserPage(firstPage)).total),
     },
     {
@@ -64,7 +85,14 @@ const metricCards = computed(() =>
       icon: 'shield',
       tone: 'green',
       permission: 'system:role:list',
-      read: async () => Number((await getRolePage(firstPage)).total),
+      scope: platformScope.value ? '平台范围' : '当前租户',
+      read: async () => {
+        const page = await getRolePage({ pageNum: 1, pageSize: 200, filters: {} });
+        roleNames.value = Object.fromEntries(
+          page.records.map((role) => [role.roleCode, role.roleName]),
+        );
+        return Number(page.total);
+      },
     },
     {
       key: 'resources' as const,
@@ -72,6 +100,7 @@ const metricCards = computed(() =>
       icon: 'tree',
       tone: 'amber',
       permission: 'system:menu:list',
+      scope: '平台范围',
       read: async () => countResources(await getMenuTree()),
     },
   ].filter((card) => authStore.hasPermission(card.permission)),
@@ -84,6 +113,17 @@ const updatedLabel = computed(() => {
 
 function countResources(nodes: Resource[]): number {
   return nodes.reduce((total, node) => total + 1 + countResources(node.children ?? []), 0);
+}
+
+function fallbackRoleName(code: string) {
+  const known: Record<string, string> = {
+    ROLE_ADMIN: '平台管理员',
+    ADMIN: '平台管理员',
+    TENANT_ADMIN: '租户管理员',
+    ROLE_USER: '普通用户',
+    USER: '普通用户',
+  };
+  return known[code] ?? code.replace(/^ROLE_/, '').replace(/_/g, ' ');
 }
 
 async function load() {
@@ -106,7 +146,7 @@ onMounted(load);
 
 <template>
   <div class="workspace-view">
-    <LxPageHeader subtitle="统一查看当前工作空间、账号权限与常用管理入口。" title="工作台">
+    <LxPageHeader subtitle="统一查看当前工作空间、账号权限与快捷入口。" title="工作台">
       <template #meta>
         <span v-if="updatedLabel" class="workspace-view__updated">{{ updatedLabel }}</span>
       </template>
@@ -133,7 +173,7 @@ onMounted(load);
     <section
       v-if="metricCards.length"
       :aria-busy="loading"
-      aria-label="平台数据概览"
+      :aria-label="platformScope ? '平台数据概览' : '当前租户数据概览'"
       class="overview-strip"
     >
       <div
@@ -143,7 +183,10 @@ onMounted(load);
         class="overview-strip__item"
       >
         <span class="overview-strip__icon"><LxIcon :name="item.icon" :size="16" /></span>
-        <span class="overview-strip__label">{{ item.label }}</span>
+        <span class="overview-strip__label">
+          {{ item.label }}
+          <small>{{ item.scope }}</small>
+        </span>
         <strong :class="{ 'is-loading': loading }">{{ stats[item.key] ?? '—' }}</strong>
       </div>
     </section>
@@ -152,24 +195,36 @@ onMounted(load);
       <section class="workspace-panel">
         <div class="workspace-panel__header">
           <div>
-            <h2>常用管理</h2>
-            <p>从当前账号可见的菜单快速进入。</p>
+            <h2>快捷入口</h2>
+            <p>固定常用页面，最近访问会自动排在前面。</p>
           </div>
         </div>
         <div v-if="quickLinks.length" class="quick-links">
-          <RouterLink
-            v-for="item in quickLinks"
-            :key="item.resourceCode"
-            :to="item.routePath || '/404'"
-            class="quick-link"
-          >
-            <span class="quick-link__icon"><LxIcon :name="item.icon || 'grid'" :size="18" /></span>
-            <span class="quick-link__text">
-              <strong>{{ item.resourceName }}</strong>
-              <small>{{ item.resourceCode }}</small>
-            </span>
-            <LxIcon :size="15" name="chevronRight" />
-          </RouterLink>
+          <div v-for="item in quickLinks" :key="item.resourceCode" class="quick-link">
+            <RouterLink
+              :to="item.routePath || '/404'"
+              class="quick-link__main"
+              @click="workspace.recordVisit(item.resourceCode)"
+            >
+              <span class="quick-link__icon"
+                ><LxIcon :name="item.icon || 'grid'" :size="18"
+              /></span>
+              <span class="quick-link__text">
+                <strong>{{ item.resourceName }}</strong>
+                <small>{{ item.resourceCode }}</small>
+              </span>
+              <LxIcon :size="15" name="chevronRight" />
+            </RouterLink>
+            <button
+              :aria-label="`${workspace.isPinned(item.resourceCode) ? '取消固定' : '固定'}${item.resourceName}`"
+              :aria-pressed="workspace.isPinned(item.resourceCode)"
+              class="quick-link__pin"
+              type="button"
+              @click="workspace.togglePin(item.resourceCode)"
+            >
+              {{ workspace.isPinned(item.resourceCode) ? '已固定' : '固定' }}
+            </button>
+          </div>
         </div>
         <div v-else class="workspace-empty">
           <span class="workspace-empty__icon"><LxIcon :size="18" name="grid" /></span>
@@ -196,7 +251,13 @@ onMounted(load);
           </div>
           <div>
             <dt>角色</dt>
-            <dd>{{ identity.roles.join('、') || '—' }}</dd>
+            <dd>
+              <span v-for="role in roleItems" :key="role.code" class="role-item">
+                <strong>{{ role.name }}</strong>
+                <small>{{ role.code }}</small>
+              </span>
+              <span v-if="!roleItems.length">—</span>
+            </dd>
           </div>
           <div>
             <dt>权限数量</dt>
@@ -320,6 +381,14 @@ onMounted(load);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    small {
+      display: block;
+      margin-top: 2px;
+      color: var(--c-ink-500);
+      font-size: var(--c-text-sm);
+      font-weight: 400;
+    }
   }
 }
 
@@ -399,6 +468,7 @@ onMounted(load);
 }
 
 .quick-link {
+  position: relative;
   display: flex;
   min-width: 0;
   min-height: 68px;
@@ -417,6 +487,33 @@ onMounted(load);
     border-color: var(--c-control-border);
     background: var(--c-hover);
     color: var(--c-ink-900);
+  }
+
+  &__main {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: var(--c-s3);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  &__pin {
+    align-self: flex-start;
+    padding: 2px var(--c-s1);
+    border: 0;
+    border-radius: var(--c-r-xs);
+    background: transparent;
+    color: var(--c-ink-500);
+    font-size: var(--c-text-sm);
+    cursor: pointer;
+
+    &:hover,
+    &[aria-pressed='true'] {
+      background: var(--c-brand-50);
+      color: var(--c-brand-700);
+    }
   }
 
   &__icon {
@@ -486,6 +583,25 @@ onMounted(load);
     text-align: right;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .role-item {
+    display: inline-flex;
+    margin-left: var(--c-s2);
+    flex-direction: column;
+    line-height: 1.3;
+    text-align: right;
+
+    strong {
+      font-size: var(--c-text-md);
+      font-weight: 500;
+    }
+
+    small {
+      color: var(--c-ink-500);
+      font-family: var(--c-font-mono);
+      font-size: var(--c-text-sm);
+    }
   }
 }
 

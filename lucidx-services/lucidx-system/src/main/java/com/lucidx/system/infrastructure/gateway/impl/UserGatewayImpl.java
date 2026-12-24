@@ -60,14 +60,16 @@ public class UserGatewayImpl implements UserGateway {
 
 	@Override
 	public PageResult<PageItem> managementPage(@Nullable String keyword, @Nullable String status,
-			int pageNum, int pageSize) {
+			int pageNum, int pageSize, @Nullable String orderBy, @Nullable String orderDirection) {
 		Page<PageItem> page = new Page<>(pageNum, pageSize);
 		// PostgreSQL LIKE 默认以反斜杠转义。搜索框只接受普通文本，用户名中的下划线也应按字面匹配。
 		String pattern = keyword == null || keyword.isBlank() ? null
 				: "%" + keyword.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
 		String state = status == null || status.isBlank() ? null : status;
 		List<PageItem> items = this.userMapper.managementPage(page, pattern, state,
-				TenantContextHolder.require().platformWide());
+				TenantContextHolder.require().platformWide(),
+				orderBy == null ? null : orderBy.trim().toLowerCase(java.util.Locale.ROOT),
+				"DESC".equalsIgnoreCase(orderDirection));
 		return PageResult.of(items, page.getTotal(), pageNum, pageSize);
 	}
 

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import { getMessages, markMessageRead } from '@/api/saas';
 import { type LxColumn, LxDataTable, LxPagination } from '@/components/data';
@@ -13,27 +13,47 @@ import type { InboxMessage } from '@/types/saas';
 defineOptions({ name: 'NotificationView' });
 
 const columns: LxColumn<InboxMessage>[] = [
-  { id: 'status', header: '状态', slot: 'status', width: 'short' },
-  { id: 'content', header: '站内消息', slot: 'content', width: 'flex' },
+  {
+    id: 'status',
+    header: '状态',
+    slot: 'status',
+    width: 'short',
+    sortable: true,
+    sortField: 'read_at',
+  },
+  {
+    id: 'content',
+    header: '站内消息',
+    slot: 'content',
+    width: 'flex',
+    sortable: true,
+    sortField: 'subject',
+  },
   {
     id: 'time',
     header: '收件时间',
     width: 'long',
     value: (row) => new Date(row.createdAt).toLocaleString('zh-CN', { hour12: false }),
+    sortable: true,
+    sortField: 'created_at',
   },
-  { id: 'actions', header: '操作', slot: 'actions', width: 'medium' },
+  { id: 'actions', header: '操作', slot: 'actions', width: 'auto' },
 ];
 
-const { rows, pageNum, pageSize, total, loading, load } = useTable({ fetchData: getMessages });
-const loadError = ref('');
+const { rows, pageNum, pageSize, total, loading, error, sorts, load, changeSort } = useTable({
+  urlKey: 'notification',
+  fetchData: getMessages,
+});
+const loadError = computed(() =>
+  error.value instanceof Error ? error.value.message : error.value ? '加载消息失败，请重试' : '',
+);
 const updating = ref('');
 
 async function refresh() {
-  loadError.value = '';
   try {
     await load();
-  } catch (cause) {
-    loadError.value = cause instanceof Error ? cause.message : '加载消息失败，请重试';
+  } catch {
+    // useTable 保留最新错误，模板提供重试入口。
   }
 }
 
@@ -71,6 +91,9 @@ onMounted(refresh);
       :rows="rows"
       empty-text="暂无站内消息"
       label="收件箱"
+      :sorts="sorts"
+      scroll-memory-key="notification"
+      @sort-change="changeSort"
     >
       <template #status="{ row }">
         <LxStatusTag

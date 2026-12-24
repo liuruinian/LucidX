@@ -298,6 +298,8 @@ defineOptions({ name: 'OrganizationUnitView' });
       :row-key="(row: DirectoryRow) => row.id"
       :rows="displayRows"
       density="compact"
+      :filtered="hasFilter"
+      :empty-text="hasFilter ? `没有匹配的${label}，请调整筛选条件` : `暂无${label}`"
     >
       <template #name="{ row }">
         <div

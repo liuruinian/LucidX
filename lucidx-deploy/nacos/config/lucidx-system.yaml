@@ -1,15 +1,18 @@
 # Nacos Data ID: lucidx-system.yaml
-# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP (LUCIDX)
+# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP（默认 LUCIDX）
+# 导入服务：System
 #
-# 只放与 application-common.yaml 不同的项，以及「环境相关」的覆盖。
-# 结构性策略（安全放行清单、租户忽略表）留在仓库的 application.yaml 里，
-# 避免一次配置刷新就把隔离面悄悄改掉。
+# System 的端口与启动标记。公共 HTTP、数据库和 Redis 配置来自 shared-*.yaml。
+# 结构性策略（安全放行清单、租户忽略表）保留在服务 application.yaml，避免配置刷新改变隔离面。
+# 敏感信息：本文件不保存数据库密码、内部令牌或 API-Key 主密钥。
+# 生效方式：端口变更需要滚动重启；smoke marker 仅用于启动校验。
 
 server:
+  # System HTTP 端口；容器或反向代理可映射为其他外部端口。
   port: 8082
   shutdown: graceful
 
 lucidx:
   smoke:
-    # 启动闸门：能读到这个 marker 说明远端配置确实被拉下来了
+    # 启动闸门：精确匹配服务名、Data ID 与实际 Nacos 分组，证明预期配置已被加载。
     marker: lucidx-system.yaml@${NACOS_GROUP:LUCIDX}

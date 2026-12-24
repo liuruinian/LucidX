@@ -8,7 +8,7 @@
 
 ## 1. 文档定位与架构原则
 
-LucidX 是**企业级 SaaS 多租户微服务快速开发平台**。默认聚合 32 个模块，包含 11 个 Starter 和 4 个服务。已具备组织、用户、角色、资源、字典、产品包、API-Key、OIDC、数据与字段权限、审计、BFF 及 A0 CI 门禁。首版支持 PostgreSQL + ROW。
+LucidX 是**企业级 SaaS 多租户微服务快速开发平台**。默认聚合 33 个模块，包含 11 个 Starter 和 4 个服务。已具备组织、用户、角色、资源、字典、产品包、API-Key、OIDC、数据与字段权限、审计、BFF 及 A0 CI 门禁。首版支持 PostgreSQL + ROW。
 
 所有代码变更遵循以下原则：
 
@@ -42,6 +42,7 @@ LucidX/
 │   └── lucidx-api-system/                Feign 契约 + 快照 DTO + 失败关闭兜底（不含实现）
 ├── lucidx-tooling/
 │   ├── lucidx-codegen/                   JSON 清单代码生成命令行
+│   ├── lucidx-config-toolkit/            离线环境变量生成、校验与配置说明
 │   └── lucidx-test-support/              Testcontainers 基类 / 租户隔离三断言 / ArchUnit 规则 / 一致性校验
 ├── lucidx-starters/
 │   ├── lucidx-web-spring-boot-starter/               统一异常 / traceId / XSS / Jackson / 校验分组

@@ -1,7 +1,10 @@
 # Nacos Data ID: lucidx-gateway.yaml
-# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP (LUCIDX)
+# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP（默认 LUCIDX）
+# 导入服务：Gateway
 #
-# 路由表：只转发业务前缀，/internal/** 无路由（天然不可达）
+# Gateway 端口、业务路由、限流预算与灰度开关。/internal/** 不配置路由，天然不可达。
+# 敏感信息：本文件不保存 JWT 密钥、Redis 密码或内部令牌。
+# 生效方式：路由和 metadata 可刷新；端口与灰度策略变更建议滚动重启并观察限流指标。
 server:
   port: 8080
   shutdown: graceful
@@ -12,38 +15,46 @@ spring:
       server:
         webflux:
           routes:
-            # 浏览器会话 BFF：登录/会话/业务代理，浏览器不直连 /oauth2/**
+            # 浏览器会话 BFF：登录、会话与业务代理；浏览器不直连 /oauth2/**。
             - id: lucidx-bff
               uri: lb://lucidx-bff
               metadata:
+                # 每秒补充令牌数，按租户与用户组合限流。
                 lx-rate: 100
+                # 突发容量，允许短时突发请求。
                 lx-burst: 200
+                # 单副本最大在途请求数。
                 lx-concurrency: 128
               predicates:
                 - Path=/bff/**
-            # 授权服务：换令牌 / JWKS / 授权端点 / 表单登录
+            # 授权服务：换令牌、JWKS、授权端点与表单登录。
             - id: lucidx-auth
               uri: lb://lucidx-auth
               metadata:
+                # 授权端点通常按客户端或来源限流，默认阈值低于业务接口。
                 lx-rate: 20
                 lx-burst: 40
                 lx-concurrency: 32
               predicates:
                 - Path=/oauth2/**,/login,/connect/**
-            # 系统服务：按已验签的租户与用户组合限流
+            # 系统服务：按已验证的租户与用户组合限流。
             - id: lucidx-system
               uri: lb://lucidx-system
               metadata:
+                # 每个租户与用户组合每秒补充令牌数。
                 lx-rate: 100
+                # 每个限流键的突发容量。
                 lx-burst: 200
+                # 单副本最大在途请求数。
                 lx-concurrency: 128
               predicates:
                 - Path=/system/**
 
 lucidx:
   smoke:
+    # 启动闸门：精确匹配服务名、Data ID 与实际 Nacos 分组，证明预期配置已被加载。
     marker: lucidx-gateway.yaml@${NACOS_GROUP:LUCIDX}
   gateway:
     gray:
-      # v0.1 默认不开灰度，需要时改 percentage 或 tenant-tags
+      # v0.1 默认关闭灰度。percentage 为百分比；tenant-tags 用于按租户标签定向放量。
       percentage: 0

@@ -1,14 +1,24 @@
 # Nacos Data ID: lucidx-bff.yaml
-# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP (LUCIDX)
+# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP（默认 LUCIDX）
+# 导入服务：BFF
 #
-# BFF 的环境相关项；PKCE、Cookie、限流阈值等结构性默认值保留在服务 application.yaml。
+# BFF 的会话、Cookie、跨域与代理配置。PKCE 和授权码流程默认开启，不在 Nacos 关闭。
+# 敏感信息：本文件不保存 OAuth 客户端密钥、会话密钥或内部令牌。
+# 生效方式：会话和 Cookie 参数变更需要滚动重启；允许来源与可信代理必须按站点精确配置。
 lucidx:
   bff:
+    # BFF 总开关；生产默认启用。
     enabled: ${BFF_ENABLED:true}
+    # 会话续期间隔，同时受空闲期限限制；不是 Access Token 的固定轮换周期。
     renewal-interval: ${BFF_RENEWAL_INTERVAL:30s}
+    # 生产必须为 true，并配合 __Host- Cookie 名与 HTTPS。
     cookie-secure: ${BFF_COOKIE_SECURE:false}
+    # 会话 Cookie 名；生产使用 __Host- 前缀，禁止 Domain 和 Path 属性。
     session-cookie-name: ${BFF_SESSION_COOKIE_NAME:lx_session}
+    # 允许的浏览器来源，逗号分隔；必须填精确 HTTPS 来源，不能使用通配符或带路径。
     allowed-origins: ${BFF_ALLOWED_ORIGINS:http://localhost:3001,http://127.0.0.1:3001,http://localhost:3000,http://127.0.0.1:3000}
+    # 仅信任这些代理传来的 X-Forwarded-For，逗号分隔具体 IP；不要信任任意来源。
     trusted-proxies: ${BFF_TRUSTED_PROXIES:}
   smoke:
+    # 启动闸门：精确匹配服务名、Data ID 与实际 Nacos 分组，证明预期配置已被加载。
     marker: lucidx-bff.yaml@${NACOS_GROUP:LUCIDX}

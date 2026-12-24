@@ -30,6 +30,7 @@
         <module>lucidx-api/lucidx-api-system</module>
         <module>lucidx-tooling/lucidx-test-support</module>
         <module>lucidx-tooling/lucidx-codegen</module>
+        <module>lucidx-tooling/lucidx-config-toolkit</module>
         <module>lucidx-starters/lucidx-web-spring-boot-starter</module>
         <module>lucidx-starters/lucidx-orm-spring-boot-starter</module>
         <module>lucidx-starters/lucidx-datascope-spring-boot-starter</module>

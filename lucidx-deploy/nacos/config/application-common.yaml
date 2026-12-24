@@ -1,39 +1,60 @@
 # Nacos Data ID: application-common.yaml
-# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP (LUCIDX)
+# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP（默认 LUCIDX）
+# 导入服务：System、Auth、BFF、Gateway
 #
-# 全平台公共默认：Actuator / Jackson / 日志级别。服务级覆盖写在 lucidx-{service}.yaml。
-# 默认值一律写在代码里，这里只放「所有服务都该一致」的项，避免配置刷新把代码兜底覆盖掉。
+# 全平台公共默认：HTTP 客户端预算、Actuator、Jackson 与日志级别。
+# 服务级覆盖写在 lucidx-{service}.yaml；结构性安全策略保留在服务 application.yaml。
+# 敏感信息：本文件不保存密码、令牌或私钥。
+# 生效方式：标有 refreshEnabled=true 的配置可刷新；连接池和并发预算变更仍建议滚动重启。
 
 spring:
   mvc:
     problemdetails:
+      # 关闭 Spring 默认 ProblemDetail，统一返回项目 R 响应体。
       enabled: false
 
-# 进程启动时创建并校验，每个下游使用独立的连接池和并发预算。变更需滚动重启。
+# 进程启动时创建并校验；每个下游使用独立连接池和并发预算。
+# 时间单位均为毫秒。调整前先确认下游容量与入口代理超时，变更需滚动重启。
 lucidx:
   http:
+    # 建立 TCP/TLS 连接的最长等待时间。
     connect-timeout-ms: ${LX_HTTP_CONNECT_TIMEOUT_MS:3000}
+    # 等待下游响应头的最长等待时间。
     response-timeout-ms: ${LX_HTTP_RESPONSE_TIMEOUT_MS:5000}
+    # 流式响应两个数据块之间的最长等待时间。
     stream-timeout-ms: ${LX_HTTP_STREAM_TIMEOUT_MS:30000}
+    # 单次普通 HTTP 调用总超时，包含连接、响应头和正文读取。
     total-timeout-ms: ${LX_HTTP_TOTAL_TIMEOUT_MS:15000}
+    # 单次流式 HTTP 调用总超时，应覆盖允许的最长流式时长。
     stream-total-timeout-ms: ${LX_HTTP_STREAM_TOTAL_TIMEOUT_MS:120000}
+    # 获取并发许可的最长等待时间；超时立即失败，不无限排队。
     acquire-timeout-ms: ${LX_HTTP_ACQUIRE_TIMEOUT_MS:500}
+    # 每个下游连接池最大连接数。
     max-connections: ${LX_HTTP_MAX_CONNECTIONS:64}
+    # 每个下游最大等待队列长度。
     max-pending: ${LX_HTTP_MAX_PENDING:32}
+    # 每个下游最大并发调用数。
     max-concurrent: ${LX_HTTP_MAX_CONCURRENT:48}
+    # 熔断统计滑动窗口大小，单位为请求数。
     window-size: ${LX_HTTP_WINDOW_SIZE:40}
+    # 触发熔断判断所需的最小请求数。
     minimum-calls: ${LX_HTTP_MINIMUM_CALLS:20}
+    # 失败率阈值，单位为百分比；达到阈值且满足最小请求数后打开熔断。
     failure-rate: ${LX_HTTP_FAILURE_RATE:50}
+    # 熔断打开后的恢复等待秒数。
     open-seconds: ${LX_HTTP_OPEN_SECONDS:15}
 
 management:
   endpoints:
     web:
       exposure:
+        # 生产仅暴露健康检查与信息端点，禁止开放 env、configprops、heapdump 等敏感端点。
         include: health,info
   endpoint:
     health:
+      # 不向调用方返回组件详情，避免泄露数据库、Redis 等内部信息。
       show-details: never
+      # 启用 Kubernetes 存活和就绪探针。
       probes:
         enabled: true
   health:
@@ -44,6 +65,7 @@ management:
 
 logging:
   level:
+    # 生产默认 INFO；排障时可短期调整，但禁止长期开启 DEBUG 打印敏感载荷。
     root: INFO
     com.lucidx: INFO
     com.alibaba.nacos: WARN

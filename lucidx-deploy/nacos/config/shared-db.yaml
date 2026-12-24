@@ -1,33 +1,55 @@
 # Nacos Data ID: shared-db.yaml
-# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP (LUCIDX)
+# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP（默认 LUCIDX）
+# 导入服务：System、Auth、BFF、Gateway
 #
-# PostgreSQL 连接：凭据只能来自环境变量（DB_USERNAME / DB_PASSWORD），配置仓不留明文。
+# PostgreSQL 连接与 Flyway 配置。数据库地址、账号和密码必须由部署环境注入。
+# 敏感信息：DB_USERNAME、DB_PASSWORD 不得写入 Nacos 明文或仓库。
+# 生效方式：数据源和连接池变更需要滚动重启；Flyway 仅由 System 首次启动执行。
 
 spring:
   datasource:
+    # PostgreSQL 16 官方驱动。
     driver-class-name: org.postgresql.Driver
+    # JDBC URL：DB_HOST/DB_PORT/DB_NAME 为必填环境项；ApplicationName 用于数据库侧定位连接来源。
     url: jdbc:postgresql://${DB_HOST:127.0.0.1}:${DB_PORT:5432}/${DB_NAME:lucidx}?ApplicationName=${spring.application.name:lucidx}&reWriteBatchedInserts=true
+    # 数据库账号，建议为每个服务分配最小权限账号。
     username: ${DB_USERNAME:}
+    # 数据库密码，必须由密钥管理系统或部署环境注入。
     password: ${DB_PASSWORD:}
     hikari:
+      # 连接池名称，用于监控和线程 dump 定位。
       pool-name: lucidx-hikari
+      # 数据库 schema，默认 public；生产按隔离方案调整。
       schema: ${DB_SCHEMA:public}
+      # 每个服务实例的最大连接数，需结合数据库总连接预算设置。
       maximum-pool-size: ${DB_POOL_MAX:10}
+      # 连接池最小空闲连接数。
       minimum-idle: ${DB_POOL_MIN:2}
+      # 获取连接的最长等待时间，单位毫秒。
       connection-timeout: ${DB_CONNECTION_TIMEOUT_MS:10000}
+      # 连接有效性校验超时，单位毫秒。
       validation-timeout: ${DB_VALIDATION_TIMEOUT_MS:3000}
+      # 空闲连接回收时间，单位毫秒。
       idle-timeout: ${DB_IDLE_TIMEOUT_MS:600000}
+      # 连接最大存活时间，单位毫秒，应小于数据库或中间件的空闲超时。
       max-lifetime: ${DB_MAX_LIFETIME_MS:1800000}
   flyway:
+    # System 首次启动执行迁移；其他服务沿用同一配置，部署时按发布方案确认。
     enabled: true
+    # 迁移脚本唯一事实源位于 lucidx-deploy/sql，并复制到类路径 db/migration。
     locations: classpath:db/migration
+    # 允许对已有非空 schema 建立基线；新库保持默认即可。
     baseline-on-migrate: true
+    # 启动时校验已应用迁移与类路径脚本一致，禁止跳过。
     validate-on-migrate: true
 
 lucidx:
   orm:
     budget:
-      # 每个服务分配自己的连接份额。额外副本必须覆盖滚动发布和未退出的旧进程。
+      # 以下参数用于启动时校验数据库连接预算，避免副本扩容后耗尽数据库连接。
+      # 当前服务最大副本数。
       max-replicas: ${DB_MAX_REPLICAS:1}
+      # 滚动发布期间额外保留的旧副本数。
       extra-replicas: ${DB_EXTRA_REPLICAS:1}
+      # 预留给其他服务或管理工具的连接数。
       other-connections: ${DB_OTHER_CONNECTIONS:10}

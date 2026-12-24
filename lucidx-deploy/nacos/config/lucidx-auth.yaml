@@ -1,9 +1,12 @@
 # Nacos Data ID: lucidx-auth.yaml
-# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP (LUCIDX)
+# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP（默认 LUCIDX）
+# 导入服务：Auth
 #
-# Auth 的结构性安全策略仍保留在服务 application.yaml，
-# 这里提供环境配置入口和启动标记，便于验证 Nacos 配置链路完整。
+# Auth 的环境配置入口与启动标记。结构性安全策略保留在服务 application.yaml。
+# 敏感信息：客户端密钥、JWK 私钥和内部令牌由环境变量或密钥文件注入，不写在本文件。
+# 生效方式：smoke marker 用于启动校验；安全策略变更需要滚动重启。
 
 lucidx:
   smoke:
+    # 启动闸门：精确匹配服务名、Data ID 与实际 Nacos 分组，证明预期配置已被加载。
     marker: lucidx-auth.yaml@${NACOS_GROUP:LUCIDX}

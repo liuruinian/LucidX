@@ -1,32 +1,54 @@
 # Nacos Data ID: shared-redis.yaml
-# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP (LUCIDX)
-# 默认采用 Cluster。单机和哨兵部署替换整个 cluster 段，三种拓扑不混用。
+# namespace: NACOS_CONFIG_NAMESPACE / group: NACOS_GROUP（默认 LUCIDX）
+# 导入服务：System、Auth、BFF、Gateway
+#
+# Redis 连接与 Lettuce 客户端配置。默认使用 Cluster；单机或哨兵部署必须替换整个拓扑段。
+# 敏感信息：REDIS_PASSWORD 不得写入 Nacos 明文或仓库。
+# 生效方式：拓扑、认证和连接池变更需要滚动重启；线程与队列参数也建议重启后观察。
 spring:
   data:
     redis:
       cluster:
+        # Cluster 节点列表，使用逗号分隔；生产必须使用内网稳定地址并开启认证/TLS。
         nodes: ${REDIS_NODES:127.0.0.1:6371,127.0.0.1:6372,127.0.0.1:6373}
+        # 集群重定向的最大跟随次数。
         max-redirects: ${REDIS_MAX_REDIRECTS:3}
+      # Redis ACL 用户名；未启用 ACL 时可留空。
       username: ${REDIS_USERNAME:}
+      # Redis 密码，必须由密钥管理系统或部署环境注入。
       password: ${REDIS_PASSWORD:}
       ssl:
+        # 生产跨网络或合规场景必须启用 TLS，并配置受信任证书。
         enabled: ${REDIS_SSL:false}
+      # 单次 Redis 命令超时。
       timeout: ${REDIS_TIMEOUT:3s}
+      # 建立 Redis 连接超时。
       connect-timeout: ${REDIS_CONNECT_TIMEOUT:3s}
       lettuce:
         pool:
+          # 启用 Lettuce 连接池，避免高并发下连接抖动。
           enabled: true
+          # 连接池最大活跃连接数。
           max-active: ${REDIS_POOL_MAX:16}
+          # 连接池最大空闲连接数。
           max-idle: ${REDIS_POOL_MAX_IDLE:8}
+          # 连接池最小空闲连接数。
           min-idle: ${REDIS_POOL_MIN_IDLE:1}
+          # 获取连接的最长等待时间。
           max-wait: ${REDIS_POOL_WAIT:3s}
+        # 应用关闭时等待 Lettuce 资源释放的最长时间。
         shutdown-timeout: 200ms
 
 lucidx:
   redis:
     client:
+      # 网络 I/O 线程数，通常不超过容器分配的 CPU 核数。
       io-threads: ${REDIS_IO_THREADS:4}
+      # 命令回调与计算线程数。
       computation-threads: ${REDIS_COMPUTATION_THREADS:4}
+      # 异步任务队列容量；队列满时按失败关闭策略处理。
       queue-capacity: ${REDIS_QUEUE_CAPACITY:1024}
+      # 断线重连最小退避时间。
       reconnect-min: ${REDIS_RECONNECT_MIN:100ms}
+      # 断线重连最大退避时间。
       reconnect-max: ${REDIS_RECONNECT_MAX:5s}

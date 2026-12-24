@@ -4,7 +4,7 @@
 
 ## 模块与请求路径
 
-默认 Maven 聚合 32 个模块，含 11 个 Starter、4 个服务。父 POM 独立管理编译参数和插件，依赖版本由 `lucidx-dependencies` 统一管理。
+默认 Maven 聚合 33 个模块，含 11 个 Starter、4 个服务。父 POM 独立管理编译参数和插件，依赖版本由 `lucidx-dependencies` 统一管理。
 
 ```text
 浏览器 → 同源 /bff → lucidx-bff:8083 → lucidx-gateway:8080 → lucidx-system:8082 → PostgreSQL
@@ -19,7 +19,7 @@
 | `lucidx-starters` | Web、ORM、数据范围、审计、资源服务器、Redis、日志、网关、存储、通知和 HTTP 弹性 |
 | `lucidx-services` | System、Auth、BFF 和 Gateway。仅通过契约通信 |
 | `lucidx-fe` | Vue 管理台。浏览器使用 HttpOnly Cookie，写入需要 CSRF |
-| `lucidx-tooling` | 测试支撑与开发工具 |
+| `lucidx-tooling` | 测试支撑、代码生成与离线配置工具 |
 | `lucidx-deploy` | Flyway 脚本、配置模板、容器编排和运维工具 |
 
 ## 本机前置条件

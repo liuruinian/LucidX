@@ -32,6 +32,10 @@ desktop.ini
 .env
 *.env.local
 .env.*
+!.env.example
+!**/.env.example
+# Canonical templates are env.example / cloud.env.example; keep site-local defaults private.
+/lucidx-deploy/.env.example
 
 # Secrets
 *.key

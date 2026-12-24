@@ -18,7 +18,6 @@ import com.lucidx.system.domain.ability.DepartmentHierarchy;
 import com.lucidx.system.domain.gateway.DepartmentGateway;
 import com.lucidx.system.domain.gateway.OrganizationGateway;
 import com.lucidx.system.domain.gateway.PostGateway;
-import com.lucidx.system.domain.gateway.TenantGateway;
 import com.lucidx.system.domain.gateway.UserGateway;
 import com.lucidx.system.domain.gateway.UserMembershipGateway;
 import com.lucidx.system.domain.model.entity.Department;
@@ -36,17 +35,15 @@ public class UserMembershipServiceImpl implements UserMembershipService {
 	private final OrganizationGateway organizations;
 	private final DepartmentGateway departments;
 	private final PostGateway posts;
-	private final TenantGateway tenants;
 
 	public UserMembershipServiceImpl(UserGateway users, UserMembershipGateway memberships,
 			OrganizationGateway organizations, DepartmentGateway departments,
-					PostGateway posts, TenantGateway tenants) {
+					PostGateway posts) {
 		this.users = users;
 		this.memberships = memberships;
 		this.organizations = organizations;
 		this.departments = departments;
 		this.posts = posts;
-		this.tenants = tenants;
 	}
 
 	@Override
@@ -115,7 +112,7 @@ public class UserMembershipServiceImpl implements UserMembershipService {
 			}
 		}
 		this.memberships.replace(userId, target);
-		this.tenants.bumpSessionVersion(TenantContextHolder.require().tenantId());
+		this.users.bumpUserSessionVersion(userId);
 	}
 
 	private void requireUser(long id) {

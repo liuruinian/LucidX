@@ -68,7 +68,7 @@ class BaselineMigrationTest {
 			.sorted()
 			.map(String::valueOf)
 			.forEach(expected::add);
-		expected.addAll(List.of("11", "12", "13", "14", "15"));
+		expected.addAll(List.of("11", "12", "13", "14", "15", "16", "17"));
 		expected.sort(java.util.Comparator.comparingLong(Long::parseLong));
 
 		assertThat(this.jdbcTemplate.queryForObject(
@@ -225,14 +225,16 @@ class BaselineMigrationTest {
 			.containsExactly("V7__tenant_provisioning.sql", "V8__file_object.sql", "V9__notification.sql",
 				"V10__demo_asset.sql");
 		assertThat(this.jdbcTemplate.queryForList("""
-			select script from flyway_schema_history where version in ('11','12','13','14','15')
+			select script from flyway_schema_history where version in ('11','12','13','14','15','16','17')
 			order by installed_rank
 			""", String.class)).containsExactly(
 				"V11__policy_revision.sql",
 				"V12__audit_delivery.sql",
 				"V13__audit_monthly_maintenance.sql",
 				"V14__api_key_reconciliation.sql",
-				"V15__api_key_delivery.sql"
+				"V15__api_key_delivery.sql",
+				"V16__user_session_resource_revision.sql",
+				"V17__file_cleanup_claim_lease.sql"
 			);
 
 		for (String table : List.of("lx_tenant_provisioning", "lx_file_object", "lx_file_cleanup", "lx_notify_outbox",

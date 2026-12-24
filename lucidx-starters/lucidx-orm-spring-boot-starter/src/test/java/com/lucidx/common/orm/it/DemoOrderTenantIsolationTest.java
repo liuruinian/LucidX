@@ -8,6 +8,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
+import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.orm.tenant.TenantIgnoreStatements;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
@@ -27,6 +28,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 租户隔离端到端验证：真实 PostgreSQL + 真实 MyBatis-Plus 拦截器 + 真实 SQL 改写。
@@ -125,6 +127,32 @@ class DemoOrderTenantIsolationTest extends TenantIsolationTestSupport {
 		assertThat(((Number) row.get("tenant_id")).longValue()).isEqualTo(this.tenantA.tenantId());
 		assertThat(row.get("created_by")).isEqualTo(this.tenantA.tenantCode());
 		assertThat(row.get("created_at")).isNotNull();
+	}
+
+	@Test
+	@DisplayName("显式当前租户字面量允许插入")
+	void explicitCurrentTenantLiteralShouldBeAccepted() {
+		TenantContextHolder.runWith(this.tenantA,
+				() -> this.demoOrderMapper.insertExplicitCurrentTenant(960_001L, "current"));
+		assertThat(tenantIdOf(960_001L)).isEqualTo(this.tenantA.tenantId());
+	}
+
+	@Test
+	@DisplayName("显式其他租户字面量在 SQL 执行前拒绝")
+	void explicitForeignTenantLiteralShouldBeRejected() {
+		assertThatThrownBy(() -> TenantContextHolder.runWith(this.tenantA,
+				() -> this.demoOrderMapper.insertExplicitForeignTenant(960_002L, "foreign")))
+				.hasRootCauseInstanceOf(ServiceException.class);
+		assertThat(this.jdbcTemplate.queryForObject(
+				"select count(*) from t_demo_order where id=?", Long.class, 960_002L)).isZero();
+	}
+
+	@Test
+	@DisplayName("无法证明安全的参数化租户值失败关闭")
+	void parameterizedTenantShouldFailClosed() {
+		assertThatThrownBy(() -> TenantContextHolder.runWith(this.tenantA,
+				() -> this.demoOrderMapper.insertParameterizedTenant(960_003L, this.tenantA.tenantId(), "param")))
+				.hasRootCauseInstanceOf(ServiceException.class);
 	}
 
 	@Test

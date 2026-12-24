@@ -224,4 +224,25 @@ describe('menuForm helpers', () => {
     expect(payload).not.toHaveProperty('routePath');
     expect(payload).not.toHaveProperty('apiPattern');
   });
+
+  it('includes the loaded resource revision in update payloads', () => {
+    const payload = toUpdateResourceInput(
+      '21',
+      formFromResource({
+        id: '21',
+        revision: '7',
+        resourceType: 'BUTTON',
+        scope: 'T',
+        resourceCode: 'system:user:create',
+        resourceName: '新建用户',
+        perms: 'system:user:create',
+        sortNo: 30,
+        visible: false,
+        status: 'DISABLED',
+      } as Resource),
+      '7',
+    );
+
+    expect(payload).toHaveProperty('expectedRevision', '7');
+  });
 });

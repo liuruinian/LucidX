@@ -40,7 +40,8 @@ public class PermissionQueryServiceImpl implements PermissionQueryService {
 				grants.tenant().getTenantCode(),
 				roleCodes,
 				permissions,
-				grants.tenant().getSessionVersion()
+					grants.tenant().getSessionVersion(),
+					grants.userSessionVersion()
 			);
 		});
 	}

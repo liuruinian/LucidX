@@ -8,7 +8,6 @@ import java.util.concurrent.Semaphore;
 import com.lucidx.common.audit.Audited;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
-import com.lucidx.common.core.util.IdGenerator;
 import com.lucidx.common.dto.PageQuery;
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.common.permission.DataScopePolicy;
@@ -21,14 +20,19 @@ import com.lucidx.system.domain.gateway.FileCleanupGateway;
 import com.lucidx.system.domain.gateway.FileGateway;
 import com.lucidx.system.domain.model.entity.FileObject;
 import com.lucidx.system.domain.model.entity.FileUpload;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @ConditionalOnProperty(name = "lucidx.storage.enabled", havingValue = "true")
 public class FileService {
+	private static final Logger log = LoggerFactory.getLogger(FileService.class);
+
 	private final SaasAccess access;
 
 	private final FileGateway files;
@@ -37,14 +41,28 @@ public class FileService {
 
 	private final ObjectStore store;
 
+	private final FileUploadTransactionService uploadTransactions;
+
+	private final FileDownloadTransactionService downloadTransactions;
+
+	private final FileUploadHeartbeat uploadHeartbeat;
+
+	private final FileAuditFailureService auditFailures;
+
 	// 同时限制解码图片的堆峰值与上传意图所需的嵌套数据库连接。
 	private final Semaphore uploads = new Semaphore(2);
 
-	public FileService(SaasAccess access, FileGateway files, FileCleanupGateway cleanup, ObjectStore store) {
+	public FileService(SaasAccess access, FileGateway files, FileCleanupGateway cleanup, ObjectStore store,
+			FileUploadTransactionService uploadTransactions, FileDownloadTransactionService downloadTransactions,
+			FileUploadHeartbeat uploadHeartbeat, FileAuditFailureService auditFailures) {
 		this.access = access;
 		this.files = files;
 		this.cleanup = cleanup;
 		this.store = store;
+		this.uploadTransactions = uploadTransactions;
+		this.downloadTransactions = downloadTransactions;
+		this.uploadHeartbeat = uploadHeartbeat;
+		this.auditFailures = auditFailures;
 	}
 
 	@Transactional(readOnly = true)
@@ -57,56 +75,81 @@ public class FileService {
 		return PageResult.of(output, result.total(), query);
 	}
 
-	@Transactional
-	@Audited(operation = "system:file:upload", targetType = "FILE", fromResult = true)
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public FileVO upload(String fileName, String contentType, long size, InputStream source) {
-		DataScopePolicy actor = this.access.require("system:file:upload");
-		if (!actor.permitsCreation()) {
-			throw new ServiceException(ErrorCode.FORBIDDEN);
-		}
-		if (!this.uploads.tryAcquire()) {
-			throw new ServiceException(ErrorCode.OPERATION_REJECTED, "上传繁忙，请稍后重试");
-		}
+		boolean acquired = false;
+		boolean staged = false;
+		boolean transactionAttempted = false;
+		ObjectKey key = null;
+		long actor = 0;
 		try {
+			DataScopePolicy policy = this.access.require("system:file:upload");
+			if (!policy.permitsCreation()) {
+				throw new ServiceException(ErrorCode.FORBIDDEN);
+			}
+			if (!this.uploads.tryAcquire()) {
+				throw new ServiceException(ErrorCode.OPERATION_REJECTED, "上传繁忙，请稍后重试");
+			}
+			acquired = true;
+			actor = policy.userId();
 			FileUpload upload = FileUpload.read(fileName, contentType, size, source);
-			ObjectKey key = ObjectKey.generate(actor.tenantId());
-			FileObject file = new FileObject(IdGenerator.nextId(), key, fileName, contentType, size, upload.sha256());
+			key = ObjectKey.generate(policy.tenantId());
 
-			this.cleanup.stage(key, actor.userId());
-			// 删除意图在外层提交前不可见。上传、元数据或审计失败后数据库回滚会恢复这条清理记录。
-			this.cleanup.confirm(key, actor.userId());
-			try (InputStream content = upload.open()) {
+			this.cleanup.stage(key, actor);
+			staged = true;
+			try (FileUploadHeartbeat.Lease lease = this.uploadHeartbeat.start(key, actor);
+					InputStream content = upload.open()) {
 				this.store.put(key, contentType, size, content);
 			}
-			this.files.insert(file, actor.userId());
-			return FileVO.from(file);
+			transactionAttempted = true;
+			return this.uploadTransactions.recordUpload(upload, key, actor);
 		}
 		catch (IOException failure) {
-			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "存储写入失败", failure);
+			ServiceException error = new ServiceException(ErrorCode.SYSTEM_ERROR, "存储写入失败", failure);
+			auditFailure(error, false, transactionAttempted, () -> this.auditFailures.upload(error));
+			compensate(key, actor, staged, error);
+			throw error;
+		}
+		catch (RuntimeException failure) {
+			auditFailure(failure, false, transactionAttempted, () -> this.auditFailures.upload(failure));
+			compensate(key, actor, staged, failure);
+			throw failure;
 		}
 		finally {
-			this.uploads.release();
+			if (acquired) {
+				this.uploads.release();
+			}
 		}
 	}
 
-	@Transactional
-	@Audited(operation = "system:file:download", targetType = "FILE")
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public FileDownload download(long id) {
-		this.access.require("system:file:download");
-		FileObject file = this.files.forDownload(id);
-		if (file.byteSize() < 1 || file.byteSize() > FileUpload.MAX_BYTES) {
-			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "文件元数据无效");
-		}
-
-		try (InputStream source = this.store.open(file.objectKey())) {
-			byte[] bytes = source.readNBytes((int) file.byteSize() + 1);
-			if (bytes.length != file.byteSize() || !file.sha256().equals(FileUpload.sha256(bytes))) {
-				throw new ServiceException(ErrorCode.SYSTEM_ERROR, "文件完整性检查失败");
+		boolean completionAttempted = false;
+		try {
+			this.access.require("system:file:download");
+			FileObject file = this.downloadTransactions.metadata(id);
+			if (file.byteSize() < 1 || file.byteSize() > FileUpload.MAX_BYTES) {
+				throw new ServiceException(ErrorCode.SYSTEM_ERROR, "文件元数据无效");
 			}
-			return new FileDownload(FileVO.from(file), bytes);
+
+			try (InputStream source = this.store.open(file.objectKey())) {
+				byte[] bytes = source.readNBytes((int) file.byteSize() + 1);
+				if (bytes.length != file.byteSize() || !file.sha256().equals(FileUpload.sha256(bytes))) {
+					throw new ServiceException(ErrorCode.SYSTEM_ERROR, "文件完整性检查失败");
+				}
+				completionAttempted = true;
+				this.downloadTransactions.completeDownload(id);
+				return new FileDownload(FileVO.from(file), bytes);
+			}
 		}
 		catch (IOException failure) {
-			throw new ServiceException(ErrorCode.SYSTEM_ERROR, "存储读取失败", failure);
+			ServiceException error = new ServiceException(ErrorCode.SYSTEM_ERROR, "存储读取失败", failure);
+			auditFailure(error, true, completionAttempted, () -> this.auditFailures.download(id, error));
+			throw error;
+		}
+		catch (RuntimeException failure) {
+			auditFailure(failure, true, completionAttempted, () -> this.auditFailures.download(id, failure));
+			throw failure;
 		}
 	}
 
@@ -116,5 +159,33 @@ public class FileService {
 		DataScopePolicy actor = this.access.require("system:file:delete");
 		FileObject file = this.files.delete(id);
 		this.cleanup.scheduleRemoval(file.objectKey(), actor.userId());
+	}
+
+	private void auditFailure(RuntimeException failure, boolean download, boolean attempted, Runnable audit) {
+		if (attempted) {
+			return;
+		}
+		try {
+			audit.run();
+		}
+		catch (RuntimeException auditError) {
+			failure.addSuppressed(auditError);
+			log.error("FILE_FAILURE_AUDIT_FAILED operation={} errorType={}", download ? "download" : "upload",
+					auditError.getClass().getSimpleName());
+		}
+	}
+
+	private void compensate(ObjectKey key, long actor, boolean staged, RuntimeException failure) {
+		if (!staged || key == null) {
+			return;
+		}
+		try {
+			this.cleanup.compensate(key, actor);
+		}
+		catch (RuntimeException cleanupError) {
+			failure.addSuppressed(cleanupError);
+			log.error("FILE_CLEANUP_COMPENSATION_FAILED tenantId={} errorType={}", key.tenantId(),
+					cleanupError.getClass().getSimpleName());
+		}
 	}
 }

@@ -691,15 +691,17 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
 		createMenu.setScope("T");
 		createMenu.setResourceCode("it:pkg:menu");
 		createMenu.setResourceName("产品包引用测试菜单");
+		createMenu.setRoutePath("/it/pkg/menu");
+		createMenu.setComponent("system/menu/index");
 		long menuId = this.resourceCommandService.create(createMenu);
 		long packageId = createPackage("it_pkg_ref", "引用保护测试", List.of(menuId));
 		try {
-			assertThatThrownBy(() -> this.resourceCommandService.delete(menuId))
+			assertThatThrownBy(() -> this.resourceCommandService.delete(menuId, revisionOf(menuId)))
 				.isInstanceOf(ServiceException.class)
 				.hasMessageContaining("产品包引用");
 
 			this.productPackageCommandService.delete(packageId);
-			this.resourceCommandService.delete(menuId);
+			this.resourceCommandService.delete(menuId, revisionOf(menuId));
 			assertThat(this.jdbcTemplate.queryForObject(
 				"select count(*) from lx_sys_resource where id = ?", Long.class, menuId)).isZero();
 		}
@@ -718,6 +720,11 @@ class ProductPackageServiceIntegrationTest extends AbstractPersistenceIntegratio
 		cmd.setRemark("集成测试");
 		cmd.setResourceIds(resourceIds);
 		return this.productPackageCommandService.create(cmd);
+	}
+
+	private String revisionOf(long resourceId) {
+		return this.jdbcTemplate.queryForObject("select revision from lx_sys_resource where id = ?",
+			String.class, resourceId).toString();
 	}
 
 	private void ensureTenant(long id, String code, String name, String type) {

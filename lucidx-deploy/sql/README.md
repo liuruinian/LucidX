@@ -23,6 +23,8 @@ sql/
 │   ├── V13__audit_monthly_maintenance.sql
 │   ├── V14__api_key_reconciliation.sql
 │   ├── V15__api_key_delivery.sql
+│   ├── V16__user_session_resource_revision.sql
+│   ├── V17__file_cleanup_claim_lease.sql
 │   └── workflow/、report/、rule/、integration/  # 可选模块的独立版本段
 ├── seed/                       # Flyway 可重复种子（校验和变化时重跑，必须幂等）
 │   ├── R__tenant_seed.sql      # 平台租户（id=1, platform, PLATFORM）
@@ -58,6 +60,8 @@ sql/
 - **A4 队列前提**：Auth/BFF 审计先写入 Redis Stream `lx:{audit-<SOURCE>}:pending`，Relay 收到中心明确 ACK 后才 `XDEL`；Redis 必须启用 AOF（本地 compose 已配置 `appendonly yes` 与持久卷），并设置 `AUDIT_REDIS_DURABILITY_CONFIRMED=true`。未确认持久化或队列满时失败关闭，不静默丢审计。
 - **A5 OIDC 绑定**：`V6__oidc_binding.sql` 新增 `lx_sys_oidc_binding(tenant_id, issuer, subject) -> user_id` 与用户索引，不建业务外键；删除用户由应用服务同事务清理绑定，租户删除仍受既有用户存在保护。只按受控租户、issuer、subject 精确映射本地用户，不按邮箱自动合并，不自动授予角色。
 - **校验和不一致** 时停止升级，保留现场，从已发布制品还原脚本并检查部署版本。禁止直接删除或改写 Flyway 历史记录。
+- **V16 用户会话与资源版本**：新增用户级 `user_session_version`、资源 `revision`、用户表策略刷新触发器和活跃可见菜单路由唯一索引。迁移前会检查重复路由并明确失败，需先人工合并。新 System 同时校验 JWT `tsv`/`uv`，缺少 `uv` 按 0 兼容；资源更新/删除必须提交 `expectedRevision`。应用回退时保留新增列、触发器和索引，禁止回退迁移。
+- **V17 文件清理租约**：为 `lx_file_cleanup` 增加 `kind`、`lease_until` 和 `claim_token`。`UPLOAD` 意图由上传心跳续租，`DELETE` 意图用于显式删除和失败补偿；worker 先短事务领取，再事务外删除对象，最后按令牌完成或重试。应用回退时保留新增列和待清理任务，禁止回退迁移。
 
 ## 本地引导
 
@@ -102,3 +106,5 @@ ORDER BY relid;
 
 V15 在现有 API-Key 绑定上追加操作、租约和联动标记，默认只同步标签。旧版对账器无法识别待删除和待写凭证的记录。
 升级、回退和故障补偿先按[同步操作说明](../../docs/implementation/security.md)排空旧写入并检查待办。
+
+V16 的用户级撤销、资源乐观并发和文件事务边界升级/回退步骤见[生产安全说明](../../docs/implementation/security.md#阶段-a用户级撤销资源版本与文件事务边界)。

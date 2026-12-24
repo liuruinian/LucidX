@@ -44,7 +44,7 @@ PowerShell 7 需要可用的 JDK 21、Python 3.11+、Docker 和 Node.js 22.12+�
 | 模块、BOM 和 Enforcer | `python .github/scripts/check_build_policy.py --exercise-enforcer` |
 | 工作区与暂存区秘密检查 | `python .github/scripts/check_secrets.py` 和 `python .github/scripts/check_secrets.py --staged` |
 | 自动化工具测试 | `python -m unittest discover -s .github/scripts -p 'test_*.py'` |
-| 基线与生成产物漂移 | `python .github/scripts/check_baseline.py` 和 `python .github/scripts/check_generated_artifacts.py --require-installed --standalone` |
+| 基线与生成产物漂移 | `python .github/scripts/check_baseline.py`（含 SQL 资源组件路径检查）和 `python .github/scripts/check_generated_artifacts.py --require-installed --standalone` |
 | 生产配置拒绝测试 | `python -u lucidx-deploy/scripts/verify_production.py` |
 | 本地全栈与安全探针 | `python -u lucidx-deploy/scripts/run_local_stack.py stack` |
 | 实际运行依赖 | `python .github/scripts/check_runtime_dependencies.py` |

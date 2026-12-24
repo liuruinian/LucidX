@@ -13,6 +13,7 @@ import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
 import com.lucidx.system.app.service.TenantQueryService;
+import com.lucidx.system.app.service.UserQueryService;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -30,8 +31,11 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public final class SystemSessionGuard implements WebMvcConfigurer, HandlerInterceptor {
 	private final TenantQueryService tenants;
 
-	public SystemSessionGuard(TenantQueryService tenants) {
+	private final UserQueryService users;
+
+	public SystemSessionGuard(TenantQueryService tenants, UserQueryService users) {
 		this.tenants = tenants;
+		this.users = users;
 	}
 
 	@Override
@@ -68,6 +72,26 @@ public final class SystemSessionGuard implements WebMvcConfigurer, HandlerInterc
 			|| current.sessionVersion() == null || current.sessionVersion() != context.sessionVersion()) {
 			throw new ServiceException(ErrorCode.SESSION_VERSION_MISMATCH, "权限已变更，请重新登录");
 		}
+		long tokenUserVersion = userVersion(token.getClaimAsString(LxConstants.CLAIM_USER_TSV));
+		if (tokenUserVersion != this.users.userSessionVersion(Long.parseLong(token.getSubject()))) {
+			throw new ServiceException(ErrorCode.SESSION_VERSION_MISMATCH, "账号状态已变更，请重新登录");
+		}
 		return true;
+	}
+
+	private static long userVersion(String value) {
+		if (value == null || value.isBlank()) {
+			return 0L;
+		}
+		try {
+			long version = Long.parseLong(value);
+			if (version < 0) {
+				throw new NumberFormatException("negative user session version");
+			}
+			return version;
+		}
+		catch (NumberFormatException invalid) {
+			throw new ServiceException(ErrorCode.UNAUTHORIZED, "用户会话版本无效");
+		}
 	}
 }

@@ -46,4 +46,6 @@ public class ResourceDO {
 
 	private String status;
 
+	private Long revision;
+
 }

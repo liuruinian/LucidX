@@ -232,7 +232,7 @@ class PolicySnapshotIntegrationTest extends AbstractPersistenceIntegrationTest {
 	}
 
 	@Test
-	void disabledOrDeletedUserInvalidatesIssuedClaimsEvenWithoutDepartmentMembership() {
+	void disabledOrDeletedUserInvalidatesOnlyThatUsersClaims() {
 		LxTenant context = LxTenant.of(TENANT, "policy-test", IsolationMode.ROW, 0L);
 		UserUpdateCmd update = new UserUpdateCmd();
 		update.setId(USER);
@@ -240,9 +240,13 @@ class PolicySnapshotIntegrationTest extends AbstractPersistenceIntegrationTest {
 
 		TenantContextHolder.runWith(context, () -> this.users.update(update));
 
-		assertThat(this.tenants.findById(TENANT).orElseThrow().getSessionVersion()).isEqualTo(1);
+		assertThat(this.jdbcTemplate.queryForObject(
+				"select user_session_version from lx_sys_user where id=?", Long.class, USER)).isOne();
+		assertThat(this.tenants.findById(TENANT).orElseThrow().getSessionVersion()).isZero();
 		TenantContextHolder.runWith(context, () -> this.users.delete(USER));
-		assertThat(this.tenants.findById(TENANT).orElseThrow().getSessionVersion()).isEqualTo(2);
+		assertThat(this.jdbcTemplate.queryForObject(
+				"select count(*) from lx_sys_user where id=?", Long.class, USER)).isZero();
+		assertThat(this.tenants.findById(TENANT).orElseThrow().getSessionVersion()).isZero();
 	}
 
 	@Test

@@ -10,6 +10,7 @@ import com.lucidx.system.infrastructure.dataobject.UserAuthRow;
 import com.lucidx.system.infrastructure.dataobject.UserDO;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -51,6 +52,12 @@ public interface UserMapper extends BaseMapper<UserDO> {
 		</script>
 		""")
 	@Nullable Integer accountLimit(@Param("tenantId") long tenantId, @Param("lockLimit") boolean lockLimit);
+
+	@Select("select user_session_version from lx_sys_user where id = #{userId}")
+	@Nullable Long selectUserSessionVersion(@Param("userId") long userId);
+
+	@Update("update lx_sys_user set user_session_version = user_session_version + 1 where id = #{userId}")
+	int bumpUserSessionVersion(@Param("userId") long userId);
 
 	@TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
 	@Select("""

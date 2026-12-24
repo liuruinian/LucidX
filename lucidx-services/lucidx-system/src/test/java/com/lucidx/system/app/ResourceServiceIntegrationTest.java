@@ -3,6 +3,12 @@ package com.lucidx.system.app;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
@@ -10,10 +16,12 @@ import com.lucidx.common.tenant.IsolationMode;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
 import com.lucidx.system.app.dto.ResourceCreateCmd;
+import com.lucidx.system.app.dto.ResourceUpdateCmd;
 import com.lucidx.system.app.service.ResourceCommandService;
 import com.lucidx.system.app.service.ResourceQueryService;
 import com.lucidx.system.app.service.TenantResourceService;
 import com.lucidx.system.app.vo.ResourceVO;
+import com.lucidx.system.domain.gateway.ResourceGateway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,6 +32,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -51,17 +61,25 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
 
 	private final TenantResourceService tenantResourceService;
 
+	private final ResourceGateway resourceGateway;
+
+	private final PlatformTransactionManager transactions;
+
 	@Autowired
 	ResourceServiceIntegrationTest(
 		JdbcTemplate jdbcTemplate,
 		ResourceCommandService resourceCommandService,
 		ResourceQueryService resourceQueryService,
-		TenantResourceService tenantResourceService
+		TenantResourceService tenantResourceService,
+		ResourceGateway resourceGateway,
+		PlatformTransactionManager transactions
 	) {
 		super(jdbcTemplate);
 		this.resourceCommandService = resourceCommandService;
 		this.resourceQueryService = resourceQueryService;
 		this.tenantResourceService = tenantResourceService;
+		this.resourceGateway = resourceGateway;
+		this.transactions = transactions;
 	}
 
 	private static List<Long> flattenIds(List<ResourceVO> nodes) {
@@ -132,19 +150,201 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
 	}
 
 	@Test
+	@DisplayName("可见菜单必须具备合法路由与组件路径")
+	void visibleMenuMustHaveAValidPageTarget() {
+		ResourceCreateCmd missingRoute = cmd(1000L, "MENU", "T", "it:menu:missing-route");
+		missingRoute.setVisible(true);
+		assertThatThrownBy(() -> this.resourceCommandService.create(missingRoute))
+				.isInstanceOf(ServiceException.class)
+				.extracting(failure -> ((ServiceException) failure).getCode())
+				.isEqualTo(ErrorCode.PARAM_INVALID.getCode());
+
+		ResourceCreateCmd missingComponent = cmd(1000L, "MENU", "T", "it:menu:missing-component");
+		missingComponent.setVisible(true);
+		missingComponent.setRoutePath("/it/menu");
+		assertThatThrownBy(() -> this.resourceCommandService.create(missingComponent))
+				.isInstanceOf(ServiceException.class);
+
+		ResourceCreateCmd invalidComponent = cmd(1000L, "MENU", "T", "it:menu:invalid-component");
+		invalidComponent.setVisible(true);
+		invalidComponent.setRoutePath("/it/menu-invalid");
+		invalidComponent.setComponent("../outside");
+		assertThatThrownBy(() -> this.resourceCommandService.create(invalidComponent))
+				.isInstanceOf(ServiceException.class);
+	}
+
+	@Test
+	@DisplayName("活跃可见菜单路由归一化后唯一")
+	void activeVisibleMenuRoutesMustBeUnique() {
+		ResourceCreateCmd first = cmd(1000L, "MENU", "T", "it:menu:route-first");
+		first.setVisible(true);
+		first.setRoutePath("/IT/MENU-ROUTE/");
+		first.setComponent("system/user/index");
+		this.resourceCommandService.create(first);
+
+		ResourceCreateCmd duplicate = cmd(1000L, "MENU", "T", "it:menu:route-second");
+		duplicate.setVisible(true);
+		duplicate.setRoutePath("/it/menu-route");
+		duplicate.setComponent("system/role/index");
+		assertThatThrownBy(() -> this.resourceCommandService.create(duplicate))
+				.isInstanceOf(ServiceException.class)
+				.extracting(failure -> ((ServiceException) failure).getCode())
+				.isEqualTo(ErrorCode.CONFLICT.getCode());
+	}
+
+	@Test
+	@DisplayName("资源更新和删除拒绝过期版本")
+	void staleResourceUpdatesAndDeletesAreRejected() {
+		long id = this.resourceCommandService.create(cmd(1200L, "BUTTON", "T", "it:btn:revision"));
+		ResourceUpdateCmd first = new ResourceUpdateCmd();
+		first.setId(id);
+		first.setResourceName("第一次更新");
+		first.setPerms("it:btn:revision");
+		first.setSortNo(1);
+		first.setVisible(true);
+		first.setStatus("ACTIVE");
+		first.setExpectedRevision("0");
+		this.resourceCommandService.update(first);
+
+		ResourceUpdateCmd stale = new ResourceUpdateCmd();
+		stale.setId(id);
+		stale.setResourceName("过期更新");
+		stale.setPerms("it:btn:revision");
+		stale.setSortNo(2);
+		stale.setVisible(true);
+		stale.setStatus("ACTIVE");
+		stale.setExpectedRevision("0");
+		assertThatThrownBy(() -> this.resourceCommandService.update(stale))
+				.isInstanceOf(ServiceException.class)
+				.extracting(failure -> ((ServiceException) failure).getCode())
+				.isEqualTo(ErrorCode.CONFLICT.getCode());
+		assertThatThrownBy(() -> this.resourceCommandService.delete(id, "0"))
+				.isInstanceOf(ServiceException.class)
+				.extracting(failure -> ((ServiceException) failure).getCode())
+				.isEqualTo(ErrorCode.CONFLICT.getCode());
+	}
+
+	@Test
+	@DisplayName("资源更新和删除必须显式携带版本")
+	void resourceMutationsRequireExpectedRevision() {
+		long id = this.resourceCommandService.create(cmd(1200L, "BUTTON", "T", "it:btn:required-revision"));
+		ResourceUpdateCmd missing = new ResourceUpdateCmd();
+		missing.setId(id);
+		missing.setResourceName("缺少版本");
+		missing.setPerms("it:btn:required-revision");
+		missing.setSortNo(1);
+		missing.setVisible(true);
+		missing.setStatus("ACTIVE");
+
+		assertThatThrownBy(() -> this.resourceCommandService.update(missing))
+			.isInstanceOf(ServiceException.class)
+			.extracting(failure -> ((ServiceException) failure).getCode())
+			.isEqualTo(ErrorCode.PARAM_INVALID.getCode());
+		assertThatThrownBy(() -> this.resourceCommandService.delete(id, null))
+			.isInstanceOf(ServiceException.class)
+			.extracting(failure -> ((ServiceException) failure).getCode())
+			.isEqualTo(ErrorCode.PARAM_INVALID.getCode());
+	}
+
+	@Test
+	@DisplayName("删除父资源与创建子节点串行，不能留下孤儿")
+	void childCreationAndParentDeletionUseTheSameLock() throws Exception {
+		ResourceCreateCmd menu = cmd(1000L, "MENU", "T", "it:menu:lock-parent");
+		menu.setVisible(true);
+		menu.setRoutePath("/it/menu/lock-parent");
+		menu.setComponent("system/menu/index");
+		long parentId = this.resourceCommandService.create(menu);
+		CountDownLatch locked = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+
+		try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+			Future<?> deletion = executor.submit(() -> new TransactionTemplate(this.transactions)
+				.executeWithoutResult(status -> {
+					this.resourceGateway.findByIdForUpdate(parentId).orElseThrow();
+					locked.countDown();
+					try {
+						release.await();
+					}
+					catch (InterruptedException failure) {
+						Thread.currentThread().interrupt();
+						throw new IllegalStateException(failure);
+					}
+					this.resourceCommandService.delete(parentId, "0");
+				}));
+			assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+
+			Future<?> creation = executor.submit(() -> this.resourceCommandService
+				.create(cmd(parentId, "BUTTON", "T", "it:btn:lock-child")));
+			try {
+				assertThatThrownBy(() -> creation.get(100, TimeUnit.MILLISECONDS))
+					.isInstanceOf(TimeoutException.class);
+			}
+			finally {
+				release.countDown();
+			}
+			deletion.get(10, TimeUnit.SECONDS);
+			assertThatThrownBy(creation::get).hasRootCauseInstanceOf(ServiceException.class)
+				.hasStackTraceContaining("父节点不存在");
+		}
+
+		assertThat(this.jdbcTemplate.queryForObject(
+			"select count(*) from lx_sys_resource where parent_id = ?", Long.class, parentId)).isZero();
+	}
+
+	@Test
+	@DisplayName("权限池引用写入与资源删除串行，不能留下悬空授权")
+	void poolGrantAndResourceDeletionUseTheSameLock() throws Exception {
+		long resourceId = this.resourceCommandService.create(cmd(1200L, "BUTTON", "T", "it:btn:lock-grant"));
+		CountDownLatch locked = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+
+		try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+			Future<?> deletion = executor.submit(() -> new TransactionTemplate(this.transactions)
+				.executeWithoutResult(status -> {
+					this.resourceGateway.findByIdForUpdate(resourceId).orElseThrow();
+					locked.countDown();
+					try {
+						release.await();
+					}
+					catch (InterruptedException failure) {
+						Thread.currentThread().interrupt();
+						throw new IllegalStateException(failure);
+					}
+					this.resourceCommandService.delete(resourceId, "0");
+				}));
+			assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+
+			Future<?> grant = executor.submit(() -> this.tenantResourceService.grant(9001L, List.of(resourceId)));
+			try {
+				assertThatThrownBy(() -> grant.get(100, TimeUnit.MILLISECONDS))
+					.isInstanceOf(TimeoutException.class);
+			}
+			finally {
+				release.countDown();
+			}
+			deletion.get(10, TimeUnit.SECONDS);
+			assertThatThrownBy(grant::get).hasRootCauseInstanceOf(ServiceException.class)
+				.hasStackTraceContaining("资源不存在");
+		}
+
+		assertThat(this.jdbcTemplate.queryForObject(
+			"select count(*) from lx_sys_tenant_resource where resource_id = ?", Long.class, resourceId)).isZero();
+	}
+
+	@Test
 	@DisplayName("删除防线：有子节点或被角色引用都拒绝；叶子可删且清理关系")
 	void deleteShouldRespectChildrenAndReferences() {
-		assertThatThrownBy(() -> this.resourceCommandService.delete(1000L))
+		assertThatThrownBy(() -> this.resourceCommandService.delete(1000L, revisionOf(1000L)))
 			.isInstanceOf(ServiceException.class)
 			.hasMessageContaining("子节点");
 
 		this.jdbcTemplate.update("insert into lx_sys_role_resource (role_id, resource_id) values (1, 1101)");
-		assertThatThrownBy(() -> this.resourceCommandService.delete(1101L))
+		assertThatThrownBy(() -> this.resourceCommandService.delete(1101L, revisionOf(1101L)))
 			.isInstanceOf(ServiceException.class)
 			.hasMessageContaining("角色授权引用");
 
 		long leafId = this.resourceCommandService.create(cmd(1200L, "BUTTON", "T", "it:btn:leaf"));
-		this.resourceCommandService.delete(leafId);
+		this.resourceCommandService.delete(leafId, revisionOf(leafId));
 
 		assertThat(this.jdbcTemplate.queryForObject(
 			"select count(*) from lx_sys_resource where id = ?", Long.class, leafId)).isZero();
@@ -237,6 +437,11 @@ class ResourceServiceIntegrationTest extends AbstractPersistenceIntegrationTest 
 	private long tenantVersion(long tenantId) {
 		return this.jdbcTemplate.queryForObject(
 			"select session_version from lx_sys_tenant where id = ?", Long.class, tenantId);
+	}
+
+	private String revisionOf(long resourceId) {
+		return this.jdbcTemplate.queryForObject("select revision from lx_sys_resource where id = ?",
+			String.class, resourceId).toString();
 	}
 
 	private void ensureTenant(long id, String code, String type) {

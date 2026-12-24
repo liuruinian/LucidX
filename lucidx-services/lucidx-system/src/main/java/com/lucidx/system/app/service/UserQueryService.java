@@ -32,4 +32,6 @@ public interface UserQueryService {
 	 * 刷新令牌：按主键跨租户
 	 */
 	UserAuthSnapshotDTO snapshotById(long userId);
+
+	long userSessionVersion(long userId);
 }

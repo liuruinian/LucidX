@@ -108,7 +108,8 @@ class UserMembershipServiceIntegrationTest extends AbstractPersistenceIntegratio
 		assertThat(as(CONTEXT_A, () -> this.userQueries.detail(user).getPrimaryDepartmentName())).isEqualTo("RD");
 		assertThat(as(CONTEXT_A, () -> this.userQueries.page(new UserPageQuery()).records().getFirst().getPostNames()))
 				.containsExactly("ENG");
-		assertThat(version()).isEqualTo(1L);
+		assertThat(userVersion(user)).isOne();
+		assertThat(version()).isZero();
 	}
 
 	@Test
@@ -121,13 +122,13 @@ class UserMembershipServiceIntegrationTest extends AbstractPersistenceIntegratio
 				new UserMembershipCmd(first, List.of(first, second), List.of())));
 		run(CONTEXT_A, () -> this.memberships.replace(user,
 				new UserMembershipCmd(first, List.of(second, first, first), List.of())));
-		assertThat(version()).isEqualTo(1L);
+		assertThat(userVersion(user)).isOne();
 		run(CONTEXT_A, () -> this.memberships.replace(user,
 				new UserMembershipCmd(second, List.of(first, second), List.of())));
-		assertThat(version()).isEqualTo(2L);
+		assertThat(userVersion(user)).isEqualTo(2L);
 		run(CONTEXT_A, () -> this.memberships.replace(user, new UserMembershipCmd(null, List.of(), List.of())));
 		run(CONTEXT_A, () -> this.memberships.replace(user, new UserMembershipCmd(null, List.of(), List.of())));
-		assertThat(version()).isEqualTo(3L);
+		assertThat(userVersion(user)).isEqualTo(3L);
 	}
 
 	@Test
@@ -191,9 +192,9 @@ class UserMembershipServiceIntegrationTest extends AbstractPersistenceIntegratio
 		assertThatThrownBy(() -> run(CONTEXT_A, () -> this.directory.deleteDepartment(department)))
 				.hasMessageContaining("alice");
 		assertThatThrownBy(() -> run(CONTEXT_A, () -> this.directory.deletePost(post))).hasMessageContaining("alice");
-		long beforeDelete = version();
+		long tenantBeforeDelete = version();
 		run(CONTEXT_A, () -> this.users.delete(user));
-		assertThat(version()).isEqualTo(beforeDelete + 1);
+		assertThat(version()).isEqualTo(tenantBeforeDelete);
 		assertThat(this.jdbcTemplate.queryForObject("select count(*) from lx_sys_user_department where user_id=?",
 				Long.class, user)).isZero();
 		assertThat(this.jdbcTemplate.queryForObject("select count(*) from lx_sys_user_post where user_id=?",
@@ -254,7 +255,7 @@ class UserMembershipServiceIntegrationTest extends AbstractPersistenceIntegratio
 			assertThat(first.get(20, TimeUnit.SECONDS)).isTrue();
 			assertThat(second.get(20, TimeUnit.SECONDS)).isTrue();
 		}
-		assertThat(version()).isEqualTo(1L);
+		assertThat(userVersion(user)).isOne();
 		assertThat(as(CONTEXT_A, () -> this.memberships.detail(user).departmentIds())).containsExactly(department);
 	}
 
@@ -267,12 +268,15 @@ class UserMembershipServiceIntegrationTest extends AbstractPersistenceIntegratio
 		run(CONTEXT_A, () -> this.memberships.replace(user, cmd));
 		run(CONTEXT_A, () -> this.directory.updateDepartment(new DepartmentUpdateCmd(department,
 				0L, "RD", 0, "DISABLED")));
-		long before = version();
+		long userBefore = userVersion(user);
+		long tenantBefore = version();
 		run(CONTEXT_A, () -> this.memberships.replace(user, cmd));
-		assertThat(version()).isEqualTo(before);
+		assertThat(userVersion(user)).isEqualTo(userBefore);
+		assertThat(version()).isEqualTo(tenantBefore);
 		assertThat(as(CONTEXT_A, () -> this.memberships.detail(user).departmentIds())).containsExactly(department);
 		run(CONTEXT_A, () -> this.memberships.replace(user, new UserMembershipCmd(null, List.of(), List.of())));
-		assertThat(version()).isEqualTo(before + 1);
+		assertThat(userVersion(user)).isEqualTo(userBefore + 1);
+		assertThat(version()).isEqualTo(tenantBefore);
 	}
 
 	private long user(String name) {
@@ -296,6 +300,11 @@ class UserMembershipServiceIntegrationTest extends AbstractPersistenceIntegratio
 
 	private long version() {
 		return this.jdbcTemplate.queryForObject("select session_version from lx_sys_tenant where id=9701", Long.class);
+	}
+
+	private long userVersion(long userId) {
+		return this.jdbcTemplate.queryForObject(
+				"select user_session_version from lx_sys_user where id=?", Long.class, userId);
 	}
 
 	private void ensureTenant(long id, String code) {

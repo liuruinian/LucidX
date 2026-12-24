@@ -418,15 +418,15 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("绑定角色：关系落库、去重生效、租户会话版本 +1")
-	void bindRolesShouldPersistAndBumpTenantVersion() {
+	@DisplayName("绑定角色：关系落库、去重生效，仅用户会话版本 +1")
+	void bindRolesShouldPersistAndBumpUserVersion() {
 		this.jdbcTemplate.update("""
 			insert into lx_sys_role(id, tenant_id, role_code, role_name)
 			values (10, 9001, 'TEST_ONE', '用户角色一'), (20, 9001, 'TEST_TWO', '用户角色二')
 			""");
 		try {
 			long userId = as(TENANT_A, () -> this.userCommandService.create(userCmd("alice", "Passw0rd!")));
-			long versionBefore = tenantVersion(9001L);
+			long tenantBefore = tenantVersion(9001L);
 
 			UserRoleCmd cmd = new UserRoleCmd();
 			cmd.setRoleIds(List.of(10L, 20L, 10L));
@@ -438,7 +438,8 @@ class UserServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 			assertThat(this.jdbcTemplate.queryForList(
 				"select role_id from lx_sys_user_role where user_id = ? order by role_id",
 				Long.class, userId)).containsExactly(10L, 20L);
-			assertThat(tenantVersion(9001L)).isEqualTo(versionBefore + 1);
+			assertThat(tenantVersion(9001L)).isEqualTo(tenantBefore);
+			assertThat(as(TENANT_A, () -> this.userQueryService.userSessionVersion(userId))).isOne();
 			assertThat(as(TENANT_A, () -> this.userQueryService.detail(userId)).getRoleIds())
 				.containsExactly(10L, 20L);
 		}

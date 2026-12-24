@@ -30,9 +30,15 @@ public final class FileUpload {
 
 	private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{N} _().-]*\\.[a-zA-Z]{3,4}");
 
+	private final String fileName;
+
+	private final String mediaType;
+
 	private final byte[] content;
 
-	private FileUpload(byte[] content) {
+	private FileUpload(String fileName, String mediaType, byte[] content) {
+		this.fileName = fileName;
+		this.mediaType = mediaType;
 		this.content = content;
 	}
 
@@ -65,7 +71,7 @@ public final class FileUpload {
 			else {
 				checkImage(bytes, mime.substring("image/".length()));
 			}
-			return new FileUpload(bytes);
+			return new FileUpload(name, mime, bytes);
 		}
 		catch (IOException | IllegalArgumentException failure) {
 			throw new ServiceException(ErrorCode.PARAM_INVALID, "文件无法读取或内容无效", failure);
@@ -74,6 +80,14 @@ public final class FileUpload {
 
 	public int size() {
 		return this.content.length;
+	}
+
+	public String fileName() {
+		return this.fileName;
+	}
+
+	public String mediaType() {
+		return this.mediaType;
 	}
 
 	public InputStream open() {

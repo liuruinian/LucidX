@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 import yaml
 
 from check_build_policy import DEFAULT_ROOT, read_modules, text
+from check_frontend_components import check_frontend_components
 
 
 def check_baseline(root: Path) -> list[str]:
@@ -60,6 +61,7 @@ def check_baseline(root: Path) -> list[str]:
                 marker = config.get("lucidx", {}).get("smoke", {}).get("marker")
                 if marker != f"{data_id}@{group}":
                     problems.append(f"{service} 配置标记错误")
+    problems.extend(check_frontend_components(root))
     return problems
 
 

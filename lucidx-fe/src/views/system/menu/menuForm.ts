@@ -251,9 +251,14 @@ export function toCreateResourceInput(form: ResourceFormState): ResourceCreateIn
   }
 }
 
-export function toUpdateResourceInput(id: string, form: ResourceFormState): ResourceUpdateInput {
+export function toUpdateResourceInput(
+  id: string,
+  form: ResourceFormState,
+  expectedRevision?: string,
+): ResourceUpdateInput {
   const base = {
     id,
+    ...(expectedRevision ? { expectedRevision } : {}),
     resourceName: form.resourceName.trim(),
     sortNo: form.sortNo ?? 0,
     visible: form.visible,

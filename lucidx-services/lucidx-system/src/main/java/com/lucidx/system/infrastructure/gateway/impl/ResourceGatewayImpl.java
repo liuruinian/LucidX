@@ -67,6 +67,29 @@ public class ResourceGatewayImpl implements ResourceGateway {
 	}
 
 	@Override
+	public Optional<Resource> findByIdForUpdate(long resourceId) {
+		return Optional.ofNullable(this.resourceMapper.selectOne(Wrappers.<ResourceDO>lambdaQuery()
+				.eq(ResourceDO::getId, resourceId)
+				.last("for update"))).map(ResourceConverter::toDomain);
+	}
+
+	@Override
+	public void lockByIds(Collection<Long> ids) {
+		if (ids == null || ids.isEmpty()) {
+			return;
+		}
+		List<Long> unique = ids.stream().distinct().sorted().toList();
+		List<ResourceDO> locked = this.resourceMapper.selectList(Wrappers.<ResourceDO>lambdaQuery()
+			.select(ResourceDO::getId)
+			.in(ResourceDO::getId, unique)
+			.orderByAsc(ResourceDO::getId)
+			.last("for update"));
+		if (locked.size() != unique.size()) {
+			throw new ServiceException(ErrorCode.NOT_FOUND, "资源不存在或已删除");
+		}
+	}
+
+	@Override
 	public boolean existsByCode(String resourceCode) {
 		return this.resourceMapper.exists(Wrappers.<ResourceDO>lambdaQuery()
 			.eq(ResourceDO::getResourceCode, resourceCode));
@@ -83,35 +106,51 @@ public class ResourceGatewayImpl implements ResourceGateway {
 	}
 
 	@Override
-	public void update(Resource resource) {
-		ResourceDO patch = new ResourceDO();
-		int rows = this.resourceMapper.update(patch, Wrappers.<ResourceDO>lambdaUpdate()
-			.eq(ResourceDO::getId, resource.getId())
-			.set(ResourceDO::getResourceName, resource.getResourceName())
-			.set(ResourceDO::getPerms, resource.getPerms())
-			.set(ResourceDO::getRoutePath, resource.getRoutePath())
-			.set(ResourceDO::getComponent, resource.getComponent())
-			.set(ResourceDO::getIcon, resource.getIcon())
-			.set(ResourceDO::getSortNo, resource.getSortNo())
-			.set(ResourceDO::getVisible, resource.isVisible())
-			.set(ResourceDO::getHttpMethod, resource.getHttpMethod())
-			.set(ResourceDO::getApiPattern, resource.getApiPattern())
-			.set(ResourceDO::getStatus, resource.getStatus()));
-		if (rows == 0) {
-			throw new ServiceException(ErrorCode.NOT_FOUND, "资源不存在: " + resource.getId());
+	public void update(Resource resource, long expectedRevision) {
+		try {
+			ResourceDO patch = new ResourceDO();
+			int rows = this.resourceMapper.update(patch, Wrappers.<ResourceDO>lambdaUpdate()
+				.eq(ResourceDO::getId, resource.getId())
+				.eq(ResourceDO::getRevision, expectedRevision)
+				.set(ResourceDO::getResourceName, resource.getResourceName())
+				.set(ResourceDO::getPerms, resource.getPerms())
+				.set(ResourceDO::getRoutePath, resource.getRoutePath())
+				.set(ResourceDO::getComponent, resource.getComponent())
+				.set(ResourceDO::getIcon, resource.getIcon())
+				.set(ResourceDO::getSortNo, resource.getSortNo())
+				.set(ResourceDO::getVisible, resource.isVisible())
+				.set(ResourceDO::getHttpMethod, resource.getHttpMethod())
+				.set(ResourceDO::getApiPattern, resource.getApiPattern())
+				.set(ResourceDO::getStatus, resource.getStatus())
+				.setSql("revision = revision + 1"));
+			if (rows == 0) {
+				throw missingOrStale(resource.getId());
+			}
+		}
+		catch (DuplicateKeyException failure) {
+			throw new ServiceException(ErrorCode.CONFLICT, "资源路由已被其他菜单使用", failure);
 		}
 	}
 
 	@Override
 	@Transactional
-	public void deleteById(long resourceId) {
-		int rows = this.resourceMapper.deleteById(resourceId);
+	public void deleteById(long resourceId, long expectedRevision) {
+		int rows = this.resourceMapper.delete(Wrappers.<ResourceDO>lambdaQuery()
+				.eq(ResourceDO::getId, resourceId)
+				.eq(ResourceDO::getRevision, expectedRevision));
 		if (rows == 0) {
-			throw new ServiceException(ErrorCode.NOT_FOUND, "资源不存在: " + resourceId);
+			throw missingOrStale(resourceId);
 		}
 		this.roleResourceMapper.deleteByResourceId(resourceId);
 		this.tenantResourceMapper.deleteByResourceId(resourceId);
 		this.packageResourceMapper.deleteByResourceId(resourceId);
+	}
+
+	private ServiceException missingOrStale(long resourceId) {
+		if (findById(resourceId).isEmpty()) {
+			return new ServiceException(ErrorCode.NOT_FOUND, "资源不存在: " + resourceId);
+		}
+		return new ServiceException(ErrorCode.CONFLICT, "资源已被其他操作修改，请刷新后重试");
 	}
 
 	@Override

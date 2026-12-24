@@ -78,6 +78,7 @@ export interface UserRoles {
 
 export interface Resource {
   id: string;
+  revision?: string;
   parentId?: string;
   resourceType: 'DIR' | 'MENU' | 'BUTTON' | 'API';
   scope: 'P' | 'T';
@@ -289,6 +290,7 @@ export type ResourceUpdateInput = Pick<
   | 'apiPattern'
 > & {
   id: string;
+  expectedRevision?: string;
   status: string;
 };
 

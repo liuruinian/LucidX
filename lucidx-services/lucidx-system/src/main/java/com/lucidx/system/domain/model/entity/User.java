@@ -30,9 +30,10 @@ public class User {
 	private final String email;
 	private final String mobile;
 	private final String status;
+	private final long sessionVersion;
 
 	private User(Long id, String username, String passwordHash, String nickname, String email,
-				String mobile, String status) {
+				String mobile, String status, long sessionVersion) {
 		this.id = id;
 		this.username = username;
 		this.passwordHash = passwordHash;
@@ -40,13 +41,14 @@ public class User {
 		this.email = email;
 		this.mobile = mobile;
 		this.status = status;
+		this.sessionVersion = sessionVersion;
 	}
 
 	public static User create(Long id, String username, String passwordHash, String nickname,
 			String email, String mobile) {
 		validateUsername(username);
 		validatePasswordHash(passwordHash);
-		return new User(id, username, passwordHash, nickname, email, mobile, LxConstants.STATUS_ACTIVE);
+		return new User(id, username, passwordHash, nickname, email, mobile, LxConstants.STATUS_ACTIVE, 0L);
 	}
 
 	/**
@@ -54,7 +56,12 @@ public class User {
 	 */
 	public static User restore(Long id, String username, String passwordHash, String nickname,
 			String email, String mobile, String status) {
-		return new User(id, username, passwordHash, nickname, email, mobile, status);
+		return restore(id, username, passwordHash, nickname, email, mobile, status, 0L);
+	}
+
+	public static User restore(Long id, String username, String passwordHash, String nickname,
+			String email, String mobile, String status, long sessionVersion) {
+		return new User(id, username, passwordHash, nickname, email, mobile, status, sessionVersion);
 	}
 
 	private static void validateUsername(String username) {
@@ -71,12 +78,14 @@ public class User {
 	}
 
 	public User updateProfile(String newNickname, String newEmail, String newMobile) {
-		return new User(this.id, this.username, this.passwordHash, newNickname, newEmail, newMobile, this.status);
+		return new User(this.id, this.username, this.passwordHash, newNickname, newEmail, newMobile,
+				this.status, this.sessionVersion);
 	}
 
 	public User changePassword(String newPasswordHash) {
 		validatePasswordHash(newPasswordHash);
-		return new User(this.id, this.username, newPasswordHash, this.nickname, this.email, this.mobile, this.status);
+		return new User(this.id, this.username, newPasswordHash, this.nickname, this.email, this.mobile,
+				this.status, this.sessionVersion);
 	}
 
 	public User changeStatus(String targetStatus) {
@@ -84,7 +93,8 @@ public class User {
 		if (!LxConstants.STATUS_ACTIVE.equals(target) && !LxConstants.STATUS_DISABLED.equals(target)) {
 			throw new ServiceException(ErrorCode.PARAM_INVALID, "状态只能是 ACTIVE 或 DISABLED");
 		}
-		return new User(this.id, this.username, this.passwordHash, this.nickname, this.email, this.mobile, target);
+		return new User(this.id, this.username, this.passwordHash, this.nickname, this.email, this.mobile,
+				target, this.sessionVersion);
 	}
 
 	public boolean active() {
@@ -117,6 +127,10 @@ public class User {
 
 	public String getStatus() {
 		return this.status;
+	}
+
+	public long sessionVersion() {
+		return this.sessionVersion;
 	}
 
 	@Override

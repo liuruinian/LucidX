@@ -36,10 +36,12 @@ public class Resource {
 	private final String httpMethod;
 	private final String apiPattern;
 	private final String status;
+	private final long revision;
 
 	private Resource(Long id, Long parentId, String resourceType, String scope, String resourceCode,
 			String resourceName, String perms, String routePath, String component, String icon,
-					int sortNo, boolean visible, String httpMethod, String apiPattern, String status) {
+					int sortNo, boolean visible, String httpMethod, String apiPattern, String status,
+					long revision) {
 		this.id = id;
 		this.parentId = parentId;
 		this.resourceType = resourceType;
@@ -55,6 +57,7 @@ public class Resource {
 		this.httpMethod = httpMethod;
 		this.apiPattern = apiPattern;
 		this.status = status;
+		this.revision = revision;
 	}
 
 	public static Resource create(Long id, Long parentId, String resourceType, String scope,
@@ -74,8 +77,8 @@ public class Resource {
 		}
 		return new Resource(id, parentId, resourceType.toUpperCase(), scope.toUpperCase(), resourceCode,
 			resourceName, blankToNull(perms), routePath, component, icon,
-			sortNo == null ? 0 : sortNo, visible == null || visible, httpMethod, apiPattern,
-			LxConstants.STATUS_ACTIVE);
+				sortNo == null ? 0 : sortNo, visible == null || visible, httpMethod, apiPattern,
+				LxConstants.STATUS_ACTIVE, 0L);
 	}
 
 	/**
@@ -85,8 +88,16 @@ public class Resource {
 			String resourceCode, String resourceName, String perms,
 					String routePath, String component, String icon, int sortNo,
 					boolean visible, String httpMethod, String apiPattern, String status) {
+		return restore(id, parentId, resourceType, scope, resourceCode, resourceName, perms, routePath,
+				component, icon, sortNo, visible, httpMethod, apiPattern, status, 0L);
+	}
+
+	public static Resource restore(Long id, Long parentId, String resourceType, String scope,
+			String resourceCode, String resourceName, String perms,
+			String routePath, String component, String icon, int sortNo,
+			boolean visible, String httpMethod, String apiPattern, String status, long revision) {
 		return new Resource(id, parentId, resourceType, scope, resourceCode, resourceName, perms,
-			routePath, component, icon, sortNo, visible, httpMethod, apiPattern, status);
+				routePath, component, icon, sortNo, visible, httpMethod, apiPattern, status, revision);
 	}
 
 	private static void validateType(String type) {
@@ -132,7 +143,7 @@ public class Resource {
 		return new Resource(this.id, this.parentId, this.resourceType, this.scope, this.resourceCode, resourceName,
 			blankToNull(perms), routePath, component, icon,
 			sortNo == null ? this.sortNo : sortNo, visible == null ? this.visible : visible,
-			httpMethod, apiPattern, targetStatus);
+				httpMethod, apiPattern, targetStatus, this.revision);
 	}
 
 	public boolean active() {
@@ -212,6 +223,10 @@ public class Resource {
 
 	public String getStatus() {
 		return this.status;
+	}
+
+	public long revision() {
+		return this.revision;
 	}
 
 	@Override

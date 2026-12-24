@@ -2,6 +2,7 @@ package com.lucidx.common.orm.it;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.lucidx.common.tenant.TenantIgnore;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
@@ -19,4 +20,14 @@ public interface DemoOrderMapper extends BaseMapper<DemoOrderDO> {
 	@TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
 	@Select("select count(*) from t_demo_order")
 	long countAllCrossTenant();
+
+	@Insert("insert into t_demo_order(id, tenant_id, name) values(#{id}, 9001, #{name})")
+	int insertExplicitCurrentTenant(@Param("id") long id, @Param("name") String name);
+
+	@Insert("insert into t_demo_order(id, tenant_id, name) values(#{id}, 9002, #{name})")
+	int insertExplicitForeignTenant(@Param("id") long id, @Param("name") String name);
+
+	@Insert("insert into t_demo_order(id, tenant_id, name) values(#{id}, #{tenantId}, #{name})")
+	int insertParameterizedTenant(@Param("id") long id, @Param("tenantId") long tenantId,
+			@Param("name") String name);
 }

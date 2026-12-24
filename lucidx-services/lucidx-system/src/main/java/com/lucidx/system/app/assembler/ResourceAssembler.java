@@ -33,6 +33,7 @@ public final class ResourceAssembler {
 		vo.setHttpMethod(resource.getHttpMethod());
 		vo.setApiPattern(resource.getApiPattern());
 		vo.setStatus(resource.getStatus());
+		vo.setRevision(resource.revision());
 		return vo;
 	}
 

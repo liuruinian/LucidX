@@ -99,6 +99,11 @@ public class UserQueryServiceImpl implements UserQueryService {
 			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "用户不存在: " + userId));
 	}
 
+	@Override
+	public long userSessionVersion(long userId) {
+		return this.userGateway.userSessionVersion(userId);
+	}
+
 	private void applyMembership(UserVO vo, UserMembershipSummary summary) {
 		vo.setPrimaryDepartmentId(summary.primaryDepartmentId());
 		vo.setPrimaryDepartmentName(summary.primaryDepartmentName());

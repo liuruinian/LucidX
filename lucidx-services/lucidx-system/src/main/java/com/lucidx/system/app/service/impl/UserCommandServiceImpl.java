@@ -14,7 +14,6 @@ import com.lucidx.system.app.dto.UserRoleCmd;
 import com.lucidx.system.app.dto.UserUpdateCmd;
 import com.lucidx.system.app.event.UserAccessChangedEvent;
 import com.lucidx.system.app.service.UserCommandService;
-import com.lucidx.system.domain.gateway.TenantGateway;
 import com.lucidx.system.domain.gateway.UserGateway;
 import com.lucidx.system.domain.gateway.UserMembershipGateway;
 import com.lucidx.system.domain.model.entity.User;
@@ -35,19 +34,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserCommandServiceImpl implements UserCommandService {
 
 	private final UserGateway userGateway;
-	private final TenantGateway tenantGateway;
 	private final PasswordEncoder passwordEncoder;
 	private final ApplicationEventPublisher eventPublisher;
 	private final UserMembershipGateway memberships;
 	private final com.lucidx.common.datascope.FieldGuard fieldGuard;
 
-	public UserCommandServiceImpl(UserGateway userGateway, TenantGateway tenantGateway,
-			PasswordEncoder passwordEncoder, ApplicationEventPublisher eventPublisher,
+	public UserCommandServiceImpl(UserGateway userGateway, PasswordEncoder passwordEncoder,
+			ApplicationEventPublisher eventPublisher,
 					UserMembershipGateway memberships,
 					com.lucidx.common.datascope.FieldGuard fieldGuard) {
 		this.fieldGuard = fieldGuard;
 		this.userGateway = userGateway;
-		this.tenantGateway = tenantGateway;
 		this.passwordEncoder = passwordEncoder;
 		this.eventPublisher = eventPublisher;
 		this.memberships = memberships;
@@ -94,7 +91,7 @@ public class UserCommandServiceImpl implements UserCommandService {
 		}
 		this.userGateway.update(user);
 		if (!user.getStatus().equalsIgnoreCase(previousStatus)) {
-			this.tenantGateway.bumpSessionVersion(TenantContextHolder.require().tenantId());
+			this.userGateway.bumpUserSessionVersion(user.getId());
 			this.eventPublisher.publishEvent(new UserAccessChangedEvent(user.getId()));
 		}
 	}
@@ -106,6 +103,7 @@ public class UserCommandServiceImpl implements UserCommandService {
 		writable();
 		User user = require(userId).changePassword(encode(cmd.getPassword()));
 		this.userGateway.updatePassword(userId, user.getPasswordHash());
+		this.userGateway.bumpUserSessionVersion(userId);
 	}
 
 	@Override
@@ -114,7 +112,7 @@ public class UserCommandServiceImpl implements UserCommandService {
 	public void bindRoles(long userId, UserRoleCmd cmd) {
 		writable();
 		if (this.userGateway.replaceRoles(userId, cmd.getRoleIds(), cmd.getExpectedRoleIds())) {
-			this.tenantGateway.bumpSessionVersion(TenantContextHolder.tenantId());
+			this.userGateway.bumpUserSessionVersion(userId);
 		}
 	}
 
@@ -126,7 +124,6 @@ public class UserCommandServiceImpl implements UserCommandService {
 		guardCurrentAccount(userId);
 		lockUser(userId);
 		this.userGateway.deleteById(userId);
-		this.tenantGateway.bumpSessionVersion(TenantContextHolder.require().tenantId());
 		this.eventPublisher.publishEvent(new UserAccessChangedEvent(userId));
 	}
 

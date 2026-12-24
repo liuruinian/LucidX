@@ -16,6 +16,7 @@ import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
+import com.lucidx.system.domain.gateway.ResourceGateway;
 import com.lucidx.system.domain.gateway.RoleGateway;
 import com.lucidx.system.domain.model.entity.Role;
 import com.lucidx.system.domain.model.entity.RoleResourceCleanup;
@@ -39,12 +40,14 @@ public class RoleGatewayImpl implements RoleGateway {
 	private final RoleMapper roleMapper;
 	private final RoleResourceMapper roleResourceMapper;
 	private final UserRoleMapper userRoleMapper;
+	private final ResourceGateway resources;
 
 	public RoleGatewayImpl(RoleMapper roleMapper, RoleResourceMapper roleResourceMapper,
-			UserRoleMapper userRoleMapper) {
+			UserRoleMapper userRoleMapper, ResourceGateway resources) {
 		this.roleMapper = roleMapper;
 		this.roleResourceMapper = roleResourceMapper;
 		this.userRoleMapper = userRoleMapper;
+		this.resources = resources;
 	}
 
 	@Override
@@ -176,6 +179,7 @@ public class RoleGatewayImpl implements RoleGateway {
 	@Transactional
 	public void replaceResources(long roleId, Collection<Long> resourceIds) {
 		requireVisibleRole(roleId);
+		this.resources.lockByIds(resourceIds);
 		this.roleResourceMapper.deleteByRoleId(roleId);
 		if (resourceIds == null || resourceIds.isEmpty()) {
 			return;

@@ -21,6 +21,8 @@ class FileUploadTest {
 		byte[] bytes = "abc".getBytes(StandardCharsets.UTF_8);
 		FileUpload upload = FileUpload.read("资料.txt", "text/plain", bytes.length, new ByteArrayInputStream(bytes));
 
+		assertThat(upload.fileName()).isEqualTo("资料.txt");
+		assertThat(upload.mediaType()).isEqualTo("text/plain");
 		assertThat(upload.sha256()).isEqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
 		assertThat(upload.size()).isEqualTo(3);
 		assertThat(upload.open().readAllBytes()).isEqualTo(bytes);

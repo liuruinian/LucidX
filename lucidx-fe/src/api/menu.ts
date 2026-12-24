@@ -20,6 +20,7 @@ export function updateMenu(input: ResourceUpdateInput) {
   return http.put<void>('/system/menu', input);
 }
 
-export function deleteMenu(id: string) {
-  return http.delete<void>(`/system/menu/${id}`);
+export function deleteMenu(id: string, revision?: string) {
+  const query = revision ? `?expectedRevision=${encodeURIComponent(revision)}` : '';
+  return http.delete<void>(`/system/menu/${id}${query}`);
 }

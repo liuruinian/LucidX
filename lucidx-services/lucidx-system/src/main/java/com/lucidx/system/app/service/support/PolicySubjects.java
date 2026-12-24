@@ -87,12 +87,12 @@ public class PolicySubjects {
 			if (!user.active()) {
 				throw new ServiceException(ErrorCode.FORBIDDEN, "用户已停用");
 			}
-			return this.cache.resolve(key, current.revision(), () -> compute.apply(grants(tenant, userId)));
+			return this.cache.resolve(key, current.revision(), () -> compute.apply(grants(tenant, user)));
 		});
 	}
 
-	private Grants grants(Tenant tenant, long userId) {
-		List<Role> active = this.roles.findByIds(this.users.findRoleIds(userId))
+	private Grants grants(Tenant tenant, User user) {
+		List<Role> active = this.roles.findByIds(this.users.findRoleIds(user.getId()))
 			.stream()
 			.filter(Role::active)
 			.toList();
@@ -108,7 +108,7 @@ public class PolicySubjects {
 				.collect(Collectors.toUnmodifiableSet());
 			byRole.put(role.getId(), operations);
 		}
-		return new Grants(tenant, active, Map.copyOf(byRole));
+		return new Grants(tenant, user.sessionVersion(), active, Map.copyOf(byRole));
 	}
 
 	private Map<Long, String> allowedOperations(Tenant tenant) {
@@ -126,7 +126,8 @@ public class PolicySubjects {
 		return allowed;
 	}
 
-	public record Grants(Tenant tenant, List<Role> roles, Map<Long, Set<String>> operations) {
+	public record Grants(Tenant tenant, long userSessionVersion, List<Role> roles,
+			Map<Long, Set<String>> operations) {
 		public List<Role> forOperation(String operation) {
 			return this.roles.stream()
 				.filter(role -> this.operations.get(role.getId()).contains(operation))

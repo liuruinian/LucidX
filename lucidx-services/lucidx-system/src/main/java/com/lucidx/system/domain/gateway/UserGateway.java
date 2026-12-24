@@ -60,6 +60,10 @@ public interface UserGateway {
 
 	void updatePassword(long userId, String passwordHash);
 
+	long userSessionVersion(long userId);
+
+	void bumpUserSessionVersion(long userId);
+
 	/**
 	 * 物理删除用户，并清理其角色绑定关系
 	 */

@@ -110,6 +110,6 @@ class FeignContractShapeTest {
 		assertThat(PermissionSnapshotDTO.class.getRecordComponents())
 			.extracting(component -> component.getName())
 			.containsExactly("userId", "tenantId", "tenantCode", "roles", "permissions",
-				"sessionVersion");
+				"sessionVersion", "userSessionVersion");
 	}
 }

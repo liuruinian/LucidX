@@ -13,6 +13,7 @@ import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.domain.event.PolicyChanged;
 import com.lucidx.system.domain.gateway.ProductPackageGateway;
+import com.lucidx.system.domain.gateway.ResourceGateway;
 import com.lucidx.system.domain.model.entity.ProductPackage;
 import com.lucidx.system.infrastructure.dataobject.ProductPackageDO;
 import com.lucidx.system.infrastructure.mapper.ProductPackageMapper;
@@ -35,14 +36,16 @@ public class ProductPackageGatewayImpl implements ProductPackageGateway {
 	private final ProductPackageResourceMapper packageResourceMapper;
 	private final ProductPackagePoolMapper pools;
 	private final ApplicationEventPublisher events;
+	private final ResourceGateway resources;
 
 	public ProductPackageGatewayImpl(ProductPackageMapper productPackageMapper,
 			ProductPackageResourceMapper packageResourceMapper, ProductPackagePoolMapper pools,
-			ApplicationEventPublisher events) {
+			ApplicationEventPublisher events, ResourceGateway resources) {
 		this.productPackageMapper = productPackageMapper;
 		this.packageResourceMapper = packageResourceMapper;
 		this.pools = pools;
 		this.events = events;
+		this.resources = resources;
 	}
 
 	@Override
@@ -221,6 +224,7 @@ public class ProductPackageGatewayImpl implements ProductPackageGateway {
 	@Override
 	@Transactional
 	public void replaceResources(long packageId, Collection<Long> resourceIds) {
+		this.resources.lockByIds(resourceIds);
 		this.packageResourceMapper.deleteByPackageId(packageId);
 		if (resourceIds == null || resourceIds.isEmpty()) {
 			return;

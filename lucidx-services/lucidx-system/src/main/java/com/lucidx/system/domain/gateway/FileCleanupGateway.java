@@ -8,7 +8,11 @@ public interface FileCleanupGateway {
 	 */
 	void stage(ObjectKey key, long actor);
 
+	boolean heartbeat(ObjectKey key, long actor);
+
 	void confirm(ObjectKey key, long actor);
+
+	void compensate(ObjectKey key, long actor);
 
 	void scheduleRemoval(ObjectKey key, long actor);
 

@@ -64,6 +64,7 @@ public class LxCredentialAuthenticator {
 		claims.put(LxConstants.CLAIM_PERMISSIONS, snapshot.permissions());
 		claims.put(LxConstants.CLAIM_ROLES, snapshot.roles());
 		claims.put(LxConstants.CLAIM_TSV, snapshot.sessionVersionOrZero());
+		claims.put(LxConstants.CLAIM_USER_TSV, snapshot.userSessionVersionOrZero());
 		return claims;
 	}
 

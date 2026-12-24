@@ -28,6 +28,7 @@ final class ResourceConverter {
 		dataObject.setHttpMethod(resource.getHttpMethod());
 		dataObject.setApiPattern(resource.getApiPattern());
 		dataObject.setStatus(resource.getStatus());
+		dataObject.setRevision(resource.revision());
 		return dataObject;
 	}
 
@@ -47,6 +48,7 @@ final class ResourceConverter {
 			Boolean.TRUE.equals(dataObject.getVisible()),
 			dataObject.getHttpMethod(),
 			dataObject.getApiPattern(),
-			dataObject.getStatus());
+				dataObject.getStatus(),
+				dataObject.getRevision() == null ? 0L : dataObject.getRevision());
 	}
 }

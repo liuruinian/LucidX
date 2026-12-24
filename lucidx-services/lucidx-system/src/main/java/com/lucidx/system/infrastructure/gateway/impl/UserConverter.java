@@ -22,6 +22,7 @@ final class UserConverter {
 		dataObject.setEmail(user.getEmail());
 		dataObject.setMobile(user.getMobile());
 		dataObject.setStatus(user.getStatus());
+		dataObject.setUserSessionVersion(user.sessionVersion());
 		return dataObject;
 	}
 
@@ -33,7 +34,8 @@ final class UserConverter {
 			dataObject.getNickname(),
 			dataObject.getEmail(),
 			dataObject.getMobile(),
-			dataObject.getStatus());
+				dataObject.getStatus(),
+				dataObject.getUserSessionVersion() == null ? 0L : dataObject.getUserSessionVersion());
 	}
 
 	static UserAuth toAuth(UserAuthRow row) {

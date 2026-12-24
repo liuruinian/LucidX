@@ -79,6 +79,7 @@ class SnapshotDtoTest {
 		assertThat(new TenantInfoDTO(1L, "T", "T", "ENTERPRISE", "ROW", null, null, "ACTIVE", null, null)
 			.sessionVersionOrZero()).isZero();
 		assertThat(new PermissionSnapshotDTO(1L, 1L, "T", null, null, null).sessionVersionOrZero()).isZero();
+		assertThat(new PermissionSnapshotDTO(1L, 1L, "T", null, null, null).userSessionVersionOrZero()).isZero();
 	}
 
 	@Test

@@ -49,6 +49,8 @@ public class ResourceVO implements Serializable {
 
 	private String status;
 
+	private Long revision;
+
 	/**
 	 * 子节点；树接口递归填充，导航接口只到 MENU 层
 	 */

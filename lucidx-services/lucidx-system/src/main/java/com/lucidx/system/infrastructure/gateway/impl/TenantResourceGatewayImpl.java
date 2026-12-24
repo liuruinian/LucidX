@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import com.lucidx.system.domain.gateway.ResourceGateway;
 import com.lucidx.system.domain.gateway.TenantResourceGateway;
 import com.lucidx.system.infrastructure.mapper.TenantResourceMapper;
 
@@ -20,9 +21,11 @@ public class TenantResourceGatewayImpl implements TenantResourceGateway {
 	private static final String SOURCE_MANUAL = "MANUAL";
 
 	private final TenantResourceMapper tenantResourceMapper;
+	private final ResourceGateway resources;
 
-	public TenantResourceGatewayImpl(TenantResourceMapper tenantResourceMapper) {
+	public TenantResourceGatewayImpl(TenantResourceMapper tenantResourceMapper, ResourceGateway resources) {
 		this.tenantResourceMapper = tenantResourceMapper;
+		this.resources = resources;
 	}
 
 	@Override
@@ -43,6 +46,7 @@ public class TenantResourceGatewayImpl implements TenantResourceGateway {
 	@Override
 	@Transactional
 	public void replaceManual(long tenantId, Collection<Long> resourceIds) {
+		this.resources.lockByIds(resourceIds);
 		this.tenantResourceMapper.deleteByTenantIdAndSource(tenantId, SOURCE_MANUAL);
 		if (resourceIds == null || resourceIds.isEmpty()) {
 			return;
@@ -53,6 +57,7 @@ public class TenantResourceGatewayImpl implements TenantResourceGateway {
 	@Override
 	@Transactional
 	public void replacePackage(long tenantId, Collection<Long> resourceIds) {
+		this.resources.lockByIds(resourceIds);
 		this.tenantResourceMapper.deleteByTenantIdAndSource(tenantId, SOURCE_PACKAGE);
 		if (resourceIds == null || resourceIds.isEmpty()) {
 			return;

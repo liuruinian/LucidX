@@ -43,4 +43,7 @@ public class ResourceUpdateCmd {
 
 	@Pattern(regexp = "(?i)ACTIVE|DISABLED", message = "状态只能是 ACTIVE 或 DISABLED")
 	private String status;
+
+	@NotBlank(message = "资源版本不能为空")
+	private String expectedRevision;
 }

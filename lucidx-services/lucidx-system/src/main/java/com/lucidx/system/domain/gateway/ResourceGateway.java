@@ -27,16 +27,20 @@ public interface ResourceGateway {
 
 	Optional<Resource> findById(long resourceId);
 
+	Optional<Resource> findByIdForUpdate(long resourceId);
+
+	void lockByIds(Collection<Long> ids);
+
 	boolean existsByCode(String resourceCode);
 
 	void insert(Resource resource);
 
-	void update(Resource resource);
+	void update(Resource resource, long expectedRevision);
 
 	/**
 	 * 物理删除叶子节点，并清掉它在角色/权限池里的引用（由网关实现负责）
 	 */
-	void deleteById(long resourceId);
+	void deleteById(long resourceId, long expectedRevision);
 
 	long countChildren(long resourceId);
 

@@ -5,9 +5,11 @@ import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
 
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
+import com.lucidx.common.tenant.TenantContextHolder;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.schema.Column;
 import net.sf.jsqlparser.schema.Table;
+import net.sf.jsqlparser.statement.insert.Insert;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.Select;
 import org.jspecify.annotations.Nullable;
@@ -64,6 +66,14 @@ public final class LxTenantLineInterceptor extends TenantLineInnerInterceptor {
 		// 每次交给 MP 判断当前语句、租户及平台视图，并从可信上下文生成完整的条件表达式。
 		Expression tenant = super.buildTableExpression(new Table(plan.table()), null, null);
 		return tenant == null ? plan.original() : plan.scoped().replace(SLOT, tenant.toString());
+	}
+
+	@Override
+	protected void processInsert(Insert insert, int index, String sql, @Nullable Object context) {
+		if (!getTenantLineHandler().ignoreTable(insert.getTable().getName())) {
+			TenantInsertGuard.validate(insert, TenantContextHolder.require().tenantId());
+		}
+		super.processInsert(insert, index, sql, context);
 	}
 
 	private record Plan(@Nullable String table, String original, String scoped, long created) {

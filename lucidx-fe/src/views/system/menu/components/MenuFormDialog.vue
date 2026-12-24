@@ -166,7 +166,7 @@ async function submit() {
   }
 
   if (isEdit.value && props.initial) {
-    emit('submit', toUpdateResourceInput(props.initial.id, form));
+    emit('submit', toUpdateResourceInput(props.initial.id, form, props.initial.revision));
   } else {
     emit('submit', toCreateResourceInput(form));
   }

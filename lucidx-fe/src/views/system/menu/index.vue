@@ -151,7 +151,19 @@ const deleteError = ref('');
 const busy = computed(
   () => loading.value || saving.value || deleting.value || refreshingNavigation.value,
 );
-const readonlyTree = computed(() => busy.value || !loadedOnce.value || Boolean(loadError.value));
+const revisionReady = computed(
+  () => loadedOnce.value && !loadError.value && resourceTreeHasRevision(resourceTree.value),
+);
+const readonlyTree = computed(
+  () => busy.value || !loadedOnce.value || Boolean(loadError.value) || !revisionReady.value,
+);
+
+function resourceTreeHasRevision(nodes: Resource[]): boolean {
+  return nodes.every(
+    (node) =>
+      Boolean(node.revision) && (!node.children?.length || resourceTreeHasRevision(node.children)),
+  );
+}
 
 async function locateResource(id: string) {
   const path = findPathIds(resourceTree.value, id);
@@ -298,7 +310,7 @@ async function confirmDelete() {
   deleting.value = true;
   deleteError.value = '';
   try {
-    await deleteMenu(target.id);
+    await deleteMenu(target.id, target.revision);
     deleteOpen.value = false;
     toast(`资源「${target.resourceName}」已删除`, { type: 'success' });
     await refreshAfterChange(target.resourceType);
@@ -381,6 +393,9 @@ onMounted(() => load());
     <div v-if="loadError" class="resource-alert" role="alert">
       <span>{{ loadedOnce ? '列表未更新，已暂停编辑。' : '' }}{{ loadError }}</span>
       <LxButton size="sm" variant="secondary" @click="load()">重试</LxButton>
+    </div>
+    <div v-else-if="loadedOnce && !revisionReady" class="resource-alert" role="alert">
+      <span>资源版本信息缺失，已暂停编辑和删除。请升级服务后刷新页面。</span>
     </div>
     <div v-if="navigationFailed" class="resource-alert" role="alert">
       <span>侧栏导航未更新。请单独重试导航，无需重新提交资源。</span>

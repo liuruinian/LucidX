@@ -35,6 +35,8 @@ public class UserDO {
 
 	private String status;
 
+	private Long userSessionVersion;
+
 	@TableField(fill = FieldFill.INSERT)
 	private String createdBy;
 

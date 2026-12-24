@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -67,8 +68,9 @@ public class ResourceController {
 
 	@DeleteMapping("/{id}")
 	@PreAuthorize("hasAuthority('system:menu:delete')")
-	public R<Void> delete(@PathVariable("id") long id) {
-		this.resourceCommandService.delete(id);
+	public R<Void> delete(@PathVariable("id") long id,
+			@RequestParam("expectedRevision") String expectedRevision) {
+		this.resourceCommandService.delete(id, expectedRevision);
 		return R.ok();
 	}
 }

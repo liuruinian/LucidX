@@ -169,6 +169,22 @@ public class UserGatewayImpl implements UserGateway {
 	}
 
 	@Override
+	public long userSessionVersion(long userId) {
+		Long version = this.userMapper.selectUserSessionVersion(userId);
+		if (version == null) {
+			throw new ServiceException(ErrorCode.NOT_FOUND, "用户不存在或不属于当前租户: " + userId);
+		}
+		return version;
+	}
+
+	@Override
+	public void bumpUserSessionVersion(long userId) {
+		if (this.userMapper.bumpUserSessionVersion(userId) != 1) {
+			throw new ServiceException(ErrorCode.NOT_FOUND, "用户不存在或不属于当前租户: " + userId);
+		}
+	}
+
+	@Override
 	@Transactional
 	public void deleteById(long userId) {
 		int rows = this.userMapper.deleteById(userId);

@@ -90,6 +90,7 @@ public final class BusinessActor implements AutoCloseable {
 			.claim("isolation", "ROW")
 			.claim("tenant_code", snapshot.tenantCode())
 			.claim("tsv", snapshot.sessionVersion())
+				.claim("uv", snapshot.userSessionVersionOrZero())
 			.claim("permissions", snapshot.permissions())
 			.claim("roles", snapshot.roles())
 			.build();

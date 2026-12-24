@@ -109,6 +109,14 @@ function fixture(): Resource[] {
   ];
 }
 
+function withRevisions(nodes: Resource[]): Resource[] {
+  return nodes.map((node) => ({
+    ...node,
+    revision: node.revision ?? '0',
+    ...(node.children?.length ? { children: withRevisions(node.children) } : {}),
+  }));
+}
+
 function setupPinia() {
   const pinia = createPinia();
   const auth = useAuthStore(pinia);
@@ -160,7 +168,7 @@ describe('MenuView', () => {
     toasts.value = [];
     vi.clearAllMocks();
     vi.mocked(getNavigation).mockReset().mockResolvedValue([]);
-    vi.mocked(getMenuTree).mockReset().mockResolvedValue(fixture());
+    vi.mocked(getMenuTree).mockReset().mockResolvedValue(withRevisions(fixture()));
     vi.mocked(createMenu).mockReset().mockResolvedValue('99');
     vi.mocked(updateMenu).mockReset().mockResolvedValue(undefined);
     vi.mocked(deleteMenu).mockReset().mockResolvedValue(undefined);
@@ -474,7 +482,7 @@ describe('MenuView', () => {
     findButton(dialog, '删除')?.click();
     await flushPromises();
 
-    expect(deleteMenu).toHaveBeenCalledWith('21');
+    expect(deleteMenu).toHaveBeenCalledWith('21', '0');
     expect(document.body.querySelector('.lx-dialog')).not.toBeNull();
     expect(document.body.textContent).toContain('资源已被角色授权引用，请先回收授权再删除');
   });

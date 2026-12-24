@@ -6,6 +6,7 @@ import com.lucidx.common.core.util.IdGenerator;
 import com.lucidx.system.app.dto.ResourceCreateCmd;
 import com.lucidx.system.app.dto.ResourceUpdateCmd;
 import com.lucidx.system.app.service.ResourceCommandService;
+import com.lucidx.system.app.service.support.ResourceRules;
 import com.lucidx.system.domain.gateway.ResourceGateway;
 import com.lucidx.system.domain.model.entity.Resource;
 
@@ -29,7 +30,7 @@ public class ResourceCommandServiceImpl implements ResourceCommandService {
 	@com.lucidx.common.audit.Audited(operation = "system:menu:create", targetType = "MENU", fromResult = true)
 	public long create(ResourceCreateCmd cmd) {
 		if (cmd.getParentId() != 0L) {
-			Resource parent = this.resourceGateway.findById(cmd.getParentId())
+			Resource parent = this.resourceGateway.findByIdForUpdate(cmd.getParentId())
 				.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND,
 					"父节点不存在: " + cmd.getParentId()));
 			if (!parent.isDir() && !parent.isMenu()) {
@@ -44,6 +45,7 @@ public class ResourceCommandServiceImpl implements ResourceCommandService {
 			cmd.getResourceType(), cmd.getScope(), cmd.getResourceCode(), cmd.getResourceName(),
 			cmd.getPerms(), cmd.getRoutePath(), cmd.getComponent(), cmd.getIcon(),
 			cmd.getSortNo(), cmd.getVisible(), cmd.getHttpMethod(), cmd.getApiPattern());
+		ResourceRules.validatePageTarget(resource);
 		this.resourceGateway.insert(resource);
 		return resource.getId();
 	}
@@ -52,17 +54,21 @@ public class ResourceCommandServiceImpl implements ResourceCommandService {
 	@Transactional
 	@com.lucidx.common.audit.Audited(operation = "system:menu:update", targetType = "MENU")
 	public void update(ResourceUpdateCmd cmd) {
-		Resource resource = require(cmd.getId()).update(cmd.getResourceName(), cmd.getPerms(),
+		Resource current = requireForUpdate(cmd.getId());
+		long expectedRevision = revision(cmd.getExpectedRevision(), current.revision());
+		Resource resource = current.update(cmd.getResourceName(), cmd.getPerms(),
 			cmd.getRoutePath(), cmd.getComponent(), cmd.getIcon(), cmd.getSortNo(),
 			cmd.getVisible(), cmd.getHttpMethod(), cmd.getApiPattern(), cmd.getStatus());
-		this.resourceGateway.update(resource);
+		ResourceRules.validatePageTarget(resource);
+		this.resourceGateway.update(resource, expectedRevision);
 	}
 
 	@Override
 	@Transactional
 	@com.lucidx.common.audit.Audited(operation = "system:menu:delete", targetType = "MENU")
-	public void delete(long resourceId) {
-		require(resourceId);
+	public void delete(long resourceId, String expectedRevision) {
+		Resource current = requireForUpdate(resourceId);
+		long revision = revision(expectedRevision, current.revision());
 		if (this.resourceGateway.countChildren(resourceId) > 0) {
 			throw new ServiceException(ErrorCode.OPERATION_REJECTED, "存在子节点，不能直接删除: " + resourceId);
 		}
@@ -74,7 +80,28 @@ public class ResourceCommandServiceImpl implements ResourceCommandService {
 			throw new ServiceException(ErrorCode.OPERATION_REJECTED,
 				"资源已被产品包引用，请先从产品包移除再删除: " + resourceId);
 		}
-		this.resourceGateway.deleteById(resourceId);
+		this.resourceGateway.deleteById(resourceId, revision);
+	}
+
+	private Resource requireForUpdate(long resourceId) {
+		return this.resourceGateway.findByIdForUpdate(resourceId)
+			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "资源不存在: " + resourceId));
+	}
+
+	private static long revision(String expected, long current) {
+		if (expected == null || expected.isBlank()) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "资源版本不能为空");
+		}
+		try {
+			long value = Long.parseLong(expected.trim());
+			if (value < 0) {
+				throw new NumberFormatException("negative revision");
+			}
+			return value;
+		}
+		catch (NumberFormatException invalid) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "资源版本无效");
+		}
 	}
 
 	private Resource require(long resourceId) {

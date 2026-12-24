@@ -63,6 +63,10 @@ public final class LxConstants {
 	 */
 	public static final String CLAIM_TSV = "tsv";
 	/**
+	 * JWT claim：用户会话版本，单用户权限或状态变更时递增
+	 */
+	public static final String CLAIM_USER_TSV = "uv";
+	/**
 	 * JWT claim：超管代入时的真实操作者
 	 */
 	public static final String CLAIM_ACTING_BY = "act_by";

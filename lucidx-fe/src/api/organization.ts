@@ -54,8 +54,8 @@ export function updateOrganization(input: OrganizationUpdateInput) {
   return http.put('/system/organization', input);
 }
 
-export function deleteOrganization(id: string) {
-  return http.delete(`/system/organization/${id}`);
+export function deleteOrganization(id: string, expectedRevision?: string) {
+  return http.delete(`/system/organization/${id}`, { params: { expectedRevision } });
 }
 
 export function createDepartment(input: DepartmentCreateInput) {
@@ -66,8 +66,8 @@ export function updateDepartment(input: DepartmentUpdateInput) {
   return http.put('/system/department', input);
 }
 
-export function deleteDepartment(id: string) {
-  return http.delete(`/system/department/${id}`);
+export function deleteDepartment(id: string, expectedRevision?: string) {
+  return http.delete(`/system/department/${id}`, { params: { expectedRevision } });
 }
 
 export function createPost(input: PostCreateInput) {
@@ -78,8 +78,8 @@ export function updatePost(input: PostUpdateInput) {
   return http.put('/system/post', input);
 }
 
-export function deletePost(id: string) {
-  return http.delete(`/system/post/${id}`);
+export function deletePost(id: string, expectedRevision?: string) {
+  return http.delete(`/system/post/${id}`, { params: { expectedRevision } });
 }
 
 export async function getMembershipDirectory(): Promise<OrganizationDirectory> {

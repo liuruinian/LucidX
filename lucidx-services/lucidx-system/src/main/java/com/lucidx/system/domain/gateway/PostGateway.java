@@ -21,9 +21,9 @@ public interface PostGateway {
 
 	void insert(Post post);
 
-	void update(Post post);
+	void update(Post post, String expectedRevision);
 
-	void deleteById(long id);
+	void deleteById(long id, String expectedRevision);
 
 	List<OrganizationReference> organizationReferences(long organizationId);
 

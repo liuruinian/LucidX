@@ -20,9 +20,9 @@ public interface OrganizationGateway {
 
 	void insert(Organization organization);
 
-	void update(Organization organization);
+	void update(Organization organization, String expectedRevision);
 
-	void deleteById(long id);
+	void deleteById(long id, String expectedRevision);
 
 	List<OrganizationReference> listByTenant(long tenantId);
 }

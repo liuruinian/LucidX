@@ -83,16 +83,19 @@ public class PostGatewayImpl implements PostGateway {
 	}
 
 	@Override
-	public void update(Post value) {
+	public void update(Post value, String expectedRevision) {
 		int rows = this.mapper.update(new PostDO(), Wrappers.<PostDO>lambdaUpdate().eq(PostDO::getId, value.id())
+			.apply(expectedRevision != null, "updated_at = {0}::timestamptz", expectedRevision)
 			.set(PostDO::getPostName, value.postName()).set(PostDO::getSortNo, value.sortNo())
 				.set(PostDO::getStatus, value.status()));
 		requireChanged(rows);
 	}
 
 	@Override
-	public void deleteById(long id) {
-		requireChanged(this.mapper.deleteById(id));
+	public void deleteById(long id, String expectedRevision) {
+		int rows = this.mapper.delete(Wrappers.<PostDO>lambdaQuery().eq(PostDO::getId, id)
+			.apply(expectedRevision != null, "updated_at = {0}::timestamptz", expectedRevision));
+		requireChanged(rows);
 	}
 
 	@Override
@@ -107,7 +110,7 @@ public class PostGatewayImpl implements PostGateway {
 
 	private Post domain(PostDO data) {
 		return new Post(data.getId(), data.getOrganizationId(), data.getPostCode(), data.getPostName(),
-				data.getSortNo(), data.getStatus());
+				data.getSortNo(), data.getStatus(), data.getUpdatedAt());
 	}
 
 	private void requireChanged(int rows) {

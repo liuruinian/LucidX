@@ -115,6 +115,7 @@ async function save() {
       if (props.row)
         await updateOrganization({
           id: props.row.id,
+          expectedRevision: props.row.revision,
           organizationName: name,
           sortNo,
           status: form.status,
@@ -124,6 +125,7 @@ async function save() {
       if (props.row)
         await updateDepartment({
           id: props.row.id,
+          expectedRevision: props.row.revision,
           parentId: form.parentId,
           departmentName: name,
           sortNo,
@@ -139,7 +141,13 @@ async function save() {
         });
     } else {
       if (props.row)
-        await updatePost({ id: props.row.id, postName: name, sortNo, status: form.status });
+        await updatePost({
+          id: props.row.id,
+          expectedRevision: props.row.revision,
+          postName: name,
+          sortNo,
+          status: form.status,
+        });
       else
         await createPost({
           organizationId: form.organizationId,

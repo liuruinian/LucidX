@@ -12,5 +12,9 @@ public record DepartmentUpdateCmd(@NotNull @Positive Long id,
 									@PositiveOrZero Long parentId,
 									@NotBlank @Size(max = 128) String departmentName,
 									@Min(0) Integer sortNo,
-									@Pattern(regexp = "ACTIVE|DISABLED") String status) {
+									@Pattern(regexp = "ACTIVE|DISABLED") String status,
+									@Size(max = 96) String expectedRevision) {
+	public DepartmentUpdateCmd(Long id, Long parentId, String departmentName, Integer sortNo, String status) {
+		this(id, parentId, departmentName, sortNo, status, null);
+	}
 }

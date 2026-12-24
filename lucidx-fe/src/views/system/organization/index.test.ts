@@ -210,4 +210,30 @@ describe('A1 directory management', () => {
     await flushPromises();
     expect(wrapper.find('[role="alert"]').text()).toContain('岗位加载失败');
   });
+
+  it('组织列表读取失败时隐藏旧行，重试继续使用已提交条件', async () => {
+    const wrapper = render('organization');
+    await flushPromises();
+    expect(wrapper.find('tbody').text()).toContain('总部');
+    vi.mocked(api.getOrganizationPage).mockRejectedValueOnce(new Error('network'));
+    await wrapper.find('[aria-label="组织关键字"]').setValue('失效');
+    await wrapper
+      .findAll('button')
+      .find((node) => node.text() === '查询')!
+      .trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').text()).toContain('加载失败');
+    expect(wrapper.find('tbody').text()).not.toContain('总部');
+    vi.mocked(api.getOrganizationPage).mockResolvedValueOnce({
+      records: [],
+      total: '0',
+      pageNum: 1,
+      pageSize: 10,
+    });
+    await wrapper.find('[role="alert"] button').trigger('click');
+    await flushPromises();
+    expect(vi.mocked(api.getOrganizationPage).mock.calls.at(-1)?.[0].filters).toMatchObject({
+      keyword: '失效',
+    });
+  });
 });

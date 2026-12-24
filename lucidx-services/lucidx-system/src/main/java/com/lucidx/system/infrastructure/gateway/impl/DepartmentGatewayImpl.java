@@ -77,9 +77,10 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
 	}
 
 	@Override
-	public void update(Department value) {
+	public void update(Department value, String expectedRevision) {
 		int rows = this.mapper.update(new DepartmentDO(), Wrappers.<DepartmentDO>lambdaUpdate()
 				.eq(DepartmentDO::getId, value.id())
+			.apply(expectedRevision != null, "updated_at = {0}::timestamptz", expectedRevision)
 			.set(DepartmentDO::getParentId, value.parentId()).set(DepartmentDO::getDepartmentName,
 				value.departmentName())
 			.set(DepartmentDO::getSortNo, value.sortNo()).set(DepartmentDO::getStatus, value.status()));
@@ -87,8 +88,10 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
 	}
 
 	@Override
-	public void deleteById(long id) {
-		requireChanged(this.mapper.deleteById(id));
+	public void deleteById(long id, String expectedRevision) {
+		int rows = this.mapper.delete(Wrappers.<DepartmentDO>lambdaQuery().eq(DepartmentDO::getId, id)
+			.apply(expectedRevision != null, "updated_at = {0}::timestamptz", expectedRevision));
+		requireChanged(rows);
 	}
 
 	@Override
@@ -108,7 +111,7 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
 
 	private Department domain(DepartmentDO data) {
 		return new Department(data.getId(), data.getOrganizationId(), data.getParentId(), data.getDepartmentCode(),
-			data.getDepartmentName(), data.getSortNo(), data.getStatus());
+				data.getDepartmentName(), data.getSortNo(), data.getStatus(), data.getUpdatedAt());
 	}
 
 	private void requireChanged(int rows) {

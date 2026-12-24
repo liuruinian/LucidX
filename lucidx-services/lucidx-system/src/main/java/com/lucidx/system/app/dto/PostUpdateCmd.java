@@ -10,5 +10,9 @@ import jakarta.validation.constraints.Size;
 public record PostUpdateCmd(@NotNull @Positive Long id,
 							@NotBlank @Size(max = 128) String postName,
 							@Min(0) Integer sortNo,
-							@Pattern(regexp = "ACTIVE|DISABLED") String status) {
+							@Pattern(regexp = "ACTIVE|DISABLED") String status,
+							@Size(max = 96) String expectedRevision) {
+	public PostUpdateCmd(Long id, String postName, Integer sortNo, String status) {
+		this(id, postName, sortNo, status, null);
+	}
 }

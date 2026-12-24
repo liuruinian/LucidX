@@ -73,7 +73,13 @@ async function fetchRows(query: LxTableQuery) {
   }
   const id = String(query.filters.organizationId ?? organizationId.value);
   const current = ++treeRequest;
-  const result = id ? await getDepartmentTree(id) : [];
+  let result: Department[] = [];
+  try {
+    result = id ? await getDepartmentTree(id) : [];
+  } catch (cause) {
+    if (current === treeRequest) tree.value = [];
+    throw cause;
+  }
   if (current === treeRequest) {
     tree.value = result;
     if (!expandedInitialized) {
@@ -137,7 +143,11 @@ const columns = computed<LxColumn<DirectoryRow>[]>(() => [
 const hasFilter = computed(() => !!table.filters.value.keyword || !!table.filters.value.status);
 
 function refresh() {
-  return table.load().catch(() => undefined);
+  return table.load().catch(() => {
+    table.rows.value = [];
+    table.total.value = 0;
+    return undefined;
+  });
 }
 
 async function search() {
@@ -147,7 +157,10 @@ async function search() {
       status: status.value,
       organizationId: organizationId.value,
     })
-    .catch(() => undefined);
+    .catch(() => {
+      table.rows.value = [];
+      table.total.value = 0;
+    });
 }
 
 async function initialize() {
@@ -202,7 +215,7 @@ async function remove() {
   try {
     await { organization: deleteOrganization, department: deleteDepartment, post: deletePost }[
       props.kind
-    ](deleting.value.id);
+    ](deleting.value.id, deleting.value.revision);
     deleting.value = undefined;
     await refresh();
   } catch (cause) {

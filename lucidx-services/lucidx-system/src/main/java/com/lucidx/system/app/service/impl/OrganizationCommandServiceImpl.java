@@ -68,11 +68,12 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 	public void updateOrganization(OrganizationUpdateCmd cmd) {
 		writable();
 		Organization old = lockOrganization(cmd.id());
+		checkRevision(old.revision(), cmd.expectedRevision(), "组织");
 		Organization changed = old.update(cmd.organizationName(), cmd.sortNo(), cmd.status());
 		if (old.equals(changed)) {
 			return;
 		}
-		this.organizations.update(changed);
+		this.organizations.update(changed, cmd.expectedRevision());
 		if (!old.status().equals(changed.status())) {
 			bump();
 		}
@@ -82,12 +83,20 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 	@Transactional
 	@com.lucidx.common.audit.Audited(operation = "system:organization:delete", targetType = "ORGANIZATION")
 	public void deleteOrganization(long id) {
+		deleteOrganization(id, null);
+	}
+
+	@Override
+	@Transactional
+	@com.lucidx.common.audit.Audited(operation = "system:organization:delete", targetType = "ORGANIZATION")
+	public void deleteOrganization(long id, String expectedRevision) {
 		writable();
-		lockOrganization(id);
+		Organization current = lockOrganization(id);
+		checkRevision(current.revision(), expectedRevision, "组织");
 		List<OrganizationReference> references = new ArrayList<>(this.departments.organizationReferences(id));
 		references.addAll(this.posts.organizationReferences(id));
 		rejectReferences(references);
-		this.organizations.deleteById(id);
+		this.organizations.deleteById(id, expectedRevision);
 	}
 
 	@Override
@@ -121,6 +130,7 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 		Department beforeLock = department(cmd.id());
 		Organization organization = lockOrganization(beforeLock.organizationId());
 		Department old = department(cmd.id());
+		checkRevision(old.revision(), cmd.expectedRevision(), "部门");
 		Department changed = old.update(cmd.parentId(), cmd.departmentName(), cmd.sortNo(), cmd.status());
 		if (old.equals(changed)) {
 			return;
@@ -136,7 +146,7 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 				reject("上级部门已停用");
 			}
 		}
-		this.departments.update(changed);
+		this.departments.update(changed, cmd.expectedRevision());
 		if (functional) {
 			bump();
 		}
@@ -146,12 +156,20 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 	@Transactional
 	@com.lucidx.common.audit.Audited(operation = "system:department:delete", targetType = "DEPARTMENT")
 	public void deleteDepartment(long id) {
+		deleteDepartment(id, null);
+	}
+
+	@Override
+	@Transactional
+	@com.lucidx.common.audit.Audited(operation = "system:department:delete", targetType = "DEPARTMENT")
+	public void deleteDepartment(long id, String expectedRevision) {
 		writable();
 		Department value = department(id);
+		checkRevision(value.revision(), expectedRevision, "部门");
 		lockOrganization(value.organizationId());
 		department(id);
 		rejectReferences(this.departments.references(id));
-		this.departments.deleteById(id);
+		this.departments.deleteById(id, expectedRevision);
 	}
 
 	@Override
@@ -177,6 +195,7 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 		Post beforeLock = post(cmd.id());
 		Organization organization = lockOrganization(beforeLock.organizationId());
 		Post old = post(cmd.id());
+		checkRevision(old.revision(), cmd.expectedRevision(), "岗位");
 		Post changed = old.update(cmd.postName(), cmd.sortNo(), cmd.status());
 		if (old.equals(changed)) {
 			return;
@@ -184,7 +203,7 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 		if (!old.active() && changed.active()) {
 			active(organization);
 		}
-		this.posts.update(changed);
+		this.posts.update(changed, cmd.expectedRevision());
 		if (!old.status().equals(changed.status())) {
 			bump();
 		}
@@ -194,12 +213,20 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 	@Transactional
 	@com.lucidx.common.audit.Audited(operation = "system:post:delete", targetType = "POST")
 	public void deletePost(long id) {
+		deletePost(id, null);
+	}
+
+	@Override
+	@Transactional
+	@com.lucidx.common.audit.Audited(operation = "system:post:delete", targetType = "POST")
+	public void deletePost(long id, String expectedRevision) {
 		writable();
 		Post value = post(id);
+		checkRevision(value.revision(), expectedRevision, "岗位");
 		lockOrganization(value.organizationId());
 		post(id);
 		rejectReferences(this.posts.references(id));
-		this.posts.deleteById(id);
+		this.posts.deleteById(id, expectedRevision);
 	}
 
 	private Organization lockOrganization(long id) {
@@ -230,6 +257,12 @@ public class OrganizationCommandServiceImpl implements OrganizationCommandServic
 
 	private void conflict(String message) {
 		throw new ServiceException(ErrorCode.CONFLICT, message);
+	}
+
+	private void checkRevision(String current, String expected, String kind) {
+		if (expected != null && (current == null || !expected.equals(current))) {
+			throw new ServiceException(ErrorCode.CONFLICT, kind + "已被其他操作修改，请刷新后重试");
+		}
 	}
 
 	private void reject(String message) {

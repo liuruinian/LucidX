@@ -20,9 +20,9 @@ public interface DepartmentGateway {
 
 	void insert(Department department);
 
-	void update(Department department);
+	void update(Department department, String expectedRevision);
 
-	void deleteById(long id);
+	void deleteById(long id, String expectedRevision);
 
 	List<OrganizationReference> organizationReferences(long organizationId);
 

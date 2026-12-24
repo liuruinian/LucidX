@@ -11,6 +11,7 @@ import com.lucidx.system.app.service.OrganizationCommandService;
 import com.lucidx.system.app.service.OrganizationQueryService;
 import com.lucidx.system.app.vo.DepartmentVO;
 import com.lucidx.system.app.vo.OrganizationVO;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -67,8 +68,14 @@ public class DepartmentController {
 
 	@DeleteMapping("/{id}")
 	@PreAuthorize("hasAuthority('system:department:delete')")
-	public R<Void> delete(@PathVariable("id") long id) {
-		this.commands.deleteDepartment(id);
+	public R<Void> delete(@PathVariable("id") long id,
+			@RequestParam(value = "expectedRevision", required = false) @Nullable String expectedRevision) {
+		this.commands.deleteDepartment(id, expectedRevision);
 		return R.ok();
+	}
+
+	@PreAuthorize("hasAuthority('system:department:delete')")
+	public R<Void> delete(long id) {
+		return delete(id, null);
 	}
 }

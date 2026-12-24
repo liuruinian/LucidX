@@ -10,5 +10,9 @@ import jakarta.validation.constraints.Size;
 public record OrganizationUpdateCmd(@NotNull @Positive Long id,
 									@NotBlank @Size(max = 128) String organizationName,
 									@Min(0) Integer sortNo,
-									@Pattern(regexp = "ACTIVE|DISABLED") String status) {
+									@Pattern(regexp = "ACTIVE|DISABLED") String status,
+									@Size(max = 96) String expectedRevision) {
+	public OrganizationUpdateCmd(Long id, String organizationName, Integer sortNo, String status) {
+		this(id, organizationName, sortNo, status, null);
+	}
 }

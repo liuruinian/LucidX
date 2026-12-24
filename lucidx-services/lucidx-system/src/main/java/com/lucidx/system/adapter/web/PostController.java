@@ -13,6 +13,7 @@ import com.lucidx.system.app.service.OrganizationCommandService;
 import com.lucidx.system.app.service.OrganizationQueryService;
 import com.lucidx.system.app.vo.OrganizationVO;
 import com.lucidx.system.app.vo.PostVO;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -68,8 +70,14 @@ public class PostController {
 
 	@DeleteMapping("/{id}")
 	@PreAuthorize("hasAuthority('system:post:delete')")
-	public R<Void> delete(@PathVariable("id") long id) {
-		this.commands.deletePost(id);
+	public R<Void> delete(@PathVariable("id") long id,
+			@RequestParam(value = "expectedRevision", required = false) @Nullable String expectedRevision) {
+		this.commands.deletePost(id, expectedRevision);
 		return R.ok();
+	}
+
+	@PreAuthorize("hasAuthority('system:post:delete')")
+	public R<Void> delete(long id) {
+		return delete(id, null);
 	}
 }

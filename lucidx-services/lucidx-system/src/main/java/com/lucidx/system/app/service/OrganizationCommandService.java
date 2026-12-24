@@ -14,15 +14,21 @@ public interface OrganizationCommandService {
 
 	void deleteOrganization(long id);
 
+	void deleteOrganization(long id, String expectedRevision);
+
 	long createDepartment(DepartmentCreateCmd cmd);
 
 	void updateDepartment(DepartmentUpdateCmd cmd);
 
 	void deleteDepartment(long id);
 
+	void deleteDepartment(long id, String expectedRevision);
+
 	long createPost(PostCreateCmd cmd);
 
 	void updatePost(PostUpdateCmd cmd);
 
 	void deletePost(long id);
+
+	void deletePost(long id, String expectedRevision);
 }

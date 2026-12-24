@@ -78,17 +78,20 @@ public class OrganizationGatewayImpl implements OrganizationGateway {
 	}
 
 	@Override
-	public void update(Organization value) {
+	public void update(Organization value, String expectedRevision) {
 		int rows = this.mapper.update(new OrganizationDO(), Wrappers.<OrganizationDO>lambdaUpdate()
 				.eq(OrganizationDO::getId, value.id())
+			.apply(expectedRevision != null, "updated_at = {0}::timestamptz", expectedRevision)
 			.set(OrganizationDO::getOrganizationName, value.organizationName())
 			.set(OrganizationDO::getSortNo, value.sortNo()).set(OrganizationDO::getStatus, value.status()));
 		requireChanged(rows);
 	}
 
 	@Override
-	public void deleteById(long id) {
-		requireChanged(this.mapper.deleteById(id));
+	public void deleteById(long id, String expectedRevision) {
+		int rows = this.mapper.delete(Wrappers.<OrganizationDO>lambdaQuery().eq(OrganizationDO::getId, id)
+			.apply(expectedRevision != null, "updated_at = {0}::timestamptz", expectedRevision));
+		requireChanged(rows);
 	}
 
 	@Override
@@ -98,7 +101,7 @@ public class OrganizationGatewayImpl implements OrganizationGateway {
 
 	private Organization domain(OrganizationDO data) {
 		return new Organization(data.getId(), data.getOrganizationCode(), data.getOrganizationName(),
-				data.getSortNo(), data.getStatus());
+				data.getSortNo(), data.getStatus(), data.getUpdatedAt());
 	}
 
 	private void requireChanged(int rows) {

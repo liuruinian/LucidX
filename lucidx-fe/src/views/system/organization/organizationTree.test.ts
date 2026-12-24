@@ -86,4 +86,18 @@ describe('organization tree contracts', () => {
     expect(membershipTree(options, ['1'])[0]?.children?.[0]?.disabled).toBe(false);
     expect(membershipTree(options, ['1'])[0]?.disabled).toBe(true);
   });
+
+  it('flattens a 100-level department tree without losing depth or ancestor context', () => {
+    let current: Department[] = [];
+    for (let index = 100; index >= 1; index -= 1) {
+      current = [
+        node(String(index), index === 1 ? '0' : String(index - 1), `部门${index}`, current),
+      ];
+    }
+    const rows = flattenDepartments(current, new Set(), '部门100');
+    expect(rows).toHaveLength(100);
+    expect(rows.at(-1)?.depth).toBe(99);
+    expect(rows[0]?.id).toBe('1');
+    expect(rows.at(-1)?.id).toBe('100');
+  });
 });

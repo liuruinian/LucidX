@@ -12,7 +12,7 @@ import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface OrganizationMapper extends BaseMapper<OrganizationDO> {
-	@Select("select id, organization_code, organization_name, sort_no, status "
+	@Select("select id, organization_code, organization_name, sort_no, status, updated_at "
 		+ "from lx_sys_organization where id = #{id} for update")
 	OrganizationDO lockById(@Param("id") long id);
 

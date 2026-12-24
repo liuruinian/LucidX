@@ -485,6 +485,112 @@ onMounted(reload);
 }
 
 @media (max-width: 640px) {
+  .audit-page :deep(.lx-data-table__table),
+  .audit-page :deep(thead),
+  .audit-page :deep(tbody) {
+    display: block;
+  }
+
+  .audit-page :deep(.lx-data-table__table) {
+    width: 100%;
+    min-width: 0 !important;
+  }
+
+  .audit-page :deep(thead) {
+    display: none;
+  }
+
+  .audit-page :deep(tbody tr) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'occurred outcome'
+      'operation operation'
+      'target actor'
+      'source tenant'
+      'actions actions';
+    gap: var(--c-s2);
+    padding: var(--c-s3);
+    border-bottom: 1px solid var(--c-line);
+  }
+
+  .audit-page :deep(tbody td) {
+    display: block;
+    width: auto !important;
+    min-width: 0 !important;
+    height: auto;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .audit-page :deep(tbody td[data-column='occurredAt']::before) {
+    content: '发生时间';
+  }
+  .audit-page :deep(tbody td[data-column='operation']::before) {
+    content: '操作';
+  }
+  .audit-page :deep(tbody td[data-column='source']::before) {
+    content: '来源';
+  }
+  .audit-page :deep(tbody td[data-column='target']::before) {
+    content: '对象';
+  }
+  .audit-page :deep(tbody td[data-column='actor']::before) {
+    content: '操作者';
+  }
+  .audit-page :deep(tbody td[data-column='tenant']::before) {
+    content: '租户';
+  }
+  .audit-page :deep(tbody td[data-column]::before) {
+    display: block;
+    margin-bottom: var(--c-s1);
+    color: var(--c-ink-500);
+    font-size: var(--c-text-xs);
+  }
+
+  .audit-page :deep(tbody td[data-column='occurredAt']) {
+    grid-area: occurred;
+    color: var(--c-ink-500);
+  }
+  .audit-page :deep(tbody td[data-column='operation']) {
+    grid-area: operation;
+    font-family: var(--c-font-mono);
+  }
+  .audit-page :deep(tbody td[data-column='outcome']) {
+    grid-area: outcome;
+    justify-self: end;
+  }
+  .audit-page :deep(tbody td[data-column='source']) {
+    grid-area: source;
+  }
+  .audit-page :deep(tbody td[data-column='target']) {
+    grid-area: target;
+  }
+  .audit-page :deep(tbody td[data-column='actor']) {
+    grid-area: actor;
+    justify-self: end;
+  }
+  .audit-page :deep(tbody td[data-column='tenant']) {
+    grid-area: tenant;
+  }
+  .audit-page :deep(tbody td[data-column='actions']) {
+    grid-area: actions;
+    border-top: 1px solid var(--c-line);
+    padding-top: var(--c-s2);
+  }
+  .audit-page :deep(tbody td[data-column='actions']::before) {
+    display: none;
+  }
+  .audit-page :deep(tbody td[data-column='actions'] > *) {
+    justify-content: flex-end;
+  }
+
+  .audit-page :deep(.lx-pagination) {
+    justify-content: flex-start;
+  }
+
   .audit-detail__grid {
     grid-template-columns: minmax(0, 1fr);
   }

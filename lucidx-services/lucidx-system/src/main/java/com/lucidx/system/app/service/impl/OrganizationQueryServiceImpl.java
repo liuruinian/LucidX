@@ -101,17 +101,17 @@ public class OrganizationQueryServiceImpl implements OrganizationQueryService {
 
 	private OrganizationVO organizationVO(Organization value) {
 		return new OrganizationVO(value.id(), value.organizationCode(), value.organizationName(),
-				value.sortNo(), value.status());
+				value.sortNo(), value.status(), value.revision());
 	}
 
 	private DepartmentVO departmentVO(Department value, List<DepartmentVO> children) {
 		return new DepartmentVO(value.id(), value.organizationId(), value.parentId(), value.departmentCode(),
-			value.departmentName(), value.sortNo(), value.status(), children);
+			value.departmentName(), value.sortNo(), value.status(), value.revision(), children);
 	}
 
 	private PostVO postVO(Post value) {
 		return new PostVO(value.id(), value.organizationId(), value.postCode(), value.postName(),
-				value.sortNo(), value.status());
+				value.sortNo(), value.status(), value.revision());
 	}
 
 	private ServiceException missing(String kind) {

@@ -8,6 +8,7 @@ export interface DirectoryRow {
   parentId?: string;
   sortNo: number;
   status: string;
+  revision?: string;
   depth?: number;
   hasChildren?: boolean;
 }

@@ -10,6 +10,7 @@ import com.lucidx.system.app.dto.OrganizationUpdateCmd;
 import com.lucidx.system.app.service.OrganizationCommandService;
 import com.lucidx.system.app.service.OrganizationQueryService;
 import com.lucidx.system.app.vo.OrganizationVO;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -59,8 +61,14 @@ public class OrganizationController {
 
 	@DeleteMapping("/{id}")
 	@PreAuthorize("hasAuthority('system:organization:delete')")
-	public R<Void> delete(@PathVariable("id") long id) {
-		this.commands.deleteOrganization(id);
+	public R<Void> delete(@PathVariable("id") long id,
+			@RequestParam(value = "expectedRevision", required = false) @Nullable String expectedRevision) {
+		this.commands.deleteOrganization(id, expectedRevision);
 		return R.ok();
+	}
+
+	@PreAuthorize("hasAuthority('system:organization:delete')")
+	public R<Void> delete(long id) {
+		return delete(id, null);
 	}
 }

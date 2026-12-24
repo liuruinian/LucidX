@@ -91,6 +91,47 @@ class OrganizationServiceIntegrationTest extends AbstractPersistenceIntegrationT
 	}
 
 	@Test
+	void staleDirectoryVersionsCannotOverwriteNewerOrganizationDepartmentOrPost() {
+		long organization = as(CONTEXT_A, () -> organization("VERSION", "版本组织"));
+		String organizationRevision = as(CONTEXT_A, () -> this.queries.organization(organization).revision());
+		run(CONTEXT_A, () -> this.commands.updateOrganization(
+			new OrganizationUpdateCmd(organization, "新组织", 0, "ACTIVE", organizationRevision)));
+		assertThatThrownBy(() -> run(CONTEXT_A, () -> this.commands.updateOrganization(
+			new OrganizationUpdateCmd(organization, "旧组织", 0, "ACTIVE", organizationRevision))))
+			.isInstanceOf(ServiceException.class).hasMessageContaining("其他操作修改");
+
+		long department = as(CONTEXT_A, () -> department(organization, 0L, "VERSION", "版本部门"));
+		String departmentRevision = as(CONTEXT_A, () -> this.queries.department(department).revision());
+		run(CONTEXT_A, () -> this.commands.updateDepartment(
+			new DepartmentUpdateCmd(department, 0L, "新部门", 0, "ACTIVE", departmentRevision)));
+		assertThatThrownBy(() -> run(CONTEXT_A, () -> this.commands.updateDepartment(
+			new DepartmentUpdateCmd(department, 0L, "旧部门", 0, "ACTIVE", departmentRevision))))
+			.isInstanceOf(ServiceException.class).hasMessageContaining("其他操作修改");
+
+		long post = as(CONTEXT_A,
+			() -> this.commands.createPost(new PostCreateCmd(organization, "VERSION", "版本岗位", 0)));
+		String postRevision = as(CONTEXT_A, () -> this.queries.post(post).revision());
+		run(CONTEXT_A, () -> this.commands.updatePost(
+			new PostUpdateCmd(post, "新岗位", 0, "ACTIVE", postRevision)));
+		assertThatThrownBy(() -> run(CONTEXT_A, () -> this.commands.updatePost(
+			new PostUpdateCmd(post, "旧岗位", 0, "ACTIVE", postRevision))))
+			.isInstanceOf(ServiceException.class).hasMessageContaining("其他操作修改");
+	}
+
+	@Test
+	void departmentTreeShouldReadOneThousandFlatNodesWithoutTruncation() {
+		long organization = as(CONTEXT_A, () -> organization("LARGE", "大规模组织"));
+		this.jdbcTemplate.update("""
+			insert into lx_sys_department(tenant_id, id, organization_id, parent_id, department_code,
+				department_name, sort_no, status)
+			select 9601, 700000 + n, ?, 0, 'D' || n, '部门' || n, n, 'ACTIVE'
+			from generate_series(1, 1000) n
+			""", organization);
+
+		assertThat(as(CONTEXT_A, () -> this.queries.departmentTree(organization))).hasSize(1000);
+	}
+
+	@Test
 	void departmentTreeShouldRejectCyclesAndReferencesAndKeepNoopIdempotent() {
 		long organization = as(CONTEXT_A, () -> organization("HQ", "总部"));
 		long root = as(CONTEXT_A, () -> department(organization, 0L, "RD", "研发"));

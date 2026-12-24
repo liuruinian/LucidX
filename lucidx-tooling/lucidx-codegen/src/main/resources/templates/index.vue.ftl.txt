@@ -1,6 +1,6 @@
 <!-- [=marker] -->
 <script lang="ts" setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { delete[=entity], get[=entity]Page } from '@/api/[=domain]';
 import { type LxColumn, LxDataTable, LxPagination } from '@/components/data';
 import LxPageHeader from '@/components/patterns/LxPageHeader.vue';
@@ -21,28 +21,35 @@ const columns: LxColumn<[=entity]>[] = [
     id: '[=field.name]',
     header: '[=field.label]',
     value: (row) => (row.[=field.name] ? '是' : '否'),
+    sortable: true,
   },
 <#else>
-  { id: '[=field.name]', header: '[=field.label]', key: '[=field.name]'<#if field?is_first>, mono: true</#if> },
+  { id: '[=field.name]', header: '[=field.label]', key: '[=field.name]'<#if field?is_first>, mono: true</#if>, sortable: true },
 </#if>
 </#list>
-  { id: 'actions', header: '操作', width: 'long', slot: 'actions' },
+  { id: 'actions', header: '操作', width: 'auto', slot: 'actions' },
 ];
 
-const table = useTable<[=entity]>({ fetchData: get[=entity]Page });
+const table = useTable<[=entity]>({ urlKey: '[=domain]', fetchData: get[=entity]Page });
+const hasFilters = computed(() => String(table.filters.value.code ?? '').trim().length > 0);
 const editing = ref<[=entity]>();
 const formOpen = ref(false);
 const removing = ref<[=entity]>();
 const deleting = ref(false);
 const deleteError = ref('');
-const loadError = ref('');
+const loadError = computed(() =>
+  table.error.value instanceof Error
+    ? table.error.value.message
+    : table.error.value
+      ? '加载失败，请重试'
+      : '',
+);
 
 async function refresh() {
-  loadError.value = '';
   try {
     await table.load();
-  } catch (cause) {
-    loadError.value = cause instanceof Error ? cause.message : '加载失败，请重试';
+  } catch {
+    // useTable 保留最新错误，模板提供重试入口。
   }
 }
 
@@ -94,7 +101,11 @@ onMounted(refresh);
         </LxButton>
       </template>
     </LxPageHeader>
-    <[=entity]Filter :loading="table.loading.value" @search="search" />
+    <[=entity]Filter
+      :code="String(table.filters.value.code ?? '')"
+      :loading="table.loading.value"
+      @search="search"
+    />
     <p v-if="loadError" role="alert">{{ loadError }}</p>
     <LxDataTable
       v-else
@@ -102,8 +113,12 @@ onMounted(refresh);
       :loading="table.loading.value"
       :row-key="(row: [=entity]) => row.id"
       :rows="table.rows.value"
-      empty-text="没有匹配的[=title]"
+      :filtered="hasFilters"
+      :empty-text="hasFilters ? '没有匹配的[=title]' : '暂无[=title]'"
       label="[=title]列表"
+      :sorts="table.sorts.value"
+      scroll-memory-key="[=domain]"
+      @sort-change="table.changeSort"
     >
       <template #actions="{ row }">
         <div class="actions">

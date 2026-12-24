@@ -39,15 +39,19 @@ public final class JdbcNoticePublisher implements NoticePublisher {
 	}
 
 	private void insert(Notice notice) {
+		if (Boolean.FALSE.equals(preferenceEnabled(notice)) && !exists(notice)) {
+			return;
+		}
 		int created = this.sql.update("""
 			insert into lx_notify_outbox (
-			\s\stenant_id, delivery_id, owner_user_id, recipient_id, channel, address, subject, body,\
-			\screated_by, updated_by
-			) values (?, ?, ?, ?, ?, ?, ?, ?, 'notifier', 'notifier')
+				tenant_id, delivery_id, owner_user_id, recipient_id, channel, address, subject, body,
+				notification_type, created_by, updated_by
+			) values (?, ?, ?, ?, ?, ?, ?, ?, ?, 'notifier', 'notifier')
 			on conflict (tenant_id, delivery_id) do nothing
 			""",
 			notice.tenantId(), notice.deliveryId(), notice.recipientId(), notice.recipientId(),
-			notice.channel().name(), notice.address(), notice.subject(), notice.body()
+			notice.channel().name(), notice.address(), notice.subject(), notice.body(),
+			notice.notificationType()
 		);
 		if (created == 1) {
 			return;
@@ -60,6 +64,23 @@ public final class JdbcNoticePublisher implements NoticePublisher {
 		}
 	}
 
+	private Boolean preferenceEnabled(Notice notice) {
+		return this.sql.queryForObject("""
+			select coalesce((
+				select enabled from lx_notify_preference
+				where tenant_id = ? and owner_user_id = ? and channel = ? and notification_type = ?
+			), true)
+			""", Boolean.class, notice.tenantId(), notice.recipientId(), notice.channel().name(),
+				notice.notificationType());
+	}
+
+	private boolean exists(Notice notice) {
+		Integer count = this.sql.queryForObject("""
+			select count(*) from lx_notify_outbox where tenant_id = ? and delivery_id = ?
+			""", Integer.class, notice.tenantId(), notice.deliveryId());
+		return count != null && count > 0;
+	}
+
 	static Notice read(ResultSet row) throws SQLException {
 		return new Notice(
 			row.getObject("delivery_id", UUID.class),
@@ -68,7 +89,8 @@ public final class JdbcNoticePublisher implements NoticePublisher {
 			Channel.valueOf(row.getString("channel")),
 			row.getString("address"),
 			row.getString("subject"),
-			row.getString("body")
+			row.getString("body"),
+			row.getString("notification_type")
 		);
 	}
 }

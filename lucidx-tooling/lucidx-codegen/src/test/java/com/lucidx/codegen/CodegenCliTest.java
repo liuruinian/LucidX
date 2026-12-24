@@ -55,6 +55,12 @@ class CodegenCliTest {
 		assertThat(run("check")).isZero();
 		assertThat(this.root.resolve("pom.xml")).hasContent("<project/>");
 		assertThat(this.root.resolve("lucidx-fe/src/api/asset.ts")).content().contains("http");
+		assertThat(find("AssetGateway.java")).content().contains("orderBy", "orderDirection", "Nullable");
+		assertThat(find("AssetMapper.java")).content().contains("orderBy", "lower(code)");
+		assertThat(find("AssetIntegrationTest.java")).content().contains("pageHonorsWhitelistedAssetSorting");
+		assertThat(find("asset.ts")).content().contains("orderBy", "orderDirection");
+		assertThat(find("index.vue")).content().contains("urlKey: 'asset'", "scroll-memory-key=\"asset\"");
+		assertThat(find("AssetFilter.vue")).content().contains("props.code", "localCode");
 		assertThat(find("AssetController.java")).content().contains("@PreAuthorize");
 		assertThat(find("AssetMapper.java")).content().contains("@DataScope");
 		assertThat(find("AssetDO.java")).content().doesNotContain("tenantId", "delFlag");

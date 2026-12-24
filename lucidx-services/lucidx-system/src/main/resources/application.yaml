@@ -86,6 +86,7 @@ lucidx:
       - lx_sys_dict_item
       - apisix_ak_custom_routes
       - apisix_openapi_routes
+      - lx_sys_developer_replay
   system:
     internal:
       # 服务间内部令牌：留空即拒绝一切内部调用（失败关闭），部署时必须注入
@@ -124,7 +125,14 @@ lucidx:
     apisix-admin-key: ${APISIX_ADMIN_KEY:}
     apisix-gateway-url: ${APISIX_GATEWAY_URL:http://localhost:9080}
     master-key: ${LUCIDX_APIKEY_MASTER_KEY:}
+    current-key-id: ${LUCIDX_APIKEY_CURRENT_KEY_ID:v1}
+    previous-keys: {}
+    versioned-envelope-enabled: ${LUCIDX_APIKEY_VERSIONED_ENVELOPE_ENABLED:false}
     reconcile-enabled: ${LUCIDX_APIKEY_RECONCILE_ENABLED:true}
+  developer-portal:
+    enabled: ${LUCIDX_DEVELOPER_PORTAL_ENABLED:false}
+    max-clock-skew-seconds: ${LUCIDX_DEVELOPER_PORTAL_MAX_CLOCK_SKEW_SECONDS:300}
+    replay-ttl-seconds: ${LUCIDX_DEVELOPER_PORTAL_REPLAY_TTL_SECONDS:600}
   extensions:
     workflow:
       enabled: ${WORKFLOW_ENABLED:false}

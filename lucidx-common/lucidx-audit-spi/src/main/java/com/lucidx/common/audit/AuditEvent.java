@@ -64,13 +64,25 @@ public record AuditEvent(String eventId, Source source, Long tenantId, Kind acto
 					invalid();
 				}
 			}
-			else if (Set.of("count", "durationMs").contains(key)) {
+			else if (Set.of("count", "durationMs", "sampleRate", "retentionDays").contains(key)) {
 				if (!value.matches("[0-9]{1,18}")) {
+					invalid();
+				}
+				if (key.equals("sampleRate") && Integer.parseInt(value) > 100) {
+					invalid();
+				}
+				if (key.equals("retentionDays") && (Integer.parseInt(value) < 1
+						|| Integer.parseInt(value) > 3650)) {
 					invalid();
 				}
 			}
 			else if (key.equals("errorType") || key.equals("reasonCode")) {
 				if (!value.matches("[a-zA-Z0-9_$]{1,64}")) {
+					invalid();
+				}
+			}
+			else if (key.equals("archivePolicy")) {
+				if (!"NONE".equals(value) && !"HASH_CHAIN".equals(value)) {
 					invalid();
 				}
 			}

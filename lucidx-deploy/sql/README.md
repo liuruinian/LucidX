@@ -25,6 +25,12 @@ sql/
 │   ├── V15__api_key_delivery.sql
 │   ├── V16__user_session_resource_revision.sql
 │   ├── V17__file_cleanup_claim_lease.sql
+│   ├── V18__api_key_secret_revision.sql
+│   ├── V19__audit_archive_chain.sql
+│   ├── V20__notification_center.sql
+│   ├── V21__apikey_secret_revision_history.sql
+│   ├── V22__developer_portal_replay.sql
+│   ├── V23__notification_recipient_indexes.sql
 │   └── workflow/、report/、rule/、integration/  # 可选模块的独立版本段
 ├── seed/                       # Flyway 可重复种子（校验和变化时重跑，必须幂等）
 │   ├── R__tenant_seed.sql      # 平台租户（id=1, platform, PLATFORM）
@@ -62,6 +68,10 @@ sql/
 - **校验和不一致** 时停止升级，保留现场，从已发布制品还原脚本并检查部署版本。禁止直接删除或改写 Flyway 历史记录。
 - **V16 用户会话与资源版本**：新增用户级 `user_session_version`、资源 `revision`、用户表策略刷新触发器和活跃可见菜单路由唯一索引。迁移前会检查重复路由并明确失败，需先人工合并。新 System 同时校验 JWT `tsv`/`uv`，缺少 `uv` 按 0 兼容；资源更新/删除必须提交 `expectedRevision`。应用回退时保留新增列、触发器和索引，禁止回退迁移。
 - **V17 文件清理租约**：为 `lx_file_cleanup` 增加 `kind`、`lease_until` 和 `claim_token`。`UPLOAD` 意图由上传心跳续租，`DELETE` 意图用于显式删除和失败补偿；worker 先短事务领取，再事务外删除对象，最后按令牌完成或重试。应用回退时保留新增列和待清理任务，禁止回退迁移。
+- **V18/V21 API-Key 密文修订**：保存重加密前后密文与 SHA-256 摘要，不参与 APISIX 同步租约。V21 允许同一绑定保留多个活跃修订，回退按最新修订执行；应用回退前必须先运行显式 v2→v1 降级并校验，禁止直接删除迁移对象。
+- **V19 审计归档**：按租户建立独立 SHA-256 哈希链，校验序列、前序哈希、身份列与正文；历史回填由有界后台任务执行。归档证据不随查询正文保留期清理。
+- **V20/V23 通知中心**：增加通知类型、用户偏好与收件箱索引；V23 补齐渠道状态聚合所需的 recipient/channel/state 与回执时间索引。批量已读每次最多 1000 条。
+- **V22 开发者门户重放**：只保存规范化 HMAC 签名的 SHA-256 摘要，通过主键冲突跨实例原子去重，并定期清理过期记录；不保存 Secret 或原始签名。
 
 ## 本地引导
 

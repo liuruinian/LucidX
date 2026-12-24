@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.lucidx.common.dto.PageResult;
 import com.lucidx.system.app.dto.AuditPageQuery;
+import com.lucidx.system.app.service.AuditArchiveService;
 import com.lucidx.system.app.service.AuditService;
 import com.lucidx.system.app.vo.AuditWindowVO;
 import org.junit.jupiter.api.AfterEach;
@@ -89,8 +90,13 @@ class AuditWindowWebTest {
 		}
 
 		@Bean
-		AuditController controller(AuditService service) {
-			return new AuditController(service);
+		AuditArchiveService auditArchiveService() {
+			return mock(AuditArchiveService.class);
+		}
+
+		@Bean
+		AuditController controller(AuditService service, AuditArchiveService archiveService) {
+			return new AuditController(service, archiveService);
 		}
 	}
 }

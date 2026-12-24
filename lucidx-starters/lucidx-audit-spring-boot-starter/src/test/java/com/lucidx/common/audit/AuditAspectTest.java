@@ -5,8 +5,10 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import com.lucidx.common.audit.aspect.AuditAspect;
+import com.lucidx.common.audit.property.AuditProperties;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -150,6 +152,90 @@ public class AuditAspectTest {
 		assertThat(this.sent.get(1).tenantId()).isEqualTo(8L);
 	}
 
+	@Test
+	@DisplayName("采样为 0 时只执行读取，不开启审计事务")
+	void zeroSamplingShouldSkipAuditTransaction() throws Throwable {
+		ProceedingJoinPoint invocation = mock(ProceedingJoinPoint.class);
+		when(invocation.proceed()).thenReturn("read-result");
+		when(invocation.getArgs()).thenReturn(new Object[]{3100L});
+
+		Object result = this.aspect.record(invocation, Sample.sampledOut());
+
+		assertThat(result).isEqualTo("read-result");
+		assertThat(this.transactions.begins).isZero();
+		assertThat(this.sent).isEmpty();
+	}
+
+	@Test
+	@DisplayName("低风险读取审计失败时返回业务结果且只回滚审计事务")
+	void failOpenReadShouldReturnBusinessResultWhenAuditFails() throws Throwable {
+		AuditAspect failing = new AuditAspect(this.transactions, event -> {
+			this.sent.add(event);
+			throw new IllegalStateException("audit unavailable");
+		}, () -> this.actor, Clock.systemUTC());
+		ProceedingJoinPoint invocation = mock(ProceedingJoinPoint.class);
+		when(invocation.proceed()).thenReturn("read-result");
+		when(invocation.getArgs()).thenReturn(new Object[]{3100L});
+
+		Object result = failing.record(invocation, Sample.failOpenRead());
+
+		assertThat(result).isEqualTo("read-result");
+		assertThat(this.transactions.begins).isOne();
+		assertThat(this.transactions.commits).isZero();
+		assertThat(this.transactions.rollbacks).isOne();
+		assertThat(this.sent).hasSize(1);
+	}
+
+	@Test
+	@DisplayName("高风险读取审计失败时失败关闭")
+	void failClosedReadShouldRejectWhenAuditFails() throws Throwable {
+		AuditAspect failing = new AuditAspect(this.transactions, event -> {
+			throw new IllegalStateException("audit unavailable");
+		}, () -> this.actor, Clock.systemUTC());
+		ProceedingJoinPoint invocation = mock(ProceedingJoinPoint.class);
+		when(invocation.proceed()).thenReturn("read-result");
+		when(invocation.getArgs()).thenReturn(new Object[]{3100L});
+
+		assertThatThrownBy(() -> failing.record(invocation, Sample.failClosedRead()))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessage("audit unavailable");
+		assertThat(this.transactions.begins).isOne();
+		assertThat(this.transactions.rollbacks).isOne();
+	}
+
+	@Test
+	@DisplayName("操作级配置可覆盖注解采样率")
+	void operationPropertyShouldOverrideAnnotationSampling() throws Throwable {
+		AuditProperties properties = new AuditProperties();
+		properties.setSampleRates(Map.of("system:user:detail", 0));
+		AuditAspect configured = new AuditAspect(this.transactions, this.sent::add, () -> this.actor,
+			Clock.systemUTC(), properties);
+		ProceedingJoinPoint invocation = mock(ProceedingJoinPoint.class);
+		when(invocation.proceed()).thenReturn("read-result");
+		when(invocation.getArgs()).thenReturn(new Object[]{3100L});
+
+		Object result = configured.record(invocation, Sample.failOpenRead());
+
+		assertThat(result).isEqualTo("read-result");
+		assertThat(this.transactions.begins).isZero();
+		assertThat(this.sent).isEmpty();
+	}
+
+	@Test
+	@DisplayName("审计元数据记录采样率、保留期与归档策略")
+	void eventMetadataShouldIncludeResolvedPolicy() throws Throwable {
+		ProceedingJoinPoint invocation = mock(ProceedingJoinPoint.class);
+		when(invocation.proceed()).thenReturn("read-result");
+		when(invocation.getArgs()).thenReturn(new Object[]{3100L});
+
+		this.aspect.record(invocation, Sample.failOpenRead());
+
+		assertThat(this.sent).hasSize(1);
+		assertThat(this.sent.get(0).metadata()).containsEntry("sampleRate", "100")
+			.containsEntry("retentionDays", "90")
+			.containsEntry("archivePolicy", "HASH_CHAIN");
+	}
+
 	static class Sample {
 		static Audited create() throws NoSuchMethodException {
 			return Sample.class.getDeclaredMethod("create", long.class).getAnnotation(Audited.class);
@@ -165,6 +251,18 @@ public class AuditAspectTest {
 
 		static Audited property() throws NoSuchMethodException {
 			return Sample.class.getDeclaredMethod("property", Target.class).getAnnotation(Audited.class);
+		}
+
+		static Audited sampledOut() throws NoSuchMethodException {
+			return Sample.class.getDeclaredMethod("sampledOut", long.class).getAnnotation(Audited.class);
+		}
+
+		static Audited failOpenRead() throws NoSuchMethodException {
+			return Sample.class.getDeclaredMethod("failOpenRead", long.class).getAnnotation(Audited.class);
+		}
+
+		static Audited failClosedRead() throws NoSuchMethodException {
+			return Sample.class.getDeclaredMethod("failClosedRead", long.class).getAnnotation(Audited.class);
 		}
 
 		@Audited(operation = "system:user:create", targetType = "USER", fromResult = true)
@@ -184,6 +282,23 @@ public class AuditAspectTest {
 
 		@Audited(operation = "it:property", targetType = "USER", targetProperty = "id")
 		void property(Target target) {
+		}
+
+		@Audited(operation = "system:user:detail", targetType = "USER", sampleRate = 0,
+			failurePolicy = AuditFailurePolicy.FAIL_OPEN, archivePolicy = AuditArchivePolicy.HASH_CHAIN)
+		void sampledOut(long id) {
+		}
+
+		@Audited(operation = "system:user:detail", targetType = "USER",
+			sensitivity = AuditSensitivity.SENSITIVE, failurePolicy = AuditFailurePolicy.FAIL_OPEN,
+			archivePolicy = AuditArchivePolicy.HASH_CHAIN)
+		void failOpenRead(long id) {
+		}
+
+		@Audited(operation = "system:role:grant-view", targetType = "ROLE",
+			sensitivity = AuditSensitivity.HIGHLY_SENSITIVE, failurePolicy = AuditFailurePolicy.FAIL_CLOSED,
+			archivePolicy = AuditArchivePolicy.HASH_CHAIN)
+		void failClosedRead(long id) {
 		}
 	}
 

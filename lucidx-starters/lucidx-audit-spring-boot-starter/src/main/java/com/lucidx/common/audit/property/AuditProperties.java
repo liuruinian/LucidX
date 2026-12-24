@@ -1,9 +1,14 @@
 package com.lucidx.common.audit.property;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+import com.lucidx.common.audit.AuditArchivePolicy;
 import com.lucidx.common.audit.AuditEvent;
+import com.lucidx.common.audit.AuditFailurePolicy;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
@@ -21,6 +26,15 @@ public class AuditProperties {
 	private int maxAttempts = 10;
 
 	private int retentionDays = 90;
+
+	private Map<String, Integer> sampleRates = new LinkedHashMap<>();
+
+	private Map<String, Integer> operationRetentionDays = new LinkedHashMap<>();
+
+	private Map<String, AuditFailurePolicy> failurePolicies = new LinkedHashMap<>();
+
+	private Map<String, AuditArchivePolicy> archivePolicies = new LinkedHashMap<>();
+
 	@NotBlank
 	private String baseUrl = "http://127.0.0.1:8082";
 	private String internalToken = "";
@@ -93,6 +107,38 @@ public class AuditProperties {
 		this.retentionDays = value;
 	}
 
+	public Map<String, Integer> getSampleRates() {
+		return Map.copyOf(this.sampleRates);
+	}
+
+	public void setSampleRates(Map<String, Integer> values) {
+		this.sampleRates = integerMap(values, 0, 100, "审计采样率");
+	}
+
+	public Map<String, Integer> getOperationRetentionDays() {
+		return Map.copyOf(this.operationRetentionDays);
+	}
+
+	public void setOperationRetentionDays(Map<String, Integer> values) {
+		this.operationRetentionDays = integerMap(values, 1, 3650, "审计操作保留期");
+	}
+
+	public Map<String, AuditFailurePolicy> getFailurePolicies() {
+		return Map.copyOf(this.failurePolicies);
+	}
+
+	public void setFailurePolicies(Map<String, AuditFailurePolicy> values) {
+		this.failurePolicies = enumMap(values, "审计失败策略");
+	}
+
+	public Map<String, AuditArchivePolicy> getArchivePolicies() {
+		return Map.copyOf(this.archivePolicies);
+	}
+
+	public void setArchivePolicies(Map<String, AuditArchivePolicy> values) {
+		this.archivePolicies = enumMap(values, "审计归档策略");
+	}
+
 	public String getBaseUrl() {
 		return this.baseUrl;
 	}
@@ -107,5 +153,41 @@ public class AuditProperties {
 
 	public void setInternalToken(String value) {
 		this.internalToken = value;
+	}
+
+	private static Map<String, Integer> integerMap(Map<String, Integer> values, int minimum, int maximum,
+			String label) {
+		Map<String, Integer> validated = new LinkedHashMap<>();
+		if (values != null) {
+			for (Map.Entry<String, Integer> entry : values.entrySet()) {
+				requireOperation(entry.getKey());
+				Integer value = entry.getValue();
+				if (value == null || value < minimum || value > maximum) {
+					throw new IllegalArgumentException(label + "无效");
+				}
+				validated.put(entry.getKey(), value);
+			}
+		}
+		return Map.copyOf(validated);
+	}
+
+	private static <T> Map<String, T> enumMap(Map<String, T> values, String label) {
+		Map<String, T> validated = new LinkedHashMap<>();
+		if (values != null) {
+			for (Map.Entry<String, T> entry : values.entrySet()) {
+				requireOperation(entry.getKey());
+				if (entry.getValue() == null) {
+					throw new IllegalArgumentException(label + "无效");
+				}
+				validated.put(entry.getKey(), entry.getValue());
+			}
+		}
+		return Map.copyOf(validated);
+	}
+
+	private static void requireOperation(String operation) {
+		if (operation == null || !operation.matches("[a-zA-Z0-9._:-]{1,128}")) {
+			throw new IllegalArgumentException("审计操作标识无效");
+		}
 	}
 }

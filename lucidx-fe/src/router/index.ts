@@ -41,6 +41,12 @@ const router = createRouter({
       meta: { public: true, title: '页面不存在' },
     },
     {
+      path: '/developer',
+      name: 'developer',
+      component: () => import('@/views/developer/DeveloperPortalView.vue'),
+      meta: { public: true, title: 'OpenAPI 开发者门户' },
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'RouteNotFound',
       component: () => import('@/views/NotFoundView.vue'),

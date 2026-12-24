@@ -2,6 +2,7 @@
 package [=pkg].infrastructure.gateway.impl;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntSupplier;
@@ -17,6 +18,7 @@ import [=pkg].domain.model.entity.[=entity];
 import [=pkg].infrastructure.converter.[=entity]Converter;
 import [=pkg].infrastructure.dataobject.[=entity]DO;
 import [=pkg].infrastructure.mapper.[=entity]Mapper;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.dao.DuplicateKeyException;
@@ -36,8 +38,11 @@ public class [=entity]GatewayImpl implements [=entity]Gateway {
 	}
 
 	@Override
-	public PageResult<[=entity]> page(String code, int pageNum, int pageSize) {
-		IPage<[=entity]DO> page = this.mapper.page(new Page<[=entity]DO>(pageNum, pageSize), code);
+	public PageResult<[=entity]> page(String code, int pageNum, int pageSize, @Nullable String orderBy,
+			@Nullable String orderDirection) {
+		IPage<[=entity]DO> page = this.mapper.page(new Page<[=entity]DO>(pageNum, pageSize), code,
+				orderBy == null ? null : orderBy.trim().toLowerCase(Locale.ROOT),
+				"DESC".equalsIgnoreCase(orderDirection));
 		List<[=entity]> records = page.getRecords().stream()
 			.map([=entity]Converter::toDomain)
 			.toList();

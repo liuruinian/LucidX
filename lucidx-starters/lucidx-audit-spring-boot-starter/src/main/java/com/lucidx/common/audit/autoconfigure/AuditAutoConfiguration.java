@@ -51,9 +51,9 @@ public class AuditAutoConfiguration {
 	@ConditionalOnMissingBean
 	@ConditionalOnBean(PlatformTransactionManager.class)
 	public AuditAspect lxAuditAspect(PlatformTransactionManager transactions, ObjectProvider<AuditEventSink> sink,
-			ObjectProvider<AuditActorProvider> actors, ObjectProvider<Clock> clocks) {
+			ObjectProvider<AuditActorProvider> actors, ObjectProvider<Clock> clocks, AuditProperties properties) {
 		return new AuditAspect(transactions, event -> sink.getObject().append(event),
 				() -> actors.getObject().currentActor(),
-			clocks.getIfAvailable(Clock::systemUTC));
+			clocks.getIfAvailable(Clock::systemUTC), properties);
 	}
 }

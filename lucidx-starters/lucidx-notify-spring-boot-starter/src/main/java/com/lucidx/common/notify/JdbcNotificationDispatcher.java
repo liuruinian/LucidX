@@ -156,11 +156,11 @@ public final class JdbcNotificationDispatcher implements NotificationDispatcher 
 
 		if (inbox) {
 			expectOne(this.sql.update("""
-				insert into lx_notify_inbox (id, tenant_id, delivery_id, owner_user_id, subject, body,\
-				\screated_by, updated_by)
-				values (?, ?, ?, ?, ?, ?, 'notifier', 'notifier')
+				insert into lx_notify_inbox (id, tenant_id, delivery_id, owner_user_id, subject, body,
+				\s	notification_type, created_by, updated_by)
+				values (?, ?, ?, ?, ?, ?, ?, 'notifier', 'notifier')
 				""", IdGenerator.nextId(), notice.tenantId(), notice.deliveryId(), notice.recipientId(),
-						notice.subject(), notice.body()));
+						notice.subject(), notice.body(), notice.notificationType()));
 		}
 		expectOne(this.sql.update("""
 			insert into lx_notify_receipt (tenant_id, delivery_id, owner_user_id, channel, created_by, updated_by)

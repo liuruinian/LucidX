@@ -43,6 +43,11 @@ public class FileAuditFailureService {
 		append("system:file:download", Long.toString(id), error);
 	}
 
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	public void preview(long id, Throwable error) {
+		append("system:file:preview", Long.toString(id), error);
+	}
+
 	private void append(String operation, @Nullable String targetId, Throwable error) {
 		AuditActor actor = this.actors.currentActor();
 		String type = error.getClass().getSimpleName();

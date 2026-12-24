@@ -107,6 +107,21 @@ public interface ApiKeyBindMapper extends BaseMapper<ApiKeyBindDO> {
 
 	@TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
 	@Select("""
+		select
+		b.id, b.tenant_id, t.tenant_code, b.customer_code, b.customer_name, b.customer_type,
+		b.contact_person, b.contact_phone, b.contact_email, b.region, b.app_key, b.secret_key,
+		b.user_id, b.bind_status, b.bind_time, b.unbind_time, b.bind_by, b.status,
+		b.sync_status, b.sync_message, b.last_sync_at, b.remark, b.ext_json::text as ext_json,
+		b.created_by, b.created_at, b.updated_by, b.updated_at, b.version
+		from apisix_ak_custom_binds b
+		join lx_sys_tenant t on t.id = b.tenant_id
+		where b.app_key = #{appKey}
+		limit 1
+		""")
+	ApiKeyBindRow selectBindRowByAppKey(@Param("appKey") String appKey);
+
+	@TenantIgnore(TenantIgnore.Reason.CROSS_TENANT_QUERY)
+	@Select("""
 		select count(*)
 		from apisix_ak_custom_binds
 		where app_key = #{appKey}
@@ -181,5 +196,17 @@ public interface ApiKeyBindMapper extends BaseMapper<ApiKeyBindDO> {
 			where id = #{id} and sync_owner = #{owner} and sync_until > statement_timestamp()
 		""")
 	int settle(@Param("id") long id, @Param("owner") String owner, @Param("delivered") boolean delivered);
+
+	@Update("""
+		update apisix_ak_custom_binds
+			set secret_key = #{newCipher}, version = version + 1
+		where id = #{id}
+			and version = #{expectedVersion}
+			and secret_key = #{expectedCipher}
+			and (sync_until is null or sync_until <= statement_timestamp())
+			and sync_action <> 'DELETE'
+		""")
+	int updateSecretCipher(@Param("id") long id, @Param("expectedVersion") long expectedVersion,
+		@Param("expectedCipher") String expectedCipher, @Param("newCipher") String newCipher);
 
 }

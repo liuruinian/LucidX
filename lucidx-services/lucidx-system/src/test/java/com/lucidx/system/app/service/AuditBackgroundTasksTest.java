@@ -14,6 +14,28 @@ class AuditBackgroundTasksTest {
 	private final AuditBackgroundTasks.Collector collector = new AuditBackgroundTasks.Collector(this.service);
 
 	@Test
+	void archiveBackfillShouldDrainAtMostThreeBatchesAndExposeMetrics() {
+		AuditArchiveService archives = mock(AuditArchiveService.class);
+		when(archives.archivePending(200)).thenReturn(200, 200, 200, 1)
+			.thenThrow(AssertionError.class);
+		AuditBackgroundTasks.ArchiveBackfiller backfiller = new AuditBackgroundTasks.ArchiveBackfiller(archives);
+		SimpleMeterRegistry metrics = new SimpleMeterRegistry();
+		try {
+			backfiller.bindTo(metrics);
+
+			backfiller.tick();
+
+			assertThat(metrics.get("lucidx.audit.archive.backfill.confirmed").functionCounter().count())
+				.isEqualTo(600);
+			assertThat(metrics.get("lucidx.audit.archive.backfill.errors").functionCounter().count())
+				.isZero();
+		}
+		finally {
+			metrics.close();
+		}
+	}
+
+	@Test
 	void tickWhenSaturatedDrainsAtMostThreeBatchesThenYields() {
 		when(this.service.collect()).thenReturn(50, 50, 50, 17)
 			.thenThrow(AssertionError.class);

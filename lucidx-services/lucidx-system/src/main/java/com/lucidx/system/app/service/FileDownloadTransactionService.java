@@ -26,4 +26,9 @@ public class FileDownloadTransactionService {
 	@Audited(operation = "system:file:download", targetType = "FILE")
 	public void completeDownload(long id) {
 	}
+
+	@Transactional
+	@Audited(operation = "system:file:preview", targetType = "FILE")
+	public void completePreview(long id) {
+	}
 }

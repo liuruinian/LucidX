@@ -6,6 +6,7 @@ public record InboxMessage(
 	long id,
 	String subject,
 	String body,
+	String notificationType,
 	OffsetDateTime createdAt,
 	OffsetDateTime readAt
 ) {

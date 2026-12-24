@@ -95,6 +95,38 @@ class [=entity]IntegrationTest extends AbstractPersistenceIntegrationTest {
 		assertThatThrownBy(() -> this.commands.delete(id)).isInstanceOf(ServiceException.class);
 	}
 
+	@Test
+	void pageHonorsWhitelisted[=entity]Sorting() throws Exception {
+		try (var actor = new BusinessActor(this.jdbcTemplate, this.permissions, "[=prefix]")) {
+			try {
+				actor.execute(() -> {
+					var alpha = command();
+					alpha.set[=fields[0].getter]("ALPHA");
+<#if fields?size gt 1>
+					alpha.set[=fields[1].getter]("首位[=title]");
+</#if>
+					this.commands.create(alpha);
+					var zulu = command();
+					zulu.set[=fields[0].getter]("ZULU");
+<#if fields?size gt 1>
+					zulu.set[=fields[1].getter]("末位[=title]");
+</#if>
+					this.commands.create(zulu);
+					var query = new [=entity]PageQuery();
+					query.setOrderBy("[=fields[0].name]");
+					query.setOrderDirection("ASC");
+					assertThat(this.queries.page(query).records())
+						.extracting([=pkg].app.vo.[=entity]VO::[=fields[0].name])
+						.containsExactly("ALPHA", "ZULU");
+				});
+			}
+			finally {
+				this.jdbcTemplate.update("delete from [=table] where tenant_id in (?, ?)",
+						actor.tenant(), actor.otherTenant());
+			}
+		}
+	}
+
 <#if sensitive?has_content>
 	@Test
 	void sensitiveValuesRequireWritePermissionAndAreMaskedOrHiddenOnRead() throws Exception {

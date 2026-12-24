@@ -179,6 +179,20 @@ class ApiKeyServiceIntegrationTest extends AbstractPersistenceIntegrationTest {
 	}
 
 	@Test
+	void authorizationReadCommitsFailClosedAudit() {
+		TenantContextHolder.runWith(TENANT_A, () -> {
+			long id = this.commandService.create(createCmd("AUTHORIZATION_AUDIT")).getId();
+			assertThat(this.queryService.authorization(id).getBindId()).isEqualTo(id);
+		});
+
+		assertThat(this.jdbcTemplate.queryForObject("""
+			select count(*) from lx_sys_audit_outbox
+			where event_json->>'operation' = 'system:apikey:authorization'
+			and event_json->>'outcome' = 'SUCCESS'
+			""", Long.class)).isOne();
+	}
+
+	@Test
 	void staleOperationalCommandsCannotOverwriteApiKeyOrRouteState() {
 		TenantContextHolder.runWith(TENANT_A, () -> {
 			long id = this.commandService.create(createCmd("StaleOperations")).getId();

@@ -43,7 +43,8 @@ public class [=entity]QueryService {
 	}
 
 	public PageResult<[=entity]VO> page([=entity]PageQuery query) {
-		PageResult<[=entity]> page = this.gateway.page(query.getCode(), query.getPageNum(), query.getPageSize());
+		PageResult<[=entity]> page = this.gateway.page(query.getCode(), query.getPageNum(), query.getPageSize(),
+				query.getOrderBy(), query.getOrderDirection());
 		FieldPolicySnapshot policy = this.fields.policy("[=prefix]:list");
 		List<[=entity]VO> records = page.records().stream()
 			.map(row -> project(row, policy))

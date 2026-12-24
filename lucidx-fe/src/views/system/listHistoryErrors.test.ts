@@ -27,6 +27,11 @@ beforeEach(() => {
   vi.mocked(assetApi.getAssetPage).mockResolvedValue({ records: [], total: '0' });
   vi.mocked(saasApi.getFiles).mockResolvedValue({ records: [], total: '0' });
   vi.mocked(saasApi.getMessages).mockResolvedValue({ records: [], total: '0' });
+  vi.mocked(saasApi.getInboxSummary).mockResolvedValue({
+    unreadCount: 0,
+    availableTypes: [],
+    channelStatuses: [],
+  });
 });
 
 async function render(

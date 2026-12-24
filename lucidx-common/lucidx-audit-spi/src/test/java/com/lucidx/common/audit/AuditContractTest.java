@@ -131,6 +131,9 @@ class AuditContractTest {
 			"ipHash", "c".repeat(64), "uaHash", "d".repeat(64)));
 		assertValidMetadata(Map.of("count", "0", "durationMs", "999999999999999999"));
 		assertValidMetadata(Map.of("errorType", "IllegalStateException", "reasonCode", "E_DUPLICATE_1"));
+		assertValidMetadata(Map.of("sampleRate", "0", "retentionDays", "1", "archivePolicy", "NONE"));
+		assertValidMetadata(Map.of("sampleRate", "100", "retentionDays", "3650",
+			"archivePolicy", "HASH_CHAIN"));
 
 		assertInvalidMetadata(Map.of("password", "secret"));
 		assertInvalidMetadata(Map.of("subjectHash", "short"));
@@ -138,6 +141,22 @@ class AuditContractTest {
 		assertInvalidMetadata(Map.of("durationMs", "1.5"));
 		assertInvalidMetadata(Map.of("errorType", "bad type"));
 		assertInvalidMetadata(Map.of("reasonCode", ""));
+		assertInvalidMetadata(Map.of("sampleRate", "101"));
+		assertInvalidMetadata(Map.of("retentionDays", "0"));
+		assertInvalidMetadata(Map.of("retentionDays", "3651"));
+		assertInvalidMetadata(Map.of("archivePolicy", "UNKNOWN"));
+	}
+
+	@Test
+	@DisplayName("审计策略枚举保持稳定契约")
+	void shouldExposeStablePolicyEnums() {
+		assertThat(AuditSensitivity.values())
+			.containsExactly(AuditSensitivity.NORMAL, AuditSensitivity.SENSITIVE,
+				AuditSensitivity.HIGHLY_SENSITIVE);
+		assertThat(AuditFailurePolicy.values())
+			.containsExactly(AuditFailurePolicy.FAIL_OPEN, AuditFailurePolicy.FAIL_CLOSED);
+		assertThat(AuditArchivePolicy.values())
+			.containsExactly(AuditArchivePolicy.NONE, AuditArchivePolicy.HASH_CHAIN);
 	}
 
 	@Test

@@ -38,14 +38,19 @@ public class FileGatewayImpl implements FileGateway {
 	}
 
 	@Override
-	public PageResult<FileObject> page(PageQuery query) {
+	public PageResult<FileObject> page(PageQuery query, String keyword, String mediaType) {
 		IPage<FileObjectDO> page = this.mapper.page(new Page<>(query.getPageNum(), query.getPageSize()),
 				query.getOrderBy() == null ? null : query.getOrderBy().trim().toLowerCase(Locale.ROOT),
-				"DESC".equalsIgnoreCase(query.getOrderDirection()));
+				"DESC".equalsIgnoreCase(query.getOrderDirection()), keyword, mediaType);
 		List<FileObject> files = page.getRecords().stream()
 			.map(this::requireVisible)
 			.toList();
 		return PageResult.of(files, page.getTotal(), query);
+	}
+
+	@Override
+	public FileObject detail(long id) {
+		return requireVisible(this.mapper.forDetail(id));
 	}
 
 	@Override

@@ -91,6 +91,20 @@ class AuditEventTest {
 	}
 
 	@Test
+	@DisplayName("策略元数据仅接受合法采样率、保留期与归档策略")
+	void policyMetadataShouldBeStrict() {
+		assertThat(event(EVENT_ID, Source.SYSTEM, 8L, "system:user:detail", Outcome.SUCCESS,
+			Map.of("sampleRate", "100", "retentionDays", "90", "archivePolicy", "HASH_CHAIN"))
+			.metadata()).containsEntry("archivePolicy", "HASH_CHAIN");
+		assertThatThrownBy(() -> event(EVENT_ID, Source.SYSTEM, 8L, "system:user:detail", Outcome.SUCCESS,
+			Map.of("sampleRate", "101"))).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> event(EVENT_ID, Source.SYSTEM, 8L, "system:user:detail", Outcome.SUCCESS,
+			Map.of("retentionDays", "0"))).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> event(EVENT_ID, Source.SYSTEM, 8L, "system:user:detail", Outcome.SUCCESS,
+			Map.of("archivePolicy", "UNKNOWN"))).isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
 	@DisplayName("拒绝非法 ID、租户、操作符、对象类型与主体组合")
 	void identityFieldsShouldBeStrict() {
 		assertThatThrownBy(() -> event("1-1-1-1-1", Source.SYSTEM, 8L, "system:user:create",

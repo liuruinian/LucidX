@@ -48,6 +48,12 @@ public class ApiKeyBindGatewayImpl implements ApiKeyBindGateway {
 	}
 
 	@Override
+	public Optional<ApiKeyBind> findByAppKey(String appKey) {
+		return Optional.ofNullable(this.bindMapper.selectBindRowByAppKey(appKey))
+			.map(ApiKeyBindConverter::toDomain);
+	}
+
+	@Override
 	public boolean existsByAppKey(String appKey) {
 		return this.bindMapper.countByAppKeyIncludingDeleted(appKey) > 0;
 	}
@@ -115,6 +121,11 @@ public class ApiKeyBindGatewayImpl implements ApiKeyBindGateway {
 		if (rows == 0) {
 			throw new ServiceException(ErrorCode.CONFLICT, "API-Key 已被其他操作修改，请刷新后重试");
 		}
+	}
+
+	@Override
+	public boolean updateSecretCipher(long id, long expectedVersion, String expectedCipher, String newCipher) {
+		return this.bindMapper.updateSecretCipher(id, expectedVersion, expectedCipher, newCipher) == 1;
 	}
 
 	@Override

@@ -1,114 +1,162 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { configureHttp, http, resetHttpStateForTests } from './http';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { InboxMessage, NotificationPreference } from '@/types/saas';
 import {
-  deleteFile,
-  downloadFile,
-  exportAssets,
-  importAssets,
-  markMessageRead,
-  provisionTenant,
+  getFile,
+  getInboxSummary,
+  getFiles,
+  getMessages,
+  getNotificationPreferences,
+  markAllMessagesRead,
+  previewFile,
+  saveNotificationPreferences,
   uploadFile,
 } from './saas';
+import { http } from './http';
 
-describe('SaaS API', () => {
-  const originalAdapter = http.defaults.adapter;
+vi.mock('./http', () => ({
+  http: {
+    get: vi.fn(),
+    post: vi.fn(),
+    put: vi.fn(),
+  },
+}));
 
-  beforeEach(() => {
-    configureHttp({
-      getCsrfToken: () => 'session-csrf',
-      reloadSession: vi.fn(async () => undefined),
-      refresh: vi.fn(),
-      clearSession: vi.fn(),
+const message: InboxMessage = {
+  id: '1',
+  subject: '安全提醒',
+  body: '请检查登录设备',
+  notificationType: 'SECURITY',
+  createdAt: '2026-12-24T10:00:00Z',
+  readAt: null,
+};
+
+const storedFile = {
+  id: '42',
+  fileName: 'sample.txt',
+  mediaType: 'text/plain',
+  byteSize: '4',
+  sha256: 'a'.repeat(64),
+};
+
+describe('文件管理接口', () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it('发送文件分页、排序和已提交的筛选条件', async () => {
+    vi.mocked(http.get).mockResolvedValue({ records: [storedFile], total: '1' });
+
+    await getFiles({
+      pageNum: 2,
+      pageSize: 20,
+      orderBy: 'file_name',
+      orderDirection: 'ASC',
+      filters: { keyword: ' sample ', mediaType: 'text/plain' },
+    });
+
+    expect(http.get).toHaveBeenCalledWith('/system/file/page', {
+      params: {
+        pageNum: 2,
+        pageSize: 20,
+        orderBy: 'file_name',
+        orderDirection: 'ASC',
+        keyword: 'sample',
+        mediaType: 'text/plain',
+      },
     });
   });
 
-  afterEach(() => {
-    http.defaults.adapter = originalAdapter;
-    resetHttpStateForTests();
+  it('读取详情并请求 Blob 预览', async () => {
+    const blob = new Blob(['safe'], { type: 'text/plain' });
+    vi.mocked(http.get).mockResolvedValueOnce(storedFile).mockResolvedValueOnce(blob);
+
+    await expect(getFile('42')).resolves.toEqual(storedFile);
+    await expect(previewFile('42')).resolves.toBe(blob);
+
+    expect(http.get).toHaveBeenNthCalledWith(1, '/system/file/42');
+    expect(http.get).toHaveBeenNthCalledWith(2, '/system/file/42/preview', {
+      responseType: 'blob',
+    });
   });
 
-  it('uploads form data through the ordinary CSRF interceptor', async () => {
-    const calls: string[] = [];
-    const file = new File(['a'], 'assets.csv', { type: 'text/csv' });
-    http.defaults.adapter = async (config) => {
-      calls.push(config.url ?? '');
-      expect(config.headers.get('X-CSRF-Token')).toBe('session-csrf');
-      expect(config.data).toBeInstanceOf(FormData);
-      expect(config.data.get('file').name).toBe('assets.csv');
-      if (config.url === '/system/asset/import') {
-        expect(config.params.format).toBe('CSV');
-      }
-      return {
-        data: { code: 0, msg: '', data: { inserted: 1, errors: [] } },
-        status: 200,
-        statusText: 'OK',
-        headers: {},
-        config,
-      };
-    };
+  it('上传时转发取消信号并计算百分比', async () => {
+    const file = new File(['safe'], 'sample.txt', { type: 'text/plain' });
+    const controller = new AbortController();
+    const progress = vi.fn();
+    vi.mocked(http.post).mockImplementation((_url, _body, config) => {
+      config?.onUploadProgress?.({ loaded: 45, total: 100 } as never);
+      return Promise.resolve(storedFile);
+    });
 
-    await uploadFile(file);
-    const report = await importAssets(file);
+    await expect(
+      uploadFile(file, { signal: controller.signal, onProgress: progress }),
+    ).resolves.toEqual(storedFile);
 
-    expect(calls).toEqual(['/system/file', '/system/asset/import']);
-    expect(report.inserted).toBe(1);
-  });
-
-  it('keeps 64-bit ids and sends one idempotency header without URL credentials', async () => {
-    const key = crypto.randomUUID();
-    const id = '9007199254740993';
-    http.defaults.adapter = async (config) => {
-      expect(config.url).toBe('/system/tenant/provision');
-      expect(config.headers.get('Idempotency-Key')).toBe(key);
-      expect(config.headers.get('X-CSRF-Token')).toBe('session-csrf');
-      expect(JSON.parse(config.data).packageId).toBe(id);
-      return {
-        data: { code: 0, msg: '', data: { tenantId: id } },
-        status: 200,
-        statusText: 'OK',
-        headers: {},
-        config,
-      };
-    };
-
-    const result = await provisionTenant(
-      {
-        tenantCode: 'example',
-        tenantName: '示例租户',
-        organizationName: '总部',
-        username: 'admin',
-        password: crypto.randomUUID(),
-        packageId: id,
-      },
-      key,
+    expect(progress).toHaveBeenCalledWith(45);
+    expect(http.post).toHaveBeenCalledWith(
+      '/system/file',
+      expect.any(FormData),
+      expect.objectContaining({ signal: controller.signal, timeout: expect.any(Number) }),
     );
+  });
+});
 
-    expect(result.tenantId).toBe(id);
+describe('通知中心接口', () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it('发送分页、排序和已提交的通知筛选条件', async () => {
+    vi.mocked(http.get).mockResolvedValue({ records: [message], total: '1' });
+
+    await getMessages({
+      pageNum: 2,
+      pageSize: 20,
+      orderBy: 'created_at',
+      orderDirection: 'DESC',
+      filters: { keyword: ' 安全 ', notificationType: 'SECURITY', readStatus: 'UNREAD' },
+    });
+
+    expect(http.get).toHaveBeenCalledWith('/system/notification/page', {
+      params: {
+        pageNum: 2,
+        pageSize: 20,
+        orderBy: 'created_at',
+        orderDirection: 'DESC',
+        keyword: '安全',
+        notificationType: 'SECURITY',
+        readStatus: 'UNREAD',
+      },
+    });
   });
 
-  it('only accepts attachments of the requested type and rejects path fragments', async () => {
-    const calls: string[] = [];
-    http.defaults.adapter = async (config) => {
-      calls.push(config.url ?? '');
-      expect(config.responseType).toBe('blob');
-      const type = config.params?.format === 'XLSX' ? 'text/html' : 'application/octet-stream';
-      return {
-        data: new Blob(['test'], { type }),
-        status: 200,
-        statusText: 'OK',
-        headers: { 'content-type': type },
-        config,
-      };
-    };
+  it('读取未读与渠道状态摘要', async () => {
+    vi.mocked(http.get).mockResolvedValue({
+      unreadCount: 2,
+      availableTypes: [],
+      channelStatuses: [],
+    });
 
-    const file = await downloadFile('9007199254740993');
-    await expect(exportAssets('XLSX')).rejects.toThrow('下载响应无效');
-    await expect(downloadFile('../admin')).rejects.toThrow('主键');
-    await expect(deleteFile('0')).rejects.toThrow('主键');
-    await expect(markMessageRead('1?')).rejects.toThrow('主键');
-    await expect(importAssets(new File(['bad'], 'bad.xls'))).rejects.toThrow('CSV');
+    await getInboxSummary();
 
-    expect(file.size).toBe(4);
-    expect(calls).toEqual(['/system/file/9007199254740993/download', '/system/asset/export']);
+    expect(http.get).toHaveBeenCalledWith('/system/notification/summary');
+  });
+
+  it('批量标记已读', async () => {
+    vi.mocked(http.put).mockResolvedValue(2);
+
+    await expect(markAllMessagesRead()).resolves.toBe(2);
+
+    expect(http.put).toHaveBeenCalledWith('/system/notification/read-all');
+  });
+
+  it('读取并保存当前用户的通知偏好', async () => {
+    const preferences: NotificationPreference[] = [
+      { channel: 'IN_APP', notificationType: 'SECURITY', enabled: false },
+    ];
+    vi.mocked(http.get).mockResolvedValue(preferences);
+    vi.mocked(http.put).mockResolvedValue(undefined);
+
+    await expect(getNotificationPreferences()).resolves.toEqual(preferences);
+    await saveNotificationPreferences(preferences);
+
+    expect(http.get).toHaveBeenCalledWith('/system/notification/preferences');
+    expect(http.put).toHaveBeenCalledWith('/system/notification/preferences', preferences);
   });
 });

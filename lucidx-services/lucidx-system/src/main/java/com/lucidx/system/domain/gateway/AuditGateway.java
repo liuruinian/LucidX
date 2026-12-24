@@ -6,6 +6,8 @@ import java.util.Optional;
 
 import com.lucidx.common.audit.AuditEvent;
 import com.lucidx.common.dto.PageResult;
+import com.lucidx.system.domain.model.entity.AuditArchiveEntry;
+import com.lucidx.system.domain.model.entity.AuditArchiveHead;
 import com.lucidx.system.domain.model.entity.AuditRecord;
 import com.lucidx.system.domain.model.entity.AuditSearch;
 
@@ -33,4 +35,12 @@ public interface AuditGateway {
 	Optional<AuditRecord> find(String eventId);
 
 	int purgeBefore(Instant cutoff);
+
+	int archivePending(int limit);
+
+	List<AuditArchiveEntry> archiveWindow(String chainId, long fromSequence, long toSequence);
+
+	Optional<AuditArchiveEntry> archivePoint(String chainId, long sequence);
+
+	List<AuditArchiveHead> archiveHeads();
 }

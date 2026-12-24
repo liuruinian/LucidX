@@ -23,8 +23,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 final class AuditBatchWriter {
 	private final JdbcTemplate jdbc;
 
+	private final AuditArchiveWriter archives;
+
 	AuditBatchWriter(JdbcTemplate jdbc) {
 		this.jdbc = jdbc;
+		this.archives = new AuditArchiveWriter(jdbc);
 	}
 
 	Written write(Collection<AuditEvent> events) {
@@ -58,6 +61,11 @@ final class AuditBatchWriter {
 				insert into lx_sys_audit_event(event_id,tenant_id,source,operation,outcome,event_json,occurred_at)
 				values(?,?,?,?,?,cast(? as jsonb),?)
 				""", bodies);
+			List<AuditEvent> insertedEvents = rows.values().stream()
+				.filter(row -> inserted.contains(row.id()))
+				.map(Row::event)
+				.toList();
+			this.archives.append(insertedEvents);
 		}
 		return new Written(bodies.size(), conflicts);
 	}

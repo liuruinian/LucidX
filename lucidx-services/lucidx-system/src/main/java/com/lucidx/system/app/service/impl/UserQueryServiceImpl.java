@@ -4,6 +4,10 @@ import java.util.List;
 import java.util.Map;
 
 import com.lucidx.api.system.dto.UserAuthSnapshotDTO;
+import com.lucidx.common.audit.AuditArchivePolicy;
+import com.lucidx.common.audit.AuditFailurePolicy;
+import com.lucidx.common.audit.AuditSensitivity;
+import com.lucidx.common.audit.Audited;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.dto.PageResult;
@@ -67,6 +71,9 @@ public class UserQueryServiceImpl implements UserQueryService {
 	}
 
 	@Override
+	@Audited(operation = "system:user:role-bindings", targetType = "USER",
+		sensitivity = AuditSensitivity.SENSITIVE, failurePolicy = AuditFailurePolicy.FAIL_OPEN,
+		archivePolicy = AuditArchivePolicy.HASH_CHAIN)
 	public UserRolesVO roleBindings(long userId) {
 		List<UserRolesVO.Item> roles = this.userGateway.assignedRoles(userId).stream()
 			.map(role -> new UserRolesVO.Item(role.id(), role.roleCode(), role.roleName(), role.status()))
@@ -75,6 +82,9 @@ public class UserQueryServiceImpl implements UserQueryService {
 	}
 
 	@Override
+	@Audited(operation = "system:user:detail", targetType = "USER",
+		sensitivity = AuditSensitivity.SENSITIVE, failurePolicy = AuditFailurePolicy.FAIL_OPEN,
+		archivePolicy = AuditArchivePolicy.HASH_CHAIN)
 	public UserVO detail(long userId) {
 		UserVO vo = UserAssembler.toVO(require(userId));
 		vo.setRoleIds(this.userGateway.findRoleIds(userId));

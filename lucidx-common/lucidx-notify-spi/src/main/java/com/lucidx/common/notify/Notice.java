@@ -13,7 +13,8 @@ public record Notice(
 	Channel channel,
 	String address,
 	String subject,
-	String body
+	String body,
+	String notificationType
 ) {
 	private static final Pattern MAILBOX = Pattern.compile(
 		"[a-zA-Z0-9._%+-]{1,64}@[a-zA-Z0-9-]{1,63}(?:\\.[a-zA-Z0-9-]{1,63})+"
@@ -30,6 +31,9 @@ public record Notice(
 		if (body == null || body.isBlank() || body.length() > 4_000 || body.indexOf('\0') >= 0) {
 			throw new IllegalArgumentException("通知正文无效");
 		}
+		if (notificationType == null || !notificationType.matches("[A-Z][A-Z0-9_]{0,31}")) {
+			throw new IllegalArgumentException("通知类型无效");
+		}
 		if (channel == Channel.SMTP) {
 			requireMailbox(address);
 		}
@@ -43,8 +47,19 @@ public record Notice(
 		}
 	}
 
+	public Notice(UUID deliveryId, long tenantId, long recipientId, Channel channel,
+			String address, String subject, String body) {
+		this(deliveryId, tenantId, recipientId, channel, address, subject, body, "SYSTEM");
+	}
+
 	public static Notice inbox(UUID deliveryId, long tenantId, long recipientId, String subject, String body) {
-		return new Notice(deliveryId, tenantId, recipientId, Channel.IN_APP, null, subject, body);
+		return inbox(deliveryId, tenantId, recipientId, subject, body, "SYSTEM");
+	}
+
+	public static Notice inbox(UUID deliveryId, long tenantId, long recipientId,
+			String subject, String body, String notificationType) {
+		return new Notice(deliveryId, tenantId, recipientId, Channel.IN_APP, null,
+			subject, body, notificationType);
 	}
 
 	public static void requireMailbox(String address) {

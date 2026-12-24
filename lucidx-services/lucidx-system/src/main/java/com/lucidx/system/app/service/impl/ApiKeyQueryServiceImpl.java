@@ -2,6 +2,10 @@ package com.lucidx.system.app.service.impl;
 
 import java.util.List;
 
+import com.lucidx.common.audit.AuditArchivePolicy;
+import com.lucidx.common.audit.AuditFailurePolicy;
+import com.lucidx.common.audit.AuditSensitivity;
+import com.lucidx.common.audit.Audited;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.dto.PageResult;
@@ -49,11 +53,17 @@ public class ApiKeyQueryServiceImpl implements ApiKeyQueryService {
 	}
 
 	@Override
+	@Audited(operation = "system:apikey:detail", targetType = "APIKEY",
+		sensitivity = AuditSensitivity.SENSITIVE, failurePolicy = AuditFailurePolicy.FAIL_OPEN,
+		archivePolicy = AuditArchivePolicy.HASH_CHAIN)
 	public ApiKeyVO detail(long id) {
 		return toVO(requireBind(id));
 	}
 
 	@Override
+	@Audited(operation = "system:apikey:credential", targetType = "APIKEY",
+		sensitivity = AuditSensitivity.SENSITIVE, failurePolicy = AuditFailurePolicy.FAIL_OPEN,
+		archivePolicy = AuditArchivePolicy.HASH_CHAIN)
 	public ApiKeyCredentialVO credential(long id) {
 		ApiKeySummary bind = requireBind(id);
 		ApiKeyCredentialVO vo = new ApiKeyCredentialVO();
@@ -74,6 +84,10 @@ public class ApiKeyQueryServiceImpl implements ApiKeyQueryService {
 	}
 
 	@Override
+	@Transactional
+	@Audited(operation = "system:apikey:authorization", targetType = "APIKEY",
+		sensitivity = AuditSensitivity.HIGHLY_SENSITIVE, failurePolicy = AuditFailurePolicy.FAIL_CLOSED,
+		archivePolicy = AuditArchivePolicy.HASH_CHAIN)
 	public ApiKeyAuthorizationVO authorization(long id) {
 		ApiKeySummary bind = requireBind(id);
 		ApiKeyAuthorizationVO vo = new ApiKeyAuthorizationVO();

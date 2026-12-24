@@ -6,9 +6,15 @@ import java.util.Set;
 
 import com.lucidx.common.dto.PageResult;
 import [=pkg].domain.model.entity.[=entity];
+import org.jspecify.annotations.Nullable;
 
 public interface [=entity]Gateway {
-	PageResult<[=entity]> page(String code, int pageNum, int pageSize);
+	PageResult<[=entity]> page(String code, int pageNum, int pageSize, @Nullable String orderBy,
+			@Nullable String orderDirection);
+
+	default PageResult<[=entity]> page(String code, int pageNum, int pageSize) {
+		return page(code, pageNum, pageSize, null, null);
+	}
 
 	Optional<[=entity]> find(long id);
 

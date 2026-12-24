@@ -13,8 +13,10 @@ import com.lucidx.common.dto.PageResult;
 import com.lucidx.common.permission.DataScopePolicy;
 import com.lucidx.common.storage.ObjectKey;
 import com.lucidx.common.storage.ObjectStore;
+import com.lucidx.system.app.dto.FilePageQuery;
 import com.lucidx.system.app.service.support.SaasAccess;
 import com.lucidx.system.app.vo.FileDownload;
+import com.lucidx.system.app.vo.FilePreview;
 import com.lucidx.system.app.vo.FileVO;
 import com.lucidx.system.domain.gateway.FileCleanupGateway;
 import com.lucidx.system.domain.gateway.FileGateway;
@@ -67,12 +69,27 @@ public class FileService {
 
 	@Transactional(readOnly = true)
 	public PageResult<FileVO> page(PageQuery query) {
+		return page(query, null, null);
+	}
+
+	@Transactional(readOnly = true)
+	public PageResult<FileVO> page(FilePageQuery query) {
+		return page((PageQuery) query, trimToNull(query.getKeyword()), trimToNull(query.getMediaType()));
+	}
+
+	private PageResult<FileVO> page(PageQuery query, String keyword, String mediaType) {
 		this.access.require("system:file:list");
-		PageResult<FileObject> result = this.files.page(query);
+		PageResult<FileObject> result = this.files.page(query, keyword, mediaType);
 		List<FileVO> output = result.records().stream()
 			.map(FileVO::from)
 			.toList();
 		return PageResult.of(output, result.total(), query);
+	}
+
+	@Transactional(readOnly = true)
+	public FileVO detail(long id) {
+		this.access.require("system:file:list");
+		return FileVO.from(this.files.detail(id));
 	}
 
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -106,12 +123,12 @@ public class FileService {
 		}
 		catch (IOException failure) {
 			ServiceException error = new ServiceException(ErrorCode.SYSTEM_ERROR, "存储写入失败", failure);
-			auditFailure(error, false, transactionAttempted, () -> this.auditFailures.upload(error));
+			auditFailure(error, "upload", transactionAttempted, () -> this.auditFailures.upload(error));
 			compensate(key, actor, staged, error);
 			throw error;
 		}
 		catch (RuntimeException failure) {
-			auditFailure(failure, false, transactionAttempted, () -> this.auditFailures.upload(failure));
+			auditFailure(failure, "upload", transactionAttempted, () -> this.auditFailures.upload(failure));
 			compensate(key, actor, staged, failure);
 			throw failure;
 		}
@@ -144,11 +161,47 @@ public class FileService {
 		}
 		catch (IOException failure) {
 			ServiceException error = new ServiceException(ErrorCode.SYSTEM_ERROR, "存储读取失败", failure);
-			auditFailure(error, true, completionAttempted, () -> this.auditFailures.download(id, error));
+			auditFailure(error, "download", completionAttempted, () -> this.auditFailures.download(id, error));
 			throw error;
 		}
 		catch (RuntimeException failure) {
-			auditFailure(failure, true, completionAttempted, () -> this.auditFailures.download(id, failure));
+			auditFailure(failure, "download", completionAttempted, () -> this.auditFailures.download(id, failure));
+			throw failure;
+		}
+	}
+
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	public FilePreview preview(long id) {
+		boolean completionAttempted = false;
+		try {
+			this.access.require("system:file:download");
+			FileObject file = this.downloadTransactions.metadata(id);
+			if (file.byteSize() < 1 || file.byteSize() > FileUpload.MAX_BYTES) {
+				throw new ServiceException(ErrorCode.SYSTEM_ERROR, "文件元数据无效");
+			}
+			if (!"text/plain".equals(file.mediaType()) && !"image/png".equals(file.mediaType())
+					&& !"image/jpeg".equals(file.mediaType())) {
+				throw new ServiceException(ErrorCode.PARAM_INVALID, "文件类型不支持预览");
+			}
+
+			try (InputStream source = this.store.open(file.objectKey())) {
+				byte[] bytes = source.readNBytes((int) file.byteSize() + 1);
+				if (bytes.length != file.byteSize() || !file.sha256().equals(FileUpload.sha256(bytes))) {
+					throw new ServiceException(ErrorCode.SYSTEM_ERROR, "文件完整性检查失败");
+				}
+				FileUpload.validatePreview(bytes, file.mediaType());
+				completionAttempted = true;
+				this.downloadTransactions.completePreview(id);
+				return new FilePreview(FileVO.from(file), bytes);
+			}
+		}
+		catch (IOException failure) {
+			ServiceException error = new ServiceException(ErrorCode.SYSTEM_ERROR, "存储读取失败", failure);
+			auditFailure(error, "preview", completionAttempted, () -> this.auditFailures.preview(id, error));
+			throw error;
+		}
+		catch (RuntimeException failure) {
+			auditFailure(failure, "preview", completionAttempted, () -> this.auditFailures.preview(id, failure));
 			throw failure;
 		}
 	}
@@ -161,7 +214,7 @@ public class FileService {
 		this.cleanup.scheduleRemoval(file.objectKey(), actor.userId());
 	}
 
-	private void auditFailure(RuntimeException failure, boolean download, boolean attempted, Runnable audit) {
+	private void auditFailure(RuntimeException failure, String operation, boolean attempted, Runnable audit) {
 		if (attempted) {
 			return;
 		}
@@ -170,7 +223,7 @@ public class FileService {
 		}
 		catch (RuntimeException auditError) {
 			failure.addSuppressed(auditError);
-			log.error("FILE_FAILURE_AUDIT_FAILED operation={} errorType={}", download ? "download" : "upload",
+			log.error("FILE_FAILURE_AUDIT_FAILED operation={} errorType={}", operation,
 					auditError.getClass().getSimpleName());
 		}
 	}
@@ -187,5 +240,9 @@ public class FileService {
 			log.error("FILE_CLEANUP_COMPENSATION_FAILED tenantId={} errorType={}", key.tenantId(),
 					cleanupError.getClass().getSimpleName());
 		}
+	}
+
+	private static String trimToNull(String value) {
+		return value == null || value.isBlank() ? null : value.trim();
 	}
 }

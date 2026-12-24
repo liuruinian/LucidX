@@ -17,6 +17,9 @@ public interface ApiKeyBindGateway {
 
 	Optional<ApiKeyBind> findById(long id);
 
+	/** 门户认证没有租户上下文，按全局唯一 AppKey 定位绑定。 */
+	Optional<ApiKeyBind> findByAppKey(String appKey);
+
 	/**
 	 * AppKey 全局唯一（含已删除记录），需要跨租户查询
 	 */
@@ -41,6 +44,9 @@ public interface ApiKeyBindGateway {
 	 * 乐观锁更新：版本不匹配抛 CONFLICT
 	 */
 	void update(ApiKeyBind bind);
+
+	/** 只更新密文和版本；存在活跃同步租约、待删除操作或乐观锁冲突时返回 false。 */
+	boolean updateSecretCipher(long id, long expectedVersion, String expectedCipher, String newCipher);
 
 	/**
 	 * 按 id + version 物理删除 API-Key 绑定记录

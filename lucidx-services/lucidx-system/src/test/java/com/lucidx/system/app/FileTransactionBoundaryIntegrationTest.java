@@ -104,6 +104,7 @@ class FileTransactionBoundaryIntegrationTest extends AbstractPersistenceIntegrat
 				var created = this.files.upload("boundary.txt", "text/plain", CONTENT.length,
 						new ByteArrayInputStream(CONTENT));
 				this.files.download(created.id());
+				this.files.preview(created.id());
 				this.files.delete(created.id());
 			});
 			this.cleanup.clean(10);
@@ -132,6 +133,7 @@ class FileTransactionBoundaryIntegrationTest extends AbstractPersistenceIntegrat
 				var created = this.files.upload("ambient.txt", "text/plain", CONTENT.length,
 						new ByteArrayInputStream(CONTENT));
 				this.files.download(created.id());
+				this.files.preview(created.id());
 				this.files.delete(created.id());
 			}));
 			this.cleanup.clean(10);

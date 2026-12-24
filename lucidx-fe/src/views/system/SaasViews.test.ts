@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getFiles, getMessages, markMessageRead } from '@/api/saas';
+import { getFiles, getInboxSummary, getMessages, markMessageRead } from '@/api/saas';
 import { vPerm } from '@/directives/permission';
 import { useAuthStore } from '@/stores/auth';
 import AssetTools from './asset/AssetTools.vue';
@@ -10,8 +10,12 @@ import Inbox from './notification/index.vue';
 
 vi.mock('@/api/saas', () => ({
   getFiles: vi.fn(),
+  getInboxSummary: vi.fn(),
   getMessages: vi.fn(),
+  getNotificationPreferences: vi.fn(),
+  markAllMessagesRead: vi.fn(),
   markMessageRead: vi.fn(),
+  saveNotificationPreferences: vi.fn(),
   deleteFile: vi.fn(),
   uploadFile: vi.fn(),
   downloadFile: vi.fn(),
@@ -83,9 +87,15 @@ describe('SaaS 业务页面', () => {
       id: '9007199254740993',
       subject: '欢迎',
       body: '<img src=x onerror="fail()">',
+      notificationType: 'SYSTEM',
       createdAt: '2026-01-01T12:00:00Z',
       readAt: null,
     };
+    vi.mocked(getInboxSummary).mockResolvedValue({
+      unreadCount: 1,
+      availableTypes: ['SYSTEM'],
+      channelStatuses: [],
+    });
     vi.mocked(getMessages)
       .mockResolvedValueOnce({ records: [message], total: '1' })
       .mockResolvedValueOnce({
@@ -102,7 +112,7 @@ describe('SaaS 业务页面', () => {
     await flushPromises();
 
     expect(markMessageRead).toHaveBeenCalledWith(message.id);
-    expect(view.text()).not.toContain('标为已读');
+    expect(view.find('tbody').text()).not.toContain('标为已读');
     expect(view.text()).toContain('已读');
     view.unmount();
   });

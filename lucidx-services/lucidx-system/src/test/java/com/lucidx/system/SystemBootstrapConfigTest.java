@@ -57,7 +57,7 @@ class SystemBootstrapConfigTest {
 			.containsExactlyInAnyOrder("lx_sys_tenant", "lx_sys_resource", "lx_sys_role_resource",
 				"lx_sys_user_role", "lx_sys_tenant_resource", "lx_sys_product_package",
 				"lx_sys_product_package_resource", "lx_sys_dict_type", "lx_sys_dict_item",
-				"apisix_ak_custom_routes", "apisix_openapi_routes");
+				"apisix_ak_custom_routes", "apisix_openapi_routes", "lx_sys_developer_replay");
 	}
 
 	@Test

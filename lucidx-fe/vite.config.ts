@@ -32,6 +32,10 @@ export default defineConfig({
         target: `http://127.0.0.1:${Number(process.env.LUCIDX_BFF_PORT || 8083)}`,
         changeOrigin: true,
       },
+      '/openapi': {
+        target: `http://127.0.0.1:${Number(process.env.LUCIDX_SYSTEM_PORT || 8082)}`,
+        changeOrigin: true,
+      },
     },
   },
   test: {

@@ -22,6 +22,13 @@ public interface FileObjectMapper {
 	@Select("""
 		<script>
 		select * from lx_file_object
+		where 1 = 1
+		<if test="keyword != null and keyword != ''">
+			and lower(file_name) like lower(concat('%', #{keyword}, '%'))
+		</if>
+		<if test="mediaType != null and mediaType != ''">
+			and media_type = #{mediaType}
+		</if>
 		<choose>
 			<when test="orderBy == 'file_name'">
 				order by lower(file_name) <if test="descending">desc</if><if test="!descending">asc</if>, id asc
@@ -40,7 +47,12 @@ public interface FileObjectMapper {
 		</script>
 		""")
 	IPage<FileObjectDO> page(IPage<FileObjectDO> page, @Param("orderBy") String orderBy,
-			@Param("descending") boolean descending);
+			@Param("descending") boolean descending, @Param("keyword") String keyword,
+			@Param("mediaType") String mediaType);
+
+	@DataScope("system:file:list")
+	@Select("select * from lx_file_object where id = #{id}")
+	FileObjectDO forDetail(@Param("id") long id);
 
 	@DataScope("system:file:download")
 	@Select("select * from lx_file_object where id = #{id}")

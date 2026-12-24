@@ -37,6 +37,18 @@ public class AuditBackgroundTasks {
 		return new Cleanup(service);
 	}
 
+	@Bean
+	@ConditionalOnProperty(prefix = "lucidx.audit.archive", name = "verify-enabled", matchIfMissing = true)
+	public ArchiveVerifier auditArchiveVerifier(AuditArchiveService service) {
+		return new ArchiveVerifier(service);
+	}
+
+	@Bean
+	@ConditionalOnProperty(prefix = "lucidx.audit.archive", name = "backfill-enabled", matchIfMissing = true)
+	public ArchiveBackfiller auditArchiveBackfiller(AuditArchiveService service) {
+		return new ArchiveBackfiller(service);
+	}
+
 	public static class Collector implements MeterBinder {
 		private static final Logger log = LoggerFactory.getLogger(Collector.class);
 
@@ -111,6 +123,84 @@ public class AuditBackgroundTasks {
 		@Scheduled(fixedDelayString = "${lucidx.audit.retention.cleanup-delay-ms:86400000}")
 		public void tick() {
 			this.service.purgeExpired();
+		}
+	}
+
+	public static class ArchiveVerifier implements MeterBinder {
+		private static final Logger log = LoggerFactory.getLogger(ArchiveVerifier.class);
+
+		private final AuditArchiveService service;
+
+		private final LongAdder errors = new LongAdder();
+
+		private final LongAdder invalidChains = new LongAdder();
+
+		public ArchiveVerifier(AuditArchiveService service) {
+			this.service = service;
+		}
+
+		@Override
+		public void bindTo(MeterRegistry registry) {
+			FunctionCounter.builder("lucidx.audit.archive.verify.errors", this.errors, LongAdder::sum)
+				.register(registry);
+			FunctionCounter.builder("lucidx.audit.archive.verify.invalid", this.invalidChains, LongAdder::sum)
+				.register(registry);
+		}
+
+		@Scheduled(fixedDelayString = "${lucidx.audit.archive.verify-delay-ms:86400000}")
+		public void tick() {
+			try {
+				int invalid = this.service.verifyLatest(100);
+				this.invalidChains.add(invalid);
+				if (invalid > 0) {
+					log.error("AUDIT_ARCHIVE_VERIFY_FAILED invalidChains={}", invalid);
+				}
+			}
+			catch (RuntimeException error) {
+				this.errors.increment();
+				log.error("AUDIT_ARCHIVE_VERIFY_ERROR errorType={}", error.getClass().getSimpleName());
+			}
+		}
+	}
+
+	public static class ArchiveBackfiller implements MeterBinder {
+		private static final Logger log = LoggerFactory.getLogger(ArchiveBackfiller.class);
+
+		private static final int MAX_BATCHES_PER_TICK = 3;
+
+		private final AuditArchiveService service;
+
+		private final LongAdder errors = new LongAdder();
+
+		private final LongAdder confirmed = new LongAdder();
+
+		public ArchiveBackfiller(AuditArchiveService service) {
+			this.service = service;
+		}
+
+		@Override
+		public void bindTo(MeterRegistry registry) {
+			FunctionCounter.builder("lucidx.audit.archive.backfill.confirmed", this.confirmed, LongAdder::sum)
+				.register(registry);
+			FunctionCounter.builder("lucidx.audit.archive.backfill.errors", this.errors, LongAdder::sum)
+				.register(registry);
+		}
+
+		@Scheduled(fixedDelayString = "${lucidx.audit.archive.backfill-delay-ms:30000}")
+		public void tick() {
+			try {
+				for (int batch = 0; batch < MAX_BATCHES_PER_TICK; batch++) {
+					int count = this.service.archivePending(200);
+					this.confirmed.add(count);
+					if (count < 200) {
+						break;
+					}
+				}
+			}
+			catch (RuntimeException error) {
+				this.errors.increment();
+				log.error("AUDIT_ARCHIVE_BACKFILL_ERROR errorType={}", error.getClass().getSimpleName());
+			}
 		}
 	}
 }

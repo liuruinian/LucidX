@@ -14,8 +14,12 @@ import java.util.function.Supplier;
 
 import com.lucidx.common.audit.AuditActor;
 import com.lucidx.common.audit.AuditActorProvider;
+import com.lucidx.common.audit.AuditArchivePolicy;
 import com.lucidx.common.audit.AuditEvent;
+import com.lucidx.common.audit.AuditFailurePolicy;
 import com.lucidx.common.audit.AuditJson;
+import com.lucidx.common.audit.AuditSensitivity;
+import com.lucidx.common.audit.Audited;
 import com.lucidx.common.audit.aspect.AuditAspect;
 import com.lucidx.common.audit.property.AuditProperties;
 import com.lucidx.common.core.ErrorCode;
@@ -28,6 +32,7 @@ import com.lucidx.system.app.dto.AuditPageQuery;
 import com.lucidx.system.app.dto.UserCreateCmd;
 import com.lucidx.system.app.service.AuditService;
 import com.lucidx.system.app.service.UserCommandService;
+import com.lucidx.system.app.service.UserQueryService;
 import com.lucidx.system.app.vo.AuditVO;
 import com.lucidx.system.app.vo.AuditWindowVO;
 import com.lucidx.system.domain.gateway.AuditGateway;
@@ -64,6 +69,8 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
 	private final AuditAspect auditAspect;
 	private final AuditActorProvider auditActorProvider;
 	private final UserCommandService userCommandService;
+
+	private final UserQueryService userQueryService;
 	private final PlatformTransactionManager transactions;
 
 	@Autowired
@@ -75,6 +82,7 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
 		AuditAspect auditAspect,
 		AuditActorProvider auditActorProvider,
 		UserCommandService userCommandService,
+		UserQueryService userQueryService,
 		PlatformTransactionManager transactions
 	) {
 		super(jdbcTemplate);
@@ -84,6 +92,7 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
 		this.auditAspect = auditAspect;
 		this.auditActorProvider = auditActorProvider;
 		this.userCommandService = userCommandService;
+		this.userQueryService = userQueryService;
 		this.transactions = transactions;
 	}
 
@@ -125,7 +134,8 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
 	@BeforeEach
 	void cleanUp() {
 		SecurityContextHolder.clearContext();
-		this.jdbcTemplate.execute("truncate table lx_sys_audit_outbox, lx_sys_audit_receipt, lx_sys_audit_event");
+		this.jdbcTemplate.execute("truncate table lx_sys_audit_archive_entry, lx_sys_audit_outbox, "
+			+ "lx_sys_audit_receipt, lx_sys_audit_event");
 		this.jdbcTemplate
 				.execute("truncate table lx_sys_user_role, lx_sys_user_department, lx_sys_user_post, lx_sys_user");
 		ensureTenant(TENANT_A, "audit-a");
@@ -194,6 +204,45 @@ class AuditIntegrationTest extends AbstractPersistenceIntegrationTest {
 		assertThat(page.records().get(0).actorId()).isEqualTo("10001");
 		assertThat(page.records().get(0).targetId()).isEqualTo(String.valueOf(userId));
 		assertThat(page.records().get(0).receivedAt()).isNotNull();
+	}
+
+	@Test
+	@DisplayName("用户详情敏感读取写入独立审计事件且不保存返回对象")
+	void sensitiveUserDetailShouldWritePolicyAudit() {
+		long userId = as(CONTEXT_A, "10001",
+			() -> this.userCommandService.create(userCmd("audit-detail", "Passw0rd!")));
+		this.jdbcTemplate.update("delete from lx_sys_audit_outbox");
+
+		as(CONTEXT_A, "10001", () -> this.userQueryService.detail(userId));
+
+		List<String> outbox = outboxJson();
+		assertThat(outbox).hasSize(1);
+		AuditEvent event = AuditJson.decode(outbox.get(0));
+		assertThat(event.operation()).isEqualTo("system:user:detail");
+		assertThat(event.targetId()).isEqualTo(String.valueOf(userId));
+		assertThat(event.metadata()).containsEntry("sampleRate", "100")
+			.containsEntry("retentionDays", "90")
+			.containsEntry("archivePolicy", "HASH_CHAIN");
+		assertThat(outbox.get(0)).doesNotContain("Passw0rd!").doesNotContain("audit-detail");
+	}
+
+	@Test
+	@DisplayName("敏感读取注解声明灵敏度、失败策略与归档策略")
+	void sensitiveReadAnnotationsShouldDeclarePolicies() throws Exception {
+		Audited user = com.lucidx.system.app.service.impl.UserQueryServiceImpl.class
+			.getMethod("detail", long.class).getAnnotation(Audited.class);
+		Audited role = com.lucidx.system.app.service.impl.RoleQueryServiceImpl.class
+			.getMethod("grantView", long.class).getAnnotation(Audited.class);
+		Audited apiKey = com.lucidx.system.app.service.impl.ApiKeyQueryServiceImpl.class
+			.getMethod("detail", long.class).getAnnotation(Audited.class);
+
+		assertThat(user.sensitivity()).isEqualTo(AuditSensitivity.SENSITIVE);
+		assertThat(user.failurePolicy()).isEqualTo(AuditFailurePolicy.FAIL_OPEN);
+		assertThat(user.archivePolicy()).isEqualTo(AuditArchivePolicy.HASH_CHAIN);
+		assertThat(role.sensitivity()).isEqualTo(AuditSensitivity.HIGHLY_SENSITIVE);
+		assertThat(role.failurePolicy()).isEqualTo(AuditFailurePolicy.FAIL_CLOSED);
+		assertThat(apiKey.sensitivity()).isEqualTo(AuditSensitivity.SENSITIVE);
+		assertThat(apiKey.failurePolicy()).isEqualTo(AuditFailurePolicy.FAIL_OPEN);
 	}
 
 	@Test

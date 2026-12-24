@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -108,8 +109,31 @@ public final class FileUpload {
 		}
 	}
 
+	public static void validatePreview(byte[] content, String mediaType) {
+		if (content == null || content.length < 1 || content.length > MAX_BYTES) {
+			throw ServiceException.paramInvalid("预览文件不能为空或超过 4 MiB");
+		}
+		try {
+			if ("text/plain".equals(mediaType)) {
+				checkText(content);
+			}
+			else if ("image/png".equals(mediaType) || "image/jpeg".equals(mediaType)) {
+				checkImage(content, mediaType.substring("image/".length()));
+			}
+			else {
+				throw ServiceException.paramInvalid("文件类型不支持预览");
+			}
+		}
+		catch (IOException | IllegalArgumentException failure) {
+			throw new ServiceException(ErrorCode.PARAM_INVALID, "文件预览内容无效", failure);
+		}
+	}
+
 	private static void checkText(byte[] content) throws IOException {
-		CharBuffer text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(content));
+		CharBuffer text = StandardCharsets.UTF_8.newDecoder()
+			.onMalformedInput(CodingErrorAction.REPORT)
+			.onUnmappableCharacter(CodingErrorAction.REPORT)
+			.decode(ByteBuffer.wrap(content));
 		for (int index = 0; index < text.length(); index++) {
 			char character = text.charAt(index);
 			if (Character.isISOControl(character) && character != '\n' && character != '\r' && character != '\t') {

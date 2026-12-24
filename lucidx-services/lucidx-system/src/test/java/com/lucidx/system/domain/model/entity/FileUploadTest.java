@@ -56,6 +56,23 @@ class FileUploadTest {
 		reject("x.txt", "text/plain", 1, new byte[FileUpload.MAX_BYTES + 1]);
 	}
 
+	@Test
+	void validatesStoredPreviewContentWithStrictUtf8AndSupportedMediaTypes() {
+		byte[] text = "safe <script>alert(1)</script>".getBytes(StandardCharsets.UTF_8);
+		FileUpload.validatePreview(text, "text/plain");
+
+		assertThatThrownBy(() -> FileUpload.validatePreview(new byte[]{(byte) 0xc3, 0x28}, "text/plain"))
+			.isInstanceOf(ServiceException.class);
+		assertThatThrownBy(() -> FileUpload.validatePreview(text, "text/html"))
+			.isInstanceOf(ServiceException.class);
+		assertThatThrownBy(() -> FileUpload.validatePreview(text, "image/svg+xml"))
+			.isInstanceOf(ServiceException.class);
+		assertThatThrownBy(() -> FileUpload.validatePreview(new byte[0], "text/plain"))
+			.isInstanceOf(ServiceException.class);
+		assertThatThrownBy(() -> FileUpload.validatePreview(new byte[FileUpload.MAX_BYTES + 1], "text/plain"))
+			.isInstanceOf(ServiceException.class);
+	}
+
 	private void reject(String name, String type, int size, byte[] bytes) {
 		ByteArrayInputStream input = new ByteArrayInputStream(bytes);
 

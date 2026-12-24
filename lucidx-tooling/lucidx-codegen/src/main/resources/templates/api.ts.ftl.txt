@@ -16,6 +16,8 @@ export function get[=entity]Page(query: LxTableQuery): Promise<LxTablePage<[=ent
   const params = {
     pageNum: query.pageNum,
     pageSize: query.pageSize,
+    orderBy: query.orderBy,
+    orderDirection: query.orderDirection,
     code: query.filters.code || undefined,
   };
   return http.get<unknown, LxTablePage<[=entity]>>(`${endpoint}/page`, { params });

@@ -60,7 +60,8 @@ class OidcBindingServiceIntegrationTest extends AbstractPersistenceIntegrationTe
 
 	@BeforeEach
 	void cleanUp() {
-		this.jdbcTemplate.execute("truncate table lx_sys_audit_outbox, lx_sys_audit_receipt, lx_sys_audit_event, "
+		this.jdbcTemplate.execute("truncate table lx_sys_audit_archive_entry, lx_sys_audit_outbox, "
+			+ "lx_sys_audit_receipt, lx_sys_audit_event, "
 			+ "lx_sys_oidc_binding, lx_sys_user_role, lx_sys_user_department, lx_sys_user_post, lx_sys_user");
 		ensureTenant(TENANT_A, "oidc-a");
 		ensureTenant(TENANT_B, "oidc-b");

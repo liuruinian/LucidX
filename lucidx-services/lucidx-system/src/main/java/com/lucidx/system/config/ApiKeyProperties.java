@@ -2,6 +2,8 @@ package com.lucidx.system.config;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
@@ -27,6 +29,12 @@ public class ApiKeyProperties {
 
 	private String masterKey = "";
 
+	private String currentKeyId = "v1";
+
+	private Map<String, String> previousKeys = new LinkedHashMap<>();
+
+	private boolean versionedEnvelopeEnabled;
+
 	@Min(1)
 	private long reconcileIntervalMs = 60_000;
 
@@ -43,6 +51,30 @@ public class ApiKeyProperties {
 
 	public void setMasterKey(String masterKey) {
 		this.masterKey = masterKey;
+	}
+
+	public String getCurrentKeyId() {
+		return this.currentKeyId;
+	}
+
+	public void setCurrentKeyId(String currentKeyId) {
+		this.currentKeyId = currentKeyId;
+	}
+
+	public Map<String, String> getPreviousKeys() {
+		return new LinkedHashMap<>(this.previousKeys);
+	}
+
+	public void setPreviousKeys(Map<String, String> previousKeys) {
+		this.previousKeys = previousKeys == null ? new LinkedHashMap<>() : new LinkedHashMap<>(previousKeys);
+	}
+
+	public boolean isVersionedEnvelopeEnabled() {
+		return this.versionedEnvelopeEnabled;
+	}
+
+	public void setVersionedEnvelopeEnabled(boolean versionedEnvelopeEnabled) {
+		this.versionedEnvelopeEnabled = versionedEnvelopeEnabled;
 	}
 
 	public long getReconcileIntervalMs() {

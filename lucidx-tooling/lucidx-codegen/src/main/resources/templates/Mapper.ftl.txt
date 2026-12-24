@@ -20,10 +20,18 @@ public interface [=entity]Mapper {
 		\s\s<if test="code != null and code != ''">
 		\s\s\s\swhere code = #{code}
 		\s\s</if>
-		\s\sorder by id desc
+		\s\s<choose>
+<#list fields as field>
+		\s\s\t<when test="orderBy == '[=field.name]'">
+		\s\s\t\torder by <#if field.ts == "string">lower([=field.column])<#else>[=field.column]</#if> <if test="descending">desc</if><if test="!descending">asc</if>, id asc
+		\s\s\t</when>
+</#list>
+		\s\s\t<otherwise>order by id desc</otherwise>
+		\s\s</choose>
 		</script>
 		""")
-	IPage<[=entity]DO> page(IPage<[=entity]DO> page, @Param("code") String code);
+	IPage<[=entity]DO> page(IPage<[=entity]DO> page, @Param("code") String code,
+			@Param("orderBy") String orderBy, @Param("descending") boolean descending);
 
 	@DataScope("[=prefix]:list")
 	@Select("select * from [=table] where id = #{id}")

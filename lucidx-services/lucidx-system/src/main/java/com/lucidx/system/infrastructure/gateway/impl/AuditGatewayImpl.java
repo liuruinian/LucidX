@@ -18,6 +18,8 @@ import com.lucidx.common.dto.PageResult;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
 import com.lucidx.system.domain.gateway.AuditGateway;
+import com.lucidx.system.domain.model.entity.AuditArchiveEntry;
+import com.lucidx.system.domain.model.entity.AuditArchiveHead;
 import com.lucidx.system.domain.model.entity.AuditRecord;
 import com.lucidx.system.domain.model.entity.AuditSearch;
 import org.slf4j.Logger;
@@ -39,9 +41,12 @@ public class AuditGatewayImpl implements AuditGateway {
 
 	private final AuditBatchWriter batches;
 
+	private final AuditArchiveWriter archives;
+
 	public AuditGatewayImpl(JdbcTemplate jdbc) {
 		this.jdbc = jdbc;
 		this.batches = new AuditBatchWriter(jdbc);
+		this.archives = new AuditArchiveWriter(jdbc);
 	}
 
 	@Override
@@ -258,6 +263,56 @@ public class AuditGatewayImpl implements AuditGateway {
 			delete from lx_sys_audit_event e using expired x
 			where e.event_id = x.event_id and e.occurred_at = x.occurred_at
 			""", Timestamp.from(cutoff), RETENTION_BATCH);
+	}
+
+	@Override
+	@Transactional
+	public int archivePending(int limit) {
+		if (limit < 1 || limit > 200) {
+			throw new IllegalArgumentException("审计归档批次必须为 1 至 200");
+		}
+		List<String> pending = this.jdbc.query("""
+			select e.event_json::text from lx_sys_audit_event e
+			where not exists (
+				select 1 from lx_sys_audit_archive_entry a where a.event_id = e.event_id
+			)
+			and coalesce(e.event_json->>'archivePolicy', 'HASH_CHAIN') <> 'NONE'
+			order by e.occurred_at, e.event_id limit ? for update of e skip locked
+			""", (row, rowNum) -> row.getString(1), limit);
+		List<AuditEvent> events = pending.stream().map(AuditJson::decode).toList();
+		return this.archives.append(events);
+	}
+
+	@Override
+	public List<AuditArchiveEntry> archiveWindow(String chainId, long fromSequence, long toSequence) {
+		return this.jdbc.query("""
+			select chain_id, sequence, event_id, tenant_id, previous_hash, entry_hash, event_json, archived_at
+			from lx_sys_audit_archive_entry
+			where chain_id = ? and sequence between ? and ?
+			order by sequence
+			""", (row, rowNum) -> new AuditArchiveEntry(row.getString(1), row.getLong(2),
+				row.getObject(3, UUID.class), row.getObject(4, Long.class), row.getString(5), row.getString(6),
+				row.getString(7), row.getTimestamp(8).toInstant()), chainId, fromSequence, toSequence);
+	}
+
+	@Override
+	public Optional<AuditArchiveEntry> archivePoint(String chainId, long sequence) {
+		List<AuditArchiveEntry> rows = this.jdbc.query("""
+			select chain_id, sequence, event_id, tenant_id, previous_hash, entry_hash, event_json, archived_at
+			from lx_sys_audit_archive_entry where chain_id = ? and sequence = ?
+			""", (row, rowNum) -> new AuditArchiveEntry(row.getString(1), row.getLong(2),
+				row.getObject(3, UUID.class), row.getObject(4, Long.class), row.getString(5), row.getString(6),
+				row.getString(7), row.getTimestamp(8).toInstant()), chainId, sequence);
+		return rows.stream().findFirst();
+	}
+
+	@Override
+	public List<AuditArchiveHead> archiveHeads() {
+		return this.jdbc.query("""
+			select chain_id, max(tenant_id), max(sequence)
+			from lx_sys_audit_archive_entry group by chain_id order by chain_id
+			""", (row, rowNum) -> new AuditArchiveHead(row.getString(1), row.getObject(2, Long.class),
+				row.getLong(3)));
 	}
 
 	private void scope(StringBuilder sql, List<Object> args, Long requested) {

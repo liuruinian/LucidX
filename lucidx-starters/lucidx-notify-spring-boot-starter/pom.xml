@@ -105,6 +105,7 @@
                 <targetPath>db/notification</targetPath>
                 <includes>
                     <include>V9__notification.sql</include>
+					<include>V20__notification_center.sql</include>
                 </includes>
                 <filtering>false</filtering>
             </testResource>

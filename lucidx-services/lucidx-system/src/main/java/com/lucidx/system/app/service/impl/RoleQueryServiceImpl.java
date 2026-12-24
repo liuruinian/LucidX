@@ -3,6 +3,10 @@ package com.lucidx.system.app.service.impl;
 import java.util.List;
 import java.util.Set;
 
+import com.lucidx.common.audit.AuditArchivePolicy;
+import com.lucidx.common.audit.AuditFailurePolicy;
+import com.lucidx.common.audit.AuditSensitivity;
+import com.lucidx.common.audit.Audited;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 import com.lucidx.common.dto.PageResult;
@@ -68,6 +72,10 @@ public class RoleQueryServiceImpl implements RoleQueryService {
 	}
 
 	@Override
+	@Transactional
+	@Audited(operation = "system:role:grant-view", targetType = "ROLE",
+		sensitivity = AuditSensitivity.HIGHLY_SENSITIVE, failurePolicy = AuditFailurePolicy.FAIL_CLOSED,
+		archivePolicy = AuditArchivePolicy.HASH_CHAIN)
 	public RoleGrantVO grantView(long roleId) {
 		return this.grants.view(roleId, resourceIds(roleId));
 	}

@@ -20,7 +20,33 @@
 | `python .github/scripts/check_secrets.py`、`check_baseline.py`、`git diff --check` | 扫描 1586 个文件零违规；基线与空白检查通过。 |
 | `python -m unittest discover -s .github/scripts -p 'test_*.py'` | 180 项运行，3 项因本机缺少 `pwsh` 报环境错误；其余通过，未修改测试或门禁。 |
 
-本阶段未提交、未推送、未创建分支或合并；工作区变更保留在 `feat/lucidx-saas-platform`。
+阶段 B 已提交为 `bdeffcc`；未推送、未创建分支或合并，工作区保留在 `feat/lucidx-saas-platform`。
+
+## SaaS 成熟化阶段 C · 运维与开发者闭环
+
+2026-12-24 在阶段 B 基线 `bdeffcc` 上实施，2026-12-25 完成独立评审修复与复验，Phase C 已提交到 `feat/lucidx-saas-platform`。改动覆盖 API-Key 版本化主密钥与租约安全维护、敏感读取审计与防篡改归档、API Key 认证的开发者门户、通知类型/偏好/未读/渠道状态，以及文件搜索、详情、安全预览和可取消上传。Flyway 仅追加 V18～V23；ROW 仍为唯一声明的隔离模式，OpenAPI 不使用 BFF 浏览器会话。
+
+- API-Key Secret 支持 `AK:v1` 与 `AK:v2:<keyId>` 信封、历史密钥解密、游标分批重加密/校验/回滚、连续轮换和显式 v2→v1 降级；活跃 APISIX 同步租约不会被维护任务改写，也不会触发远端凭据替换。
+- 敏感读取审计支持采样、保留期、fail-open/fail-closed 与归档策略；高风险读取使用可写事务，保证审计 outbox 与读取结果原子提交。V19 按租户生成 SHA-256 哈希链，校验正文、前序哈希、序列、身份列、锚点正文和创世锚点，并提供租户范围导出；历史回填由有界后台任务执行。
+- `/openapi/developer/**` 使用独立 APISIX 兼容 HMAC 安全链，验证 AppKey、绑定用户、租户状态、时间偏移、签名和跨实例原子重放；仅展示该密钥的档案与授权路由。浏览器门户通过 `X-Lx-Date` 传递同一签名日期，外部 APISIX 客户端仍使用标准 `Date`；管理台仍使用 BFF HttpOnly Cookie + CSRF。
+- 通知中心支持类型/已读状态筛选、未读徽标、每批最多 1000 条的批量已读、按渠道与类型保存偏好，以及当前用户的 IN_APP/SMTP/WEBHOOK 投递状态。偏好只影响后续入队，不撤回已排队投递；渠道摘要使用分组聚合和 recipient/channel/state 索引。
+- 文件管理支持关键字/类型筛选、元数据详情、严格 UTF-8 文本与 PNG/JPEG 预览、上传进度/取消/重试；预览在对象读取后复验大小、SHA-256、媒体类型和内容，并返回 `nosniff`、`no-store` 与限制性 CSP。
+- 代码生成模板与 golden 同步阶段 B 的服务端排序、URL 状态和筛选回显能力，避免重新生成时回退已验收行为。
+
+迁移顺序为先应用 V18～V23，再部署使用新列/表的服务。密钥切换先保持 `versioned-envelope-enabled=false` 并登记旧密钥为 `v1`，完成校验和批量重加密后再启用 v2 写入；旧密钥保留至校验与回退窗口结束。应用回退前必须调用 `/system/apikey/secret-maintenance/downgrade`，携带上一批返回的 `afterId` 直到 `scanned < limit`，再运行校验并确认所有目标密文恢复为 `AK:v1`。随后才可回退应用；V18～V23 对象、密文修订与审计归档历史必须按批准的证据窗口保留，禁止直接删除迁移对象。
+
+| 本阶段本机执行的检查 | 实测结果 |
+| --- | --- |
+| 阶段 C 聚焦后端套件 | 49 项通过，0 失败、0 错误、0 跳过。 |
+| `mvnw.cmd -B -ntp clean verify -Dlucidx.testcontainers=true` | 全仓库真实容器构建通过；集成模式汇总 1309 项，0 失败、0 错误、0 跳过。 |
+| `python .github/scripts/check_test_reports.py --mode integration --coverage --base HEAD` | 必需套件与覆盖率门禁通过；改动 Java 行覆盖率 83.8%，`lucidx-audit-spi` 模块行覆盖率 73.6%。 |
+| `python .github/scripts/check_generated_artifacts.py --require-installed --standalone` | 28 个生成文件的幂等、漂移与所有权通过；临时独立构建 System 528、Stock 12、契约 1，全部通过。 |
+| `npm.cmd --prefix lucidx-fe run type-check`、`lint`、`test:unit`、`format:check`、`build`、`test:e2e:fixtures` | 类型、Lint、格式和生产构建通过；68 个测试文件、368 项单测与 18 条浏览器夹具全部通过。 |
+| `mvnw.cmd -B -ntp -f .github/quality/pom.xml validate` | PMD 与 Checkstyle 通过，0 Checkstyle 违规。 |
+| `python .github/scripts/check_secrets.py`、`check_baseline.py`、`git diff --check` | 扫描 1659 个文件零违规；基线与空白检查通过。 |
+| `python -m unittest discover -s .github/scripts -p 'test_*.py'` | 180 项运行，3 项因本机缺少 `pwsh` 报环境错误；其余 177 项通过，未修改测试或门禁。 |
+
+最终独立评审发现 4 项 Critical、7 项 Important，均在本轮一次修复流程中以 RED→GREEN 回归覆盖并通过全量复验；3 项 Minor 记录为后续治理，不在本轮扩大修改范围。
 
 ## 阶段 6、7 和 9 · 本地发布演练
 

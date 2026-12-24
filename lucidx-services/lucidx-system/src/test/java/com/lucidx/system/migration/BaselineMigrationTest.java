@@ -60,7 +60,8 @@ class BaselineMigrationTest {
 				"lx_sys_dict_type", "lx_sys_dict_item", "apisix_ak_custom_binds",
 				"apisix_ak_custom_routes", "apisix_openapi_routes", "lx_sys_organization",
 				"lx_sys_department", "lx_sys_post", "lx_sys_user_department", "lx_sys_user_post",
-				"lx_sys_audit_outbox", "lx_sys_audit_receipt", "lx_sys_audit_event", "lx_sys_oidc_binding");
+				"lx_sys_audit_outbox", "lx_sys_audit_receipt", "lx_sys_audit_event", "lx_sys_oidc_binding",
+				"lx_sys_apikey_secret_revision", "lx_sys_audit_archive_entry", "lx_notify_preference");
 
 		List<String> expected = new ArrayList<>(List.of("1", "2", "3", "4", "5", "6", "7", "8", "9"));
 		BusinessDeclarations.catalog().stream()
@@ -68,7 +69,7 @@ class BaselineMigrationTest {
 			.sorted()
 			.map(String::valueOf)
 			.forEach(expected::add);
-		expected.addAll(List.of("11", "12", "13", "14", "15", "16", "17"));
+		expected.addAll(List.of("11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23"));
 		expected.sort(java.util.Comparator.comparingLong(Long::parseLong));
 
 		assertThat(this.jdbcTemplate.queryForObject(
@@ -225,7 +226,8 @@ class BaselineMigrationTest {
 			.containsExactly("V7__tenant_provisioning.sql", "V8__file_object.sql", "V9__notification.sql",
 				"V10__demo_asset.sql");
 		assertThat(this.jdbcTemplate.queryForList("""
-			select script from flyway_schema_history where version in ('11','12','13','14','15','16','17')
+			select script from flyway_schema_history
+			where version in ('11','12','13','14','15','16','17','18','19','20','21','22','23')
 			order by installed_rank
 			""", String.class)).containsExactly(
 				"V11__policy_revision.sql",
@@ -234,7 +236,13 @@ class BaselineMigrationTest {
 				"V14__api_key_reconciliation.sql",
 				"V15__api_key_delivery.sql",
 				"V16__user_session_resource_revision.sql",
-				"V17__file_cleanup_claim_lease.sql"
+				"V17__file_cleanup_claim_lease.sql",
+				"V18__api_key_secret_revision.sql",
+				"V19__audit_archive_chain.sql",
+				"V20__notification_center.sql",
+				"V21__apikey_secret_revision_history.sql",
+				"V22__developer_portal_replay.sql",
+				"V23__notification_recipient_indexes.sql"
 			);
 
 		for (String table : List.of("lx_tenant_provisioning", "lx_file_object", "lx_file_cleanup", "lx_notify_outbox",

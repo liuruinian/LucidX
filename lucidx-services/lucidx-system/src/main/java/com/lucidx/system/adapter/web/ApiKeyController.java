@@ -11,6 +11,7 @@ import com.lucidx.system.app.dto.ApiKeyBindCmd;
 import com.lucidx.system.app.dto.ApiKeyCreateCmd;
 import com.lucidx.system.app.dto.ApiKeyDebugRequestCmd;
 import com.lucidx.system.app.dto.ApiKeyPageQuery;
+import com.lucidx.system.app.dto.ApiKeySecretMaintenanceCmd;
 import com.lucidx.system.app.dto.ApiKeyStatusCmd;
 import com.lucidx.system.app.dto.ApiKeyUpdateCmd;
 import com.lucidx.system.app.dto.OpenApiRouteCreateCmd;
@@ -20,9 +21,11 @@ import com.lucidx.system.app.dto.OpenApiRouteUpdateCmd;
 import com.lucidx.system.app.service.ApiKeyCommandService;
 import com.lucidx.system.app.service.ApiKeyDebugService;
 import com.lucidx.system.app.service.ApiKeyQueryService;
+import com.lucidx.system.app.service.ApiKeySecretMaintenanceService;
 import com.lucidx.system.app.service.OpenApiRouteService;
 import com.lucidx.system.app.vo.ApiKeyAuthorizationVO;
 import com.lucidx.system.app.vo.ApiKeyCredentialVO;
+import com.lucidx.system.app.vo.ApiKeySecretMaintenanceVO;
 import com.lucidx.system.app.vo.ApiKeySecretVO;
 import com.lucidx.system.app.vo.ApiKeySyncResultVO;
 import com.lucidx.system.app.vo.ApiKeyVO;
@@ -57,12 +60,16 @@ public class ApiKeyController {
 	private final OpenApiRouteService routeService;
 	private final ApiKeyDebugService debugService;
 
+	private final ApiKeySecretMaintenanceService secretMaintenance;
+
 	public ApiKeyController(ApiKeyCommandService commandService, ApiKeyQueryService queryService,
-			OpenApiRouteService routeService, ApiKeyDebugService debugService) {
+			OpenApiRouteService routeService, ApiKeyDebugService debugService,
+			ApiKeySecretMaintenanceService secretMaintenance) {
 		this.commandService = commandService;
 		this.queryService = queryService;
 		this.routeService = routeService;
 		this.debugService = debugService;
+		this.secretMaintenance = secretMaintenance;
 	}
 
 	@GetMapping("/page")
@@ -205,5 +212,33 @@ public class ApiKeyController {
 	@PreAuthorize("hasAuthority('system:apikey:debug')")
 	public R<GatewayDebugVO> debugRequest(@Validated @RequestBody ApiKeyDebugRequestCmd cmd) {
 		return R.ok(this.debugService.debug(cmd));
+	}
+
+	@PostMapping("/secret-maintenance/reencrypt")
+	@PreAuthorize("hasAuthority('system:apikey:update')")
+	public R<ApiKeySecretMaintenanceVO> reencryptSecrets(
+			@Validated @RequestBody ApiKeySecretMaintenanceCmd cmd) {
+		return R.ok(this.secretMaintenance.reencryptBatch(cmd.getLimit(), cmd.getAfterId()));
+	}
+
+	@PostMapping("/secret-maintenance/verify")
+	@PreAuthorize("hasAuthority('system:apikey:update')")
+	public R<ApiKeySecretMaintenanceVO> verifySecrets(
+			@Validated @RequestBody ApiKeySecretMaintenanceCmd cmd) {
+		return R.ok(this.secretMaintenance.verifyBatch(cmd.getLimit(), cmd.getAfterId()));
+	}
+
+	@PostMapping("/secret-maintenance/rollback")
+	@PreAuthorize("hasAuthority('system:apikey:update')")
+	public R<ApiKeySecretMaintenanceVO> rollbackSecrets(
+			@Validated @RequestBody ApiKeySecretMaintenanceCmd cmd) {
+		return R.ok(this.secretMaintenance.rollbackBatch(cmd.getLimit(), cmd.getAfterId()));
+	}
+
+	@PostMapping("/secret-maintenance/downgrade")
+	@PreAuthorize("hasAuthority('system:apikey:update')")
+	public R<ApiKeySecretMaintenanceVO> downgradeSecrets(
+			@Validated @RequestBody ApiKeySecretMaintenanceCmd cmd) {
+		return R.ok(this.secretMaintenance.downgradeBatch(cmd.getLimit(), cmd.getAfterId()));
 	}
 }

@@ -8,11 +8,13 @@ public record InboxVO(
 	long id,
 	String subject,
 	String body,
+	String notificationType,
 	OffsetDateTime createdAt,
 	OffsetDateTime readAt
 ) {
 	public static InboxVO from(InboxMessage message) {
-		return new InboxVO(message.id(), message.subject(), message.body(), message.createdAt(), message.readAt());
+		return new InboxVO(message.id(), message.subject(), message.body(), message.notificationType(),
+			message.createdAt(), message.readAt());
 	}
 
 	@Override

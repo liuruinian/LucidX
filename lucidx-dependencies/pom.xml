@@ -305,6 +305,16 @@
             </dependency>
             <dependency>
                 <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-identity-spi</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-metering-spi</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.lucidx</groupId>
                 <artifactId>lucidx-web-spring-boot-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>

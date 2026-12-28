@@ -22,6 +22,7 @@ import com.lucidx.common.orm.tenant.LxTenantIgnoreInnerInterceptor;
 import com.lucidx.common.orm.tenant.LxTenantLineHandler;
 import com.lucidx.common.orm.tenant.LxTenantLineInterceptor;
 import com.lucidx.common.tenant.IsolationStrategy;
+import com.lucidx.common.tenant.IsolationStrategyRegistry;
 import com.lucidx.common.tenant.LxTenant;
 import com.lucidx.common.tenant.TenantContextHolder;
 
@@ -59,9 +60,16 @@ public class LxOrmAutoConfiguration {
 	}
 
 	@Bean
-	@ConditionalOnMissingBean(IsolationStrategy.class)
+	@ConditionalOnMissingBean(name = "lxRowIsolationStrategy")
 	public IsolationStrategy lxRowIsolationStrategy() {
 		return new RowIsolationStrategy();
+	}
+
+	@Bean
+	@ConditionalOnMissingBean
+	public IsolationStrategyRegistry lxIsolationStrategyRegistry(
+			ObjectProvider<IsolationStrategy> strategies) {
+		return new IsolationStrategyRegistry(strategies.orderedStream().toList());
 	}
 
 	@Bean

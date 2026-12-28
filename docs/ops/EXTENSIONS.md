@@ -29,6 +29,24 @@ java "-Dloader.path=$plugins" "-Dlucidx.extensions.workflow.enabled=true" `
 
 先完成核心 V10 或更新版本。初装只给新的扩展历史表建版本 0 基线。脚本从 `lucidx-deploy/sql/migration/<模块>/`、`seed/<模块>/` 打入各自的 `db/extensions/<模块>/`。迁移只能追加，独立升级时同一模块必须携带完整历史及其可重复种子。先在备份恢复库验证，核对数据库版本、脚本摘要和升级后快照，再灰度。所有提供某租户流量的 System 副本必须安装相同模块并使用同一开关。迁移时不要让新旧版本同时处理新功能请求。
 
+## 阶段 D 企业扩展契约（默认关闭）
+
+阶段 D 只交付纯 Java SPI、ADR、功能开关矩阵和试点验收清单，不实现 MFA、SCIM、LDAP/SAML、计量账单或 SCHEMA/DATASOURCE 适配器，也不新增 Flyway 迁移。
+
+| 能力 | SPI / 契约 | 保留开关 | 默认值 | ADR |
+| --- | --- | --- | --- | --- |
+| 租户 IdP | `lucidx-identity-spi` | `lucidx.extensions.identity.tenant-idp.enabled` | `false` | [ADR-0001](../adr/ADR-0001-tenant-identity-provider-extension.md) |
+| MFA | `lucidx-identity-spi` | `lucidx.extensions.identity.mfa.enabled` | `false` | [ADR-0002](../adr/ADR-0002-mfa-extension.md) |
+| SCIM | `lucidx-identity-spi` | `lucidx.extensions.identity.scim.enabled` | `false` | [ADR-0003](../adr/ADR-0003-scim-extension.md) |
+| LDAP | `lucidx-identity-spi` | `lucidx.extensions.identity.ldap.enabled` | `false` | [ADR-0004](../adr/ADR-0004-ldap-saml-federation-extension.md) |
+| SAML | `lucidx-identity-spi` | `lucidx.extensions.identity.saml.enabled` | `false` | [ADR-0004](../adr/ADR-0004-ldap-saml-federation-extension.md) |
+| 计量 | `lucidx-metering-spi` | `lucidx.extensions.metering.enabled` | `false` | [ADR-0005](../adr/ADR-0005-metering-billing-boundary.md) |
+| 账单只读 | `lucidx-metering-spi` | `lucidx.extensions.billing.enabled` | `false` | [ADR-0005](../adr/ADR-0005-metering-billing-boundary.md) |
+| SCHEMA 隔离 | `TenantDescriptor` / `IsolationStrategyRegistry` | `lucidx.tenant.isolation.schema.enabled` | `false` | [ADR-0006](../adr/ADR-0006-isolation-strategy-extension.md) |
+| DATASOURCE 隔离 | `TenantDescriptor` / `IsolationStrategyRegistry` | `lucidx.tenant.isolation.datasource.enabled` | `false` | [ADR-0006](../adr/ADR-0006-isolation-strategy-extension.md) |
+
+这些开关名称当前仅作为后续扩展的保留契约，没有运行装配。适配器未实现或配置不完整时，开启对应开关必须失败关闭。真实试点选择、验收矩阵、安全/许可证审查和 Go/No-Go 标准见 [试点验收清单](PILOT_ACCEPTANCE.md)。
+
 种子仅注册目录、菜单、按钮和 API，不给既有角色授权。平台审核产品包和企业权限池，再在企业内授权角色，刷新会话。角色的菜单展开会带入部分下级权限，分配前核对最终权限集。停用模块后 System 保留资源及历史授权，过滤新签发的快照和旧令牌请求的导航。重新启用前重新审核留存授权并使旧会话失效。不要把一个已有模块的目录、菜单 ID 或权限前缀挪作他用。
 
 ## 权限与业务边界

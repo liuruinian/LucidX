@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.lucidx</groupId>
+        <artifactId>lucidx-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../../lucidx-parent/pom.xml</relativePath>
+    </parent>
+    <artifactId>lucidx-identity-spi</artifactId>
+    <name>LucidX :: Common :: Identity SPI</name>
+    <description>企业身份扩展契约：租户 IdP、MFA、SCIM、LDAP/SAML 端口与事件</description>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.lucidx</groupId>
+                <artifactId>lucidx-dependencies</artifactId>
+                <version>${lucidx.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>enforce-identity-spi-purity</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <message>Identity SPI 必须保持纯 Java，不得传递框架或服务实现。</message>
+                                    <excludes>
+                                        <exclude>com.lucidx:lucidx-*-spring-boot-starter</exclude>
+                                        <exclude>com.lucidx:lucidx-system</exclude>
+                                        <exclude>org.springframework:*</exclude>
+                                        <exclude>org.springframework.boot:*</exclude>
+                                        <exclude>com.baomidou:*</exclude>
+                                        <exclude>org.mybatis:*</exclude>
+                                        <exclude>org.redisson:*</exclude>
+                                        <exclude>jakarta.servlet:*</exclude>
+                                        <exclude>com.fasterxml.jackson.core:*</exclude>
+                                        <exclude>tools.jackson.core:*</exclude>
+                                    </excludes>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

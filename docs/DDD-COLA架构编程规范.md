@@ -8,7 +8,7 @@
 
 ## 1. 文档定位与架构原则
 
-LucidX 是**企业级 SaaS 多租户微服务快速开发平台**。默认聚合 33 个模块，包含 11 个 Starter 和 4 个服务。已具备组织、用户、角色、资源、字典、产品包、API-Key、OIDC、数据与字段权限、审计、BFF 及 A0 CI 门禁。首版支持 PostgreSQL + ROW。
+LucidX 是**企业级 SaaS 多租户微服务快速开发平台**。默认聚合 35 个模块，包含 11 个 Starter 和 4 个服务。已具备组织、用户、角色、资源、字典、产品包、API-Key、OIDC、数据与字段权限、审计、BFF 及 A0 CI 门禁。首版支持 PostgreSQL + ROW。
 
 所有代码变更遵循以下原则：
 
@@ -32,12 +32,14 @@ LucidX/
 ├── lucidx-common/
 │   ├── lucidx-core/                      R / ErrorCode / ServiceException / 常量 / 雪花 ID / TraceContext
 │   ├── lucidx-dto/                       PageQuery / PageResult / BaseCmd / BaseVO
+│   ├── lucidx-identity-spi/              租户 IdP / MFA / SCIM / LDAP / SAML 纯 Java 契约
+│   ├── lucidx-metering-spi/              用量 / 配额 / 账单只读纯 Java 契约
 │   ├── lucidx-permission-spi/            数据范围与字段策略
 │   ├── lucidx-audit-spi/                 审计事件与发布契约
 │   ├── lucidx-storage-spi/               文件存储契约
 │   ├── lucidx-notify-spi/                通知与投递契约
 │   ├── lucidx-io/                        CSV 和 XLSX 行级读写
-│   └── lucidx-tenant-spi/                LxTenant / TenantContextHolder / @TenantIgnore / IsolationStrategy
+│   └── lucidx-tenant-spi/                LxTenant / TenantContextHolder / @TenantIgnore / IsolationStrategy / IsolationStrategyRegistry
 ├── lucidx-api/
 │   └── lucidx-api-system/                Feign 契约 + 快照 DTO + 失败关闭兜底（不含实现）
 ├── lucidx-tooling/
@@ -403,7 +405,7 @@ public record LxTenant(
 - `platformWide` 必须由「租户类型 + 角色」联合判定，不能只看角色；`LxTenant.allowsWrite()` 在平台全租户视图返回 `false`。
 - `TenantContextHolder` 使用普通 `ThreadLocal`，**禁止 `InheritableThreadLocal`**（线程池复用会串租户）；异步/线程池任务必须显式用 `callWith` / `runWith` / `wrap` 传递并恢复上下文。
 - `TenantContextHolder.require()` 在无上下文时抛 `TENANT_REQUIRED`；过滤器在 `finally` 中清理 ThreadLocal 与 MDC。
-- 隔离模式枚举预留 `SCHEMA`/`DATASOURCE` 与 `IsolationStrategy` SPI，当前只实现 `ROW`；新增实现不改变业务调用方，只在 `lucidx-orm-spring-boot-starter` 中按模式选择。
+- 隔离模式枚举预留 `SCHEMA`/`DATASOURCE` 与 `IsolationStrategy` SPI，当前只实现 `ROW`。`TenantDescriptor` 在构造时校验模式与物理落点，`IsolationStrategyRegistry` 拒绝重复模式并对未实现模式失败关闭；ORM Starter 默认保留 ROW 策略，新增实现不改变业务调用方。阶段 D 只交付契约和注册表，不实现 schema 切换、动态数据源或按租户 DDL，详见 [ADR-0006](adr/ADR-0006-isolation-strategy-extension.md)。
 
 ### 7.2 过滤器链与安全入口
 

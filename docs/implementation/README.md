@@ -48,6 +48,29 @@
 
 最终独立评审发现 4 项 Critical、7 项 Important，均在本轮一次修复流程中以 RED→GREEN 回归覆盖并通过全量复验；3 项 Minor 记录为后续治理，不在本轮扩大修改范围。
 
+## SaaS 成熟化阶段 D · 企业扩展与试点准备
+
+2026-12-28 在阶段 C 提交 `8b657ff` 上实施，Phase D 保持未提交。本阶段只交付扩展契约、ADR、功能开关矩阵和真实试点验收清单，不实现 MFA、SCIM、LDAP/SAML、计量账单或 SCHEMA/DATASOURCE 适配器，也不新增 Flyway 迁移。
+
+- 新增纯 Java `lucidx-identity-spi`，定义租户 IdP、MFA、SCIM、LDAP/SAML 的能力、端口、值对象和事件；issuer 拒绝凭据/查询/片段，身份引用与事件脱敏 issuer 和外部主体，MFA 证明携带租户/用户作用域并强制脱敏。
+- 新增纯 Java `lucidx-metering-spi`，定义用量事件、配额决策和账单只读模型；金额使用 `BigDecimal`，不包含支付、订阅或发票能力。
+- `TenantDescriptor` 增加模式与物理落点校验；新增 `IsolationStrategyRegistry`，ORM Starter 保持默认 ROW，并对重复或未实现策略失败关闭。
+- 交付 [ADR 索引](adr/README.md)、六份能力 ADR、[扩展开关矩阵](ops/EXTENSIONS.md#阶段-d-企业扩展契约默认关闭) 和 [真实试点验收清单](ops/PILOT_ACCEPTANCE.md)。
+- 移除 System POM 中四个未使用的可选扩展编译依赖，使 R7“扩展独立加载”策略与实际依赖一致。
+
+聚焦回归：身份契约 7/7、计量契约 4/4、隔离描述符/注册表/ORM 装配 15/15。最终独立评审发现 0 项 Critical、3 项 Important、2 项 Minor；3 项 Important 已通过 RED→GREEN 回归修复，2 项 Minor 记录延后。
+
+| 本阶段本机执行的检查 | 实测结果 |
+| --- | --- |
+| `mvnw.cmd -B -ntp clean verify -Dlucidx.testcontainers=true` | 最终树全仓库构建通过；36 个模块全部 SUCCESS，集成模式 1330 项测试，0 失败、0 错误、0 跳过。 |
+| `python .github/scripts/check_test_reports.py --mode integration --coverage --base HEAD` | 必需套件与覆盖率门禁通过；改动 Java 行覆盖率 90.7%，身份 SPI 89.5%，计量 SPI 88.4%，租户 SPI 91.9%。 |
+| `mvnw.cmd -B -ntp -f .github/quality/pom.xml validate` | PMD 与 Checkstyle 通过，0 Checkstyle 违规。 |
+| `python .github/scripts/check_build_policy.py --exercise-enforcer` | R6、R2、R4、R3 负向 Enforcer 场景通过。 |
+| `python .github/scripts/check_secrets.py`、`check_secrets.py --staged`、`check_baseline.py`、`git diff --check` | 工作树扫描 1702 个文件零违规，暂存区扫描 1659 个文件零违规；基线与空白检查通过。 |
+| `python -m unittest discover -s .github/scripts -p 'test_*.py'` | 180 项运行，177 项通过；3 项因本机缺少 `pwsh` 报环境错误，未修改测试或门禁。 |
+
+Phase D 保持未提交；未推送、未创建分支、未合并。
+
 ## 阶段 6、7 和 9 · 本地发布演练
 
 [候选快照与验收记录](release-2026-12-22.md)对应依赖更新后的工作区，包括最终候选回归、负载复测、

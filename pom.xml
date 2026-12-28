@@ -22,6 +22,8 @@
         <module>lucidx-common/lucidx-core</module>
         <module>lucidx-common/lucidx-dto</module>
         <module>lucidx-common/lucidx-tenant-spi</module>
+        <module>lucidx-common/lucidx-identity-spi</module>
+        <module>lucidx-common/lucidx-metering-spi</module>
         <module>lucidx-common/lucidx-permission-spi</module>
         <module>lucidx-common/lucidx-audit-spi</module>
         <module>lucidx-common/lucidx-storage-spi</module>

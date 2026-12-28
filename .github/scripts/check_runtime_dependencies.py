@@ -1,8 +1,9 @@
 """Check the libraries that actually ship in Spring Boot archives, including shaded copies."""
-from io import BytesIO
-from pathlib import Path
+
 import argparse
 import re
+from io import BytesIO
+from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
@@ -20,8 +21,12 @@ def inspect(path, expected, servlet):
     with ZipFile(path) as archive:
         libs = [key for key in archive.namelist() if key.startswith("BOOT-INF/lib/") and key.endswith(".jar")]
         names = [Path(key).name for key in libs]
-        required = {"guava": expected["guava"], "nacos-client": str(expected["nacos-client"]) + "-pure",
-                    "nacos-common": expected["nacos-client"], "nacos-api": expected["nacos-client"]}
+        required = {
+            "guava": expected["guava"],
+            "nacos-client": str(expected["nacos-client"]) + "-pure",
+            "nacos-common": expected["nacos-client"],
+            "nacos-api": expected["nacos-client"],
+        }
         if servlet:
             required.update({"tomcat-embed-" + k: expected["tomcat"] for k in ("core", "websocket", "el")})
         for package, version in required.items():
@@ -33,8 +38,12 @@ def inspect(path, expected, servlet):
             if name == f"guava-{expected['guava']}.jar":
                 continue
             with ZipFile(BytesIO(archive.read(key))) as nested:
-                if any(n.endswith(("com/google/common/collect/CompactHashMap.class",
-                                   "com.google.guava/guava/pom.properties")) for n in nested.namelist()):
+                if any(
+                    n.endswith(
+                        ("com/google/common/collect/CompactHashMap.class", "com.google.guava/guava/pom.properties")
+                    )
+                    for n in nested.namelist()
+                ):
                     errors.append(f"{path.name} includes a second copy of Guava in {name}")
     return errors
 

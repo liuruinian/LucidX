@@ -4,6 +4,11 @@ package com.lucidx.system.domain.model.entity;
 import com.lucidx.common.core.ErrorCode;
 import com.lucidx.common.core.ServiceException;
 
+/**
+ * 资产领域对象。
+ *
+ * <p>构造时校验主键、必填字段和编码格式；敏感字段写权限由应用服务独立校验。</p>
+ */
 public record Asset(
 	long id,
 	String code,

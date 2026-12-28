@@ -1,31 +1,46 @@
 """Read, verify and restore only the LucidX Nacos Data IDs. No credential arguments."""
+
 import argparse
 import hashlib
-from http.client import HTTPSConnection
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
+from http.client import HTTPSConnection
+from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
-import yaml
-
 import local_engine
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "lucidx-deploy/nacos/config"
-IDS = ("application-common.yaml", "shared-db.yaml", "shared-redis.yaml", "lucidx-system.yaml",
-       "lucidx-auth.yaml", "lucidx-gateway.yaml", "lucidx-bff.yaml")
+IDS = (
+    "application-common.yaml",
+    "shared-db.yaml",
+    "shared-redis.yaml",
+    "lucidx-system.yaml",
+    "lucidx-auth.yaml",
+    "lucidx-gateway.yaml",
+    "lucidx-bff.yaml",
+)
 ADMIN = "/nacos/v3/admin/cs/config"
 MAX_BYTES = 1_048_576
 
 
 def endpoint(url):
     parts = urlsplit(url)
-    if (parts.scheme != "https" or not parts.hostname or parts.username or parts.password
-            or parts.query or parts.fragment or parts.path or not re.fullmatch(r"[a-zA-Z0-9.-]+(?::[0-9]+)?", parts.netloc)
-            or parts.port == 0):
+    if (
+        parts.scheme != "https"
+        or not parts.hostname
+        or parts.username
+        or parts.password
+        or parts.query
+        or parts.fragment
+        or parts.path
+        or not re.fullmatch(r"[a-zA-Z0-9.-]+(?::[0-9]+)?", parts.netloc)
+        or parts.port == 0
+    ):
         raise ValueError("Expected an administrator-configured HTTPS origin")
     return url
 
@@ -98,7 +113,8 @@ def save(dest, items, namespace, group):
     validate(items)
     data = {"schema": 1, **context(namespace, group), "sha256": hashes(items), "items": items}
     with os.fdopen(
-            os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8", newline="\n") as handle:
+        os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8", newline="\n"
+    ) as handle:
         json.dump(data, handle, indent=2, ensure_ascii=False)
         handle.write("\n")
 
@@ -110,8 +126,11 @@ def restore(path, namespace, group):
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (ValueError, UnicodeError):
         raise ValueError("Invalid configuration snapshot") from None
-    if (not isinstance(doc, dict) or doc.get("schema") != 1
-            or any(doc.get(k) != v for k, v in context(namespace, group).items())):
+    if (
+        not isinstance(doc, dict)
+        or doc.get("schema") != 1
+        or any(doc.get(k) != v for k, v in context(namespace, group).items())
+    ):
         raise ValueError("Incompatible snapshot namespace, group or version")
     items = validate(doc.get("items"))
     if doc.get("sha256") != hashes(items):
@@ -157,9 +176,28 @@ class Client:
                 if body is not None:
                     flags.append(f'data = "{body}"')
                 raw = subprocess.run(
-                    ["docker", "exec", "-i", self.local, "curl", "-q", "--noproxy", "*", "-fsS", "--max-time", "12",
-                     "--max-filesize", str(2 * MAX_BYTES), "--config", "-"],
-                    input=("\n".join(flags) + "\n").encode(), check=True, capture_output=True, timeout=16).stdout
+                    [
+                        "docker",
+                        "exec",
+                        "-i",
+                        self.local,
+                        "curl",
+                        "-q",
+                        "--noproxy",
+                        "*",
+                        "-fsS",
+                        "--max-time",
+                        "12",
+                        "--max-filesize",
+                        str(2 * MAX_BYTES),
+                        "--config",
+                        "-",
+                    ],
+                    input=("\n".join(flags) + "\n").encode(),
+                    check=True,
+                    capture_output=True,
+                    timeout=16,
+                ).stdout
             else:
                 conn = HTTPSConnection(self.server.hostname, self.server.port or 443, timeout=15)
                 try:
@@ -205,11 +243,16 @@ def publish(client, items):
 def bootstrap(client, items):
     """Require a new, exclusively reserved group. Never infer absence from a failed GET."""
     validate(items)
-    reply = client.request("GET", ADMIN + "/list",
-                           {**client.scope, "search": "accurate", "pageNo": 1, "pageSize": 1})
+    reply = client.request("GET", ADMIN + "/list", {**client.scope, "search": "accurate", "pageNo": 1, "pageSize": 1})
     data = reply.get("data") if isinstance(reply, dict) else None
-    if (not isinstance(data, dict) or type(reply.get("code")) is not int or reply["code"] != 0
-            or type(data.get("totalCount")) is not int or data["totalCount"] != 0 or data.get("pageItems") != []):
+    if (
+        not isinstance(data, dict)
+        or type(reply.get("code")) is not int
+        or reply["code"] != 0
+        or type(data.get("totalCount")) is not int
+        or data["totalCount"] != 0
+        or data.get("pageItems") != []
+    ):
         raise RuntimeError("Initialization requires a confirmed empty Nacos group")
     return publish(client, items)
 
@@ -272,8 +315,9 @@ def main():
         parser.error("A snapshot file is required")
     if args.action in ("import", "publish") and not args.before:
         parser.error("Supply a new --before path for a backup")
-    client = Client(os.getenv("NACOS_USERNAME"), os.getenv("NACOS_PASSWORD"), args.namespace,
-                    args.group, origin=args.origin)
+    client = Client(
+        os.getenv("NACOS_USERNAME"), os.getenv("NACOS_PASSWORD"), args.namespace, args.group, origin=args.origin
+    )
     if args.action == "bootstrap":
         print(json.dumps(bootstrap(client, defaults(args.config_dir)), sort_keys=True))
         return

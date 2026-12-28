@@ -8,7 +8,7 @@
 
 ## 架构
 
-```
+```text
                        ┌───────────── Service: apisix-gateway (9080/9443) ─────────────┐
  宿主机 port-forward   │                                                               │
  localhost:9080 ──────┤   apisix-xxx（3 副本 Deployment，无状态，可任意扩缩）           │
@@ -102,7 +102,7 @@ powershell -ExecutionPolicy Bypass -File .\port-forward.ps1 -Stop
 | Grafana    | `http://localhost:3000`                     | `admin` 与 `GRAFANA_ADMIN_PASSWORD`；同时开了匿名只读（`Viewer`），方便 Dashboard iframe 直接嵌入                                                           |
 | Prometheus | `http://localhost:9090`                     | 无需登录；`Status → Targets` 能看到 3 个 APISIX 实例                                                                             |
 
-大盘效果（变量有值、面板有数据）：[docs/grafana-panels.png](docs/grafana-panels.png)｜整页：[docs/grafana-panels-full.png](docs/grafana-panels-full.png)
+大盘配置见 [Grafana Dashboard JSON](grafana/apisix-grafana-dashboard.json)。
 
 ```powershell
 # 宿主机验证

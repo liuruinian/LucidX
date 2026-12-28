@@ -33,26 +33,26 @@
 Linux amd64 容器模式下，在仓库根目录执行下面的命令。首轮需要拉取镜像、Maven、npm 和经校验的 Alpine 包。
 
 ```sh
-python -m pip install -r .github/requirements.txt
-python lucidx-deploy/scripts/quickstart.py up
+python -m pip install --require-hashes -r .github/requirements.txt
+python lucidx-deploy/scripts/lucidx.py quickstart up
 ```
 
 在终端设置临时口令，按输出的回环地址用 `platform` 租户、`admin` 账号登录。记下 `lxdev-` 开头的项目名。
-只需自动验收时用 `verify` 替换 `up`，脚本会自动销毁本次创建的容器和卷。
+只需自动验收时用 `python lucidx-deploy/scripts/lucidx.py quickstart verify`，脚本会自动销毁本次创建的容器和卷。
 手动体验的清理方式、生产配置和运行限制见[部署与值班入口](docs/ops/README.md)。
 
 ## 从干净克隆验证登录
 
 ```sh
-python -m pip install -r .github/requirements.txt
+python -m pip install --require-hashes -r .github/requirements.txt
 sh ./mvnw -B -ntp -N install -f lucidx-parent/pom.xml
 sh ./mvnw -B -ntp -N install -f lucidx-dependencies/pom.xml
 sh ./mvnw -B -ntp -Punit-tests clean install
-npm --prefix lucidx-fe ci
+npm --prefix lucidx-fe ci --ignore-scripts
 cd lucidx-fe
 npx playwright install chromium
 cd ..
-python lucidx-deploy/scripts/run_local_stack.py smoke
+python lucidx-deploy/scripts/lucidx.py stack smoke
 ```
 
 这个命令启动全新的 PostgreSQL 与 Redis Cluster 容器，在回环地址的动态端口启动四个 JAR 和 Vite。它直接导入仓库中的 Nacos YAML，并用 Spring 静态服务发现连接本次实例。完成登录、会话、CSRF、跨站和退出测试后自动清理。完整业务测试用 `stack` 参数，日志位于 `.tmp/local-stack/`。APISIX 的独立签名测试需要专用网关实例，禁止连接生产库运行写入测试。
@@ -72,8 +72,9 @@ python lucidx-deploy/scripts/run_local_stack.py smoke
 独立的质量工程对所有模块的生产与测试源码执行 Checkstyle 和 PMD。
 
 ```sh
-python -m pip install -r .github/requirements.txt
+python -m pip install --require-hashes -r .github/requirements.txt
 python -m unittest discover -s .github/scripts -p "test_*.py"
+python .github/scripts/check_dependency_locks.py
 python .github/scripts/check_baseline.py
 python .github/scripts/check_secrets.py
 sh ./mvnw -B -ntp -f .github/quality/pom.xml validate
@@ -88,7 +89,7 @@ npm --prefix lucidx-fe run test:unit
 npm --prefix lucidx-fe run format:check
 npm --prefix lucidx-fe run build
 npm --prefix lucidx-fe run test:e2e:fixtures
-python lucidx-deploy/scripts/run_local_stack.py stack
+python lucidx-deploy/scripts/lucidx.py stack stack
 ```
 
 `--base HEAD` 检查本地未提交改动。验证一组提交时换成目标分支的合并基点。完整集成门禁不允许跳过用例。CI 分开执行浏览器夹具和真实栈，真实栈固定单 worker。
@@ -105,4 +106,4 @@ python lucidx-deploy/scripts/run_local_stack.py stack
 - `pwsh -File lucidx-deploy/scripts/Build-LxImages.ps1 -Plan` 预览四个 JAR、前端产物和镜像标签。去掉 `-Plan` 后，默认使用 Maven Wrapper 打包，检查运行依赖，执行前端安装和构建，再生成五个镜像。`-Version` 只覆盖镜像标签。通用环境模板见 [cloud.env.example](lucidx-deploy/cloud.env.example)。
 - Maven 私仓仅在 `-Pdeploy-internal` 下配置。用 `docs/settings.xml` 作为模板，从受控环境读取 `LUCIDX_RELEASE_REPOSITORY`、`LUCIDX_SNAPSHOT_REPOSITORY`、`LUCIDX_MAVEN_USERNAME`、`LUCIDX_MAVEN_PASSWORD`。常规构建无需发布凭据。
 - [代码生成器](docs/codegen/README.md) 使用 JSON 清单，默认只预览。落盘前必须审核输出路径、资源范围与迁移编号。
-- 参考 [COLA 架构规范](docs/DDD-COLA架构编程规范.md)、[能力边界](docs/implementation/comparison.md)、[实施方案](docs/plans/LucidX-企业级SaaS多租户微服务快速开发平台技术实施方案.md) 和 [Apache-2.0 许可证](LICENSE)。
+- 参考 [COLA 架构规范](docs/DDD-COLA架构编程规范.md)、[能力边界](docs/implementation/comparison.md)、[历史技术方案](docs/archive/plans/LucidX-企业级SaaS多租户微服务快速开发平台技术实施方案.md) 和 [Apache-2.0 许可证](LICENSE)。

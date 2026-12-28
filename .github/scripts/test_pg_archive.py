@@ -1,8 +1,9 @@
 """Never restore on top of an existing database or execute a dump before digest verification."""
-from pathlib import Path
+
 import sys
-from tempfile import TemporaryDirectory
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from check_build_policy import DEFAULT_ROOT
 
@@ -63,6 +64,7 @@ class ArchiveTests(unittest.TestCase):
                 if args[0] == "createdb":
                     raise RuntimeError("already exists")
                 super().run(*args, **kwargs)
+
         with TemporaryDirectory() as td:
             path = Path(td) / "data.dump"
             fake = Exists()

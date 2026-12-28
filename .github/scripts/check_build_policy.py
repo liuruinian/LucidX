@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
-from pathlib import Path
 import re
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+from pathlib import Path
 
 from project_maven import maven_command
 
@@ -17,13 +17,15 @@ ET.register_namespace("", NS["m"])
 DEFAULT_ROOT = Path(__file__).resolve().parents[2]
 
 # 仅记录现存兼容读写器，非公司豁免。下线一个兼容格式时同步删除对应路径。
-JACKSON2_READERS = frozenset({
-    "lucidx-services/lucidx-auth/src/main/java/com/lucidx/auth/redis/AuthorizationCodec.java",
-    "lucidx-starters/lucidx-audit-spring-boot-starter/src/main/java/com/lucidx/common/audit/AuditJson.java",
-    "lucidx-starters/lucidx-redis-spring-boot-starter/src/main/java/com/lucidx/common/redis/"
-    "autoconfigure/LxRedisAutoConfiguration.java",
-    "lucidx-tooling/lucidx-codegen/src/main/java/com/lucidx/codegen/Manifest.java",
-})
+JACKSON2_READERS = frozenset(
+    {
+        "lucidx-services/lucidx-auth/src/main/java/com/lucidx/auth/redis/AuthorizationCodec.java",
+        "lucidx-starters/lucidx-audit-spring-boot-starter/src/main/java/com/lucidx/common/audit/AuditJson.java",
+        "lucidx-starters/lucidx-redis-spring-boot-starter/src/main/java/com/lucidx/common/redis/"
+        "autoconfigure/LxRedisAutoConfiguration.java",
+        "lucidx-tooling/lucidx-codegen/src/main/java/com/lucidx/codegen/Manifest.java",
+    }
+)
 
 
 @dataclass
@@ -61,11 +63,16 @@ def read_modules(root: Path) -> list[MavenModule]:
             "lucidx-api": "api",
             "lucidx-extensions": "extension",
         }.get(prefix, "other")
-        modules.append(MavenModule(
-            relative, pom,
-            text(pom, "m:groupId", text(pom, "m:parent/m:groupId")),
-            text(pom, "m:artifactId"), text(pom, "m:packaging", "jar"), kind,
-        ))
+        modules.append(
+            MavenModule(
+                relative,
+                pom,
+                text(pom, "m:groupId", text(pom, "m:parent/m:groupId")),
+                text(pom, "m:artifactId"),
+                text(pom, "m:packaging", "jar"),
+                kind,
+            )
+        )
         for child in pom.findall("m:modules/m:module", NS):
             if not child.text or not child.text.strip():
                 raise ValueError("聚合模块路径不能为空")
@@ -76,10 +83,11 @@ def read_modules(root: Path) -> list[MavenModule]:
 
 
 def framework_dependency(group: str, artifact: str) -> bool:
-    return (
-        group.startswith(("org.springframework", "org.mybatis", "org.hibernate"))
-        or group in {"com.baomidou", "org.redisson", "jakarta.servlet"}
-    )
+    return group.startswith(("org.springframework", "org.mybatis", "org.hibernate")) or group in {
+        "com.baomidou",
+        "org.redisson",
+        "jakarta.servlet",
+    }
 
 
 # Starter 自身对外承诺的能力。其他第三方运行时依赖需 optional，由服务显式选择。
@@ -89,22 +97,36 @@ STARTER_BASE = {
     "org.springframework.boot:spring-boot-starter",
 }
 OWN_CAPABILITIES = {
-    "web": {"org.springframework.boot:spring-boot-starter-webmvc",
-            "org.springframework.boot:spring-boot-starter-validation",
-            "org.springframework.security:spring-security-core"},
-    "audit": {"com.fasterxml.jackson.core:jackson-databind",
-              "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
-              "org.springframework:spring-aop", "org.springframework:spring-tx",
-              "org.aspectj:aspectjweaver"},
+    "web": {
+        "org.springframework.boot:spring-boot-starter-webmvc",
+        "org.springframework.boot:spring-boot-starter-validation",
+        "org.springframework.security:spring-security-core",
+    },
+    "audit": {
+        "com.fasterxml.jackson.core:jackson-databind",
+        "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
+        "org.springframework:spring-aop",
+        "org.springframework:spring-tx",
+        "org.aspectj:aspectjweaver",
+    },
     "gateway": {"org.springframework.cloud:spring-cloud-starter-gateway-server-webflux"},
-    "logging": {"tools.jackson.core:jackson-databind", "org.zalando:logbook-core", "org.zalando:logbook-servlet",
-                "net.logstash.logback:logstash-logback-encoder"},
+    "logging": {
+        "tools.jackson.core:jackson-databind",
+        "org.zalando:logbook-core",
+        "org.zalando:logbook-servlet",
+        "net.logstash.logback:logstash-logback-encoder",
+    },
     "orm": {"com.baomidou:mybatis-plus-spring-boot4-starter", "com.baomidou:mybatis-plus-jsqlparser"},
-    "redis": {"com.fasterxml.jackson.core:jackson-databind",
-              "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
-              "org.springframework.boot:spring-boot-starter-data-redis", "org.redisson:redisson"},
-    "resource-server": {"org.springframework.boot:spring-boot-starter-oauth2-resource-server",
-                        "org.springframework.boot:spring-boot-starter-webmvc"},
+    "redis": {
+        "com.fasterxml.jackson.core:jackson-databind",
+        "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
+        "org.springframework.boot:spring-boot-starter-data-redis",
+        "org.redisson:redisson",
+    },
+    "resource-server": {
+        "org.springframework.boot:spring-boot-starter-oauth2-resource-server",
+        "org.springframework.boot:spring-boot-starter-webmvc",
+    },
 }
 
 
@@ -134,8 +156,11 @@ def check_policy(root: Path) -> list[str]:
                 problems.append(f"R1：{label}")
             if module.kind == "starter" and target and target.kind == "starter":
                 problems.append(f"R2：{label}")
-            if (module.kind == "starter" and target is None
-                    and exports_external_capability(module, dependency, group, artifact)):
+            if (
+                module.kind == "starter"
+                and target is None
+                and exports_external_capability(module, dependency, group, artifact)
+            ):
                 problems.append(f"R3：外部能力依赖必须声明 optional=true，{label}")
             if target and target.kind == "service" and module.kind in {"starter", "service", "api"}:
                 problems.append(f"R4：{label}")
@@ -154,24 +179,35 @@ def check_policy(root: Path) -> list[str]:
             for file in source.rglob("*.java"):
                 body = re.sub(
                     r'//[^\n]*|/\*.*?\*/|""".*?"""|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
-                    "", file.read_text(encoding="utf-8"), flags=re.DOTALL,
+                    "",
+                    file.read_text(encoding="utf-8"),
+                    flags=re.DOTALL,
                 )
                 relative = file.relative_to(root).as_posix()
                 if module.kind != "service" and re.search(
-                        r"@(?:org\.springframework\.boot\.autoconfigure\.)?SpringBootApplication\b", body):
+                    r"@(?:org\.springframework\.boot\.autoconfigure\.)?SpringBootApplication\b", body
+                ):
                     problems.append(f"R5：启动类必须属于服务模块，{relative}")
                 if re.search(r"\bvar\s+[\w$]+\s*(?:=|:|,|\))", body):
                     problems.append(f"生产代码禁止使用 var，{relative}")
-                if relative not in JACKSON2_READERS and re.search(
-                        r"\bcom\.fasterxml\.jackson\.(?!annotation\.)", body):
+                if relative not in JACKSON2_READERS and re.search(r"\bcom\.fasterxml\.jackson\.(?!annotation\.)", body):
                     problems.append(f"新增 JSON 实现使用 Jackson 3，{relative}")
     return problems
 
 
 def run_enforcer(executable: list[str], pom: Path, root: Path) -> subprocess.CompletedProcess:
     command = [*executable, "-B", "-ntp", "-f", str(pom.relative_to(root)), "validate"]
-    return subprocess.run(command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          text=True, encoding="utf-8", errors="replace", timeout=180, check=False)
+    return subprocess.run(
+        command,
+        cwd=root,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=180,
+        check=False,
+    )
 
 
 def exercise_optional_dependency(executable: list[str], root: Path, scratch: Path) -> None:
@@ -181,16 +217,22 @@ def exercise_optional_dependency(executable: list[str], root: Path, scratch: Pat
 
     parent = escape((root / "lucidx-parent/pom.xml").as_posix())
     version = text(ET.parse(root / "pom.xml").getroot(), "m:parent/m:version")
-    header = f"""<project xmlns="{NS['m']}"><modelVersion>4.0.0</modelVersion>
+    header = f"""<project xmlns="{NS["m"]}"><modelVersion>4.0.0</modelVersion>
         <parent><groupId>com.lucidx</groupId><artifactId>lucidx-parent</artifactId>
         <version>{version}</version><relativePath>{parent}</relativePath></parent>"""
     for directory in ("starter", "consumer"):
         (scratch / directory).mkdir()
     reactor = scratch / "pom.xml"
-    reactor.write_text(header + """
+    reactor.write_text(
+        header
+        + """
         <artifactId>r3-scenario</artifactId><packaging>pom</packaging>
-        <modules><module>starter</module><module>consumer</module></modules></project>""", encoding="utf-8")
-    (scratch / "consumer/pom.xml").write_text(header + f"""
+        <modules><module>starter</module><module>consumer</module></modules></project>""",
+        encoding="utf-8",
+    )
+    (scratch / "consumer/pom.xml").write_text(
+        header
+        + f"""
         <artifactId>r3-consumer</artifactId>
         <dependencies><dependency><groupId>com.lucidx</groupId><artifactId>r3-starter</artifactId>
         <version>{version}</version><type>pom</type></dependency></dependencies>
@@ -200,21 +242,32 @@ def exercise_optional_dependency(executable: list[str], root: Path, scratch: Pat
         <message>R3: unexpected Redis capability</message>
         <excludes><exclude>org.springframework.data:spring-data-redis</exclude></excludes>
         </bannedDependencies></rules></configuration></execution></executions></plugin></plugins></build>
-        </project>""", encoding="utf-8")
+        </project>""",
+        encoding="utf-8",
+    )
     for optional in ("true", "false"):
-        (scratch / "starter/pom.xml").write_text(header + f"""
+        (scratch / "starter/pom.xml").write_text(
+            header
+            + f"""
             <artifactId>r3-starter</artifactId><packaging>pom</packaging>
             <dependencyManagement><dependencies><dependency><groupId>com.lucidx</groupId>
             <artifactId>lucidx-dependencies</artifactId><version>{version}</version>
             <type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement>
             <dependencies><dependency><groupId>org.springframework.data</groupId>
             <artifactId>spring-data-redis</artifactId><optional>{optional}</optional></dependency></dependencies>
-            </project>""", encoding="utf-8")
+            </project>""",
+            encoding="utf-8",
+        )
         result = run_enforcer(executable, reactor, root)
         if optional == "true" and result.returncode == 0:
             continue
-        if (optional == "false" and result.returncode != 0 and "R3:" in result.stdout
-                and "banned" in result.stdout.lower() and "spring-data-redis" in result.stdout):
+        if (
+            optional == "false"
+            and result.returncode != 0
+            and "R3:" in result.stdout
+            and "banned" in result.stdout.lower()
+            and "spring-data-redis" in result.stdout
+        ):
             continue
         raise ValueError(f"R3 optional={optional} 消费者验证失败：{result.stdout[-1800:]}")
     print("已验证 R3 正反场景：Starter 传递 Redis 能力")
@@ -247,9 +300,15 @@ def exercise_enforcer(root: Path) -> None:
             target = directory / "pom.xml"
             ET.ElementTree(pom).write(target, encoding="utf-8", xml_declaration=True)
             result = run_enforcer(executable, target, root)
-            if not (result.returncode != 0 and rule in result.stdout
-                    and "banned" in result.stdout.lower() and artifact in result.stdout):
-                raise ValueError(f"Enforcer 负向场景未产生预期规则失败：{module} -> {artifact}，exit={result.returncode}")
+            if not (
+                result.returncode != 0
+                and rule in result.stdout
+                and "banned" in result.stdout.lower()
+                and artifact in result.stdout
+            ):
+                raise ValueError(
+                    f"Enforcer 负向场景未产生预期规则失败：{module} -> {artifact}，exit={result.returncode}"
+                )
             print(f"已验证 {rule} 负向场景：{module} -> {artifact}")
         exercise_optional_dependency(executable, root, Path(temporary))
 

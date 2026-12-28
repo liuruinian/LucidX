@@ -1,21 +1,21 @@
 """Exercise a fixed, TLS-verified status route on a disposable Docker bridge."""
+
 import base64
-from contextlib import ExitStack
-from email.utils import formatdate
 import hmac
 import json
 import os
-from pathlib import Path
 import secrets
 import shutil
 import subprocess
 import tempfile
-
-import yaml
+from contextlib import ExitStack
+from email.utils import formatdate
+from pathlib import Path
 
 import run_local_stack as local
+import yaml
 from prepare_extensions import MODULES, prepare
-from verify_extensions import settings, sql, STATUS_PATH
+from verify_extensions import STATUS_PATH, settings, sql
 
 JAVA = "eclipse-temurin:21-jre"
 APISIX = "apache/apisix:3.21.0-debian"
@@ -26,16 +26,52 @@ ROUTE = local.DEPLOY / "apisix-cluster/extensions/status.yaml"
 def certificate(folder, host):
     # The host does not need an OpenSSL installation. Neither private key enters a service image.
     user = [] if os.name == "nt" else ["--user", f"{os.getuid()}:{os.getgid()}"]
-    local.run("docker", "run", "--rm", "--network", "none", *user, "-v", f"{folder}:/out",
-              "--entrypoint", "openssl", JAVA, "req", "-x509", "-newkey", "rsa:2048", "-noenc",
-              "-days", "1", "-subj", f"/CN={host}", "-addext", f"subjectAltName=DNS:{host},DNS:localhost",
-              "-out", "/out/cert.pem", "-keyout", "/out/key.pem", timeout=240)
+    local.run(
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        *user,
+        "-v",
+        f"{folder}:/out",
+        "--entrypoint",
+        "openssl",
+        JAVA,
+        "req",
+        "-x509",
+        "-newkey",
+        "rsa:2048",
+        "-noenc",
+        "-days",
+        "1",
+        "-subj",
+        f"/CN={host}",
+        "-addext",
+        f"subjectAltName=DNS:{host},DNS:localhost",
+        "-out",
+        "/out/cert.pem",
+        "-keyout",
+        "/out/key.pem",
+        timeout=240,
+    )
 
 
 def start(stack, network, image, args, *, env=None, command=()):
     flags = [entry for key in env or {} for entry in ("--env", key)]
-    cid = local.run("docker", "run", "-d", "--network", network, *args, *flags, image, *command,
-                    env={**os.environ, **(env or {})}, timeout=240)
+    cid = local.run(
+        "docker",
+        "run",
+        "-d",
+        "--network",
+        network,
+        *args,
+        *flags,
+        image,
+        *command,
+        env={**os.environ, **(env or {})},
+        timeout=240,
+    )
     stack.callback(local.run, "docker", "rm", "-f", cid)
     return cid
 
@@ -51,30 +87,46 @@ def system(stack, network, folder, postgres_password, proof):
         imports.append("file:/opt/lucidx/" + config.name)
 
     ports = local.free_ports((*local.SERVICES, "frontend"))
-    env = local.service_environment("system", ports, "5432", "6379", postgres_password,
-                                    secrets.token_urlsafe(36), secrets.token_urlsafe(36))
+    env = local.service_environment(
+        "system", ports, "5432", "6379", postgres_password, secrets.token_urlsafe(36), secrets.token_urlsafe(36)
+    )
     properties = json.loads(env["SPRING_APPLICATION_JSON"])
     properties.update(settings(["integration"]))
-    properties.update({
-        "spring.config.additional-location": ",".join(imports),
-        "server.port": 8443,
-        "server.address": "0.0.0.0",
-        "server.ssl.enabled": True,
-        "server.ssl.certificate": "file:/opt/lucidx/cert.pem",
-        "server.ssl.certificate-private-key": "file:/opt/lucidx/key.pem",
-        "lucidx.extensions.integration.edge-token": proof,
-    })
-    service = {name: value for name, value in env.items() if name.startswith((
-        "DB_", "LUCIDX_", "INTERNAL_", "NACOS_", "AUTH_", "JWT_", "AUDIT_"
-    ))}
+    properties.update(
+        {
+            "spring.config.additional-location": ",".join(imports),
+            "server.port": 8443,
+            "server.address": "0.0.0.0",
+            "server.ssl.enabled": True,
+            "server.ssl.certificate": "file:/opt/lucidx/cert.pem",
+            "server.ssl.certificate-private-key": "file:/opt/lucidx/key.pem",
+            "lucidx.extensions.integration.edge-token": proof,
+        }
+    )
+    service = {
+        name: value
+        for name, value in env.items()
+        if name.startswith(("DB_", "LUCIDX_", "INTERNAL_", "NACOS_", "AUTH_", "JWT_", "AUDIT_"))
+    }
     service["SPRING_APPLICATION_JSON"] = json.dumps(properties)
     service["DB_HOST"] = "postgres"
     service["STORAGE_ROOT"] = "/tmp/local-files"
-    return start(stack, network, JAVA, ["--network-alias", SYSTEM, "-v", f"{folder}:/opt/lucidx:ro"],
-                 env=service, command=[
-                     "java", "-XX:ActiveProcessorCount=2", "-Xmx512m", "-Dloader.path=/opt/lucidx/lib",
-                     "-cp", "/opt/lucidx/system.jar", "org.springframework.boot.loader.launch.PropertiesLauncher",
-                 ])
+    return start(
+        stack,
+        network,
+        JAVA,
+        ["--network-alias", SYSTEM, "-v", f"{folder}:/opt/lucidx:ro"],
+        env=service,
+        command=[
+            "java",
+            "-XX:ActiveProcessorCount=2",
+            "-Xmx512m",
+            "-Dloader.path=/opt/lucidx/lib",
+            "-cp",
+            "/opt/lucidx/system.jar",
+            "org.springframework.boot.loader.launch.PropertiesLauncher",
+        ],
+    )
 
 
 def edge(stack, network, folder, trusted, proof, credentials):
@@ -89,16 +141,22 @@ def edge(stack, network, folder, trusted, proof, credentials):
     }
     dynamic = {
         "routes": [route],
-        "ssls": [{
-            "id": "fixture", "sni": "localhost",
-            "cert": (folder / "cert.pem").read_text(encoding="ascii"),
-            "key": (folder / "key.pem").read_text(encoding="ascii"),
-        }],
-        "consumers": [{
-            "username": key,
-            "labels": {"lucidx-managed": "false" if key == "unmanaged" else "true"},
-            "plugins": {"hmac-auth": {"key_id": key, "secret_key": value}},
-        } for key, value in credentials.items()],
+        "ssls": [
+            {
+                "id": "fixture",
+                "sni": "localhost",
+                "cert": (folder / "cert.pem").read_text(encoding="ascii"),
+                "key": (folder / "key.pem").read_text(encoding="ascii"),
+            }
+        ],
+        "consumers": [
+            {
+                "username": key,
+                "labels": {"lucidx-managed": "false" if key == "unmanaged" else "true"},
+                "plugins": {"hmac-auth": {"key_id": key, "secret_key": value}},
+            }
+            for key, value in credentials.items()
+        ],
     }
     mounts = []
     for name, document in (("config.yaml", config), ("apisix.yaml", dynamic)):
@@ -106,12 +164,13 @@ def edge(stack, network, folder, trusted, proof, credentials):
         path.write_text(yaml.safe_dump(document) + "#END\n", encoding="utf-8", newline="\n")
         mounts.extend(["-v", f"{path}:/usr/local/apisix/conf/{name}:ro"])
 
-    return start(stack, network, APISIX, ["--network-alias", "edge", *mounts],
-                 env={"LUCIDX_EDGE_TOKEN": proof})
+    return start(stack, network, APISIX, ["--network-alias", "edge", *mounts], env={"LUCIDX_EDGE_TOKEN": proof})
 
 
 def registration(pg):
-    sql(pg, """
+    sql(
+        pg,
+        """
         insert into lx_sys_tenant(id, tenant_code, tenant_name) values (2, 'fixture', '独立接入测试');
         insert into lx_sys_user(id, tenant_id, username, password_hash) values (91, 2, 'operator', '!');
         insert into apisix_ak_custom_binds (
@@ -122,16 +181,34 @@ def registration(pg):
           delivery_id, created_by, updated_by
         ) select 2205, 2, 91, id, user_id, version, 'fixture', 'IN_APP', gen_random_uuid(), '91', '91'
           from apisix_ak_custom_binds where id = 9410;
-    """)
+    """,
+    )
 
 
 def request(host, headers, expected):
     fields = "".join(f"{name}: {value}\n" for name, value in headers.items())
     response = local.run(
-        "docker", "exec", "-i", host, "curl", "--silent", "--show-error", "--max-time", "12",
-        "--cacert", "/tmp/edge-cert.pem", "--connect-to", "localhost:9443:edge:9443",
-        "--header", "@-", "--include", "--http1.1", "--write-out", "\\n%{http_code}",
-        "https://localhost:9443" + STATUS_PATH, input=fields,
+        "docker",
+        "exec",
+        "-i",
+        host,
+        "curl",
+        "--silent",
+        "--show-error",
+        "--max-time",
+        "12",
+        "--cacert",
+        "/tmp/edge-cert.pem",
+        "--connect-to",
+        "localhost:9443:edge:9443",
+        "--header",
+        "@-",
+        "--include",
+        "--http1.1",
+        "--write-out",
+        "\\n%{http_code}",
+        "https://localhost:9443" + STATUS_PATH,
+        input=fields,
     )
     content, actual = response.rsplit("\n", 1)
     if int(actual) != expected:
@@ -153,13 +230,14 @@ def signed(consumer, credentials):
     return {
         "Date": date,
         "Authorization": f'Signature keyId="{consumer}",algorithm="hmac-sha256",'
-                         f'headers="@request-target date",signature="{signature}"',
+        f'headers="@request-target date",signature="{signature}"',
     }
 
 
 def check_logs(cid, values):
-    result = subprocess.run(["docker", "logs", cid], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            check=True, timeout=15)
+    result = subprocess.run(
+        ["docker", "logs", cid], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True, timeout=15
+    )
     if any(value.encode() in result.stdout for value in values):
         raise RuntimeError("Deployment logged a test credential")
     return result.stdout.decode("utf-8", errors="replace")
@@ -180,10 +258,20 @@ def probe(stack, directory):
     credentials = {consumer: secrets.token_urlsafe(32) for consumer in ("bound9410", "other", "unmanaged")}
     secrets_to_check = (password, proof, *credentials.values())
 
-    pg = start(stack, network, "postgres:16-alpine", ["--network-alias", "postgres"],
-               env={"POSTGRES_DB": "lucidx", "POSTGRES_PASSWORD": password})
-    local.wait_for("database", lambda: "accepting connections" in local.run(
-        "docker", "exec", pg, "pg_isready", "-h", local.LOOPBACK, "-d", "lucidx", "-U", "postgres"))
+    pg = start(
+        stack,
+        network,
+        "postgres:16-alpine",
+        ["--network-alias", "postgres"],
+        env={"POSTGRES_DB": "lucidx", "POSTGRES_PASSWORD": password},
+    )
+    local.wait_for(
+        "database",
+        lambda: (
+            "accepting connections"
+            in local.run("docker", "exec", pg, "pg_isready", "-h", local.LOOPBACK, "-d", "lucidx", "-U", "postgres")
+        ),
+    )
 
     backend, gateway = directory / "system", directory / "edge"
     backend.mkdir()
@@ -195,8 +283,19 @@ def probe(stack, directory):
     def ready():
         check_running(host, "System", secrets_to_check)
         check_running(proxy, "APISIX", secrets_to_check)
-        health = local.run("docker", "exec", host, "curl", "--silent", "--fail", "--max-time", "5",
-                           "--cacert", "/opt/lucidx/cert.pem", "https://localhost:8443/actuator/health")
+        health = local.run(
+            "docker",
+            "exec",
+            host,
+            "curl",
+            "--silent",
+            "--fail",
+            "--max-time",
+            "5",
+            "--cacert",
+            "/opt/lucidx/cert.pem",
+            "https://localhost:8443/actuator/health",
+        )
         return json.loads(health)["status"] == "UP"
 
     local.wait_for("System TLS", ready, 120)

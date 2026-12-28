@@ -1,17 +1,17 @@
 """Supply local APISIX demo secrets to kubectl on stdin. No generated secret files."""
+
 import base64
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parent
-REQUIRED = ("APISIX_ADMIN_KEY", "APISIX_DASHBOARD_PASSWORD", "APISIX_DASHBOARD_SECRET",
-            "GRAFANA_ADMIN_PASSWORD")
+REQUIRED = ("APISIX_ADMIN_KEY", "APISIX_DASHBOARD_PASSWORD", "APISIX_DASHBOARD_SECRET", "GRAFANA_ADMIN_PASSWORD")
 
 
 def render(env):
@@ -38,8 +38,13 @@ def render(env):
 
 def apply(env):
     body = json.dumps(render(env))
-    result = subprocess.run(["kubectl", "apply", "--server-side", "--field-manager=lucidx", "-f", "-"],
-                            input=body, capture_output=True, text=True, timeout=60)
+    result = subprocess.run(
+        ["kubectl", "apply", "--server-side", "--field-manager=lucidx", "-f", "-"],
+        input=body,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
     if result.returncode:
         raise RuntimeError("Secret installation failed. Check namespace, RBAC and field ownership.")
 

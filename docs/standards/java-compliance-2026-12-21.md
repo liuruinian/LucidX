@@ -41,12 +41,23 @@
 1. **测试框架冲突。** 公司 §13.1 及 Agent §4.8 要求 JUnit 5。仓库使用 Spring Boot 4.1.3，
    本机该版本 BOM 管理 Spring Framework 7.0.11 与 JUnit Jupiter 6.0.3。
    [SpringExtension 官方要求](https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/org/springframework/test/context/junit/jupiter/SpringExtension.html)
-   指定 Jupiter 6.0 或更高版本。暂保留 BOM 版本，待公司规范维护方明确适用口径。
+    指定 Jupiter 6.0 或更高版本。暂保留 BOM 版本，待公司规范维护方明确适用口径。
 2. **四处 Jackson 2 核心引用。** `AuthorizationCodec` 保存授权对象的类型白名单，
    `LxRedisAutoConfiguration` 使用带类型的旧缓存值，`AuditJson` 的编码参与稳定摘要，
    `Manifest` 依赖现有 JSON Schema 校验接口。前两处各有 2 条弃用警告。
    路径清单只记录存量状态，新增引用会被阻断。迁移前须验证旧值读取、新值回读、禁止类型拒绝、摘要及生成结果一致性，
    并在隔离环境演练回退。不得在生产中清空缓存或重算旧摘要。参考 [Spring Boot 4 迁移指南](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide)。
+
+2026-12-28 兼容回归与迁移边界：
+
+- `AuthorizationCodecTest` 覆盖未知令牌类型拒绝、缺失失效标记拒绝，以及 OIDC 声明中 `Instant`/`Date` 的旧格式往返。
+- `LxRedisIntegrationTest` 覆盖带 `@class` 的旧类型 JSON 样本读取、`record`/`OffsetDateTime` 往返和外部类型拒绝；迁移时不得清空存量缓存。
+- `AuditEventTest` 固定摘要向量为 `b65c7fe22908e39e05802023e957502dc02cc74e4873a1e349e51a7647a6d769`；历史审计摘要不得重算。
+- `CodegenCliTest` 覆盖重复键、超限、拼接文档和 Schema 契约拒绝；迁移须保持生成结果一致。
+- `check_build_policy.py` 将四处 Jackson 2 读取器作为精确白名单，新增或扩大白名单都会失败。
+
+迁移任一路径前必须先建立新旧格式样本互读、禁止类型拒绝和回退演练；只有旧格式退出窗口结束后，才能删除对应依赖和
+`JACKSON2_READERS` 路径。本轮只补回归与文档，不迁移生产实现。
 3. **静态检查的边界。** 现有门禁没有证明所有公共接口的注释、空值约定、类成员顺序、用例时钟、
    网络总超时、事务内 I/O、可观测性及访问控制均符合规范。存量测试仍有读取当前时间的用例。
    剩余技术专用测试 starter 的适用范围需要通过模块依赖树和实际测试确认。不得把未验证项目记作通过。
@@ -55,13 +66,17 @@
 
 本表尚未提交公司台账，也未获得审批。两项应分别登记。
 
+2026-12-28 补充证据：执行 `./mvnw.cmd -B -ntp -pl lucidx-services/lucidx-auth -am dependency:tree -Dincludes=org.junit.jupiter:junit-jupiter-api,org.springframework:spring-test -Dverbose`，
+确认测试类路径由 Spring Boot 4.1.3 BOM 统一管理为 JUnit Jupiter 6.0.3、Spring Framework 7.0.11；子模块未自行覆盖版本。
+当前申请仅覆盖后端测试框架版本，不涉及生产依赖升级，也不视为公司规范已永久修改。
+
 | 字段 | 测试框架版本 | 旧序列化兼容 |
 | --- | --- | --- |
-| 申请项目及范围 | LucidX 后端 Jupiter 测试 | 上述四处兼容代码 |
+| 申请项目及范围 | LucidX 后端 Jupiter 测试的临时版本兼容例外 | 上述四处兼容代码 |
 | 版本与条款 | 1.0，§13.1、AGENTS §4.8 | 1.0，§6.7、AGENTS §4.3 |
-| 原因与风险 | 框架有最低版本要求，强制降级会影响 Spring 测试发现与执行 | 直接替换可能导致存量授权失效、缓存无法回读、审计摘要漂移或生成器行为变化 |
-| 补偿控制 | 固定 BOM，检查已发现套件、失败项、跳过数和覆盖率 | 限定文件范围、保留类型白名单、禁止新增旧核心引用 |
-| 整改与退出 | 公司确认兼容矩阵后按正式口径统一，复核测试发现 | 新旧样本互读与回退演练通过后逐项删除旧依赖及路径 |
+| 原因与风险 | Spring Framework 7.0.11 的 `SpringExtension` 要求 Jupiter 6.0+；强制降级可能影响 Spring 测试发现与执行 | 直接替换可能导致存量授权失效、缓存无法回读、审计摘要漂移或生成器行为变化 |
+| 补偿控制 | 版本由 Spring Boot BOM 统一管理；CI 执行完整单元/架构套件，检查失败、跳过与覆盖率；禁止子模块自行覆盖测试框架版本 | 限定文件白名单、保留类型白名单、禁止新增旧核心引用；迁移前执行新旧样本互读与回退演练 |
+| 整改与退出 | 公司发布允许 Jupiter 6 的规范或兼容矩阵后按正式口径复核；若框架最低版本变化，重新评估并更新申请 | 新旧样本互读、禁止类型拒绝、摘要及生成结果一致性验证通过后，逐项删除旧依赖与白名单路径 |
 | 责任人、审批人 | 均待指定 | 均待指定 |
 | 例外编号、跟踪工单 | 均未登记 | 均未登记 |
 | 生效、过期与复核日期 | 未生效，待审批明确 | 未生效，待审批明确 |

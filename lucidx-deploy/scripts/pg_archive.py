@@ -1,11 +1,12 @@
 """Stream PostgreSQL custom archives. Restore trusted, independently verified input to a new DB only."""
+
 import argparse
 import hashlib
 import hmac
 import os
-from pathlib import Path
 import re
 import subprocess
+from pathlib import Path
 
 import local_engine
 
@@ -33,15 +34,24 @@ class Postgres:
         else:
             if not IDENTIFIER.fullmatch(service):
                 raise ValueError("Expected a libpq service name")
-            self.env = {k: v for k, v in self.env.items()
-                        if not k.startswith("PG") or k in ("PGSERVICEFILE", "PGPASSFILE", "PGSYSCONFDIR")}
+            self.env = {
+                k: v
+                for k, v in self.env.items()
+                if not k.startswith("PG") or k in ("PGSERVICEFILE", "PGPASSFILE", "PGSYSCONFDIR")
+            }
             self.env.update(PGSERVICE=service, PGCONNECT_TIMEOUT="10", PGAPPNAME="lucidx-archive")
 
     def run(self, *args, stdin=None, stdout=None):
         try:
-            subprocess.run([*self.prefix, *args], stdin=stdin or subprocess.DEVNULL,
-                           stdout=stdout or subprocess.DEVNULL, stderr=subprocess.PIPE, env=self.env,
-                           timeout=self.timeout, check=True)
+            subprocess.run(
+                [*self.prefix, *args],
+                stdin=stdin or subprocess.DEVNULL,
+                stdout=stdout or subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                env=self.env,
+                timeout=self.timeout,
+                check=True,
+            )
         except (OSError, subprocess.SubprocessError):
             raise RuntimeError(f"{args[0]} failed. Stop and inspect restricted PostgreSQL operator logs.") from None
 
@@ -58,11 +68,20 @@ def digest(handle):
 
 def backup(server, source, path):
     database(source)
-    with os.fdopen(os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600),
-                   "w+b") as handle:
+    with os.fdopen(
+        os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600), "w+b"
+    ) as handle:
         try:
-            server.run("pg_dump", "--no-password", "--format=custom", "--no-owner", "--no-privileges",
-                       "--lock-wait-timeout=15s", "--dbname=" + source, stdout=handle)
+            server.run(
+                "pg_dump",
+                "--no-password",
+                "--format=custom",
+                "--no-owner",
+                "--no-privileges",
+                "--lock-wait-timeout=15s",
+                "--dbname=" + source,
+                stdout=handle,
+            )
             os.fsync(handle.fileno())
             return digest(handle)
         except BaseException:
@@ -80,10 +99,19 @@ def restore(server, target, path, sha256):
             raise ValueError("Archive checksum mismatch")
         server.run("pg_restore", "--list", stdin=handle)
         handle.seek(0)
-        server.run("createdb", "--no-password", "--maintenance-db=postgres", "--template=template0",
-                   "--encoding=UTF8", target)
-        server.run("pg_restore", "--no-password", "--single-transaction", "--exit-on-error", "--no-owner",
-                   "--no-privileges", "--dbname=" + target, stdin=handle)
+        server.run(
+            "createdb", "--no-password", "--maintenance-db=postgres", "--template=template0", "--encoding=UTF8", target
+        )
+        server.run(
+            "pg_restore",
+            "--no-password",
+            "--single-transaction",
+            "--exit-on-error",
+            "--no-owner",
+            "--no-privileges",
+            "--dbname=" + target,
+            stdin=handle,
+        )
 
 
 def main():

@@ -69,7 +69,7 @@ test('建租户、建角色、分配资源、建用户并切换登录验证可�
   expect((await expired.json()).code).toBe(1103);
   await expect(page).toHaveURL(/\/login\?.*reason=expired/);
   await submitLogin(page, operator);
-  await expect(page).toHaveURL(/\/system\/role$/);
+  await expect(page).toHaveURL(/\/system\/role(?:\?.*)?$/);
 
   await sidebar(page).getByRole('link', { name: '用户管理' }).click();
   await expect(page).toHaveURL(/\/system\/user$/);
@@ -91,8 +91,8 @@ test('建租户、建角色、分配资源、建用户并切换登录验证可�
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog).toBeHidden();
 
-  await expect(page).toHaveURL(/\/login\?.*reason=expired/);
-  await submitLogin(page, { tenantCode: businessTenant, username, password: userPassword });
+  await logout(page);
+  await login(page, { tenantCode: businessTenant, username, password: userPassword });
 
   await expect(sidebar(page).getByRole('link', { name: '用户管理' })).toBeVisible();
   await expect(sidebar(page).getByRole('link', { name: '租户管理' })).toHaveCount(0);

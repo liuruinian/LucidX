@@ -4,10 +4,16 @@ package com.lucidx.system.infrastructure.converter;
 import com.lucidx.system.domain.model.entity.Asset;
 import com.lucidx.system.infrastructure.dataobject.AssetDO;
 
+/**
+ * 资产领域对象与数据对象互转。
+ */
 public final class AssetConverter {
 	private AssetConverter() {
 	}
 
+	/**
+	 * 将数据对象重建为领域对象。
+	 */
 	public static Asset toDomain(AssetDO source) {
 		return new Asset(
 			source.getId(),
@@ -19,6 +25,9 @@ public final class AssetConverter {
 		);
 	}
 
+	/**
+	 * 将领域对象转换为持久化数据对象。
+	 */
 	public static AssetDO toRow(Asset source) {
 		AssetDO row = new AssetDO();
 		row.setId(source.id());

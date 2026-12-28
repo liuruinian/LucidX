@@ -1,11 +1,12 @@
 """Prepare an isolated BuildKit context of signed Alpine 3.24 security updates for linux/amd64."""
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
@@ -23,6 +24,7 @@ def check(name, digest):
 def context(offline=None):
     cache = offline or os.getenv("LX_APK_DIR")
     with TemporaryDirectory(prefix="lx-verified-") as temp:
+
         def fetch(entry):
             name, digest = entry
             check(name, digest)

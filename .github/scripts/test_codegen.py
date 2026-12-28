@@ -55,13 +55,83 @@ class CodegenGateTest(unittest.TestCase):
         source.write_text("generated", encoding="utf-8")
         checkout = self.root / "checkout"
 
-        with patch.object(codegen, "ROOT", self.root), patch.object(
-            codegen.subprocess, "check_output", return_value=entry.encode()
-        ), patch.object(codegen, "invoke", side_effect=RuntimeError("stop after copy")):
+        with (
+            patch.object(codegen, "ROOT", self.root),
+            patch.object(codegen.subprocess, "check_output", return_value=entry.encode()),
+            patch.object(codegen, "invoke", side_effect=RuntimeError("stop after copy")),
+        ):
             with self.assertRaisesRegex(RuntimeError, "stop after copy"):
                 codegen.verify_standalone(checkout)
 
         self.assertTrue((checkout / entry).is_file())
+
+    def test_generated_governance_rejects_scope_order_violation(self):
+        relative = "lucidx-services/demo/pom.xml"
+        path = self.root / relative
+        path.parent.mkdir(parents=True)
+        path.write_text(
+            """<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.example</groupId>
+  <artifactId>demo</artifactId>
+  <version>1.0.0</version>
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>com.lucidx</groupId>
+        <artifactId>lucidx-dependencies</artifactId>
+        <version>1.0.0</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>org.example</groupId>
+      <artifactId>tests</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.example</groupId>
+      <artifactId>runtime</artifactId>
+    </dependency>
+  </dependencies>
+</project>
+""",
+            encoding="utf-8",
+        )
+
+        with self.assertRaisesRegex(ValueError, "dependency scope order"):
+            codegen.validate_generated_governance(self.root, [relative])
+
+    def test_generated_governance_rejects_unsafe_paths(self):
+        for name in ("../outside", "C:/outside", "/tmp/outside", "test\\outside"):
+            with self.subTest(path=name), self.assertRaisesRegex(ValueError, "不安全"):
+                codegen.validate_generated_governance(self.root, [name])
+
+    def test_generated_governance_rejects_invalid_yaml(self):
+        relative = "lucidx-services/demo/src/main/resources/application.yaml"
+        path = self.root / relative
+        path.parent.mkdir(parents=True)
+        path.write_text("server:\n  port: 8080\n  port: 8081\n", encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "duplicate key"):
+            codegen.validate_generated_governance(self.root, [relative])
+
+    def test_generated_governance_accepts_valid_yaml(self):
+        relative = "lucidx-services/demo/src/main/resources/application.yaml"
+        path = self.root / relative
+        path.parent.mkdir(parents=True)
+        path.write_text("server:\n  port: 8080\nspring:\n  application:\n    name: demo\n", encoding="utf-8")
+
+        codegen.validate_generated_governance(self.root, [relative])
+
+    def test_standalone_governance_files_follow_domain(self):
+        self.assertEqual(
+            codegen.STANDALONE_GOVERNANCE_FILES,
+            codegen.standalone_governance_files("stock"),
+        )
 
     def test_rejects_unsafe_golden_paths(self):
         for name in ("../x", "C:/outside", "/tmp/file", "test\\example"):

@@ -1,14 +1,15 @@
 """Publish new private GHCR candidate tags only in a protected workflow, never during a local rehearsal."""
+
 import argparse
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
+from pathlib import Path
 
 import bundle
-from delivery import targets
 import supply
+from delivery import targets
 
 
 def available(ref):
@@ -32,28 +33,43 @@ def push(ref, identifier):
 
 def publish(root, output):
     env = os.environ
-    if (env.get("GITHUB_ACTIONS") != "true" or env.get("GITHUB_REF_PROTECTED") != "true"
-            or env.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or env.get("LX_PRIVATE_PACKAGES") != "confirmed"):
+    if (
+        env.get("GITHUB_ACTIONS") != "true"
+        or env.get("GITHUB_REF_PROTECTED") != "true"
+        or env.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
+        or env.get("LX_PRIVATE_PACKAGES") != "confirmed"
+    ):
         raise ValueError("Requires protected private candidate environment")
     bundle.verify_sums(root)
     info = json.loads((root / "release.json").read_text(encoding="utf-8"))
     identity = bundle.identity(True)
-    if (any(info[key] != value for key, value in identity.items()) or info["commit"] != env["GITHUB_SHA"]
-            or env["GITHUB_REF"] != "refs/tags/v" + identity["version"]):
+    if (
+        any(info[key] != value for key, value in identity.items())
+        or info["commit"] != env["GITHUB_SHA"]
+        or env["GITHUB_REF"] != "refs/tags/v" + identity["version"]
+    ):
         raise ValueError("Expected a protected tag of this release")
     refs, _ = targets(info, "ghcr.io/" + env["GITHUB_REPOSITORY"].lower(), "sha-" + info["commit"])
     for name, ref in refs.items():
         data = info["images"][name]
-        if (ref != data["reference"]
-                or supply.run("docker", "image", "inspect", ref, "--format", "{{.Id}}") != data["imageID"]):
+        if (
+            ref != data["reference"]
+            or supply.run("docker", "image", "inspect", ref, "--format", "{{.Id}}") != data["imageID"]
+        ):
             raise ValueError("Local candidate drift")
         available(ref)
     output.mkdir(parents=True, exist_ok=False)
     images = {name: push(ref, info["images"][name]["imageID"]) for name, ref in refs.items()}
     bundle.write_json(output / "images.json", images)
-    bundle.write_json(output / "promotion.json", {
-        **identity, "sourceSha256": info["sourceSha256"], "checksumsSha256": bundle.sha(root / bundle.CHECKSUMS),
-        "imagesSha256": bundle.sha(output / "images.json")})
+    bundle.write_json(
+        output / "promotion.json",
+        {
+            **identity,
+            "sourceSha256": info["sourceSha256"],
+            "checksumsSha256": bundle.sha(root / bundle.CHECKSUMS),
+            "imagesSha256": bundle.sha(output / "images.json"),
+        },
+    )
 
 
 if __name__ == "__main__":

@@ -40,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 租户域端到端验收（真实 PostgreSQL + 真实 MyBatis-Plus 拦截器链）。
  *
  * <p>只装配 app 与 infrastructure 两层，不启动 Web：这里要验证的是用例与持久化，
- * Controller 的权限注解由 S3-8 的鉴权链路用例覆盖。</p>
+ * Controller 的权限注解由鉴权链路用例覆盖。</p>
  *
  * <p>为什么不用 H2：部分唯一索引、{@code timestamptz}、{@code limit} 语法在 H2 上都与 PG 有差异，
  * 用内存库测出来的"通过"没有意义（设计 6.4 红线）。</p>

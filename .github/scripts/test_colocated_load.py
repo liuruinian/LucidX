@@ -1,8 +1,9 @@
 """The no-network driver must not weaken the existing performance gates."""
+
 import copy
-from pathlib import Path
 import sys
 import unittest
+from pathlib import Path
 
 from check_build_policy import DEFAULT_ROOT
 
@@ -13,12 +14,25 @@ from run_load import SCENARIOS
 
 class ColocatedTest(unittest.TestCase):
     def setUp(self):
-        self.base = dict(mode="mixed", vus=5, seconds=120, failures=[], exit=0, failureRate=0,
-                         httpFailureRate=0, inputs={"platform.js": "a", "fixtures.sql": "b"},
-                         scenarios={n: {"p(95)": 10, "p(99)": 20, "count": 100} for n in SCENARIOS})
-        self.matched = dict(copy.deepcopy(self.base), role="reference", commit=lane.CONTROL,
-                            postgres={"fsync": "on", "synchronous_commit": "on", "wal_sync_method": "fdatasync"},
-                            runtime={"jdk": "java", "redis": "redis"}, k6="k6")
+        self.base = dict(
+            mode="mixed",
+            vus=5,
+            seconds=120,
+            failures=[],
+            exit=0,
+            failureRate=0,
+            httpFailureRate=0,
+            inputs={"platform.js": "a", "fixtures.sql": "b"},
+            scenarios={n: {"p(95)": 10, "p(99)": 20, "count": 100} for n in SCENARIOS},
+        )
+        self.matched = dict(
+            copy.deepcopy(self.base),
+            role="reference",
+            commit=lane.CONTROL,
+            postgres={"fsync": "on", "synchronous_commit": "on", "wal_sync_method": "fdatasync"},
+            runtime={"jdk": "java", "redis": "redis"},
+            k6="k6",
+        )
         self.now = dict(copy.deepcopy(self.matched), role="candidate", commit="new")
 
     def test_must_meet_both_baselines_independently(self):
@@ -32,9 +46,19 @@ class ColocatedTest(unittest.TestCase):
         self.assertIn("matched", lane.regressions(self.base, self.matched, self.now)[0])
 
     def test_legacy_cannot_be_submitted_as_the_candidate_or_mixed_with_other_inputs(self):
-        for field, value in [("commit", "other"), ("vus", 4), ("seconds", 30), ("mode", "rate"),
-                             ("exit", 1), ("inputs", {}), ("runtime", {}), ("role", "candidate"),
-                             ("failures", ["error"]), ("httpFailureRate", 0.001), ("k6", "other")]:
+        for field, value in [
+            ("commit", "other"),
+            ("vus", 4),
+            ("seconds", 30),
+            ("mode", "rate"),
+            ("exit", 1),
+            ("inputs", {}),
+            ("runtime", {}),
+            ("role", "candidate"),
+            ("failures", ["error"]),
+            ("httpFailureRate", 0.001),
+            ("k6", "other"),
+        ]:
             with self.subTest(field=field), self.assertRaises(ValueError):
                 lane.regressions(self.base, dict(self.matched, **{field: value}), self.now)
         with self.assertRaises(ValueError):
@@ -51,8 +75,7 @@ class ColocatedTest(unittest.TestCase):
         env, files = lane.service_settings("bff", Path(DEFAULT_ROOT), lane.credentials())
         for key in ("PATH", "HOME", "JAVA_HOME", "USERPROFILE", "TEMP", "HTTP_PROXY", "DOCKER_HOST"):
             self.assertNotIn(key, env)
-        self.assertEqual({"application-common.yaml", "shared-redis.yaml", "lucidx-bff.yaml"},
-                         {p.name for p in files})
+        self.assertEqual({"application-common.yaml", "shared-redis.yaml", "lucidx-bff.yaml"}, {p.name for p in files})
         self.assertNotIn(str(DEFAULT_ROOT), env["SPRING_APPLICATION_JSON"])
         self.assertIn("file:/tmp/lucidx-bff.yaml", env["SPRING_APPLICATION_JSON"])
         with self.assertRaises(ValueError):
@@ -90,6 +113,7 @@ class ColocatedTest(unittest.TestCase):
 
     def test_archived_windows_baseline_predates_http_failure_rate_field(self):
         import json
+
         original = json.loads(lane.ORIGINAL.read_text(encoding="utf-8"))
         self.assertNotIn("httpFailureRate", original)
         self.matched["inputs"] = self.now["inputs"] = original["inputs"]
@@ -101,10 +125,16 @@ class ColocatedTest(unittest.TestCase):
 
     def test_durability_is_checked_in_database_and_only_synchronous_methods_are_accepted(self):
         for mode in ("fdatasync", "open_datasync", "fsync"):
-            self.assertEqual({"fsync": "on", "synchronous_commit": "on", "wal_sync_method": mode},
-                             lane.confirm_durability(mode, "on\non\n" + mode))
-        for method, status in (("off", "on\non\noff"), ("fdatasync", "off\non\nfdatasync"),
-                               ("open_datasync", "on\noff\nopen_datasync"), ("fsync", "on\non\nfdatasync")):
+            self.assertEqual(
+                {"fsync": "on", "synchronous_commit": "on", "wal_sync_method": mode},
+                lane.confirm_durability(mode, "on\non\n" + mode),
+            )
+        for method, status in (
+            ("off", "on\non\noff"),
+            ("fdatasync", "off\non\nfdatasync"),
+            ("open_datasync", "on\noff\nopen_datasync"),
+            ("fsync", "on\non\nfdatasync"),
+        ):
             with self.subTest(method=method, status=status), self.assertRaises(ValueError):
                 lane.confirm_durability(method, status)
 

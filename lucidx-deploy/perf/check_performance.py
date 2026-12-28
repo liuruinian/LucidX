@@ -1,4 +1,5 @@
 """Re-evaluate raw local performance reports. Keep failed diagnostics separate from release evidence."""
+
 import argparse
 import hashlib
 import json
@@ -32,8 +33,10 @@ def audit(observations, counts):
     db = observations["db"]
     failures = load.verify_audit(counts, db, observations["sources"])
     require(not failures, ", ".join(failures))
-    require(db["system"] >= db["bursts"] + db["exports"] and db["auth"] >= db["credentials"]
-            and db["bff"] >= db["logins"], "Missing audit events by source")
+    require(
+        db["system"] >= db["bursts"] + db["exports"] and db["auth"] >= db["credentials"] and db["bff"] >= db["logins"],
+        "Missing audit events by source",
+    )
 
 
 def resources(points):
@@ -43,21 +46,37 @@ def resources(points):
             values = point["metrics"][name]
             required = {"jvm_threads_live_threads", "directBytes"}
             if name != "gateway":
-                required.update({"lucidx_audit_confirmed_total", "lucidx_audit_dead",
-                                 "lucidx_audit_pending", "lucidx_audit_errors_total"})
+                required.update(
+                    {
+                        "lucidx_audit_confirmed_total",
+                        "lucidx_audit_dead",
+                        "lucidx_audit_pending",
+                        "lucidx_audit_errors_total",
+                    }
+                )
             if name == "system":
-                required.update({"hikaricp_connections", "hikaricp_connections_active",
-                                 "hikaricp_connections_max", "hikaricp_connections_pending"})
+                required.update(
+                    {
+                        "hikaricp_connections",
+                        "hikaricp_connections_active",
+                        "hikaricp_connections_max",
+                        "hikaricp_connections_pending",
+                    }
+                )
             require(required <= values.keys(), f"Missing private metrics for {name}")
-            require(point["services"][name]["threads"] > 0 and values["jvm_threads_live_threads"] > 0,
-                    "Thread observations required")
+            require(
+                point["services"][name]["threads"] > 0 and values["jvm_threads_live_threads"] > 0,
+                "Thread observations required",
+            )
     errors = load.verify_soak(points) + load.verify_resources(points)
     require(not errors, ", ".join(errors))
 
 
 def bff(control, current, stream, expected):
-    require(control["mode"] == current["mode"] == "session" and stream["mode"] == "stream",
-            "Incorrect BFF measurement modes")
+    require(
+        control["mode"] == current["mode"] == "session" and stream["mode"] == "stream",
+        "Incorrect BFF measurement modes",
+    )
     require(control["bff"] != expected and current["bff"] == stream["bff"] == expected, "Mismatched BFF artifacts")
     require(control["script"] == current["script"] == stream["script"], "Different BFF verification scripts")
 
@@ -70,12 +89,18 @@ def bff(control, current, stream, expected):
 
     old_writes, old_share = costs(control)
     writes, share = costs(current)
-    require(old_writes > 0 and old_share > 0 and current["redis"]["evalsha"] >= current["requests"],
-            "Missing Redis or JFR observations")
+    require(
+        old_writes > 0 and old_share > 0 and current["redis"]["evalsha"] >= current["requests"],
+        "Missing Redis or JFR observations",
+    )
     require(writes <= old_writes / 2 and share <= old_share / 2, "Session write or JSON sample reduction below 50%")
-    require(stream["concurrent"] == verify_bff.CLIENTS and stream["cancelled"] is True and stream["oversize"] == 502
-            and stream["receivedMiB"] == verify_bff.CLIENTS * verify_bff.TRANSFER_BYTES / verify_bff.MIB,
-            "Transfer incomplete, not cancelled or unbounded")
+    require(
+        stream["concurrent"] == verify_bff.CLIENTS
+        and stream["cancelled"] is True
+        and stream["oversize"] == 502
+        and stream["receivedMiB"] == verify_bff.CLIENTS * verify_bff.TRANSFER_BYTES / verify_bff.MIB,
+        "Transfer incomplete, not cancelled or unbounded",
+    )
     numeric(stream["samples"])
     verify_bff.validate_memory(stream["samples"])
     return {"sessionSetAndHsetPerSecond": [old_writes, writes], "sessionJsonSampleShare": [old_share, share]}
@@ -101,8 +126,13 @@ def evaluate(paths):
     baseline = {"original": load.fingerprint(lane.ORIGINAL), "matched": paired}
     require(baseline["original"] == lane.ORIGINAL_SHA256, "Original baseline changed")
     for name, report in (("mixed", mixed), ("rate", rate), ("soak", soak)):
-        require(report["mode"] == name and report["role"] == "candidate" and report["exit"] == 0
-                and report["failures"] == [], "Unsuccessful " + name)
+        require(
+            report["mode"] == name
+            and report["role"] == "candidate"
+            and report["exit"] == 0
+            and report["failures"] == [],
+            "Unsuccessful " + name,
+        )
         for key in ("jars", "commit", "runtime", "k6", "inputs", "config", "poolMax", "postgres", "driverSha256"):
             require(report[key] and report[key] == mixed[key], f"Mismatched {name}/{key}")
         require(not lane.verify_pool(report["samples"], report["poolMax"]), "Effective pool mismatch")

@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -47,6 +48,8 @@ class LxRedisIntegrationTest {
 
 	private final RedisTemplate<String, Object> template;
 
+	private final StringRedisTemplate raw;
+
 	private final LxLock lock;
 
 	private final RedissonClient redissonClient;
@@ -54,10 +57,12 @@ class LxRedisIntegrationTest {
 	@Autowired
 	LxRedisIntegrationTest(
 		@Qualifier(LxRedisAutoConfiguration.TEMPLATE_BEAN_NAME) RedisTemplate<String, Object> template,
+		StringRedisTemplate raw,
 		LxLock lock,
 		RedissonClient redissonClient
 	) {
 		this.template = template;
+		this.raw = raw;
 		this.lock = lock;
 		this.redissonClient = redissonClient;
 	}
@@ -118,6 +123,19 @@ class LxRedisIntegrationTest {
 
 		assertThat(cached).isEqualTo(order);
 		assertThat(this.redissonClient.getKeys().countExists("lucidx:tenant-a:order:7")).isEqualTo(1);
+	}
+
+	@Test
+	@DisplayName("旧 Jackson 2 类型 JSON 样本仍可按租户 key 直接读取")
+	void readsLegacyTypedCachePayload() {
+		TenantContextHolder.set(TENANT_A);
+		String legacy = "{\"@class\":\"com.lucidx.common.redis.it.LxRedisIntegrationTest$CachedOrder\","
+			+ "\"id\":[\"java.lang.Long\",7],\"name\":\"legacy\","
+			+ "\"createdAt\":[\"java.time.OffsetDateTime\",\"2026-12-14T08:30:00+08:00\"]}";
+		this.raw.opsForValue().set("lucidx:tenant-a:legacy:order", legacy);
+
+		assertThat(this.template.opsForValue().get("legacy:order"))
+			.isEqualTo(new CachedOrder(7L, "legacy", OffsetDateTime.parse("2026-12-14T08:30:00+08:00")));
 	}
 
 	@Test

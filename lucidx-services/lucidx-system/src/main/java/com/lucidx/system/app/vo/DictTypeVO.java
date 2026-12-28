@@ -6,6 +6,8 @@ import lombok.Data;
 
 /**
  * 字典类型响应。
+ *
+ * <p>包含不透明修订令牌和字典项数量，供树展示与并发校验使用；调用方应原样回传修订令牌。</p>
  */
 @Data
 public class DictTypeVO implements Serializable {

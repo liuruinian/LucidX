@@ -1,6 +1,7 @@
 """Local topology and application image invariants."""
-from pathlib import Path
+
 import unittest
+
 import yaml
 from check_build_policy import DEFAULT_ROOT
 
@@ -53,17 +54,27 @@ class ImageTest(unittest.TestCase):
 
     def test_browser_entry_maps_both_prefixes_to_bff_and_does_not_log_credentials(self):
         cfg = (DEFAULT_ROOT / "lucidx-fe/nginx.conf").read_text(encoding="utf8")
-        for item in ("location ^~ /bff/", "location ^~ /api/", "proxy_pass http://lucidx-bff:8083/bff/",
-                     "proxy_pass http://lucidx-bff:8083/bff/api/", "proxy_buffering off", "proxy_intercept_errors off",
-                     "access_log off", "client_max_body_size", "try_files"):
+        for item in (
+            "location ^~ /bff/",
+            "location ^~ /api/",
+            "proxy_pass http://lucidx-bff:8083/bff/",
+            "proxy_pass http://lucidx-bff:8083/bff/api/",
+            "proxy_buffering off",
+            "proxy_intercept_errors off",
+            "access_log off",
+            "client_max_body_size",
+            "try_files",
+        ):
             self.assertIn(item, cfg)
         self.assertNotIn("proxy_hide_header Set-Cookie", cfg)
         self.assertNotIn("lucidx-system:", cfg)
 
     def test_disposable_launch_and_cleanup_reject_user_supplied_names_and_tags(self):
         import sys
+
         sys.path.insert(0, str(BASE / "scripts"))
         import quickstart as qs
+
         for value in ("lucidx", "", "lxdev-", "../", "dev", "lxdev-12345678901a-other"):
             with self.assertRaises(ValueError):
                 qs.check_project(value)
@@ -74,6 +85,8 @@ class ImageTest(unittest.TestCase):
         second = qs.Sandbox("local-build")
         self.assertNotEqual(first.project, second.project)
         self.assertNotEqual(first.env["LX_LOCAL_INTERNAL"], second.env["LX_LOCAL_INTERNAL"])
-        self.assertEqual("redis", yaml.safe_load(qs.local_config()["shared-redis.yaml"])["spring"]["data"]["redis"]["host"])
+        self.assertEqual(
+            "redis", yaml.safe_load(qs.local_config()["shared-redis.yaml"])["spring"]["data"]["redis"]["host"]
+        )
         self.assertNotIn("LX_DEV_ADMIN_PASSWORD", first.env)
         self.assertNotIn("DOCKER_HOST", first.env)

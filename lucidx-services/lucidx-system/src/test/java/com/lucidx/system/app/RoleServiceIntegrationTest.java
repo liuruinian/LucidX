@@ -37,8 +37,8 @@ import static org.awaitility.Awaitility.await;
 /**
  * 角色域端到端验收：重点验证「写时展开」的落库结果与差集预览。
  *
- * <p>资源树来自 Flyway 种子（S3-2）：租户菜单 1100 下挂 3 个按钮 + 6 个接口，
- * 角色菜单 1300 下挂 4 个按钮 + 7 个接口。</p>
+ * <p>资源树来自 Flyway 种子，具体菜单闭包由 {@code TENANT_MENU_CLOSURE}
+ * 和 {@code ROLE_MENU_CLOSURE} 定义。</p>
  */
 @DisplayName("角色域端到端")
 class RoleServiceIntegrationTest extends AbstractPersistenceIntegrationTest {

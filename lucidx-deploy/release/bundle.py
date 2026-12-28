@@ -1,25 +1,68 @@
 """Prepare a reproducible source snapshot. A local rehearsal cannot become a tagged release."""
+
 import argparse
 import hashlib
 import json
-from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".github/scripts"))
-from check_secrets import findings
+from check_secrets import findings  # noqa: E402
 
 CHECKSUMS = "SHA256SUMS"
 NUMBER = r"(?:0|[1-9][0-9]*)"
-DENIED = {".git", ".tmp", ".superpowers", "target", "node_modules", "dist", "logs", "coverage",
-          "__pycache__", ".idea", ".vscode", ".ssh", ".aws", "secrets", "playwright-report", "test-results"}
-EXTENSIONS = {".java", ".ts", ".vue", ".py", ".txt", ".xml", ".sql", ".json", ".yaml", ".yml", ".md",
-              ".imports", ".ps1", ".lua", ".scss", ".example", ".js", ".properties", ".html", ".mjs",
-              ".service", ".tsv", ".conf", ".cmd", ".gitignore", ".dockerignore", ".sh"}
+DENIED = {
+    ".git",
+    ".tmp",
+    ".superpowers",
+    "target",
+    "node_modules",
+    "dist",
+    "logs",
+    "coverage",
+    "__pycache__",
+    ".idea",
+    ".vscode",
+    ".ssh",
+    ".aws",
+    "secrets",
+    "playwright-report",
+    "test-results",
+}
+EXTENSIONS = {
+    ".java",
+    ".ts",
+    ".vue",
+    ".py",
+    ".txt",
+    ".xml",
+    ".sql",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".md",
+    ".imports",
+    ".ps1",
+    ".lua",
+    ".scss",
+    ".example",
+    ".js",
+    ".properties",
+    ".html",
+    ".mjs",
+    ".service",
+    ".tsv",
+    ".conf",
+    ".cmd",
+    ".gitignore",
+    ".dockerignore",
+    ".sh",
+}
 
 
 def sha(path):
@@ -35,9 +78,14 @@ def write_json(path, data):
 
 def relative(name):
     path = PurePosixPath(name)
-    if (not path.parts or path.is_absolute() or ".." in path.parts or path.as_posix() != name
-            or re.search(r'[\x00-\x1f\\:"*?<>|]', name)
-            or any(part[-1] in " ." or part[0] == " " for part in path.parts)):
+    if (
+        not path.parts
+        or path.is_absolute()
+        or ".." in path.parts
+        or path.as_posix() != name
+        or re.search(r'[\x00-\x1f\\:"*?<>|]', name)
+        or any(part[-1] in " ." or part[0] == " " for part in path.parts)
+    ):
         raise ValueError("Unsafe relative path")
     return path
 
@@ -46,22 +94,41 @@ def safe_name(name):
     path = relative(name)
     if any(p.lower() in DENIED or p.lower().startswith(".env") and not p.endswith(".example") for p in path.parts):
         raise ValueError("Runtime paths are not distributable")
-    if (path.suffix.lower() not in EXTENSIONS and name != "lucidx-deploy/docker/dev.env"
-            and path.name not in {"LICENSE", "NOTICE", "Dockerfile", "mvnw", ".gitignore", ".editorconfig",
-                                  ".gitattributes", ".dockerignore"}):
+    if (
+        path.suffix.lower() not in EXTENSIONS
+        and name != "lucidx-deploy/docker/dev.env"
+        and path.name
+        not in {
+            "LICENSE",
+            "NOTICE",
+            "Dockerfile",
+            "mvnw",
+            ".gitignore",
+            ".editorconfig",
+            ".gitattributes",
+            ".dockerignore",
+        }
+    ):
         raise ValueError(f"Unreviewed source type: {name}")
     return path
 
 
 def read_source(root, name):
     source = root / safe_name(name)
-    if (not source.is_file() or source.resolve() != root.resolve() / name or source.stat().st_size > 16 * 1024**2
-            or source.is_symlink()):
+    if (
+        not source.is_file()
+        or source.resolve() != root.resolve() / name
+        or source.stat().st_size > 16 * 1024**2
+        or source.is_symlink()
+    ):
         raise ValueError(f"Expected a regular source file: {name}")
     text = source.read_bytes().decode("utf-8")
-    if ("\x00" in text or findings(Path(name), text)
-            or name.endswith(".env") and any(line.strip() and not line.lstrip().startswith("#")
-                                              for line in text.splitlines())):
+    if (
+        "\x00" in text
+        or findings(Path(name), text)
+        or name.endswith(".env")
+        and any(line.strip() and not line.lstrip().startswith("#") for line in text.splitlines())
+    ):
         raise ValueError(f"Content rejected: {name}")
     if name.endswith(".ps1"):
         text = text.replace("\r\n", "\n")
@@ -135,8 +202,11 @@ def version(value, *, commercial):
 
 
 def git(*args):
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True,
-                          timeout=90).stdout.decode("utf-8").rstrip("\n")
+    return (
+        subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True, timeout=90)
+        .stdout.decode("utf-8")
+        .rstrip("\n")
+    )
 
 
 def identity(commercial):
@@ -148,14 +218,23 @@ def identity(commercial):
     dirty = bool(git("status", "--porcelain=v1", "--untracked-files=all"))
     if commercial and (dirty or git("rev-parse", "refs/tags/v" + value + "^{commit}") != commit):
         raise ValueError("Tagged clean checkout required")
-    return {"version": value, "commit": commit, "dirty": dirty, "scope": "candidate" if commercial else "local",
-            "database": "PostgreSQL 16", "isolation": "ROW"}
+    return {
+        "version": value,
+        "commit": commit,
+        "dirty": dirty,
+        "scope": "candidate" if commercial else "local",
+        "database": "PostgreSQL 16",
+        "isolation": "ROW",
+    }
 
 
 def snapshot(root, commercial=False):
     info = identity(commercial)
-    names = sorted(name for name in git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")
-                   if name and not name.startswith(".superpowers/"))
+    names = sorted(
+        name
+        for name in git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")
+        if name and not name.startswith(".superpowers/")
+    )
     if not names or len(set(name.casefold() for name in names)) != len(names):
         raise ValueError("Missing or ambiguous source names")
     root.mkdir(parents=True, exist_ok=False)
@@ -175,10 +254,16 @@ def snapshot(root, commercial=False):
         raise ValueError("Source checkout changed")
     info["sourceSha256"] = sha(root / "source.zip")
     info["inventorySha256"] = sha(root / "sources.json")
-    info["migrations"] = {n: h for n, h in sources.items()
-                          if n.startswith("lucidx-deploy/sql/") and "/dev/" not in n and n.endswith(".sql")}
-    info["configRevision"] = {n: h for n, h in sources.items() if n.startswith("lucidx-deploy/")
-                              and n.endswith((".yaml", ".example", ".lock.json"))}
+    info["migrations"] = {
+        n: h
+        for n, h in sources.items()
+        if n.startswith("lucidx-deploy/sql/") and "/dev/" not in n and n.endswith(".sql")
+    }
+    info["configRevision"] = {
+        n: h
+        for n, h in sources.items()
+        if n.startswith("lucidx-deploy/") and n.endswith((".yaml", ".example", ".lock.json"))
+    }
     write_json(root / "source.json", info)
     verify_source(root, info)
     return info

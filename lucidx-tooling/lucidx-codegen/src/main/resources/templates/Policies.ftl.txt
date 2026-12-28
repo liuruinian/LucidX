@@ -33,6 +33,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
+/**
+ * [=title]权限策略装配。
+ *
+ * <p>仅向 System 契约发送受控内部令牌，并校验策略快照与当前租户、用户和会话版本一致。</p>
+ */
 @Configuration(proxyBeanMethods = false)
 public class [=entity]Policies {
 	@Bean

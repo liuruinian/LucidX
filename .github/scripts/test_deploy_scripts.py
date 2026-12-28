@@ -2,12 +2,12 @@
 
 import http.server
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import threading
 import unittest
+from pathlib import Path
 
 from check_build_policy import DEFAULT_ROOT
 
@@ -19,18 +19,33 @@ class DeploymentTest(unittest.TestCase):
             scripts = root / "lucidx-deploy/scripts"
             scripts.mkdir(parents=True)
             entry = scripts / "Build-LxImages.ps1"
-            for name in ("Build-LxImages.ps1", "LxBuild.ps1"):
+            for name in ("Build-LxImages.ps1", "LxBuild.ps1", "lucidx.py", "build_images.py"):
                 shutil.copy(DEFAULT_ROOT / "lucidx-deploy/scripts" / name, scripts)
+            tools = root / ".github/scripts"
+            tools.mkdir(parents=True)
+            shutil.copy(DEFAULT_ROOT / ".github/scripts/project_maven.py", tools)
             shutil.copy(DEFAULT_ROOT / "pom.xml", root)
             capture = root / "invoked.txt"
             wrapper = root / ("mvnw.cmd" if os.name == "nt" else "mvnw")
-            wrapper.write_text("@echo %*>>invoked.txt\n@exit /b 0\n" if os.name == "nt" else
-                               '#!/bin/sh\nprintf "%s\\n" "$*" >> invoked.txt\n', encoding="ascii")
+            wrapper.write_text(
+                "@echo %*>>invoked.txt\n@exit /b 0\n"
+                if os.name == "nt"
+                else '#!/bin/sh\nprintf "%s\\n" "$*" >> invoked.txt\n',
+                encoding="ascii",
+            )
             wrapper.chmod(0o755)
             executable = shutil.which("pwsh")
-            result = subprocess.run([executable, "-NoProfile", "-NonInteractive", "-File", str(entry)],
-                                    cwd=root, env={**os.environ, "PATH": str(root), "MAVEN_HOME": ""},
-                                    capture_output=True, timeout=30)
+            result = subprocess.run(
+                [executable, "-NoProfile", "-NonInteractive", "-File", str(entry)],
+                cwd=root,
+                env={
+                    **os.environ,
+                    "PATH": str(root) + os.pathsep + os.environ.get("PATH", ""),
+                    "MAVEN_HOME": "",
+                },
+                capture_output=True,
+                timeout=30,
+            )
             self.assertNotEqual(result.returncode, 0)  # Deliberately missing the four JARs.
             self.assertTrue(capture.exists())
             commands = capture.read_text(encoding="ascii").splitlines()
@@ -42,8 +57,14 @@ class DeploymentTest(unittest.TestCase):
     def run_script(self, script, *args, env=None):
         result = subprocess.run(
             ["pwsh", "-NoProfile", "-NonInteractive", "-File", str(script), *args],
-            cwd=DEFAULT_ROOT, env=env, capture_output=True, text=True, timeout=30,
-            encoding="utf-8", errors="replace", check=False,
+            cwd=DEFAULT_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
         )
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         return result.stdout
@@ -56,9 +77,13 @@ class DeploymentTest(unittest.TestCase):
             entry = scripts / "Build-LxImages.ps1"
             for source in (DEFAULT_ROOT / "lucidx-deploy/scripts").glob("*.ps1"):
                 shutil.copy(source, scripts)
+            for name in ("lucidx.py", "build_images.py"):
+                shutil.copy(DEFAULT_ROOT / "lucidx-deploy/scripts" / name, scripts)
             (root / "pom.xml").write_text(
                 '<project xmlns="http://maven.apache.org/POM/4.0.0">'
-                '<parent><version>4.5.7</version></parent></project>', encoding="utf-8")
+                "<parent><version>4.5.7</version></parent></project>",
+                encoding="utf-8",
+            )
             output = self.run_script(entry, "-Plan", "-Version", "rc-2", "-Registry", "example.test")
             for name in ("gateway", "auth", "system", "bff"):
                 self.assertIn(f"lucidx-{name}/target/lucidx-{name}-4.5.7.jar", output)
@@ -85,10 +110,21 @@ class DeploymentTest(unittest.TestCase):
             thread.start()
             try:
                 port = str(httpd.server_port)
-                env = {**os.environ, "LUCIDX_GATEWAY_PORT": port, "LUCIDX_SYSTEM_PORT": port,
-                       "LUCIDX_AUTH_PORT": port, "LUCIDX_BFF_PORT": "1"}
-                self.run_script(DEFAULT_ROOT / "lucidx-deploy/scripts/Test-LxHealth.ps1",
-                                "-BffPort", port, "-Attempts", "1", env=env)
+                env = {
+                    **os.environ,
+                    "LUCIDX_GATEWAY_PORT": port,
+                    "LUCIDX_SYSTEM_PORT": port,
+                    "LUCIDX_AUTH_PORT": port,
+                    "LUCIDX_BFF_PORT": "1",
+                }
+                self.run_script(
+                    DEFAULT_ROOT / "lucidx-deploy/scripts/Test-LxHealth.ps1",
+                    "-BffPort",
+                    port,
+                    "-Attempts",
+                    "1",
+                    env=env,
+                )
             finally:
                 httpd.shutdown()
                 thread.join()

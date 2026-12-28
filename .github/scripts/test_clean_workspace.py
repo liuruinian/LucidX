@@ -1,11 +1,11 @@
 """Exercise the workspace cleanup entry point against an isolated directory."""
 
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
 from check_build_policy import DEFAULT_ROOT
 
@@ -20,10 +20,14 @@ class CleanWorkspaceTest(unittest.TestCase):
 
     def run_script(self, root, *args):
         return subprocess.run(
-            [self.executable, "-NoProfile", "-NonInteractive", "-File", str(self.script),
-             "-Root", str(root), *args],
-            cwd=root, capture_output=True, text=True, timeout=30,
-            encoding="utf-8", errors="replace", check=False,
+            [self.executable, "-NoProfile", "-NonInteractive", "-File", str(self.script), "-Root", str(root), *args],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
         )
 
     def make_tree(self, root):

@@ -24,7 +24,7 @@
 ## 在仓库根目录运行
 
 PowerShell 7 需要可用的 JDK 21、Python 3.11+、Docker 和 Node.js 22.12+。
-安装 `.github/requirements.txt` 中的依赖。前端在干净工作区执行 `npm.cmd --prefix lucidx-fe ci` 并安装 Chromium。
+安装 `.github/requirements.txt` 中的依赖时使用 `python -m pip install --require-hashes -r .github/requirements.txt`。前端在干净工作区执行 `npm.cmd --prefix lucidx-fe ci --ignore-scripts` 并安装 Chromium。
 没有现成父 POM 和 BOM 时，先依次运行以下命令。遇到失败立即处理，保留退出码。
 
 ```powershell
@@ -37,6 +37,16 @@ PowerShell 7 需要可用的 JDK 21、Python 3.11+、Docker 和 Node.js 22.12+�
 | 构建与安装 | `.\mvnw.cmd -B -ntp clean install "-Dlucidx.testcontainers=true"` |
 | 格式及静态分析 | `.\mvnw.cmd -B -ntp -f .github/quality/pom.xml validate` |
 | 只检查 Java 格式 | `.\mvnw.cmd -B -ntp -f .github/quality/pom.xml org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check` |
+| POM 风格 | `python .github/scripts/check_pom_style.py --base HEAD` |
+| YAML 风格与契约 | `python .github/scripts/check_yaml_style.py` 和 `python -m yamllint -c .yamllint.yml --format parsable .` |
+| Python 风格 | `python -m ruff check .` 和 `python -m ruff format --check .` |
+| 依赖锁定与完整性 | `python .github/scripts/check_dependency_locks.py` |
+| 供应链预检 | `python .github/scripts/check_supply_chain.py`；交付前加 `--require-tools` |
+| Markdown（变更文件） | `npx --yes markdownlint-cli2@0.25.0 <files...>` |
+| 文档治理 | `python .github/scripts/check_docs_governance.py --all` |
+| Java 注释卫生 | `python .github/scripts/check_java_comments.py` |
+| 统一脚本入口 | `python lucidx-deploy/scripts/lucidx.py --help` |
+| 脚本清单 | `python .github/scripts/check_script_inventory.py` |
 | 空白检查 | `git diff --check` |
 | 单元与架构 | `.\mvnw.cmd -B -ntp -Punit-tests clean install` 随后执行 `python .github/scripts/check_test_reports.py --mode unit` |
 | 集成与覆盖率数据 | `.\mvnw.cmd -B -ntp clean verify "-Dlucidx.testcontainers=true"` |
@@ -45,10 +55,10 @@ PowerShell 7 需要可用的 JDK 21、Python 3.11+、Docker 和 Node.js 22.12+�
 | 工作区与暂存区秘密检查 | `python .github/scripts/check_secrets.py` 和 `python .github/scripts/check_secrets.py --staged` |
 | 自动化工具测试 | `python -m unittest discover -s .github/scripts -p 'test_*.py'` |
 | 基线与生成产物漂移 | `python .github/scripts/check_baseline.py`（含 SQL 资源组件路径检查）和 `python .github/scripts/check_generated_artifacts.py --require-installed --standalone` |
-| 生产配置拒绝测试 | `python -u lucidx-deploy/scripts/verify_production.py` |
-| 本地全栈与安全探针 | `python -u lucidx-deploy/scripts/run_local_stack.py stack` |
+| 生产配置拒绝测试 | `python -u lucidx-deploy/scripts/lucidx.py verify-production` |
+| 本地全栈与安全探针 | `python -u lucidx-deploy/scripts/lucidx.py stack stack` |
 | 实际运行依赖 | `python .github/scripts/check_runtime_dependencies.py` |
-| 隔离构建及登录 | `python -u lucidx-deploy/scripts/quickstart.py verify` |
+| 隔离构建及登录 | `python -u lucidx-deploy/scripts/lucidx.py quickstart verify` |
 | 本地制品与证据复核 | `python lucidx-deploy/release/verify_local.py --package "$Package" --evidence "$Evidence"` |
 
 - 先读单元报告再 clean。集成检查紧跟真实集成构建，CI 的覆盖率基点使用实际合并基点 SHA。
@@ -57,6 +67,9 @@ PowerShell 7 需要可用的 JDK 21、Python 3.11+、Docker 和 Node.js 22.12+�
   [.github/test-gates.json](.github/test-gates.json) 规定必需套件，common、domain 行覆盖率至少 70%，变更行至少 60%。
   无测试、缺套件、集成跳过与覆盖率不足均阻断验收。
 - 格式化使用 [.editorconfig](.editorconfig) 仅作用于修改范围。Java 使用 UTF-8、LF、Tab 和 120 字符硬上限。
+  Python 由 CI 全仓检查；Markdown 默认只检查变更文件；PowerShell 由 CI 使用 PSScriptAnalyzer 1.24.0 检查。
+  工具版本固定在 [.github/requirements.txt](.github/requirements.txt)，脚本职责见
+  [.github/scripts/README.md](.github/scripts/README.md) 和 [lucidx-deploy/scripts/README.md](lucidx-deploy/scripts/README.md)。
   [Checkstyle](https://maven.apache.org/plugins/maven-checkstyle-plugin/check-mojo.html)
   和 PMD 的[扫描范围](.github/quality/pom.xml)覆盖所有 `lucidx-*` 模块下的 `src/main/java` 与 `src/test/java`。
   新的 Java 文件自动纳入。模板改动同时核对内嵌模块与独立服务生成结果，按所有权保留人工文件。

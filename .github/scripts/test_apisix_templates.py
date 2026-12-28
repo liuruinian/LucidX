@@ -6,7 +6,6 @@ import unittest
 from unittest.mock import patch
 
 import yaml
-
 from check_build_policy import DEFAULT_ROOT
 
 CLUSTER = DEFAULT_ROOT / "lucidx-deploy/apisix-cluster"
@@ -56,8 +55,10 @@ class ApisixTest(unittest.TestCase):
         self.assertNotIn(self.values["APISIX_ADMIN_KEY"], str(args))
         objects = json.loads(kwargs["input"])["items"]
         self.assertTrue(all(item["kind"] == "Secret" for item in objects))
-        decoded = {item["metadata"]["name"]: {
-            k: base64.b64decode(v).decode() for k, v in item["data"].items()} for item in objects}
+        decoded = {
+            item["metadata"]["name"]: {k: base64.b64decode(v).decode() for k, v in item["data"].items()}
+            for item in objects
+        }
         self.assertEqual(self.values["APISIX_ADMIN_KEY"], decoded["apisix-admin"]["admin-key"])
         self.assertEqual(self.values["GRAFANA_ADMIN_PASSWORD"], decoded["grafana-admin"]["password"])
         auth = yaml.safe_load(decoded["apisix-dashboard-conf"]["conf.yaml"])["authentication"]

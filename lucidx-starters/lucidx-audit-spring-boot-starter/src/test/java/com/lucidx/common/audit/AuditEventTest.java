@@ -66,6 +66,16 @@ class AuditEventTest {
 	}
 
 	@Test
+	@DisplayName("固定审计摘要向量防止 Jackson 2 兼容迁移改变存量摘要")
+	void digestShouldMatchStoredCompatibilityVector() {
+		AuditEvent event = event(EVENT_ID, Source.SYSTEM, 8L, "system:user:create", Outcome.SUCCESS,
+			Map.of("reasonCode", "SUCCESS"));
+
+		assertThat(AuditJson.digest(event))
+			.isEqualTo("b65c7fe22908e39e05802023e957502dc02cc74e4873a1e349e51a7647a6d769");
+	}
+
+	@Test
 	@DisplayName("白名单元数据：拒绝敏感字段、非法摘要、过多键和非法取值")
 	void metadataShouldRejectUnsafeEntries() {
 		assertThatThrownBy(() -> event(EVENT_ID, Source.AUTH, 8L, "auth:credential", Outcome.FAILURE,

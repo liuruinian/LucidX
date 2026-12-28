@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 字典类型写用例实现。
+ *
+ * <p>版本校验与删除前置检查在同一事务内完成，避免并发写入破坏字典一致性。</p>
  */
 @Service
 public class DictTypeCommandServiceImpl implements DictTypeCommandService {
@@ -68,6 +70,7 @@ public class DictTypeCommandServiceImpl implements DictTypeCommandService {
 		DictWriteAccess.requirePlatform();
 		DictType dictType = require(id, expectedRevision);
 		dictType.checkDeletable();
+		// 独占锁与字典项写入使用的共享锁互斥，确保数量检查与删除之间不会新增字典项。
 		if (this.dictItemGateway.countByType(dictType.getTypeCode()) > 0) {
 			throw new ServiceException(ErrorCode.CONFLICT,
 				"字典类型下仍存在字典项，请先迁移或删除子项: " + dictType.getTypeCode());
@@ -76,6 +79,7 @@ public class DictTypeCommandServiceImpl implements DictTypeCommandService {
 	}
 
 	private DictType require(long id, @Nullable String expectedRevision) {
+		// 行锁覆盖版本校验与后续更新，避免检查结束后被并发修改。
 		DictType current = this.dictTypeGateway.findForUpdate(id)
 			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "字典类型不存在: " + id));
 		if (expectedRevision != null) {

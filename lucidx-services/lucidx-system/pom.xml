@@ -14,8 +14,7 @@
     <artifactId>lucidx-system</artifactId>
     <name>LucidX :: Service :: System</name>
     <description>
-        S3-4 起是真正的系统服务：COLA 四层 + 租户/用户/角色/资源四域。
-        S1-6 阶段的最小可启动壳已升级（JDK 21 / Boot 3.5.16 / Nacos 3.2.4 组合已在风险闸门 G1 验证）。
+        系统服务：COLA 四层，承载租户、用户、角色和资源领域。
     </description>
 
     <dependencyManagement>
@@ -122,17 +121,6 @@
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
         </dependency>
-
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webmvc-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.lucidx</groupId>
-            <artifactId>lucidx-test-support</artifactId>
-            <scope>test</scope>
-        </dependency>
         <dependency>
             <groupId>com.lucidx</groupId>
             <artifactId>lucidx-storage-spring-boot-starter</artifactId>
@@ -160,6 +148,16 @@
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.lucidx</groupId>
+            <artifactId>lucidx-test-support</artifactId>
+            <scope>test</scope>
         </dependency>
 
     </dependencies>

@@ -83,7 +83,7 @@
 
 **目标**：让干净克隆可构建、可测试、可启动，并消除文档、配置和脚本漂移。
 
-**任务**
+#### 任务
 
 1. 重写 `README.md`，补充平台定位、模块图、前置环境、启动顺序、默认账号、测试、部署和代码生成入口。
 2. 更新 `docs/DDD-COLA架构编程规范.md` 和 `lucidx-fe/PRODUCT.md`，使版本、Starter 数量、服务数量、字典状态和阶段进度与当前代码一致；更新根 `pom.xml` 的过期描述。
@@ -103,7 +103,7 @@
 
 **目标**：消除多实例、生产配置和网关身份层面的阻断项，确保失败关闭。
 
-**任务**
+#### 任务
 
 1. 在 `lucidx-auth` 新增 `JwkKeySource`，开发 profile 可继续使用临时 RSA 密钥；生产 profile 必须从共享文件或密钥管理系统加载 JWK/JWK Set。
 2. 签名密钥使用稳定 `kid`，支持轮换重叠期：新密钥签名，旧公钥继续保留至旧 Token 过期；重启不改变公钥。
@@ -122,7 +122,7 @@
 
 **目标**：建立可复现、可审计、不会覆盖业务定制代码的纵向切片生成器。
 
-**任务**
+#### 任务
 
 1. 新增 `lucidx-tooling/lucidx-codegen` 模块，注册到根 `pom.xml` 和 BOM；使用 Java 21、Picocli、FreeMarker、Jackson，不引入 Spring Boot 运行时。
 2. 定义 JSON Schema v1 清单，至少包含：目标服务/包、表名、实体名、字段与类型、租户模式、归属列、数据范围、敏感字段、审计、迁移版本、资源 ID 区间、权限动作、前端路由和组件路径。
@@ -146,7 +146,7 @@
 
 **目标**：补齐租户交付、文件、数据交换和通知能力，使平台可支撑真实 SaaS 业务。
 
-**任务**
+#### 任务
 
 1. **租户开通编排**：新增 `TenantProvisioningService`，编排现有租户、产品包、组织、管理员用户和欢迎通知；支持幂等键、失败补偿和审计。保留现有 `TenantController` 和 `TenantCommandServiceImpl`，不重写。
 2. **文件存储**：新增 `lucidx-common/lucidx-storage-spi` 和 `lucidx-starters/lucidx-storage-spring-boot-starter`；提供本地和 S3 兼容 Provider。新增 `FileObject`、`FileService`、`FileController`，存储 key 由服务端生成，记录 SHA-256、MIME、大小和租户；上传、下载、删除均二次鉴权并审计。
@@ -163,7 +163,7 @@
 
 **目标**：形成 BladeX 式能力广度，但不污染核心内核。
 
-**任务**
+#### 任务
 
 1. **工作流**：基于 Flowable 提供独立 `lucidx-workflow` 模块，支持 BPMN 设计器、审批节点、多租户隔离和审计；默认不进入核心启动集合。
 2. **报表**：提供独立报表模块，支持在线设计、Excel/PDF/Word 导出；导出必须复用数据权限和字段策略。
@@ -177,7 +177,7 @@
 
 **目标**：在真实负载下保持有界资源、稳定延迟和可观测性。
 
-**任务**
+#### 任务
 
 1. 先建立性能基线：使用 k6 或 JMeter 覆盖登录、BFF 会话、列表、权限密集查询、审计突发、网关限流和大响应导出；数据集包含多租户、租户倾斜、大角色数、大资源数和深分页审计数据。
 2. 修复 `SystemPersistenceConfiguration`：由统一数据源工厂绑定 URL、账号、schema、Hikari pool size、timeout、idle timeout、max lifetime；暴露 Hikari 指标，并按副本数建立数据库总连接预算。
@@ -201,7 +201,7 @@
 
 **目标**：让平台可复现、可部署、可升级、可恢复。
 
-**任务**
+#### 任务
 
 1. 新增开发体验 Compose：包含 PostgreSQL、Redis、Nacos、四个服务、前端和健康检查；生产 Compose 使用外部托管数据库/Redis/Nacos，显式 Secret、卷、资源限制和重启策略。
 2. 新增前端 Dockerfile 和 Nginx 配置；代理 `/bff` 与 `/api`，保持 Cookie、CSRF、CORS 和 401 刷新语义。
@@ -221,7 +221,7 @@
 
 **目标**：让平台从“项目源码”变成“可商业交付的源码产品”。
 
-**任务**
+#### 任务
 
 1. 建立版本号和发布分支策略，明确 major/minor/patch 兼容范围。
 2. 建立发布制品：源码包、镜像、镜像 digest、checksum、SBOM、迁移清单、配置模板版本和发布说明。
@@ -237,7 +237,7 @@
 
 **目标**：在不破坏首版契约的前提下扩展企业能力。
 
-**任务**
+#### 任务
 
 1. 基于现有 `IsolationStrategy`/`TenantDescriptor` SPI 实现 SCHEMA、DATASOURCE 隔离，使用 feature flag，单独发布，不改变 ROW 默认语义。
 2. 增加 MySQL、Oracle、SQL Server、达梦、金仓等数据库适配；每新增数据库单独建立迁移、测试和兼容矩阵。
@@ -253,7 +253,7 @@
 
 **目标**：以可审计证据决定是否发布首个商业版本。
 
-**任务**
+#### 任务
 
 1. 选择 2～3 个真实客户或内部业务系统进行试点，覆盖租户开通、用户权限、业务生成、文件、导入导出、通知、审计和部署升级。
 2. 执行完整测试矩阵：后端单测、真实 PostgreSQL/Redis 集成、ArchUnit、JaCoCo、前端类型/lint/unit/format/build、Playwright 夹具 E2E、真实栈 E2E、codegen drift、Flyway 全新库和升级库、安全负向测试、性能 soak、备份恢复演练。

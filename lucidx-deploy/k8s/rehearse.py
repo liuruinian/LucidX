@@ -1,15 +1,16 @@
 """Create, exercise and remove a private three-node kind cluster. Existing clusters are never selected."""
+
 import argparse
-from contextlib import ExitStack
 import json
 import os
-from pathlib import Path
 import secrets
+from contextlib import ExitStack
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from kind_support import Cluster, HERE, METRICS, METRICS_DIGEST, NODE, local_engine, owned, require, run
-from verify_rollout import exercise
 import quickstart
+from kind_support import HERE, METRICS, METRICS_DIGEST, NODE, Cluster, local_engine, owned, require, run
+from verify_rollout import exercise
 
 
 def remove_network(cluster, name):
@@ -40,17 +41,50 @@ def rehearse(tag, alternate, stock):
         os.environ["KIND_EXPERIMENTAL_DOCKER_NETWORK"] = name + "-nodes"
         for suffix, flags in [("-local", ["--internal"]), ("-nodes", [])]:
             network = name + suffix
-            run("docker", "network", "create", "--driver", "bridge", "--label", "com.lucidx.rehearsal=" + name,
-                *flags, network)
+            run(
+                "docker",
+                "network",
+                "create",
+                "--driver",
+                "bridge",
+                "--label",
+                "com.lucidx.rehearsal=" + name,
+                *flags,
+                network,
+            )
             scope.callback(remove_network, name, network)
         scope.callback(remove_cluster, name, config)
         print("Creating local cluster", name, flush=True)
-        run("kind", "create", "cluster", "--name", name, "--kubeconfig", str(config), "--image", NODE,
-            "--config", str(HERE / "kind-cluster.yaml"), "--wait", "180s", timeout=900)
+        run(
+            "kind",
+            "create",
+            "cluster",
+            "--name",
+            name,
+            "--kubeconfig",
+            str(config),
+            "--image",
+            NODE,
+            "--config",
+            str(HERE / "kind-cluster.yaml"),
+            "--wait",
+            "180s",
+            timeout=900,
+        )
         cluster = Cluster(name, config)
         # Only kind_stack.attach connects the private database network, after bootstrap.
-        run("kind", "load", "docker-image", "--name", name, "--nodes", name + "-worker," + name + "-worker2",
-            METRICS, *refs, timeout=900)
+        run(
+            "kind",
+            "load",
+            "docker-image",
+            "--name",
+            name,
+            "--nodes",
+            name + "-worker," + name + "-worker2",
+            METRICS,
+            *refs,
+            timeout=900,
+        )
         cluster.metrics()
         return exercise(cluster, tag, alternate, stock)
 

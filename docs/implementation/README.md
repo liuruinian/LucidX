@@ -55,7 +55,7 @@
 - 新增纯 Java `lucidx-identity-spi`，定义租户 IdP、MFA、SCIM、LDAP/SAML 的能力、端口、值对象和事件；issuer 拒绝凭据/查询/片段，身份引用与事件脱敏 issuer 和外部主体，MFA 证明携带租户/用户作用域并强制脱敏。
 - 新增纯 Java `lucidx-metering-spi`，定义用量事件、配额决策和账单只读模型；金额使用 `BigDecimal`，不包含支付、订阅或发票能力。
 - `TenantDescriptor` 增加模式与物理落点校验；新增 `IsolationStrategyRegistry`，ORM Starter 保持默认 ROW，并对重复或未实现策略失败关闭。
-- 交付 [ADR 索引](adr/README.md)、六份能力 ADR、[扩展开关矩阵](ops/EXTENSIONS.md#阶段-d-企业扩展契约默认关闭) 和 [真实试点验收清单](ops/PILOT_ACCEPTANCE.md)。
+- 交付 [ADR 索引](../adr/README.md)、六份能力 ADR、[扩展开关矩阵](../ops/EXTENSIONS.md#阶段-d-企业扩展契约默认关闭) 和 [真实试点验收清单](../ops/PILOT_ACCEPTANCE.md)。
 - 移除 System POM 中四个未使用的可选扩展编译依赖，使 R7“扩展独立加载”策略与实际依赖一致。
 
 聚焦回归：身份契约 7/7、计量契约 4/4、隔离描述符/注册表/ORM 装配 15/15。最终独立评审发现 0 项 Critical、3 项 Important、2 项 Minor；3 项 Important 已通过 RED→GREEN 回归修复，2 项 Minor 记录延后。

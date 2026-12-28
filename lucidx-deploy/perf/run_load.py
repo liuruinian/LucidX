@@ -1,26 +1,26 @@
 """Collect reproducible local k6 evidence. The runner never accepts a remote endpoint."""
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
 import hashlib
-from http.client import HTTPConnection
 import json
 import math
 import os
-from pathlib import Path
 import re
 import shutil
-from statistics import median
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from http.client import HTTPConnection
+from pathlib import Path
+from statistics import median
 
 import yaml
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
-from run_local_stack import CONFIG, ROOT, SERVICES, local_stack, run, stop_process
+from run_local_stack import CONFIG, ROOT, SERVICES, local_stack, run, stop_process  # noqa: E402
 
 SCENARIOS = ("login", "session", "list", "permission", "audit", "audit_burst", "export")
 
@@ -52,8 +52,12 @@ def measurements(summary):
         if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
             raise ValueError(f"Invalid measurement {name}/{stat}")
         return value
-    result = {"failureRate": number("business_failures", "rate"),
-              "httpFailureRate": number("http_req_failed", "rate"), "scenarios": {}}
+
+    result = {
+        "failureRate": number("business_failures", "rate"),
+        "httpFailureRate": number("http_req_failed", "rate"),
+        "scenarios": {},
+    }
     if result["httpFailureRate"] > 1 or result["failureRate"] > 1:
         raise ValueError("Failure rates must be between zero and one")
     for name in SCENARIOS:
@@ -101,7 +105,7 @@ def verify_soak(samples):
     if any(not 0 < right["elapsed"] - left["elapsed"] <= 75 for left, right in zip(samples, samples[1:])):
         failures.append("Missing continuous diagnostics")
     # Compare medians after warm-up. Exclude startup and the final drained sample.
-    early, late = samples[len(samples)//4:len(samples)//2], samples[-11:-1]
+    early, late = samples[len(samples) // 4 : len(samples) // 2], samples[-11:-1]
     for service in SERVICES:
         for label, tolerance in (("threads", 5), ("heapMiB", 128)):
             start = median(s["services"][service][label] for s in early)
@@ -116,11 +120,18 @@ def verify_soak(samples):
 def scrape_values(service, raw):
     required = {"jvm_threads_live_threads", "directBytes"}
     if service == "system":
-        required.update({"hikaricp_connections", "hikaricp_connections_active",
-                         "hikaricp_connections_max", "hikaricp_connections_pending"})
+        required.update(
+            {
+                "hikaricp_connections",
+                "hikaricp_connections_active",
+                "hikaricp_connections_max",
+                "hikaricp_connections_pending",
+            }
+        )
     if service in {"system", "bff", "auth"}:
-        required.update({"lucidx_audit_dead", "lucidx_audit_pending",
-                         "lucidx_audit_confirmed_total", "lucidx_audit_errors_total"})
+        required.update(
+            {"lucidx_audit_dead", "lucidx_audit_pending", "lucidx_audit_confirmed_total", "lucidx_audit_errors_total"}
+        )
 
     values = {}
     for line in raw.splitlines():
@@ -166,7 +177,7 @@ def scrape(service, listener):
 def verify_resources(points):
     if len(points) < 50 or not all("metrics" in point and "redisClients" in point for point in points):
         return ["Continuous private metrics and Redis clients required"]
-    early, late = points[len(points)//4:len(points)//2], points[-11:-1]
+    early, late = points[len(points) // 4 : len(points) // 2], points[-11:-1]
     failures = []
 
     def growth(name, fn, tolerance):
@@ -196,8 +207,12 @@ def verify_resources(points):
 def verify_audit(scenarios, db, sources):
     """Check isolated delivery, accounting separately for the two export operations."""
     failures = []
-    for name, scenario in (("credentials", "login"), ("logins", "login"),
-                           ("bursts", "audit_burst"), ("exports", "export")):
+    for name, scenario in (
+        ("credentials", "login"),
+        ("logins", "login"),
+        ("bursts", "audit_burst"),
+        ("exports", "export"),
+    ):
         if db[name] != scenarios[scenario]["count"]:
             failures.append(f"Audit {name} did not match k6 {scenario}")
     for name in ("unmatched", "outbox", "duplicates"):
@@ -220,9 +235,14 @@ def drain_audit(pg, listeners, scenarios, *, read_metrics=scrape):
         sources = {}
         for name in ("system", "auth", "bff"):
             values = read_metrics(name, listeners[name])
-            sources[name] = {key.removesuffix("_total"): values["lucidx_audit_" + key]
-                             for key in ("confirmed_total", "pending", "dead", "errors_total")}
-        db = json.loads(pg_sql(pg, """
+            sources[name] = {
+                key.removesuffix("_total"): values["lucidx_audit_" + key]
+                for key in ("confirmed_total", "pending", "dead", "errors_total")
+            }
+        db = json.loads(
+            pg_sql(
+                pg,
+                """
             WITH observed AS (
               SELECT event_id, tenant_id, source, outcome, operation
               FROM lx_sys_audit_event WHERE operation NOT IN ('bench.history', 'bench.burst')
@@ -240,7 +260,9 @@ def drain_audit(pg, listeners, scenarios, *, read_metrics=scrape):
               'duplicates', count(e.event_id) - count(DISTINCT e.event_id),
               'outbox', (SELECT count(*) FROM lx_sys_audit_outbox)
             ) FROM observed e FULL JOIN lx_sys_audit_receipt r ON e.event_id=r.event_id;
-        """))
+        """,
+            )
+        )
         failures = verify_audit(scenarios, db, sources)
         elapsed = time.monotonic() - started
         if elapsed >= 30:
@@ -254,13 +276,27 @@ def jvm_stats(process):
     if process.poll() is not None:
         raise RuntimeError("Service stopped under load")
     pid = str(process.pid)
-    return point_stats(run("jcmd", pid, "GC.heap_info", timeout=15),
-                       run("jcmd", pid, "Thread.print", timeout=15))
+    return point_stats(run("jcmd", pid, "GC.heap_info", timeout=15), run("jcmd", pid, "Thread.print", timeout=15))
 
 
 def pg_sql(pg, statement):
-    return run("docker", "exec", "-i", pg, "psql", "-X", "-At", "-U", "postgres", "-d", "lucidx",
-               "-v", "ON_ERROR_STOP=1", input=statement, timeout=90)
+    return run(
+        "docker",
+        "exec",
+        "-i",
+        pg,
+        "psql",
+        "-X",
+        "-At",
+        "-U",
+        "postgres",
+        "-d",
+        "lucidx",
+        "-v",
+        "ON_ERROR_STOP=1",
+        input=statement,
+        timeout=90,
+    )
 
 
 def sample(processes, pg, redis, start, listeners, *, jvm=jvm_stats, read_metrics=scrape):
@@ -269,16 +305,26 @@ def sample(processes, pg, redis, start, listeners, *, jvm=jvm_stats, read_metric
         services = dict(zip(SERVICES, pool.map(jvm, [processes[name] for name in SERVICES])))
         results = pool.map(read_metrics, SERVICES, [listeners[name] for name in SERVICES])
         metrics = dict(zip(SERVICES, results))
-    connections = int(pg_sql(pg, "SELECT count(*) FROM pg_stat_activity WHERE datname='lucidx' "
-                                 "AND backend_type='client backend' AND pid <> pg_backend_pid();"))
+    connections = int(
+        pg_sql(
+            pg,
+            "SELECT count(*) FROM pg_stat_activity WHERE datname='lucidx' "
+            "AND backend_type='client backend' AND pid <> pg_backend_pid();",
+        )
+    )
     counts = command_counts(run("docker", "exec", redis, "redis-cli", "info", "commandstats"))
     clients = run("docker", "exec", redis, "redis-cli", "info", "clients")
     match = re.search(r"(?m)^connected_clients:(\d+)\s*$", clients)
     if not match:
         raise ValueError("Missing Redis client count")
-    return {"elapsed": round(elapsed, 2), "services": services, "connections": connections,
-            "metrics": metrics, "redisClients": int(match.group(1)),
-            "redis": {key: counts.get(key, 0) for key in ("get", "set", "hget", "hset", "evalsha", "expire")}}
+    return {
+        "elapsed": round(elapsed, 2),
+        "services": services,
+        "connections": connections,
+        "metrics": metrics,
+        "redisClients": int(match.group(1)),
+        "redis": {key: counts.get(key, 0) for key in ("get", "set", "hget", "hset", "evalsha", "expire")},
+    }
 
 
 def rate_override():
@@ -304,14 +350,26 @@ def execute(args, executable):
         ports, admin, pg, redis, logs = stack
         pg_sql(pg, (HERE / "fixtures.sql").read_text(encoding="utf-8"))
         print("Dataset committed. Starting isolated k6 run.", flush=True)
-        env = {key: value for key, value in os.environ.items() if key.upper() in {
-            "SYSTEMROOT", "PATH", "WINDIR", "HOME", "USERPROFILE", "TEMP", "TMP", "LOCALAPPDATA", "LANG"}}
-        env.update(LX_BFF=validate_target(ports["bff"]), LX_EPHEMERAL_PASSWORD=admin, LX_MODE=args.mode,
-                   LX_SECONDS=str(args.seconds), LX_VUS=str(args.vus))
+        env = {
+            key: value
+            for key, value in os.environ.items()
+            if key.upper()
+            in {"SYSTEMROOT", "PATH", "WINDIR", "HOME", "USERPROFILE", "TEMP", "TMP", "LOCALAPPDATA", "LANG"}
+        }
+        env.update(
+            LX_BFF=validate_target(ports["bff"]),
+            LX_EPHEMERAL_PASSWORD=admin,
+            LX_MODE=args.mode,
+            LX_SECONDS=str(args.seconds),
+            LX_VUS=str(args.vus),
+        )
         start = time.monotonic()
         points = [sample(processes, pg, redis, start, listeners)]
-        process = subprocess.Popen([executable, "run", "--quiet", "--no-usage-report", "--address", "",
-                                    str(HERE / "platform.js")], env=env, cwd=logs)
+        process = subprocess.Popen(
+            [executable, "run", "--quiet", "--no-usage-report", "--address", "", str(HERE / "platform.js")],
+            env=env,
+            cwd=logs,
+        )
         try:
             while True:
                 try:
@@ -320,28 +378,39 @@ def execute(args, executable):
                 except subprocess.TimeoutExpired:
                     points.append(sample(processes, pg, redis, start, listeners))
                     system = points[-1]["metrics"]["system"]
-                    print(f"Sample {len(points)} after {points[-1]['elapsed']}s, "
-                          f"System pending={system['lucidx_audit_pending']:g}, "
-                          f"confirmed={system['lucidx_audit_confirmed_total']:g}, "
-                          f"DB waiters={system['hikaricp_connections_pending']:g}", flush=True)
+                    print(
+                        f"Sample {len(points)} after {points[-1]['elapsed']}s, "
+                        f"System pending={system['lucidx_audit_pending']:g}, "
+                        f"confirmed={system['lucidx_audit_confirmed_total']:g}, "
+                        f"DB waiters={system['hikaricp_connections_pending']:g}",
+                        flush=True,
+                    )
                     if time.monotonic() - start > args.seconds + 120:
                         raise TimeoutError("k6 did not exit within its duration and grace period")
         finally:
             stop_process(process)
         points.append(sample(processes, pg, redis, start, listeners))
         summary = json.loads((logs / "metrics.json").read_text(encoding="utf-8"))
-        report = {"commit": run("git", "rev-parse", "HEAD", cwd=ROOT),
-                  "dirty": bool(run("git", "status", "--porcelain", cwd=ROOT)),
-                  "jars": {name: fingerprint(logs / f"{name}.jar") for name in SERVICES},
-                  "inputs": {f: fingerprint(HERE / f) for f in ("platform.js", "fixtures.sql")},
-                  "utc": datetime.now(timezone.utc).isoformat(), "k6": run(executable, "version"),
-                  "mode": args.mode, "vus": args.vus if args.mode != "rate" else 1,
-                  "seconds": args.seconds, "exit": code, "samples": points, "failures": []}
+        report = {
+            "commit": run("git", "rev-parse", "HEAD", cwd=ROOT),
+            "dirty": bool(run("git", "status", "--porcelain", cwd=ROOT)),
+            "jars": {name: fingerprint(logs / f"{name}.jar") for name in SERVICES},
+            "inputs": {f: fingerprint(HERE / f) for f in ("platform.js", "fixtures.sql")},
+            "utc": datetime.now(timezone.utc).isoformat(),
+            "k6": run(executable, "version"),
+            "mode": args.mode,
+            "vus": args.vus if args.mode != "rate" else 1,
+            "seconds": args.seconds,
+            "exit": code,
+            "samples": points,
+            "failures": [],
+        }
         if code:
             report["failures"].append(f"k6 exit {code}")
         if args.mode == "rate":
-            report["counts"] = {key: summary["metrics"][key]["values"]["count"]
-                                for key in ("rate_limited", "rate_accepted")}
+            report["counts"] = {
+                key: summary["metrics"][key]["values"]["count"] for key in ("rate_limited", "rate_accepted")
+            }
             report["failures"].extend(verify_rate(report["counts"]))
         else:
             report.update(measurements(summary))
@@ -349,9 +418,13 @@ def execute(args, executable):
             report["failures"].extend(failures)
         if args.baseline:
             baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
-            if (baseline["vus"] != args.vus or baseline["failures"] or baseline["exit"] != 0
-                    or baseline["mode"] not in {"mixed", "soak"}
-                    or baseline["inputs"] != report["inputs"]):
+            if (
+                baseline["vus"] != args.vus
+                or baseline["failures"]
+                or baseline["exit"] != 0
+                or baseline["mode"] not in {"mixed", "soak"}
+                or baseline["inputs"] != report["inputs"]
+            ):
                 raise ValueError("Baseline must be successful with identical scenarios, fixtures and VU count")
             report["failures"].extend(compare(baseline, report))
         if args.mode == "soak":

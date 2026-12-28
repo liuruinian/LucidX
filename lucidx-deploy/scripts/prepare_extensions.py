@@ -1,4 +1,5 @@
 """Assemble trusted Maven builds for an empty PropertiesLauncher directory."""
+
 import argparse
 import re
 import shutil

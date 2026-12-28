@@ -1,20 +1,20 @@
 """Commercial promotion must not accidentally reuse local rehearsal evidence."""
-from copy import deepcopy
+
 import json
 import re
 import sys
+import unittest
+from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 
 import yaml
-
 from check_build_policy import DEFAULT_ROOT as ROOT
 
 sys.path.insert(0, str(ROOT / "lucidx-deploy/release"))
-import delivery
 import decision
+import delivery
 import registry
 
 
@@ -23,10 +23,10 @@ class DeliveryTests(unittest.TestCase):
         workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
         for mode in ("unit", "integration"):
             steps = workflow["jobs"]["backend_" + mode]["steps"]
-            check, = (s for s in steps if "check_test_reports.py --mode " + mode in s.get("run", ""))
+            (check,) = (s for s in steps if "check_test_reports.py --mode " + mode in s.get("run", ""))
             self.assertIn('--evidence "$RUNNER_TEMP/' + mode + '.json"', check["run"])
             self.assertEqual(check["if"], "always()")
-            upload, = (s for s in steps if s.get("with", {}).get("name") == "backend-" + mode + "-reports")
+            (upload,) = (s for s in steps if s.get("with", {}).get("name") == "backend-" + mode + "-reports")
             self.assertEqual(upload["if"], "always()")
             self.assertEqual(upload["with"]["path"], "${{ runner.temp }}/" + mode + ".json")
             self.assertEqual(upload["with"]["if-no-files-found"], "error")
@@ -75,12 +75,24 @@ class DeliveryTests(unittest.TestCase):
             delivery.targets({"scope": "local", "commit": commit}, registry, "test")
 
     def test_missing_customer_proof_is_a_hard_stop_even_when_every_local_check_passes(self):
-        release = {"scope": "candidate", "version": "1.0.0", "dirty": False, "commit": "1" * 40,
-                   "imagesSha256": "4" * 64,
-                   "sourceSha256": "2" * 64, "isolation": "ROW", "database": "PostgreSQL 16"}
-        evidence = {"version": release["version"], "commit": release["commit"], "imagesSha256": "4" * 64,
-                    "sourceSha256": release["sourceSha256"], "checksumsSha256": "3" * 64,
-                    "checks": {x: {"status": "approved", "evidenceSha256": "f" * 64} for x in decision.REQUIRED}}
+        release = {
+            "scope": "candidate",
+            "version": "1.0.0",
+            "dirty": False,
+            "commit": "1" * 40,
+            "imagesSha256": "4" * 64,
+            "sourceSha256": "2" * 64,
+            "isolation": "ROW",
+            "database": "PostgreSQL 16",
+        }
+        evidence = {
+            "version": release["version"],
+            "commit": release["commit"],
+            "imagesSha256": "4" * 64,
+            "sourceSha256": release["sourceSha256"],
+            "checksumsSha256": "3" * 64,
+            "checks": {x: {"status": "approved", "evidenceSha256": "f" * 64} for x in decision.REQUIRED},
+        }
         self.assertIn("customerPilot", decision.REQUIRED)
         self.assertIn("legal", decision.REQUIRED)
         self.assertIn("security", decision.REQUIRED)
@@ -94,8 +106,13 @@ class DeliveryTests(unittest.TestCase):
         for key in ["commit", "version", "sourceSha256", "checksumsSha256", "imagesSha256"]:
             with self.assertRaises(ValueError):
                 decision.check(release, {**evidence, key: "stale"}, "3" * 64)
-        for key, value in (("scope", "local"), ("dirty", True), ("version", "0.1.0-SNAPSHOT"),
-                           ("version", "1.0.0-rc.1"), ("isolation", "DATASOURCE")):
+        for key, value in (
+            ("scope", "local"),
+            ("dirty", True),
+            ("version", "0.1.0-SNAPSHOT"),
+            ("version", "1.0.0-rc.1"),
+            ("isolation", "DATASOURCE"),
+        ):
             with self.assertRaises(ValueError):
                 decision.check({**release, key: value}, {**evidence, key: value}, "3" * 64)
         for status in ("local", "skipped", "blocked", "pending"):
@@ -131,8 +148,9 @@ class DeliveryTests(unittest.TestCase):
             self.assertNotIn("packages", jobs[stage].get("permissions", {}))
         for path in (workflow, workflow.with_name("ci.yml")):
             uses = re.findall(r"uses:\s+([^\s]+)", path.read_text(encoding="utf-8"))
-            self.assertTrue(all(re.fullmatch(r"actions/[\w-]+@[a-f0-9]{40}", u) or u.startswith("./.github/")
-                                for u in uses))
+            self.assertTrue(
+                all(re.fullmatch(r"actions/[\w-]+@[a-f0-9]{40}", u) or u.startswith("./.github/") for u in uses)
+            )
         self.assertNotIn("continue-on-error", raw)
         self.assertIn("github.ref_protected", raw)
         self.assertNotIn("secrets: inherit", raw)

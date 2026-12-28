@@ -21,6 +21,7 @@
         <tomcat.version>11.0.30</tomcat.version>
         <guava.version>33.8.0-jre</guava.version>
         <commons-io.version>2.22.0</commons-io.version>
+        <jetbrains-annotations.version>17.0.0</jetbrains-annotations.version>
         <nacos-client.version>3.2.4</nacos-client.version>
         <springdoc.version>2.8.6</springdoc.version>
         <knife4j.version>4.5.0</knife4j.version>
@@ -76,6 +77,11 @@
                 <groupId>commons-io</groupId>
                 <artifactId>commons-io</artifactId>
                 <version>${commons-io.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jetbrains</groupId>
+                <artifactId>annotations</artifactId>
+                <version>${jetbrains-annotations.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.springframework.boot</groupId>

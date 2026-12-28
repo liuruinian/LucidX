@@ -1,20 +1,19 @@
 """Prepare local-only dependencies for a disposable cluster. No production credentials or registry pushes."""
+
 import base64
-from contextlib import contextmanager
 import json
-from pathlib import Path
 import re
 import secrets
 import subprocess
+from contextlib import contextmanager
+from pathlib import Path
 from tempfile import TemporaryDirectory
-import time
 
-import yaml
-
-from kind_support import Cluster, HERE, owned, require, run
 import ops_nacos
 import quickstart as qs
 import render
+import yaml
+from kind_support import HERE, owned, require, run
 from verify_production import key_contract
 
 
@@ -41,6 +40,7 @@ def local_images(cluster, tag, *, stock=False, system_only=False):
     for node in sorted(cluster.nodes):
         if node.endswith("-control-plane"):
             continue
+
         def ctr(*args):
             return run("docker", "exec", node, "ctr", "-n", "k8s.io", "images", *args)
 
@@ -54,8 +54,10 @@ def local_images(cluster, tag, *, stock=False, system_only=False):
             if immutable not in refs:
                 ctr("tag", ref, immutable)
             status = json.loads(run("docker", "exec", node, "crictl", "inspecti", immutable))["status"]
-            require(status["id"] == run("docker", "image", "inspect", "--format", "{{.Id}}", tag_name),
-                    "Node image does not match the built local image")
+            require(
+                status["id"] == run("docker", "image", "inspect", "--format", "{{.Id}}", tag_name),
+                "Node image does not match the built local image",
+            )
             require(mapping.setdefault(name, immutable) == immutable, "Image digests disagree across worker nodes")
     return mapping
 
@@ -85,32 +87,60 @@ def local_values(box, addresses, kid):
     browser = f"http://127.0.0.1:{box.port}"
     auth = "http://lucidx-auth:8081"
     jwks = auth + "/oauth2/jwks"
-    return {"NACOS_SERVER_ADDR": addresses["nacos"] + ":8848", "NACOS_USERNAME": "nacos",
-            "NACOS_CONFIG_NAMESPACE": "public", "NACOS_DISCOVERY_NAMESPACE": "public", "NACOS_GROUP": "LUCIDX",
-            "DB_HOST": addresses["postgres"], "DB_NAME": "lucidx", "DB_USERNAME": "postgres", "DB_PORT": "5432",
-            "STOCK_DB_NAME": "lxstock", "STOCK_DB_USERNAME": "postgres",
-            "REDIS_NODES": addresses["redis"] + ":6379", "REDIS_USERNAME": "", "REDIS_SSL": "false",
-            "GATEWAY_TRUSTED_PROXIES": "", "BFF_TRUSTED_PROXIES": "", "BFF_ALLOWED_ORIGINS": browser,
-            "AUTH_ACTIVE_KID": kid, "AUTH_ISSUER": auth, "AUTH_JWKS_URI": jwks, "JWT_JWK_SET_URI": jwks,
-            "AUTH_WEB_REDIRECT_URI": browser + "/callback", "AUTH_WEB_POST_LOGOUT_URI": browser + "/",
-            "BFF_AUTH_JWKS_URI": jwks, "BFF_AUTH_REDIRECT_URI": browser + "/bff/callback",
-            "BFF_AUTH_BASE_URL": auth, "BFF_GATEWAY_BASE_URL": "http://lucidx-gateway:8080",
-            "AUDIT_REDIS_DURABILITY_CONFIRMED": "true", "AUDIT_SYSTEM_BASE_URL": "http://lucidx-system:8082",
-            "APISIX_ADMIN_URL": "http://127.0.0.1:9180", "APISIX_GATEWAY_URL": "http://127.0.0.1:9080"}
+    return {
+        "NACOS_SERVER_ADDR": addresses["nacos"] + ":8848",
+        "NACOS_USERNAME": "nacos",
+        "NACOS_CONFIG_NAMESPACE": "public",
+        "NACOS_DISCOVERY_NAMESPACE": "public",
+        "NACOS_GROUP": "LUCIDX",
+        "DB_HOST": addresses["postgres"],
+        "DB_NAME": "lucidx",
+        "DB_USERNAME": "postgres",
+        "DB_PORT": "5432",
+        "STOCK_DB_NAME": "lxstock",
+        "STOCK_DB_USERNAME": "postgres",
+        "REDIS_NODES": addresses["redis"] + ":6379",
+        "REDIS_USERNAME": "",
+        "REDIS_SSL": "false",
+        "GATEWAY_TRUSTED_PROXIES": "",
+        "BFF_TRUSTED_PROXIES": "",
+        "BFF_ALLOWED_ORIGINS": browser,
+        "AUTH_ACTIVE_KID": kid,
+        "AUTH_ISSUER": auth,
+        "AUTH_JWKS_URI": jwks,
+        "JWT_JWK_SET_URI": jwks,
+        "AUTH_WEB_REDIRECT_URI": browser + "/callback",
+        "AUTH_WEB_POST_LOGOUT_URI": browser + "/",
+        "BFF_AUTH_JWKS_URI": jwks,
+        "BFF_AUTH_REDIRECT_URI": browser + "/bff/callback",
+        "BFF_AUTH_BASE_URL": auth,
+        "BFF_GATEWAY_BASE_URL": "http://lucidx-gateway:8080",
+        "AUDIT_REDIS_DURABILITY_CONFIRMED": "true",
+        "AUDIT_SYSTEM_BASE_URL": "http://lucidx-system:8082",
+        "APISIX_ADMIN_URL": "http://127.0.0.1:9180",
+        "APISIX_GATEWAY_URL": "http://127.0.0.1:9080",
+    }
 
 
 def user_data(namespace, box, addresses, images):
     def resource(kind, name, data):
         if kind == "Secret":
             data = {k: base64.b64encode(v.encode()).decode() for k, v in data.items()}
-        return {"apiVersion": "v1", "kind": kind, "metadata": {"name": name, "namespace": namespace},
-                "immutable": True, "data": data}
+        return {
+            "apiVersion": "v1",
+            "kind": kind,
+            "metadata": {"name": name, "namespace": namespace},
+            "immutable": True,
+            "data": data,
+        }
 
     with TemporaryDirectory(prefix="lx-kind-") as directory:
         jwks = key_contract(Path(directory)).read_text(encoding="utf-8")
-    kid, = (k["kid"] for k in json.loads(jwks)["keys"] if "d" in k)
-    result = [resource("ConfigMap", "lucidx-site-r1", local_values(box, addresses, kid)),
-              resource("Secret", "lucidx-signer-r1", {"lucidx-auth.jwks": jwks})]
+    (kid,) = (k["kid"] for k in json.loads(jwks)["keys"] if "d" in k)
+    result = [
+        resource("ConfigMap", "lucidx-site-r1", local_values(box, addresses, kid)),
+        resource("Secret", "lucidx-signer-r1", {"lucidx-auth.jwks": jwks}),
+    ]
     values = tokens(box)
     for role in images:
         if role != render.WEB:
@@ -121,8 +151,12 @@ def user_data(namespace, box, addresses, images):
 
 def local_overlay(items):
     # Only adjust dev-only settings on the freshly rendered, non-persistent copy.
-    replacements = {"SPRING_PROFILES_ACTIVE": "dev", "BFF_COOKIE_SECURE": "false",
-                    "BFF_SESSION_COOKIE_NAME": "lx_session", "LUCIDX_APIKEY_RECONCILE_ENABLED": "false"}
+    replacements = {
+        "SPRING_PROFILES_ACTIVE": "dev",
+        "BFF_COOKIE_SECURE": "false",
+        "BFF_SESSION_COOKIE_NAME": "lx_session",
+        "LUCIDX_APIKEY_RECONCILE_ENABLED": "false",
+    }
     for item in items:
         if item["kind"] != "Deployment":
             continue
@@ -132,8 +166,9 @@ def local_overlay(items):
             if prop["name"] in replacements:
                 prop["value"] = replacements[prop["name"]]
         if container["name"] == render.SYSTEM:
-            container["env"].append({"name": "SPRING_APPLICATION_JSON",
-                                     "value": '{"lucidx.apikey.reconcile-enabled":false}'})
+            container["env"].append(
+                {"name": "SPRING_APPLICATION_JSON", "value": '{"lucidx.apikey.reconcile-enabled":false}'}
+            )
 
 
 def initialize(cluster, box, namespace, images):
@@ -181,8 +216,9 @@ def stack(cluster, tag, *, stock=False):
     namespace = "lx-verify-" + secrets.token_hex(5)
     labels = {"pod-security.kubernetes.io/enforce": "restricted", "lucidx.io/owned": cluster.name}
     with qs.isolated(tag) as box:
-        cluster.apply([{"apiVersion": "v1", "kind": "Namespace",
-                        "metadata": {"name": namespace, "labels": labels}}], create=True)
+        cluster.apply(
+            [{"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": namespace, "labels": labels}}], create=True
+        )
         print("New isolated namespace", namespace, flush=True)
         try:
             items = initialize(cluster, box, namespace, images)

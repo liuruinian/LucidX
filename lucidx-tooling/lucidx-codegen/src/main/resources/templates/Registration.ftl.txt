@@ -6,6 +6,9 @@ import java.util.List;
 import com.lucidx.common.permission.BusinessResources;
 import com.lucidx.common.permission.FieldDefinition;
 
+/**
+ * [=title]业务资源注册信息。
+ */
 public class [=entity]Registration implements BusinessResources {
 	@Override
 	public int migrationVersion() {

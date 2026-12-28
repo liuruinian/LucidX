@@ -9,7 +9,9 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 修改字典类型入参：编码不可改。
+ * 修改字典类型入参。
+ *
+ * <p>编码不可修改；状态为空表示保持不变。</p>
  */
 @Data
 public class DictTypeUpdateCmd {

@@ -31,13 +31,20 @@ public class DictType {
 		this.status = status;
 	}
 
+	/**
+	 * 创建新的非系统内置字典类型，默认状态为 {@code ACTIVE}。
+	 *
+	 * <p>编码、名称和说明会在入库前完成规范化与校验。</p>
+	 */
 	public static DictType create(Long id, String typeCode, String typeName, String description) {
 		return new DictType(id, normalizeCode(typeCode), normalizeName(typeName),
 			normalizeDescription(description), false, LxConstants.STATUS_ACTIVE);
 	}
 
 	/**
-	 * 从持久化层重建，不做业务校验。
+	 * 从持久化状态重建，不再执行业务校验。
+	 *
+	 * <p>调用方必须保证数据已通过数据库约束和历史迁移校验。</p>
 	 */
 	public static DictType restore(Long id, String typeCode, String typeName, String description,
 			boolean systemFlag, String status) {
@@ -79,16 +86,31 @@ public class DictType {
 		return target;
 	}
 
+	/**
+	 * 返回更新名称和说明后的新实例。
+	 *
+	 * <p>类型编码、系统内置标记和状态保持不变。</p>
+	 */
 	public DictType updateProfile(String newName, String newDescription) {
 		return new DictType(this.id, this.typeCode, normalizeName(newName),
 			normalizeDescription(newDescription), this.systemFlag, this.status);
 	}
 
+	/**
+	 * 返回变更状态后的新实例。
+	 *
+	 * <p>状态仅接受 {@code ACTIVE} 或 {@code DISABLED}，忽略大小写和首尾空白。</p>
+	 */
 	public DictType changeStatus(String targetStatus) {
 		return new DictType(this.id, this.typeCode, this.typeName, this.description, this.systemFlag,
 				normalizeStatus(targetStatus));
 	}
 
+	/**
+	 * 校验当前类型是否允许删除。
+	 *
+	 * <p>系统内置类型直接拒绝；是否仍存在字典项由应用服务结合持久化端口校验。</p>
+	 */
 	public void checkDeletable() {
 		if (this.systemFlag) {
 			throw new ServiceException(ErrorCode.OPERATION_REJECTED,

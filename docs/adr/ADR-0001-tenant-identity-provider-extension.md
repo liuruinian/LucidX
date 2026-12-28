@@ -2,7 +2,7 @@
 
 - 状态：Proposed
 - 日期：2026-12-28
-- 关联设计：[SaaS 平台成熟化设计](../superpowers/specs/2026-12-24-lucidx-saas-maturity-design.md)
+- 关联设计：[SaaS 平台成熟化设计](../archive/specs/2026-12-24-lucidx-saas-maturity-design.md)
 
 ## 上下文
 

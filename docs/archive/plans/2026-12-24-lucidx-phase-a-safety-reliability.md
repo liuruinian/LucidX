@@ -34,10 +34,12 @@
 ### Task 1: Add V16 migration for user session version and resource revision
 
 **Files:**
+
 - Create: `lucidx-deploy/sql/migration/V16__user_session_resource_revision.sql`
 - Test: `lucidx-services/lucidx-system/src/test/java/com/lucidx/system/migration/UserSessionResourceMigrationTest.java`
 
 **Interfaces:**
+
 - Produces: `lx_sys_user.user_session_version BIGINT NOT NULL DEFAULT 0`
 - Produces: `lx_sys_resource.revision BIGINT NOT NULL DEFAULT 0`
 - Produces: tenant `policy_revision` refresh on `lx_sys_user` insert/update/delete
@@ -62,6 +64,7 @@
 ### Task 2: Implement user-level JWT revocation
 
 **Files:**
+
 - Modify: `lucidx-common/lucidx-core/src/main/java/com/lucidx/common/core/constant/LxConstants.java`
 - Modify: `lucidx-api/lucidx-api-system/src/main/java/com/lucidx/api/system/dto/PermissionSnapshotDTO.java`
 - Modify: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/domain/model/entity/User.java`
@@ -82,6 +85,7 @@
 - Test: `lucidx-services/lucidx-auth/src/test/java/com/lucidx/auth/config/LxCredentialAuthenticatorClaimsTest.java`
 
 **Interfaces:**
+
 - Produces: `LxConstants.CLAIM_USER_TSV = "uv"`
 - Produces: `PermissionSnapshotDTO(..., Long sessionVersion, Long userSessionVersion)` plus compatible six-argument constructor
 - Produces: `UserGateway.long userSessionVersion(long userId)`
@@ -117,12 +121,14 @@
 ### Task 3: Reject foreign explicit tenant inserts
 
 **Files:**
+
 - Create: `lucidx-starters/lucidx-orm-spring-boot-starter/src/main/java/com/lucidx/common/orm/tenant/TenantInsertGuard.java`
 - Modify: `lucidx-starters/lucidx-orm-spring-boot-starter/src/main/java/com/lucidx/common/orm/tenant/LxTenantLineInterceptor.java`
 - Test: `lucidx-starters/lucidx-orm-spring-boot-starter/src/test/java/com/lucidx/common/orm/tenant/TenantInsertGuardTest.java`
 - Test: `lucidx-starters/lucidx-orm-spring-boot-starter/src/test/java/com/lucidx/common/orm/it/DemoOrderTenantIsolationTest.java`
 
 **Interfaces:**
+
 - Produces: `TenantInsertGuard.validate(Insert insert, long tenantId)`
 - Consumes: `TenantContextHolder.require().tenantId()`
 - Produces: `ServiceException` with `CROSS_TENANT_DENIED` for mismatched literal tenant values
@@ -147,6 +153,7 @@
 ### Task 4: Add menu resource validation and optimistic revision
 
 **Files:**
+
 - Create: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/app/service/support/ResourceRules.java`
 - Modify: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/domain/model/entity/Resource.java`
 - Modify: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/infrastructure/dataobject/ResourceDO.java`
@@ -170,6 +177,7 @@
 - Test: `lucidx-fe/src/views/system/menu/menuForm.test.ts`
 
 **Interfaces:**
+
 - Produces: `ResourceRules.validatePageTarget(Resource resource)`
 - Produces: `ResourceRules.normalizeRoute(String routePath)`
 - Produces: `Resource.long revision()`
@@ -215,6 +223,7 @@
 ### Task 5: Move file object I/O outside database transactions
 
 **Files:**
+
 - Create: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/app/service/FileUploadTransactionService.java`
 - Create: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/app/service/FileDownloadTransactionService.java`
 - Modify: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/app/service/FileService.java`
@@ -222,6 +231,7 @@
 - Test: `lucidx-services/lucidx-system/src/test/java/com/lucidx/system/app/FileAndInboxIntegrationTest.java`
 
 **Interfaces:**
+
 - Produces: `FileUploadTransactionService.recordUpload(FileUpload upload, ObjectKey key, long actor)`
 - Produces: `FileDownloadTransactionService.metadata(long id)`
 - Produces: `FileDownloadTransactionService.completeDownload(long id)`
@@ -250,6 +260,7 @@
 ### Task 6: Phase A regression and documentation
 
 **Files:**
+
 - Modify: `docs/implementation/security.md`
 - Modify: `docs/implementation/user-management.md`
 - Modify: `docs/implementation/apikey-management.md` only if API Key claim behavior changes

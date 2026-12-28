@@ -6,6 +6,8 @@ import com.lucidx.system.domain.model.entity.DictType;
 
 /**
  * 字典类型领域对象 → 视图对象。
+ *
+ * <p>不透明修订令牌由类型快照字段和字典项数量共同计算。</p>
  */
 public final class DictTypeAssembler {
 

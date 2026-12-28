@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { adminCredentials, login, logout, sidebar, submitLogin } from './helpers';
+import { adminCredentials, login, logout, sidebar } from './helpers';
 
 function enterprise() {
   const tenantCode = process.env.E2E_BUSINESS_TENANT_CODE;
@@ -10,12 +10,6 @@ function enterprise() {
 async function openUsers(page: Page) {
   await sidebar(page).getByRole('link', { name: '用户管理', exact: true }).click();
   await expect(page.getByRole('heading', { name: '用户管理', exact: true })).toBeVisible();
-}
-
-async function loginAgain(page: Page) {
-  await expect(page).toHaveURL(/\/login\?.*reason=expired/);
-  await submitLogin(page, enterprise());
-  await expect(page).toHaveURL(/\/system\/user$/);
 }
 
 async function createUser(page: Page, username: string) {
@@ -233,7 +227,7 @@ test('角色读取异常可恢复，修改资料、绑定身份、重置密码�
   await dialog.getByRole('combobox', { name: '用户状态' }).click();
   await page.getByRole('option', { name: '停用', exact: true }).click();
   await submit('保存');
-  await loginAgain(page);
+  await expect(dialog).toBeHidden();
   await page.getByRole('combobox', { name: '用户状态' }).click();
   await page.getByRole('option', { name: '停用', exact: true }).click();
   await page.getByRole('button', { name: '查询', exact: true }).click();
@@ -244,6 +238,6 @@ test('角色读取异常可恢复，修改资料、绑定身份、重置密码�
   await expect(row).toBeVisible();
   await action('删除');
   await submit('确认删除');
-  await loginAgain(page);
+  await expect(dialog).toBeHidden();
   await expect(row).toHaveCount(0);
 });

@@ -138,8 +138,9 @@ test('关闭联动只授予一个菜单，实际用户重新登录验证授权�
   await userRow.getByRole('button', { name: '角色', exact: true }).click();
   await dialog.getByRole('checkbox', { name: new RegExp(roleCode) }).check();
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
-  await expect(page).toHaveURL(/\/login\?.*reason=expired/);
-  await submitLogin(page, user);
+  await expect(dialog).toBeHidden();
+  await logout(page);
+  await login(page, user);
   await expect(userLink).toBeVisible();
   await userLink.click();
   await expect(page.getByRole('heading', { name: '用户管理' })).toBeVisible();

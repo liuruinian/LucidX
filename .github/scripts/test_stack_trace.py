@@ -1,4 +1,5 @@
 """Validate trace checks against synthetic logs without revealing request contents."""
+
 import json
 import sys
 import tempfile
@@ -9,7 +10,7 @@ from unittest.mock import Mock, patch
 from check_build_policy import DEFAULT_ROOT
 
 sys.path.insert(0, str(DEFAULT_ROOT / "lucidx-deploy/scripts"))
-from run_local_stack import CONFIG, container, has_trace, require_trace, redis_settings
+from run_local_stack import CONFIG, container, has_trace, redis_settings, require_trace
 
 
 class StackTraceTest(unittest.TestCase):

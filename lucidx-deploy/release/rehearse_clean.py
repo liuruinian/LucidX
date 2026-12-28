@@ -1,13 +1,14 @@
 """Rebuild a reviewed local snapshot in an empty clone and time the first successful login."""
+
 import argparse
-from importlib import metadata
 import json
-from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 import time
 import zipfile
+from importlib import metadata
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import bundle
 
@@ -50,8 +51,12 @@ def run(package, expected, report):
     if source["scope"] != "local" or source["commit"] != bundle.git("rev-parse", "HEAD"):
         raise ValueError("Require a reviewed local rehearsal based on this HEAD")
     result = {k: source[k] for k in ("scope", "version", "commit", "sourceSha256", "dirty", "inventorySha256")}
-    result.update(steps=[], passed=False, method="local no-checkout clone plus verified source archive",
-                  cachePolicy="Runner toolchains, dependencies, Docker and verified APK caches may be reused")
+    result.update(
+        steps=[],
+        passed=False,
+        method="local no-checkout clone plus verified source archive",
+        cachePolicy="Runner toolchains, dependencies, Docker and verified APK caches may be reused",
+    )
     start = time.monotonic()
 
     def elapsed():
@@ -75,8 +80,21 @@ def run(package, expected, report):
             clone = Path(temp) / "src"
 
             def checkout():
-                subprocess.run(["git", "clone", "--quiet", "--no-checkout", "--no-local", "--no-tags",
-                                "--single-branch", str(bundle.ROOT), str(clone)], check=True, timeout=180)
+                subprocess.run(
+                    [
+                        "git",
+                        "clone",
+                        "--quiet",
+                        "--no-checkout",
+                        "--no-local",
+                        "--no-tags",
+                        "--single-branch",
+                        str(bundle.ROOT),
+                        str(clone),
+                    ],
+                    check=True,
+                    timeout=180,
+                )
                 commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=clone, timeout=30)
                 if commit.decode().strip() != source["commit"]:
                     raise ValueError("Clone differs from expected base")
@@ -85,14 +103,27 @@ def run(package, expected, report):
             step("clone", checkout)
             step("prerequisites", lambda: prerequisites(clone))
             # Let the isolated Compose runner complete its cleanup even if the time gate fails.
-            step("build-to-smoke", lambda: subprocess.run(
-                [sys.executable, "-u", "lucidx-deploy/scripts/quickstart.py", "verify"], cwd=clone, check=True,
-                timeout=3600))
+            step(
+                "build-to-smoke",
+                lambda: subprocess.run(
+                    [sys.executable, "-u", "lucidx-deploy/scripts/quickstart.py", "verify"],
+                    cwd=clone,
+                    check=True,
+                    timeout=3600,
+                ),
+            )
             result["secondsThroughSmoke"] = elapsed()
             if result["secondsThroughSmoke"] >= 1800:
                 raise ValueError("Clean build and smoke exceeded 30 minutes")
-            step("check-runtime", lambda: subprocess.run(
-                [sys.executable, ".github/scripts/check_runtime_dependencies.py"], cwd=clone, check=True, timeout=180))
+            step(
+                "check-runtime",
+                lambda: subprocess.run(
+                    [sys.executable, ".github/scripts/check_runtime_dependencies.py"],
+                    cwd=clone,
+                    check=True,
+                    timeout=180,
+                ),
+            )
         result["passed"] = True
     finally:
         result["totalSeconds"] = elapsed()

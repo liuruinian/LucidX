@@ -1,17 +1,17 @@
 """Promote immutable images on an already provisioned site. Configuration and schema have separate runbooks."""
+
 import argparse
-from http.client import HTTPSConnection
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import time
+from http.client import HTTPSConnection
+from pathlib import Path
 from urllib.parse import urlsplit
 
-import yaml
-
 import render
+import yaml
 from cloud import image
 from quickstart import Browser
 
@@ -24,8 +24,14 @@ class RolledBack(RuntimeError):
 
 def origin(value):
     uri = urlsplit(value)
-    if (uri.scheme != "https" or not uri.hostname or uri.username or uri.password or uri.port == 0
-            or not re.fullmatch(r"https://[a-zA-Z0-9.-]+(?::[0-9]+)?", value)):
+    if (
+        uri.scheme != "https"
+        or not uri.hostname
+        or uri.username
+        or uri.password
+        or uri.port == 0
+        or not re.fullmatch(r"https://[a-zA-Z0-9.-]+(?::[0-9]+)?", value)
+    ):
         raise ValueError("Use a protected, site-specific HTTPS origin")
     return uri
 
@@ -49,8 +55,11 @@ def smoke(url):
     browser.request("/bff/auth/session", 401)
     browser.request("/internal/status", 404)
     token = browser.request("/bff/auth/csrf")["csrfToken"]
-    login = {"tenantCode": os.environ["LX_PROBE_TENANT"], "username": os.environ["LX_PROBE_USER"],
-             "password": os.environ["LX_PROBE_PASSWORD"]}
+    login = {
+        "tenantCode": os.environ["LX_PROBE_TENANT"],
+        "username": os.environ["LX_PROBE_USER"],
+        "password": os.environ["LX_PROBE_PASSWORD"],
+    }
     browser.request("/bff/auth/login", 403, data=login)
     session = browser.request("/bff/auth/login", csrf=token, data=login)
     try:
@@ -68,24 +77,33 @@ def smoke(url):
 
 class Deployment:
     def __init__(self, args, namespace):
-        self.cmd = ["kubectl", "--kubeconfig", str(args.kubeconfig.resolve()), "--context", args.context,
-                    "-n", namespace]
+        self.cmd = [
+            "kubectl",
+            "--kubeconfig",
+            str(args.kubeconfig.resolve()),
+            "--context",
+            args.context,
+            "-n",
+            namespace,
+        ]
 
     def k(self, *args):
         return subprocess.run([*self.cmd, *args], timeout=520, check=True, capture_output=True).stdout
 
     def current(self, role):
         body = json.loads(self.k("get", "deployment", role, "-o", "json"))
-        container, = body["spec"]["template"]["spec"]["containers"]
+        (container,) = body["spec"]["template"]["spec"]["containers"]
         if container["name"] != role:
             raise RuntimeError("Deployment container does not match its role")
         return container["image"]
 
     def change(self, role, source, target):
         base = "/spec/template/spec/containers/0"
-        ops = [{"op": "test", "path": base + "/name", "value": role},
-               {"op": "test", "path": base + "/image", "value": source},
-               {"op": "replace", "path": base + "/image", "value": target}]
+        ops = [
+            {"op": "test", "path": base + "/name", "value": role},
+            {"op": "test", "path": base + "/image", "value": source},
+            {"op": "replace", "path": base + "/image", "value": target},
+        ]
         self.k("patch", "deployment", role, "--type=json", "-p", json.dumps(ops))
 
     def ready(self, role):
@@ -98,13 +116,19 @@ class Deployment:
             autoscaler = by_kind["HorizontalPodAutoscaler"]
             budget = by_kind["PodDisruptionBudget"]
             status = deployment["status"]
-            if (autoscaler["spec"]["maxReplicas"] != render.MAX_REPLICAS or autoscaler["spec"]["minReplicas"] != 2
-                    or budget["spec"].get("maxUnavailable") != 1):
+            if (
+                autoscaler["spec"]["maxReplicas"] != render.MAX_REPLICAS
+                or autoscaler["spec"]["minReplicas"] != 2
+                or budget["spec"].get("maxUnavailable") != 1
+            ):
                 raise RuntimeError("Replica bounds changed, check the database budget")
-            if (status.get("availableReplicas", 0) == deployment["spec"]["replicas"] >= 2
-                    and status.get("updatedReplicas") == deployment["spec"]["replicas"]
-                    and not status.get("terminatingReplicas", 0) and budget["status"].get("disruptionsAllowed", 0) >= 1
-                    and autoscaler["status"].get("currentMetrics")):
+            if (
+                status.get("availableReplicas", 0) == deployment["spec"]["replicas"] >= 2
+                and status.get("updatedReplicas") == deployment["spec"]["replicas"]
+                and not status.get("terminatingReplicas", 0)
+                and budget["status"].get("disruptionsAllowed", 0) >= 1
+                and autoscaler["status"].get("currentMetrics")
+            ):
                 return
             time.sleep(3)
         raise RuntimeError("Replica, metrics or disruption budget did not recover")
@@ -189,8 +213,12 @@ def main():
     smoke(url)
     previous = upgrade(site, images, lambda: smoke(url))
     with args.report.open("x", encoding="utf-8") as handle:
-        json.dump({"tier": args.tier, "previous": previous, "deployed": images, "smoke": "passed"},
-                  handle, indent=2, sort_keys=True)
+        json.dump(
+            {"tier": args.tier, "previous": previous, "deployed": images, "smoke": "passed"},
+            handle,
+            indent=2,
+            sort_keys=True,
+        )
     print(args.tier, "deployment and authorized tenant smoke passed")
 
 

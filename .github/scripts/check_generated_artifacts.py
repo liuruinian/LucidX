@@ -5,13 +5,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 
+from check_pom_style import check as check_pom_style
 from check_test_reports import parse_junit
+from check_yaml_style import check as check_yaml_style
 from project_maven import maven_command
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,10 +30,24 @@ MANUAL = (
 )
 
 
+def standalone_governance_files(domain: str) -> tuple[str, ...]:
+    return (
+        f"lucidx-api/lucidx-api-{domain}/pom.xml",
+        f"lucidx-services/lucidx-{domain}/pom.xml",
+        f"lucidx-services/lucidx-{domain}/src/main/resources/application.yaml",
+    )
+
+
+STANDALONE_GOVERNANCE_FILES = standalone_governance_files("stock")
+
+
 def invoke(root: Path, command: str, *flags: str, spec: Path = SPEC, expect_failure: bool = False):
     result = subprocess.run(
         ["java", "-jar", str(JAR), command, "--root", str(root), "--spec", str(spec), *flags],
-        capture_output=True, text=True, encoding="utf-8", timeout=60,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
     )
     if result.returncode != int(expect_failure):
         raise ValueError(f"{command} 退出码 {result.returncode}\n{result.stdout}\n{result.stderr}")
@@ -47,20 +63,50 @@ def fingerprints(root: Path):
 
 
 def compare(expected, observed):
-    changed = sorted(
-        name for name in set(expected) | set(observed)
-        if expected.get(name) != observed.get(name)
-    )
+    changed = sorted(name for name in set(expected) | set(observed) if expected.get(name) != observed.get(name))
     if changed:
         raise ValueError("输出不一致 · " + ", ".join(changed))
 
 
+def validate_generated_governance(root: Path, paths) -> None:
+    selected = []
+    for name in paths:
+        _safe_relative_path(root, name)
+        if Path(name).name == "pom.xml" or Path(name).suffix in {".yml", ".yaml"}:
+            selected.append(name)
+    if not selected:
+        return
+    with tempfile.TemporaryDirectory(prefix="lucidx-generated-governance-") as temporary:
+        staging = Path(temporary)
+        for name in selected:
+            source = _safe_relative_path(root, name)
+            if not source.is_file():
+                raise ValueError(f"生成文件缺失或已越界 · {name}")
+            destination = _safe_relative_path(staging, name)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, destination)
+        problems = [*check_pom_style(staging), *check_yaml_style(staging)]
+        if problems:
+            raise ValueError("生成文件不符合工程门禁 · " + " | ".join(problems))
+
+
+def _safe_relative_path(root: Path, name: str) -> Path:
+    if (
+        not re.fullmatch(r"[A-Za-z0-9_./-]+", name)
+        or ".." in name.split("/")
+        or name.startswith("/")
+        or Path(name).is_absolute()
+    ):
+        raise ValueError(f"不安全的 golden 路径 · {name}")
+    candidate = root / name
+    if candidate.is_symlink() or not candidate.resolve().is_relative_to(root.resolve()):
+        raise ValueError(f"不安全的 golden 路径 · {name}")
+    return candidate
+
+
 def assert_installed(root: Path, expected):
     for name in expected:
-        if (not re.fullmatch(r"[A-Za-z0-9_./-]+", name)
-                or ".." in name.split("/") or name.startswith("/") or Path(name).is_absolute()):
-            raise ValueError(f"不安全的 golden 路径 · {name}")
-        output = root / name
+        output = _safe_relative_path(root, name)
         if not output.resolve().is_relative_to(root.resolve()) or not output.is_file():
             raise ValueError(f"生成文件缺失或已越界 · {name}")
 
@@ -91,6 +137,7 @@ def verify_fresh(root: Path, golden):
     compare({}, fingerprints(root))
     invoke(root, "generate", "--write")
     compare(golden, fingerprints(root))
+    validate_generated_governance(root, golden)
 
     invoke(root, "generate", "--write")
     compare(golden, fingerprints(root))
@@ -117,13 +164,15 @@ def replace_once(path: Path, match: str, replacement: str):
 
 def register_scaffold(root: Path):
     """Perform the documented manual steps only in our throwaway integration checkout."""
-    if (root.resolve().parent != Path(tempfile.gettempdir()).resolve()
-            or not root.name.startswith("lucidx-codegen-") or root.resolve() == ROOT):
+    if (
+        root.resolve().parent != Path(tempfile.gettempdir()).resolve()
+        or not root.name.startswith("lucidx-codegen-")
+        or root.resolve() == ROOT
+    ):
         raise ValueError("脚手架登记只能在隔离的临时副本进行")
 
     modules = (
-        "        <module>lucidx-api/lucidx-api-stock</module>\n"
-        "        <module>lucidx-services/lucidx-stock</module>\n"
+        "        <module>lucidx-api/lucidx-api-stock</module>\n        <module>lucidx-services/lucidx-stock</module>\n"
     )
     replace_once(root / "pom.xml", "    </modules>", modules + "    </modules>")
     dependencies = "".join(
@@ -138,11 +187,16 @@ def register_scaffold(root: Path):
     end = "        </dependencies>\n    </dependencyManagement>"
     replace_once(root / "lucidx-dependencies/pom.xml", end, dependencies + end)
     end = "    </dependencies>\n\n    <build>"
-    replace_once(root / "lucidx-services/lucidx-system/pom.xml", end, """        <dependency>
+    replace_once(
+        root / "lucidx-services/lucidx-system/pom.xml",
+        end,
+        """        <dependency>
             <groupId>com.lucidx</groupId>
             <artifactId>lucidx-api-stock</artifactId>
         </dependency>
-""" + end)
+"""
+        + end,
+    )
     config = root / SOURCE / "infrastructure/config/StockRegistrationConfiguration.java"
     with config.open("x", encoding="utf-8", newline="\n") as source:
         source.write("""package com.lucidx.system.infrastructure.config;
@@ -157,9 +211,11 @@ public class StockRegistrationConfiguration extends StockRegistration {
 
 
 def verify_standalone(root: Path):
-    sources = subprocess.check_output(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT
-    ).decode("utf-8").split("\x00")
+    sources = (
+        subprocess.check_output(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT)
+        .decode("utf-8")
+        .split("\x00")
+    )
     generated = json.loads(GOLDEN.read_text(encoding="utf-8"))
     for name in sources:
         if not name or not name.startswith(("lucidx-", "pom.xml", "docs/codegen/")):
@@ -182,19 +238,39 @@ def verify_standalone(root: Path):
     invoke(root, "check")
     stock = json.loads(SPEC.read_text(encoding="utf-8"))
     stock.update(
-        service="stock", packageName="com.lucidx.stock", standalone=True, entity="Stock", domain="stock",
-        label="库存", table="lx_demo_stock", route="/stock/stock", component="stock/stock/index",
-        migrationVersion=990001, resourceIds=[88100000, 88100099],
+        service="stock",
+        packageName="com.lucidx.stock",
+        standalone=True,
+        entity="Stock",
+        domain="stock",
+        label="库存",
+        table="lx_demo_stock",
+        route="/stock/stock",
+        component="stock/stock/index",
+        migrationVersion=990001,
+        resourceIds=[88100000, 88100099],
     )
     manifest = root / "stock.json"
     manifest.write_text(json.dumps(stock), encoding="utf-8")
     invoke(root, "generate", "--write", spec=manifest)
     invoke(root, "check", spec=manifest)
+    validate_generated_governance(root, STANDALONE_GOVERNANCE_FILES)
     register_scaffold(root)
-    subprocess.run([
-        *maven_command(), "-B", "-ntp", "-pl", "lucidx-services/lucidx-stock,lucidx-services/lucidx-system",
-        "-am", "clean", "verify", "-Dlucidx.testcontainers=true",
-    ], cwd=root, check=True)
+    subprocess.run(
+        [
+            *maven_command(),
+            "-B",
+            "-ntp",
+            "-pl",
+            "lucidx-services/lucidx-stock,lucidx-services/lucidx-system",
+            "-am",
+            "clean",
+            "verify",
+            "-Dlucidx.testcontainers=true",
+        ],
+        cwd=root,
+        check=True,
+    )
     for module in ("lucidx-api/lucidx-api-stock", "lucidx-services/lucidx-stock", "lucidx-services/lucidx-system"):
         files = (root / module / "target/surefire-reports").glob("TEST-*.xml")
         suites = [suite for path in files for suite in parse_junit(path)]

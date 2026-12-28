@@ -1,8 +1,8 @@
 """SQL resource component registrations must resolve to real Vue pages."""
 
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from check_frontend_components import check_frontend_components
 

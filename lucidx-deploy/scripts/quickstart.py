@@ -1,30 +1,29 @@
 """Build and exercise a unique disposable LucidX Compose stack on local loopback."""
+
 import argparse
 import base64
-from contextlib import contextmanager
-from getpass import getpass
-from http.client import HTTPConnection
-from http.cookies import SimpleCookie
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import secrets
 import subprocess
 import sys
 import time
-
-import yaml
+from contextlib import contextmanager
+from getpass import getpass
+from http.client import HTTPConnection
+from http.cookies import SimpleCookie
 
 import local_engine
 import ops_nacos
-import runtime_lock
 import run_local_stack as stack
+import runtime_lock
+import yaml
 
 ROOT, DEPLOY = stack.ROOT, stack.DEPLOY
 sys.path.insert(0, str(ROOT / ".github/scripts"))
-from project_maven import maven_command
+from project_maven import maven_command  # noqa: E402
 
 INFRA = ("postgres", "redis", "nacos")
 APPLICATIONS = (*("lucidx-" + n for n in stack.SERVICES), "frontend")
@@ -52,8 +51,9 @@ def local_config():
 
 
 def build(tag, revision, registry="lucidx"):
-    if (not re.fullmatch(r"[a-z0-9][a-z0-9.-]*(?::[0-9]{1,5})?(?:/[a-z0-9][a-z0-9._-]*)*", registry)
-            or not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", revision)):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9.-]*(?::[0-9]{1,5})?(?:/[a-z0-9][a-z0-9._-]*)*", registry) or not re.fullmatch(
+        r"[A-Za-z0-9._-]{1,120}", revision
+    ):
         raise ValueError("Invalid image registry or revision")
     with runtime_lock.context() as patches:
         build_images(tag, revision, registry, patches)
@@ -71,17 +71,32 @@ def build_images(tag, revision, registry, patches):
             args.extend(["-f", str(path / "Dockerfile"), str(path)])
         else:
             jar = stack.jar_path(name[3:-6].lower())
-            args.extend(["-f", str(DEPLOY / "docker/Dockerfile.service"), "--build-arg", "JAR_FILE=" + jar.name,
-                         str(jar.parent)])
+            args.extend(
+                [
+                    "-f",
+                    str(DEPLOY / "docker/Dockerfile.service"),
+                    "--build-arg",
+                    "JAR_FILE=" + jar.name,
+                    str(jar.parent),
+                ]
+            )
         subprocess.run(args, check=True, timeout=720, cwd=ROOT)
 
 
 def package():
     for path in ("lucidx-parent", "lucidx-dependencies"):
-        subprocess.run([*maven_command(), "-B", "-ntp", "-N", "-f", f"{path}/pom.xml", "install"],
-                       cwd=ROOT, timeout=600, check=True)
-    subprocess.run([*maven_command(), "-B", "-ntp", "-T", "4", "-Punit-tests", "clean", "package"],
-                   cwd=ROOT, timeout=1500, check=True)
+        subprocess.run(
+            [*maven_command(), "-B", "-ntp", "-N", "-f", f"{path}/pom.xml", "install"],
+            cwd=ROOT,
+            timeout=600,
+            check=True,
+        )
+    subprocess.run(
+        [*maven_command(), "-B", "-ntp", "-T", "4", "-Punit-tests", "clean", "package"],
+        cwd=ROOT,
+        timeout=1500,
+        check=True,
+    )
     npm = "npm.cmd" if os.name == "nt" else "npm"
     for command in (("ci", "--no-fund", "--no-audit"), ("run", "build")):
         subprocess.run([npm, *command], cwd=ROOT / "lucidx-fe", timeout=800, check=True)
@@ -111,8 +126,16 @@ class Sandbox:
         for key in ("LX_NACOS_IMAGE", "LX_REDIS_IMAGE", "LX_POSTGRES_IMAGE"):
             if key in os.environ:
                 env[key] = os.environ[key]
-        command = ["docker", "compose", "--project-name", check_project(self.project),
-                   "--env-file", str(DEPLOY / "docker/dev.env"), "-f", str(DEPLOY / "docker-compose.dev.yaml")]
+        command = [
+            "docker",
+            "compose",
+            "--project-name",
+            check_project(self.project),
+            "--env-file",
+            str(DEPLOY / "docker/dev.env"),
+            "-f",
+            str(DEPLOY / "docker-compose.dev.yaml"),
+        ]
         try:
             return stack.run(*command, *args, env={**env, **self.env}, timeout=timeout, cwd=ROOT)
         except subprocess.CalledProcessError as error:
@@ -137,8 +160,9 @@ class Sandbox:
         self.compose("up", "-d", "--wait", "--wait-timeout", "200", *INFRA)
 
     def nacos(self, *, initialize=False):
-        return ops_nacos.Client("nacos", self.env["LX_LOCAL_NACOS"], "public", "LUCIDX",
-                                local=self.cid("nacos"), initialize=initialize)
+        return ops_nacos.Client(
+            "nacos", self.env["LX_LOCAL_NACOS"], "public", "LUCIDX", local=self.cid("nacos"), initialize=initialize
+        )
 
     def configure(self):
         self.config = self.nacos(initialize=True)
@@ -190,8 +214,9 @@ class Browser:
             headers["Content-Type"] = "application/json"
         conn = self.connect()
         try:
-            conn.request("POST" if data is not None else "GET", path,
-                         json.dumps(data) if data is not None else None, headers)
+            conn.request(
+                "POST" if data is not None else "GET", path, json.dumps(data) if data is not None else None, headers
+            )
             resp = conn.getresponse()
             raw = resp.read(2_097_153)
             if len(raw) > 2_097_152 or resp.status != status:
@@ -285,7 +310,9 @@ def main():
         close_project(opts.project)
         return
     start = time.monotonic()
-    password = secrets.token_urlsafe(24) if opts.action == "verify" else getpass("Local platform administrator password: ")
+    password = (
+        secrets.token_urlsafe(24) if opts.action == "verify" else getpass("Local platform administrator password: ")
+    )
     if not 12 <= len(password.encode()) <= 72:
         parser.error("Use a temporary password of 12 to 72 UTF-8 bytes")
     tag = opts.built_tag or "dev-" + secrets.token_hex(8)
@@ -305,10 +332,24 @@ def main():
             box.infrastructure()
             box.configure()
             box.start()
-            stack.run("docker", "exec", "-i", "-e", "LX_DEV_ADMIN_PASSWORD", box.cid("postgres"), "psql",
-                      "-X", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "lucidx",
-                      env={**os.environ, "LX_DEV_ADMIN_PASSWORD": password},
-                      input=(DEPLOY / "sql/dev/seed-platform-admin.sql").read_text(encoding="utf-8"))
+            stack.run(
+                "docker",
+                "exec",
+                "-i",
+                "-e",
+                "LX_DEV_ADMIN_PASSWORD",
+                box.cid("postgres"),
+                "psql",
+                "-X",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-U",
+                "postgres",
+                "-d",
+                "lucidx",
+                env={**os.environ, "LX_DEV_ADMIN_PASSWORD": password},
+                input=(DEPLOY / "sql/dev/seed-platform-admin.sql").read_text(encoding="utf-8"),
+            )
             smoke(box.port, password, "platform")
         except BaseException:
             box.down(purge=True)

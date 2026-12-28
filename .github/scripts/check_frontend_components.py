@@ -1,11 +1,10 @@
 """Verify that menu component paths registered in SQL exist in the Vue frontend."""
 
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 
 from check_build_policy import DEFAULT_ROOT
-
 
 COMPONENT = re.compile(r"['\"]((?:system|extensions)/[a-z0-9_/-]+)['\"]")
 

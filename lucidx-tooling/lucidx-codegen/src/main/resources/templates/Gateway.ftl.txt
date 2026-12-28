@@ -8,7 +8,15 @@ import com.lucidx.common.dto.PageResult;
 import [=pkg].domain.model.entity.[=entity];
 import org.jspecify.annotations.Nullable;
 
+/**
+ * [=title]持久化端口。
+ *
+ * <p>实现必须保留租户隔离、数据范围和字段提交语义。</p>
+ */
 public interface [=entity]Gateway {
+	/**
+	 * 按编码和分页参数查询[=title]。
+	 */
 	PageResult<[=entity]> page(String code, int pageNum, int pageSize, @Nullable String orderBy,
 			@Nullable String orderDirection);
 
@@ -16,11 +24,23 @@ public interface [=entity]Gateway {
 		return page(code, pageNum, pageSize, null, null);
 	}
 
+	/**
+	 * 按主键查询[=title]；不存在时返回空。
+	 */
 	Optional<[=entity]> find(long id);
 
+	/**
+	 * 插入新[=title]。
+	 */
 	void insert([=entity] value);
 
+	/**
+	 * 更新[=title]的已提交字段。
+	 */
 	void update([=entity] value, Set<String> submitted);
 
+	/**
+	 * 按主键删除[=title]。
+	 */
 	void delete(long id);
 }

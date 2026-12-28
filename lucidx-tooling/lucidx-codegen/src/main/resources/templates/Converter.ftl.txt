@@ -4,10 +4,16 @@ package [=pkg].infrastructure.converter;
 import [=pkg].domain.model.entity.[=entity];
 import [=pkg].infrastructure.dataobject.[=entity]DO;
 
+/**
+ * [=title]领域对象与数据对象互转。
+ */
 public final class [=entity]Converter {
 	private [=entity]Converter() {
 	}
 
+	/**
+	 * 将数据对象重建为领域对象。
+	 */
 	public static [=entity] toDomain([=entity]DO source) {
 		return new [=entity](
 			source.getId(),
@@ -17,6 +23,9 @@ public final class [=entity]Converter {
 		);
 	}
 
+	/**
+	 * 将领域对象转换为持久化数据对象。
+	 */
 	public static [=entity]DO toRow([=entity] source) {
 		[=entity]DO row = new [=entity]DO();
 		row.setId(source.id());

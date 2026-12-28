@@ -22,7 +22,10 @@ class ConfigCatalogTest(unittest.TestCase):
         )
 
         self.assertEqual(len(declarations), len(set(declarations)), "catalog contains duplicate variables")
-        self.assertFalse(placeholders - set(declarations), f"Nacos variables missing from catalog: {sorted(placeholders - set(declarations))}")
+        self.assertFalse(
+            placeholders - set(declarations),
+            f"Nacos variables missing from catalog: {sorted(placeholders - set(declarations))}",
+        )
 
 
 if __name__ == "__main__":

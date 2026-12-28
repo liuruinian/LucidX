@@ -11,7 +11,7 @@ Docker 使用本机 Unix socket 或 Desktop 命名管道。关闭当前目录的
 `verify` 和 `up` 默认会重新构建当前目录的后端与前端，前端 `npm ci` 会重建依赖目录。
 
 ```sh
-python -m pip install -r .github/requirements.txt
+python -m pip install --require-hashes -r .github/requirements.txt
 docker info
 python lucidx-deploy/scripts/quickstart.py verify
 ```

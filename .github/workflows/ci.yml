@@ -61,6 +61,7 @@ jobs:
       - name: 校验模板并执行真实 PostgreSQL 集成测试
         run: |
           docker info
+          python -m pip install --require-hashes -r .github/requirements.txt
           sh ./mvnw -B -ntp -N install -f lucidx-parent/pom.xml
           sh ./mvnw -B -ntp -N install -f lucidx-dependencies/pom.xml
           sh ./mvnw -B -ntp -pl lucidx-tooling/lucidx-codegen -am package
@@ -68,7 +69,7 @@ jobs:
       - name: 验证生成的页面与浏览器夹具
         working-directory: lucidx-fe
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm run type-check
           npm run lint
           npm run test:unit
@@ -85,6 +86,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -93,12 +95,61 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Resolve change baseline
+        env:
+          BASE_SHA: ${{ inputs.baseline || github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          BASE=$(python .github/scripts/resolve_change_base.py "$BASE_SHA")
+          if [[ "$BASE" == "$GITHUB_SHA" ]]; then
+            echo "Change-scoped checks require a baseline older than the current commit"
+            exit 1
+          fi
+          echo "BASE_SHA=$BASE" >> "$GITHUB_ENV"
       - name: 验证门禁自身及模块策略
         run: |
-          python -m pip install -r .github/requirements.txt
+          python -m pip install --require-hashes -r .github/requirements.txt
+          python .github/scripts/check_dependency_locks.py
+          python .github/scripts/check_supply_chain.py
           python .github/scripts/check_baseline.py
+          python .github/scripts/test_dict_readability.py
           python -m unittest discover -s .github/scripts -p 'test_*.py'
           python .github/scripts/check_build_policy.py
+          python .github/scripts/check_java_comments.py
+          python .github/scripts/check_script_inventory.py
+          python .github/scripts/check_pom_style.py --base "$BASE_SHA"
+          python .github/scripts/check_yaml_style.py
+          python -m yamllint -c .yamllint.yml --format parsable .
+      - name: Python 与 Markdown 变更检查
+        run: |
+          BASE="$BASE_SHA"
+          test -n "$BASE"
+          python -m ruff check .
+          python -m ruff format --check .
+          python .github/scripts/check_docs_governance.py --all
+          git diff --name-only -z --diff-filter=ACMRT "$BASE" -- '*.md' > "$RUNNER_TEMP/markdown-files"
+          mapfile -d '' -t markdown_files < "$RUNNER_TEMP/markdown-files"
+          if ((${#markdown_files[@]})); then
+            npx --yes --ignore-scripts markdownlint-cli2@0.25.0 "${markdown_files[@]}"
+          fi
+      - name: PowerShell 静态分析
+        shell: pwsh
+        run: |
+          $moduleRoot = & .github/powershell/Install-PSScriptAnalyzer.ps1
+          Import-Module (Join-Path $moduleRoot 'PSScriptAnalyzer.psd1') -RequiredVersion 1.24.0
+          $files = Get-ChildItem -Recurse -Filter *.ps1 |
+            Where-Object { $_.FullName -notmatch '[\\/](target|node_modules|\.tmp|\.git)[\\/]' } |
+            Select-Object -ExpandProperty FullName
+          $results = @()
+          foreach ($file in @($files)) {
+            $results += Invoke-ScriptAnalyzer -Path $file -Severity Error
+          }
+          if ($results) {
+            $results | Format-Table | Out-String | Write-Host
+            exit 1
+          }
       - name: PMD 静态分析和 Checkstyle 规范检查
         run: sh ./mvnw -B -ntp -f .github/quality/pom.xml validate
       - name: 安装构建元数据
@@ -194,7 +245,7 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: lucidx-fe/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run type-check
       - run: npm run lint
       - run: npm run test:unit
@@ -214,7 +265,7 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: lucidx-fe/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
         working-directory: lucidx-fe
       - run: npx playwright install --with-deps chromium
         working-directory: lucidx-fe
@@ -252,14 +303,14 @@ jobs:
         with:
           name: stack-extensions
           path: lucidx-extensions
-      - run: python -m pip install -r .github/requirements.txt
+      - run: python -m pip install --require-hashes -r .github/requirements.txt
       - run: docker info
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: lucidx-fe/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
         working-directory: lucidx-fe
       - run: npx playwright install --with-deps chromium
         working-directory: lucidx-fe

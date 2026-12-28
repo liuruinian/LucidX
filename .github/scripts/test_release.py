@@ -1,13 +1,14 @@
 """Release checks must fail closed on an incorrect revision, a damaged package or incomplete approval."""
-from hashlib import sha256
+
 import io
 import json
-from pathlib import Path
 import sys
 import tarfile
-from tempfile import TemporaryDirectory
 import unittest
 import zipfile
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from check_build_policy import DEFAULT_ROOT
 
@@ -20,8 +21,18 @@ class ReleaseTests(unittest.TestCase):
     def test_source_excludes_runtime_paths_credentials_symlinks_and_path_traversal(self):
         with TemporaryDirectory() as temp:
             folder = Path(temp)
-            for path in ("a/../b", "x/.env", "logs/auth.log", "dir/private.jwks", "target/ship.jar",
-                         "x/node_modules/package.json", "/etc/hosts", r"x\file", "x/a.dump", "x/secrets.pem"):
+            for path in (
+                "a/../b",
+                "x/.env",
+                "logs/auth.log",
+                "dir/private.jwks",
+                "target/ship.jar",
+                "x/node_modules/package.json",
+                "/etc/hosts",
+                r"x\file",
+                "x/a.dump",
+                "x/secrets.pem",
+            ):
                 with self.subTest(path=path), self.assertRaises(ValueError):
                     bundle.safe_name(path)
             bundle.safe_name("lucidx-deploy/env.example")
@@ -110,8 +121,13 @@ class ReleaseTests(unittest.TestCase):
                 data["blobs/sha256/" + digest] = raw
                 return {"size": len(raw), "digest": "sha256:" + digest}
 
-            config = blob({"architecture": "amd64", "os": "linux",
-                           "config": {"Labels": {"org.opencontainers.image.revision": "local-test"}}})
+            config = blob(
+                {
+                    "architecture": "amd64",
+                    "os": "linux",
+                    "config": {"Labels": {"org.opencontainers.image.revision": "local-test"}},
+                }
+            )
             layer = blob({"app": "fixture"})
             manifest = blob({"config": config, "layers": [layer]})
             data["index.json"] = json.dumps({"manifests": [manifest]}).encode("ascii")

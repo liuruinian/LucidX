@@ -8,6 +8,8 @@ import lombok.Data;
 
 /**
  * 新建字典类型入参。
+ *
+ * <p>编码创建后不可修改，说明可为空。</p>
  */
 @Data
 public class DictTypeCreateCmd {

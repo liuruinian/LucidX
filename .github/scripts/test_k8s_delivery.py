@@ -1,15 +1,15 @@
 """Render the real deployment inputs, including the separate optional generated service."""
-from copy import deepcopy
-from pathlib import Path
+
 import sys
 import unittest
-import yaml
+from copy import deepcopy
 
+import yaml
 from check_build_policy import DEFAULT_ROOT
 
 HERE = DEFAULT_ROOT / "lucidx-deploy/k8s"
 sys.path.insert(0, str(HERE))
-import render
+import render  # noqa: E402
 
 
 class KubernetesTest(unittest.TestCase):
@@ -39,7 +39,7 @@ class KubernetesTest(unittest.TestCase):
                 deployment = items["Deployment"]
                 self.assertEqual({"maxSurge": 1, "maxUnavailable": 0}, deployment["strategy"]["rollingUpdate"])
                 pod = deployment["template"]["spec"]
-                spread, = pod["topologySpreadConstraints"]
+                (spread,) = pod["topologySpreadConstraints"]
                 self.assertEqual("Honor", spread.get("nodeTaintsPolicy"))
                 self.assertEqual("Honor", spread.get("nodeAffinityPolicy"))
                 self.assertFalse(pod["automountServiceAccountToken"])
@@ -53,7 +53,9 @@ class KubernetesTest(unittest.TestCase):
                     self.assertEqual({"cpu", "memory"}, set(container["resources"][key]))
                 self.assertEqual({"Egress", "Ingress"}, set(items["NetworkPolicy"]["policyTypes"]))
                 if name in ("frontend", "lucidx-gateway"):
-                    edge = next(rule for rule in items["NetworkPolicy"]["ingress"][0]["from"] if "namespaceSelector" in rule)
+                    edge = next(
+                        rule for rule in items["NetworkPolicy"]["ingress"][0]["from"] if "namespaceSelector" in rule
+                    )
                     self.assertEqual({"app": "apisix"}, edge["podSelector"]["matchLabels"])
                 if name != "frontend":
                     env = {x["name"]: x.get("value") for x in container["env"]}

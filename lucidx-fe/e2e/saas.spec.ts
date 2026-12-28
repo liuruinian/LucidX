@@ -84,7 +84,7 @@ test('开通重试返回同一租户，首位管理员能收取欢迎消息，�
     await page.getByRole('button', { name: '刷新', exact: true }).click();
     await expect(page.getByText('租户已开通', { exact: true })).toHaveCount(1, { timeout: 1000 });
   }).toPass({ timeout: 15_000 });
-  await page.getByRole('button', { name: '标为已读' }).click();
+  await page.getByRole('button', { name: '标为已读', exact: true }).click();
   await expect(page.getByText('已读', { exact: true })).toBeVisible();
 
   await enter(page, '文件管理');

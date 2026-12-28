@@ -1,10 +1,11 @@
 """Validate the production Compose model and secret paths before any container operation."""
+
 import argparse
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
+from pathlib import Path
 
 import yaml
 
@@ -15,8 +16,11 @@ ROLES = tuple(TEMPLATE["services"])
 
 
 def image(value):
-    if not re.fullmatch(r"(?:[a-z0-9.-]+(?::[0-9]{1,5})?/)?(?:[a-z0-9][a-z0-9._-]*/)*"
-                        r"[a-z0-9][a-z0-9._-]*@sha256:[0-9a-f]{64}", value):
+    if not re.fullmatch(
+        r"(?:[a-z0-9.-]+(?::[0-9]{1,5})?/)?(?:[a-z0-9][a-z0-9._-]*/)*"
+        r"[a-z0-9][a-z0-9._-]*@sha256:[0-9a-f]{64}",
+        value,
+    ):
         raise ValueError("Each image must be an untagged repository and a SHA-256 manifest digest")
 
 
@@ -80,8 +84,9 @@ def main():
     print("Validated production Compose model and file mounts")
     if args.apply:
         subprocess.run([*command, "pull"], env=env, timeout=900, check=True)
-        subprocess.run([*command, "up", "-d", "--no-build", "--wait", "--wait-timeout", "300"],
-                       env=env, timeout=450, check=True)
+        subprocess.run(
+            [*command, "up", "-d", "--no-build", "--wait", "--wait-timeout", "300"], env=env, timeout=450, check=True
+        )
 
 
 if __name__ == "__main__":

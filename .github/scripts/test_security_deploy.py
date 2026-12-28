@@ -1,8 +1,6 @@
-from pathlib import Path
 import unittest
 
 import yaml
-
 from check_baseline import DEFAULT_ROOT
 
 DEPLOY = DEFAULT_ROOT / "lucidx-deploy"
@@ -46,10 +44,19 @@ class DeploymentSecurityTest(unittest.TestCase):
 
     def test_profile_templates_declare_required_client_secrets_and_disable_password(self):
         for path in ["cloud.env.example", "env.example"]:
-            settings = dict(line.split("=", 1) for line in (DEPLOY / path).read_text(encoding="utf-8").splitlines()
-                            if line and not line.startswith("#"))
-            for key in ["AUTH_SERVICE_CLIENT_SECRET", "AUTH_WEB_CLIENT_SECRET", "BFF_AUTH_CLIENT_SECRET",
-                        "APISIX_ADMIN_KEY", "INTERNAL_API_TOKEN", "LUCIDX_APIKEY_MASTER_KEY"]:
+            settings = dict(
+                line.split("=", 1)
+                for line in (DEPLOY / path).read_text(encoding="utf-8").splitlines()
+                if line and not line.startswith("#")
+            )
+            for key in [
+                "AUTH_SERVICE_CLIENT_SECRET",
+                "AUTH_WEB_CLIENT_SECRET",
+                "BFF_AUTH_CLIENT_SECRET",
+                "APISIX_ADMIN_KEY",
+                "INTERNAL_API_TOKEN",
+                "LUCIDX_APIKEY_MASTER_KEY",
+            ]:
                 self.assertEqual("", settings[key])
             self.assertEqual("false", settings["AUTH_PASSWORD_GRANT_ENABLED"])
             self.assertNotIn("password", settings["AUTH_WEB_GRANT_TYPES"])

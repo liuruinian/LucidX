@@ -22,6 +22,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * [=title]管理接口。
+ *
+ * <p>仅在 {@code lucidx.business.[=domain].enabled=true} 时启用；写操作受租户上下文约束，
+ * 创建和更新受字段写权限约束。</p>
+ */
 @RestController
 @RequestMapping("[=route]")
 @ConditionalOnProperty(name = "lucidx.business.[=domain].enabled", havingValue = "true")
@@ -35,24 +41,44 @@ public class [=entity]Controller {
 		this.queries = queries;
 	}
 
+	/**
+	 * 分页查询[=title]，并按调用方权限投影敏感字段。
+	 *
+	 * <p>调用方需具备 {@code [=prefix]:list} 权限。</p>
+	 */
 	@GetMapping("/page")
 	@PreAuthorize("hasAuthority('[=prefix]:list')")
 	public R<PageResult<[=entity]VO>> page(@Valid [=entity]PageQuery query) {
 		return R.ok(this.queries.page(query));
 	}
 
+	/**
+	 * 查询[=title]详情。
+	 *
+	 * <p>调用方需具备 {@code [=prefix]:list} 权限；记录不存在时返回业务错误。</p>
+	 */
 	@GetMapping("/{id}")
 	@PreAuthorize("hasAuthority('[=prefix]:list')")
 	public R<[=entity]VO> detail(@PathVariable("id") long id) {
 		return R.ok(this.queries.detail(id));
 	}
 
+	/**
+	 * 创建[=title]并返回新 ID。
+	 *
+	 * <p>调用方需具备 {@code [=prefix]:create} 权限，提交字段受字段写权限限制。</p>
+	 */
 	@PostMapping
 	@PreAuthorize("hasAuthority('[=prefix]:create')")
 	public R<Long> create(@Valid @RequestBody [=entity]SaveCmd command) {
 		return R.ok(this.commands.create(command));
 	}
 
+	/**
+	 * 更新[=title]。
+	 *
+	 * <p>调用方需具备 {@code [=prefix]:update} 权限，仅更新已提交且可写的字段。</p>
+	 */
 	@PutMapping("/{id}")
 	@PreAuthorize("hasAuthority('[=prefix]:update')")
 	public R<Void> update(@PathVariable("id") long id, @Valid @RequestBody [=entity]SaveCmd command) {
@@ -60,6 +86,11 @@ public class [=entity]Controller {
 		return R.ok();
 	}
 
+	/**
+	 * 删除[=title]。
+	 *
+	 * <p>调用方需具备 {@code [=prefix]:delete} 权限。</p>
+	 */
 	@DeleteMapping("/{id}")
 	@PreAuthorize("hasAuthority('[=prefix]:delete')")
 	public R<Void> delete(@PathVariable("id") long id) {

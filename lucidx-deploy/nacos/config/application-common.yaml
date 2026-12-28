@@ -13,6 +13,25 @@ spring:
       # 关闭 Spring 默认 ProblemDetail，统一返回项目 R 响应体。
       enabled: false
 
+management:
+  endpoints:
+    web:
+      exposure:
+        # 生产仅暴露健康检查与信息端点，禁止开放 env、configprops、heapdump 等敏感端点。
+        include: health,info
+  endpoint:
+    health:
+      # 不向调用方返回组件详情，避免泄露数据库、Redis 等内部信息。
+      show-details: never
+      # 启用 Kubernetes 存活和就绪探针。
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
 # 进程启动时创建并校验；每个下游使用独立连接池和并发预算。
 # 时间单位均为毫秒。调整前先确认下游容量与入口代理超时，变更需滚动重启。
 lucidx:
@@ -43,25 +62,6 @@ lucidx:
     failure-rate: ${LX_HTTP_FAILURE_RATE:50}
     # 熔断打开后的恢复等待秒数。
     open-seconds: ${LX_HTTP_OPEN_SECONDS:15}
-
-management:
-  endpoints:
-    web:
-      exposure:
-        # 生产仅暴露健康检查与信息端点，禁止开放 env、configprops、heapdump 等敏感端点。
-        include: health,info
-  endpoint:
-    health:
-      # 不向调用方返回组件详情，避免泄露数据库、Redis 等内部信息。
-      show-details: never
-      # 启用 Kubernetes 存活和就绪探针。
-      probes:
-        enabled: true
-  health:
-    livenessstate:
-      enabled: true
-    readinessstate:
-      enabled: true
 
 logging:
   level:

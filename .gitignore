@@ -97,6 +97,7 @@ eslintcache
 # CI 门禁脚本缓存
 __pycache__/
 *.py[cod]
+.ruff_cache/
 
 # Playwright
 test-results/

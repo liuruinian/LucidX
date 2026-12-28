@@ -1,18 +1,18 @@
 """Exercise the packaged BFF in an isolated stack. No external target or credentials are accepted."""
+
 import argparse
+import json
+import re
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
 from http.client import HTTPConnection
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json
 from pathlib import Path
-import re
-import threading
-import time
 
 import yaml
-
 from run_load import command_counts, fingerprint, jvm_stats, scrape, validate_target
 from run_local_stack import CONFIG, LOOPBACK, local_stack, run
 
@@ -99,20 +99,33 @@ def profile_sessions(port, cookie, redis, process, logs):
         after = command_totals(redis)
         recording = logs / "session.jfr"
         try:
-            raw = run("jfr", "print", "--events", "jdk.ExecutionSample", "--stack-depth", "96",
-                      str(recording), timeout=120)
+            raw = run(
+                "jfr", "print", "--events", "jdk.ExecutionSample", "--stack-depth", "96", str(recording), timeout=120
+            )
             profile = summarize_profile(raw)
         finally:
             recording.unlink(missing_ok=True)
-    return {"seconds": round(seconds, 3), "requests": CLIENTS * ITERATIONS, "profile": profile,
-            "redis": {key: value - before[key] for key, value in after.items()}}
+    return {
+        "seconds": round(seconds, 3),
+        "requests": CLIENTS * ITERATIONS,
+        "profile": profile,
+        "redis": {key: value - before[key] for key, value in after.items()},
+    }
 
 
 @contextmanager
 def recorder(pid, logs):
     settings = logs / "samples.jfc"
-    run("jfr", "configure", "--input", "none", "+jdk.ExecutionSample#enabled=true",
-        "+jdk.ExecutionSample#period=2ms", "--output", str(settings))
+    run(
+        "jfr",
+        "configure",
+        "--input",
+        "none",
+        "+jdk.ExecutionSample#enabled=true",
+        "+jdk.ExecutionSample#period=2ms",
+        "--output",
+        str(settings),
+    )
     try:
         result = run("jcmd", pid, "JFR.start", "name=LxSession", "settings=samples.jfc", "maxsize=32m")
         if "Started recording" not in result:
@@ -189,7 +202,7 @@ def check_transfer(stream, expected):
     total = 0
     while part := stream.read(len(CHUNK)):
         total += len(part)
-        if total > expected or part != CHUNK[:len(part)]:
+        if total > expected or part != CHUNK[: len(part)]:
             raise ValueError("Invalid data in streaming response")
         if expected >= MIB:
             time.sleep(0.006)

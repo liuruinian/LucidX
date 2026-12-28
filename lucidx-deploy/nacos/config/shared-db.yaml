@@ -11,7 +11,8 @@ spring:
     # PostgreSQL 16 官方驱动。
     driver-class-name: org.postgresql.Driver
     # JDBC URL：DB_HOST/DB_PORT/DB_NAME 为必填环境项；ApplicationName 用于数据库侧定位连接来源。
-    url: jdbc:postgresql://${DB_HOST:127.0.0.1}:${DB_PORT:5432}/${DB_NAME:lucidx}?ApplicationName=${spring.application.name:lucidx}&reWriteBatchedInserts=true
+    url: "jdbc:postgresql://${DB_HOST:127.0.0.1}:${DB_PORT:5432}/${DB_NAME:lucidx}\
+      ?ApplicationName=${spring.application.name:lucidx}&reWriteBatchedInserts=true"
     # 数据库账号，建议为每个服务分配最小权限账号。
     username: ${DB_USERNAME:}
     # 数据库密码，必须由密钥管理系统或部署环境注入。

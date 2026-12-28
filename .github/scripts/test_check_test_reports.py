@@ -1,14 +1,21 @@
 """测试报告和覆盖率门禁的失败场景回归。"""
 
-from pathlib import Path
 import json
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from check_build_policy import DEFAULT_ROOT
-from check_test_reports import build_path, check_changed_coverage, check_reports, parse_junit, parse_patch, read_coverage
+from check_test_reports import (
+    build_path,
+    check_changed_coverage,
+    check_reports,
+    parse_junit,
+    parse_patch,
+    read_coverage,
+)
 
 
 class TestReportGateTest(unittest.TestCase):
@@ -22,22 +29,28 @@ class TestReportGateTest(unittest.TestCase):
         self.reports = self.root / self.module / "target/surefire-reports"
         self.reports.mkdir(parents=True)
         self.config = {
-            "requiredUnitSuites": ["CoreTest"], "requiredIntegrationSuites": ["PgTest"],
+            "requiredUnitSuites": ["CoreTest"],
+            "requiredIntegrationSuites": ["PgTest"],
             "lineCoverage": {"common": 0.7, "domain": 0.7, "changed": 0.6},
         }
         namespace = 'xmlns="http://maven.apache.org/POM/4.0.0"'
         (self.root / "pom.xml").write_text(
-            f'<project {namespace}><artifactId>root</artifactId><packaging>pom</packaging>'
-            f'<modules><module>{self.module}</module></modules></project>', encoding="utf-8",
+            f"<project {namespace}><artifactId>root</artifactId><packaging>pom</packaging>"
+            f"<modules><module>{self.module}</module></modules></project>",
+            encoding="utf-8",
         )
         (self.root / self.module / "pom.xml").write_text(
-            f'<project {namespace}><artifactId>core</artifactId></project>', encoding="utf-8",
+            f"<project {namespace}><artifactId>core</artifactId></project>",
+            encoding="utf-8",
         )
 
     def report(self, name="CoreTest", child="", tests=1, skipped=0):
         path = self.reports / f"TEST-{name}.xml"
-        path.write_text(f'<testsuite name="{name}" tests="{tests}" skipped="{skipped}" failures="0" errors="0">'
-                        f'<testcase classname="{name}" name="test">{child}</testcase></testsuite>', encoding="utf-8")
+        path.write_text(
+            f'<testsuite name="{name}" tests="{tests}" skipped="{skipped}" failures="0" errors="0">'
+            f'<testcase classname="{name}" name="test">{child}</testcase></testsuite>',
+            encoding="utf-8",
+        )
         return path
 
     def coverage(self, covered=7, missed=3):
@@ -46,8 +59,9 @@ class TestReportGateTest(unittest.TestCase):
         path.write_text(
             '<report><package name="demo"><sourcefile name="Core.java">'
             '<line nr="1" ci="1" mi="0"/><line nr="2" ci="0" mi="1"/>'
-            '</sourcefile></package>'
-            f'<counter type="LINE" covered="{covered}" missed="{missed}"/></report>', encoding="utf-8",
+            "</sourcefile></package>"
+            f'<counter type="LINE" covered="{covered}" missed="{missed}"/></report>',
+            encoding="utf-8",
         )
 
     def test_evidence_contains_only_relative_references_counts_and_digests(self):
@@ -82,8 +96,15 @@ class TestReportGateTest(unittest.TestCase):
         (self.root / ".github/test-gates.json").write_text(json.dumps(self.config), encoding="utf-8")
         self.report(child="<failure>private exception detail</failure><system-err>private log</system-err>")
         destination = self.root / "failed.json"
-        argv = ["check_test_reports.py", "--mode", "integration", "--root", str(self.root),
-                "--evidence", str(destination)]
+        argv = [
+            "check_test_reports.py",
+            "--mode",
+            "integration",
+            "--root",
+            str(self.root),
+            "--evidence",
+            str(destination),
+        ]
         with patch.object(sys, "argv", argv):
             self.assertEqual(gate.main(), 1)
         raw = destination.read_text(encoding="utf-8")
@@ -169,15 +190,20 @@ class TestReportGateTest(unittest.TestCase):
 
     def test_nested_suite_is_not_double_counted(self):
         path = self.reports / "TEST-nested.xml"
-        path.write_text('<testsuites><testsuite tests="1"><testsuite name="CoreTest" tests="1">'
-                        '<testcase classname="CoreTest"/></testsuite></testsuite></testsuites>', encoding="utf-8")
+        path.write_text(
+            '<testsuites><testsuite tests="1"><testsuite name="CoreTest" tests="1">'
+            '<testcase classname="CoreTest"/></testsuite></testsuite></testsuites>',
+            encoding="utf-8",
+        )
         self.assertEqual(1, len(parse_junit(path)))
 
     def test_surefire_flattened_nested_cases_are_counted(self):
         self.report()
         path = self.reports / "TEST-Outer.xml"
-        path.write_text('<testsuite name="Outer" tests="0"><testcase classname="Outer$Inner" '
-                        'name="nested"/></testsuite>', encoding="utf-8")
+        path.write_text(
+            '<testsuite name="Outer" tests="0"><testcase classname="Outer$Inner" name="nested"/></testsuite>',
+            encoding="utf-8",
+        )
         config = {**self.config, "requiredIntegrationSuites": ["Outer"]}
         suites = check_reports(self.root, "integration", config)
         self.assertEqual(2, sum(suite.tests for suite in suites))
@@ -185,15 +211,19 @@ class TestReportGateTest(unittest.TestCase):
     def test_nested_case_failure_still_blocks_build(self):
         self.report()
         path = self.reports / "TEST-Outer.xml"
-        path.write_text('<testsuite name="Outer" tests="0"><testcase classname="Outer$Inner" '
-                        'name="nested"><failure/></testcase></testsuite>', encoding="utf-8")
+        path.write_text(
+            '<testsuite name="Outer" tests="0"><testcase classname="Outer$Inner" '
+            'name="nested"><failure/></testcase></testsuite>',
+            encoding="utf-8",
+        )
         with self.assertRaisesRegex(ValueError, "失败或异常"):
             check_reports(self.root, "integration", self.config)
 
     def test_unrelated_class_cannot_bypass_counter_validation(self):
         path = self.reports / "TEST-bad.xml"
-        path.write_text('<testsuite name="Outer" tests="0"><testcase classname="Unrelated"/></testsuite>',
-                        encoding="utf-8")
+        path.write_text(
+            '<testsuite name="Outer" tests="0"><testcase classname="Unrelated"/></testsuite>', encoding="utf-8"
+        )
         with self.assertRaisesRegex(ValueError, "数量不一致"):
             parse_junit(path)
 

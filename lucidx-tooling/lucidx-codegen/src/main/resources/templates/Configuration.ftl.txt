@@ -18,6 +18,9 @@ import [=pkg].domain.model.entity.[=entity]Fields;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * [=title]资源与数据范围配置。
+ */
 @Configuration(proxyBeanMethods = false)
 <#if standalone>
 public class [=entity]Configuration extends [=entity]Registration {

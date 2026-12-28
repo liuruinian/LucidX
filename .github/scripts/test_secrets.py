@@ -1,10 +1,10 @@
 import contextlib
 import io
 import json
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
 import check_secrets as scan
 
@@ -16,8 +16,16 @@ class SecretPolicyTest(unittest.TestCase):
         ref = "${{ secrets.LX_PROBE_PASSWORD }}"
         self.assertEqual([], scan.findings(workflow, "  " + prefix + ref))
         self.assertEqual([], scan.findings(workflow, "GH_TOKEN" + ": ${{ github.token }}"))
-        for value in (ref + "suffix", "prefix" + ref, ref.replace(" }}", " || 'fallback' }}"),
-                      "${{ vars.CREDENTIAL }}", "${{ inputs.VALUE }}", "${{ 'plain' }}", "sample", ref + " # extra"):
+        for value in (
+            ref + "suffix",
+            "prefix" + ref,
+            ref.replace(" }}", " || 'fallback' }}"),
+            "${{ vars.CREDENTIAL }}",
+            "${{ inputs.VALUE }}",
+            "${{ 'plain' }}",
+            "sample",
+            ref + " # extra",
+        ):
             with self.subTest(value=value):
                 self.assertTrue(scan.findings(workflow, prefix + value))
         for path in ("actions.yml", ".github/workflows/nested/other.yml", ".github/workflows/config.env"):
@@ -48,28 +56,41 @@ class SecretPolicyTest(unittest.TestCase):
             *(key + "=" + value for key in ("DB_PASSWORD", "mail.smtp.username", "ADMIN_API_KEY", "ACCESS_TOKEN")),
             *(key + ": " + value for key in ("smtp.password", "secret")),
             *("password" + op + '"' + value + '"' for op in (" = ", ": ")),
-            "Authorization: Bearer " + value, "<pass" + "word>" + value + "</password>",
-            'pass' + 'word: ${APP_PASS:-' + value + '}', "  - --requirepass " + value,
+            "Authorization: Bearer " + value,
+            "<pass" + "word>" + value + "</password>",
+            "pass" + "word: ${APP_PASS:-" + value + "}",
+            "  - --requirepass " + value,
             "jdbc:postgresql://demo:" + value + "@localhost/app",
             "https://localhost/?acc" + "ess_token=" + value,
             "-----BEGIN " + "RSA PRIVATE KEY-----",
             json.dumps(dict(kty="RSA", kid="new", d=value)),
-            "ghp_" + "Z" * 36, "eyJ" + "Q"*14 + "." + "B"*24 + "." + "C"*20,
+            "ghp_" + "Z" * 36,
+            "eyJ" + "Q" * 14 + "." + "B" * 24 + "." + "C" * 20,
         ]:
             with self.subTest(line=line):
                 self.assertTrue(scan.findings(Path("config.yml"), line))
 
     def test_public_and_loopback_values_are_allowed_only_in_safe_contexts(self):
-        for line in ["password: ${DB_PASSWORD:}", "secret: ${VALUE:?required}",
-                     "https://console.example.org/", "localhost:5432", "http://127.0.0.1:8080",
-                     "https://docs.spring.io/spring-security/", "access-token-ttl: PT4M",
-                     "return secret == null;", "BFF_AUTH_CLIENT_SECRET="]:
+        for line in [
+            "password: ${DB_PASSWORD:}",
+            "secret: ${VALUE:?required}",
+            "https://console.example.org/",
+            "localhost:5432",
+            "http://127.0.0.1:8080",
+            "https://docs.spring.io/spring-security/",
+            "access-token-ttl: PT4M",
+            "return secret == null;",
+            "BFF_AUTH_CLIENT_SECRET=",
+        ]:
             self.assertEqual([], scan.findings(Path("app.yml"), line), line)
-        for line in ["DB_HOST=" + "private.db." + "corp.net", "smtp.host=" + "smtp." + "corp.net",
-                     "NACOS_SERVER_ADDR=" + "10." + "20.30.40:8848",
-                     "jdbc:postgresql://" + "example-tenant" + ".rds." + "amazonaws.com/app",
-                     "https://prod." + "internal." + "corp.net",
-                     "remote: https://[" + "2001:" + "db9::1]:9443"]:
+        for line in [
+            "DB_HOST=" + "private.db." + "corp.net",
+            "smtp.host=" + "smtp." + "corp.net",
+            "NACOS_SERVER_ADDR=" + "10." + "20.30.40:8848",
+            "jdbc:postgresql://" + "example-tenant" + ".rds." + "amazonaws.com/app",
+            "https://prod." + "internal." + "corp.net",
+            "remote: https://[" + "2001:" + "db9::1]:9443",
+        ]:
             self.assertTrue(scan.findings(Path("deploy.yml"), line), line)
 
     def test_report_never_prints_values_and_scans_git_index_even_if_worktree_is_edited(self):
@@ -92,8 +113,9 @@ class SecretPolicyTest(unittest.TestCase):
     def test_forbidden_paths_and_multiline_private_jwk(self):
         for name in [".env", ".env.cloud", "signing.p12", "keys.pem", "prod.jwk", "key.keystore"]:
             self.assertTrue(scan.findings(Path(name), ""))
-        self.assertTrue(scan.findings(Path("auth.json"), json.dumps({
-            "keys": [{"kty": "RSA", "d": str("z"*256)}]}, indent=2)))
+        self.assertTrue(
+            scan.findings(Path("auth.json"), json.dumps({"keys": [{"kty": "RSA", "d": str("z" * 256)}]}, indent=2))
+        )
 
 
 if __name__ == "__main__":

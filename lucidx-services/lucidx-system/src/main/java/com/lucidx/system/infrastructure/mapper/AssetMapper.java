@@ -12,6 +12,11 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+/**
+ * 资产数据访问 Mapper。
+ *
+ * <p>所有业务操作必须保留数据范围注解；排序字段由模板白名单生成。</p>
+ */
 public interface AssetMapper {
 	@DataScope("system:asset:list")
 	@Select("""

@@ -21,11 +21,16 @@
 Syft、Grype、Trivy。工具版本与 Linux 下载摘要见[安装脚本](../../.github/scripts/install-supply.sh)。
 联网准备数据库时只更新工具和公开漏洞库。真正的扫描使用本机镜像和离线数据库。
 
+先执行静态供应链预检，确认工具哈希、交付门禁和审批接线未被绕过；安装扫描器后再执行
+`python .github/scripts/check_supply_chain.py --require-tools`。已有交付包和证据目录时，可追加
+`--package "$NEW_DIRECTORY" --evidence "$PROOF"` 复用现有完整性复核。
+
 ```sh
 grype db update
 trivy image --download-db-only
 trivy image --download-java-db-only
 python .github/scripts/check_runtime_dependencies.py
+python .github/scripts/check_supply_chain.py --require-tools
 python lucidx-deploy/scripts/quickstart.py images --tag "$LOCAL_TAG" --revision "local-$LOCAL_TAG"
 python lucidx-deploy/release/delivery.py --local --tag "$LOCAL_TAG" --output "$NEW_DIRECTORY"
 python lucidx-deploy/release/bundle.py --verify "$NEW_DIRECTORY"

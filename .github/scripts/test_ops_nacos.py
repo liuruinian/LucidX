@@ -1,8 +1,8 @@
 import json
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 from check_build_policy import DEFAULT_ROOT
 
@@ -24,10 +24,11 @@ class NacosLifecycleTest(unittest.TestCase):
                 ops.save(dest, self.data, "public", "LUCIDX")
             with self.assertRaises(ValueError):
                 ops.restore(dest, "public", "wrong")
+            original = dest.read_bytes()
             for field in ("extra", "missing", "edited"):
                 with self.subTest(field=field):
-                    row = json.loads(dest.read_text(encoding="utf-8")) if field == "extra" else saved
-                    saved = json.loads(json.dumps(row))
+                    dest.write_bytes(original)
+                    row = json.loads(dest.read_text(encoding="utf-8"))
                     if field == "extra":
                         row["items"]["../../other"] = "other"
                     elif field == "missing":
@@ -68,8 +69,11 @@ class NacosLifecycleTest(unittest.TestCase):
                 raise AssertionError("must not write")
 
         client = Client()
-        for reply in ({"code": 0, "data": {"totalCount": 1}}, {"code": 0, "data": {}},
-                      {"code": 403, "data": {"totalCount": 0, "pageItems": []}}):
+        for reply in (
+            {"code": 0, "data": {"totalCount": 1}},
+            {"code": 0, "data": {}},
+            {"code": 403, "data": {"totalCount": 0, "pageItems": []}},
+        ):
             with self.subTest(reply=reply), self.assertRaises(RuntimeError):
                 client.reply = reply
                 ops.bootstrap(client, self.data)
@@ -99,8 +103,14 @@ class NacosLifecycleTest(unittest.TestCase):
             self.assertEqual("concurrent: edit\n" if conflict else self.data[first], client.state[first])
 
     def test_only_explicit_https_admin_endpoint_allowed(self):
-        for invalid in ("http://remote.example.org", "https://name@server", "https://name/a",
-                        "https://name?query", "https://name#fragment", "https://bad host"):
+        for invalid in (
+            "http://remote.example.org",
+            "https://name@server",
+            "https://name/a",
+            "https://name?query",
+            "https://name#fragment",
+            "https://bad host",
+        ):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 ops.endpoint(invalid)
         self.assertEqual("https://admin.example.org:8848", ops.endpoint("https://admin.example.org:8848"))

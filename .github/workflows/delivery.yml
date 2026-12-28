@@ -36,7 +36,8 @@ jobs:
         run: |
           [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" != "$GITHUB_SHA" ]]
           git merge-base --is-ancestor "$BASE" "$GITHUB_SHA"
-          python -c 'import os,sys; sys.path.insert(0,"lucidx-deploy/release"); import bundle; sys.exit(os.environ["GITHUB_REF_NAME"]!="v"+bundle.identity(True)["version"])'
+          python -c 'import os,sys; sys.path.insert(0,"lucidx-deploy/release"); import bundle; \
+            sys.exit(os.environ["GITHUB_REF_NAME"]!="v"+bundle.identity(True)["version"])'
 
   quality:
     needs: preflight
@@ -70,12 +71,14 @@ jobs:
           path: lucidx-services
       - name: Install pinned tools
         run: |
-          python -m pip install -r .github/requirements.txt
+          python -m pip install --require-hashes -r .github/requirements.txt
+          python .github/scripts/check_dependency_locks.py
           bash .github/scripts/install-supply.sh
+          python .github/scripts/check_supply_chain.py --require-tools
       - name: Validate workflows, rebuild frontend and check tested JARs
         run: |
           actionlint
-          npm --prefix lucidx-fe ci --no-fund --no-audit
+          npm --prefix lucidx-fe ci --ignore-scripts --no-fund --no-audit
           npm --prefix lucidx-fe run build
           python .github/scripts/check_runtime_dependencies.py
           python .github/scripts/check_secrets.py
@@ -131,7 +134,7 @@ jobs:
         with:
           name: deployment-receipt
           path: ${{ runner.temp }}/receipt
-      - run: python -m pip install -r .github/requirements.txt
+      - run: python -m pip install --require-hashes -r .github/requirements.txt
       - name: Roll out by digest with tenant smoke and automatic recovery
         env:
           LX_KUBECONFIG_B64: ${{ secrets.LX_KUBECONFIG_B64 }}
@@ -172,7 +175,7 @@ jobs:
         with:
           name: deployment-receipt
           path: ${{ runner.temp }}/receipt
-      - run: python -m pip install -r .github/requirements.txt
+      - run: python -m pip install --require-hashes -r .github/requirements.txt
       - name: Require independently pinned customer, security, legal and operational approvals
         env:
           LX_APPROVAL_B64: ${{ secrets.LX_APPROVAL_B64 }}
@@ -222,7 +225,7 @@ jobs:
         with:
           name: deployment-receipt
           path: ${{ runner.temp }}/receipt
-      - run: python -m pip install -r .github/requirements.txt
+      - run: python -m pip install --require-hashes -r .github/requirements.txt
       - name: Require independently pinned customer, security, legal and operational approvals
         env:
           LX_APPROVAL_B64: ${{ secrets.LX_APPROVAL_B64 }}

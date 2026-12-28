@@ -1,4 +1,5 @@
 """Limit disposable rehearsals to local Docker named pipes or Unix sockets."""
+
 import os
 import re
 import subprocess
@@ -12,6 +13,11 @@ def validate(endpoint):
 def require():
     if "DOCKER_HOST" in os.environ:
         validate(os.environ["DOCKER_HOST"])
-    endpoint = subprocess.run(["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
-                              check=True, capture_output=True, text=True, timeout=15).stdout.strip()
+    endpoint = subprocess.run(
+        ["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    ).stdout.strip()
     validate(endpoint)

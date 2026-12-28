@@ -1,8 +1,9 @@
 """Exercise release inputs without starting Docker or reading local credentials."""
-from pathlib import Path
+
 import sys
-from tempfile import TemporaryDirectory
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from check_build_policy import DEFAULT_ROOT
 
@@ -13,8 +14,13 @@ import cloud
 class CloudTests(unittest.TestCase):
     def test_require_immutable_repository_and_digest(self):
         cloud.image("registry.example.org:5000/lucidx/auth@sha256:" + "0" * 64)
-        for bad in ("lucidx/auth", "lucidx/auth:latest", "lucidx/auth@sha256:wrong",
-                    "org/image:rc@sha256:" + "9" * 64, "UPPER case/img@sha256:" + "2" * 64):
+        for bad in (
+            "lucidx/auth",
+            "lucidx/auth:latest",
+            "lucidx/auth@sha256:wrong",
+            "org/image:rc@sha256:" + "9" * 64,
+            "UPPER case/img@sha256:" + "2" * 64,
+        ):
             with self.assertRaises(ValueError):
                 cloud.image(bad)
 

@@ -83,7 +83,7 @@ public class Tenant {
 	}
 
 	/**
-	 * 新建租户：会话版本固定从 0 开始（对应实施计划 S3-5 的验收口径）。
+	 * 新建租户：会话版本固定从 0 开始，确保首次登录即可建立会话版本基线。
 	 */
 	public static Tenant create(Long id, String tenantCode, String tenantName, String tenantType,
 			String isolationMode, String schemaName, String dsKey,

@@ -38,12 +38,14 @@
 ### Task 1: Versioned API-Key secret envelope and key ring
 
 **Files:**
+
 - Modify: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/config/ApiKeyProperties.java`
 - Modify: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/app/service/support/ApiKeySecretCipher.java`
 - Modify: `lucidx-services/lucidx-system/src/main/resources/application.yaml`
 - Modify: `lucidx-services/lucidx-system/src/test/java/com/lucidx/system/app/service/support/ApiKeySecretCipherTest.java`
 
 **Interfaces:**
+
 - Produces: `ApiKeySecretCipher(ApiKeyProperties)` and a testable constructor accepting current key ID, current Base64 key, previous-key map and versioned-write flag.
 - Produces: `configured()`, `currentKeyId()`, `encrypt(String)`, `decrypt(String)`, `reencrypt(String)`, `verify(String)`, `requiresReencryption(String)`.
 - Produces configuration keys `lucidx.apikey.current-key-id`, `previous-keys`, and `versioned-envelope-enabled`.
@@ -70,6 +72,7 @@
 ### Task 2: Lease-preserving batch re-encryption, verification and rollback
 
 **Files:**
+
 - Create: `lucidx-deploy/sql/migration/V18__api_key_secret_revision.sql`
 - Modify: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/domain/gateway/ApiKeyBindGateway.java`
 - Modify: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/infrastructure/gateway/impl/ApiKeyBindGatewayImpl.java`
@@ -82,6 +85,7 @@
 - Create: `lucidx-services/lucidx-system/src/test/java/com/lucidx/system/app/ApiKeySecretMaintenanceIntegrationTest.java`
 
 **Interfaces:**
+
 - Consumes: Task 1 cipher API.
 - Produces: `ApiKeyBindGateway.updateSecretCipher(long id, long expectedVersion, String expectedCipher, String newCipher)` returning `boolean` without touching sync fields.
 - Produces: `reencryptBatch(int limit)`, `verifyBatch(int limit)`, `rollbackBatch(int limit)` returning scanned/updated/deferred/failed counts.
@@ -107,6 +111,7 @@
 ### Task 3: Configurable sensitive-read audit policies
 
 **Files:**
+
 - Modify: `lucidx-common/lucidx-audit-spi/src/main/java/com/lucidx/common/audit/Audited.java`
 - Create: `lucidx-common/lucidx-audit-spi/src/main/java/com/lucidx/common/audit/AuditSensitivity.java`
 - Create: `lucidx-common/lucidx-audit-spi/src/main/java/com/lucidx/common/audit/AuditFailurePolicy.java`
@@ -121,6 +126,7 @@
 - Modify: `lucidx-services/lucidx-system/src/test/java/com/lucidx/system/app/AuditIntegrationTest.java`
 
 **Interfaces:**
+
 - Produces: `Audited.sensitivity()`, `sampleRate()`, `retentionDays()`, `failurePolicy()`.
 - Produces operation-keyed `AuditProperties` overrides for sampling, retention and failure policy.
 - Produces audit metadata keys `sampleRate`, `retentionDays`, and `archivePolicy`.
@@ -144,6 +150,7 @@
 ### Task 4: Tamper-evident audit archive, verification and export
 
 **Files:**
+
 - Create: `lucidx-deploy/sql/migration/V19__audit_archive_chain.sql`
 - Create: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/app/service/AuditArchiveService.java`
 - Create: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/app/vo/AuditArchiveVerificationVO.java`
@@ -155,6 +162,7 @@
 - Modify: `lucidx-services/lucidx-system/src/test/java/com/lucidx/system/app/AuditIntegrationTest.java`
 
 **Interfaces:**
+
 - Produces: `AuditArchiveService.archivePending(int limit)`, `verifyChain(@Nullable Long tenantId, long fromSequence, long toSequence)`, `exportChain(@Nullable Long tenantId, long fromSequence, long toSequence)`.
 - Produces `POST /system/audit/archive/verify` and `GET /system/audit/archive/export`.
 - Archive entries contain `chainId`, `sequence`, `eventId`, `previousHash`, `entryHash`, canonical event JSON and archive timestamp.
@@ -179,6 +187,7 @@
 ### Task 5: API-Key-authenticated OpenAPI developer portal
 
 **Files:**
+
 - Create: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/config/DeveloperPortalProperties.java`
 - Create: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/adapter/security/DeveloperPortalSecurityConfiguration.java`
 - Create: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/adapter/security/ApiKeyHmacAuthenticationFilter.java`
@@ -197,6 +206,7 @@
 - Modify: `lucidx-fe/src/types/saas.ts`
 
 **Interfaces:**
+
 - Produces `GET /openapi/developer/profile`, `GET /openapi/developer/routes`, and `POST /openapi/developer/verify`.
 - All three endpoints require APISIX-compatible HMAC headers and establish tenant context from the verified API-Key binding.
 - Produces `createApisixHmacHeaders({ appKey, secret, method, path, date, gatewayUrl })` with configurable gateway URL.
@@ -228,6 +238,7 @@
 ### Task 6: Notification preferences, unread state, batch read and channel status
 
 **Files:**
+
 - Create: `lucidx-deploy/sql/migration/V20__notification_center.sql`
 - Create: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/app/dto/InboxPageQuery.java`
 - Create: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/app/dto/NotificationPreferenceCmd.java`
@@ -245,6 +256,7 @@
 - Create: `lucidx-services/lucidx-system/src/test/java/com/lucidx/system/app/NotificationCenterIntegrationTest.java`
 
 **Interfaces:**
+
 - Produces `GET /system/notification/summary`, `PUT /system/notification/read-all`, `GET/PUT /system/notification/preferences`.
 - Produces `InboxGateway.page(long recipient, InboxPageQuery query)`, `unreadCount(long recipient)`, `markReadAll(long recipient)`, `channelStatuses(long recipient)`, `preferences(long recipient)`, `savePreferences(long recipient, List<NotificationPreferenceCmd>)`.
 - Produces frontend `getInboxSummary`, `markAllMessagesRead`, `getNotificationPreferences`, `saveNotificationPreferences`.
@@ -271,6 +283,7 @@
 ### Task 7: File search, detail, safe preview and resumable upload UX
 
 **Files:**
+
 - Create: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/app/dto/FilePageQuery.java`
 - Create: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/app/vo/FilePreview.java`
 - Modify: `lucidx-services/lucidx-system/src/main/java/com/lucidx/system/app/service/FileService.java`
@@ -285,6 +298,7 @@
 - Create: `lucidx-services/lucidx-system/src/test/java/com/lucidx/system/app/FilePreviewIntegrationTest.java`
 
 **Interfaces:**
+
 - Produces `FileService.detail(long id)` and `FileService.preview(long id)`.
 - Produces `GET /system/file/{id}` and `GET /system/file/{id}/preview`.
 - Produces `uploadFile(file, { signal, onProgress })` with Axios abort and upload progress.
@@ -311,6 +325,7 @@
 ### Task 8: Phase C regression, documentation and independent review
 
 **Files:**
+
 - Modify: `docs/implementation/README.md`
 - Modify: `.superpowers/sdd/2026-12-24-lucidx-phase-c-operations-developer-closure/progress.md`
 

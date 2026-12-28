@@ -7,7 +7,13 @@ import com.lucidx.common.core.R;
 
 import org.springframework.cloud.openfeign.FallbackFactory;
 
+/**
+ * [=title]远程契约降级工厂。
+ */
 public final class Remote[=entity]ServiceFallbackFactory implements FallbackFactory<Remote[=entity]Service> {
+	/**
+	 * 返回远程调用失败时的降级实现。
+	 */
 	@Override
 	public Remote[=entity]Service create(Throwable cause) {
 		return token -> R.fail(ErrorCode.REMOTE_CALL_FAILED, "[=title]服务不可用");

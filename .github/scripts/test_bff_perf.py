@@ -1,13 +1,13 @@
 """The memory and CPU check must fail on missing measurements and truncation."""
-from io import BytesIO
+
 import sys
 import unittest
+from io import BytesIO
 
 from check_build_policy import DEFAULT_ROOT
 
 sys.path.insert(0, str(DEFAULT_ROOT / "lucidx-deploy/perf"))
-from verify_bff import (check_transfer, summarize_profile, stream_overrides, validate_memory,
-                        MIB, TRANSFER_BYTES)
+from verify_bff import MIB, TRANSFER_BYTES, check_transfer, stream_overrides, summarize_profile, validate_memory
 
 
 class BffPerformanceTest(unittest.TestCase):
@@ -60,8 +60,12 @@ jdk.ExecutionSample {
 
         self.assertGreater(TRANSFER_BYTES * 6, 512 * MIB)
         self.assertIsNone(validate_memory(stable))
-        for invalid in ([], stable[:1], stable + [{"heapMiB": 480, "directBytes": 10}],
-                        stable + [{"heapMiB": 50, "directBytes": 256 * MIB}]):
+        for invalid in (
+            [],
+            stable[:1],
+            stable + [{"heapMiB": 480, "directBytes": 10}],
+            stable + [{"heapMiB": 50, "directBytes": 256 * MIB}],
+        ):
             with self.assertRaises(ValueError):
                 validate_memory(invalid)
 

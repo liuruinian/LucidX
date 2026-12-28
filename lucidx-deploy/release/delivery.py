@@ -1,8 +1,9 @@
 """Build an offline, checksum-verifiable distribution. The default workflow has no registry writes."""
+
 import argparse
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 
 import bundle
 import supply
@@ -18,8 +19,12 @@ def targets(info, registry, tag):
         if registry != "lucidx" or not re.fullmatch(r"(?:local|dev|d[0-9]+)-[a-z0-9][a-z0-9._-]*", tag):
             raise ValueError("Local snapshots require a dedicated local Docker tag")
         revision = "local-" + tag
-    elif (info["scope"] == "candidate" and re.fullmatch(r"ghcr\.io/[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9._-]*", registry)
-          and re.fullmatch("[0-9a-f]{40}", info["commit"]) and tag == "sha-" + info["commit"]):
+    elif (
+        info["scope"] == "candidate"
+        and re.fullmatch(r"ghcr\.io/[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9._-]*", registry)
+        and re.fullmatch("[0-9a-f]{40}", info["commit"])
+        and tag == "sha-" + info["commit"]
+    ):
         revision = info["commit"]
     else:
         raise ValueError("Only approved immutable candidate references can be packaged")
@@ -42,12 +47,26 @@ def package(root, registry, tag, commercial):
         raise ValueError("Vulnerability databases changed while packaging")
     if commercial and info["commit"] != bundle.identity(True)["commit"]:
         raise ValueError("Build checkout changed during packaging")
-    bundle.write_json(root / "third-party.json", {
-        "legalApproval": "required", "columns": ["name", "version", "type", "declaredLicenses", "needsReview"],
-        "inventory": inventory})
-    bundle.write_json(root / "release.json", {
-        **info, "revisionLabel": revision, "images": artifacts, "buildDependencies": lock, "trivyDatabases": databases,
-        "approval": "separate-record-required", "releaseNotes": "RELEASE_NOTES.md"})
+    bundle.write_json(
+        root / "third-party.json",
+        {
+            "legalApproval": "required",
+            "columns": ["name", "version", "type", "declaredLicenses", "needsReview"],
+            "inventory": inventory,
+        },
+    )
+    bundle.write_json(
+        root / "release.json",
+        {
+            **info,
+            "revisionLabel": revision,
+            "images": artifacts,
+            "buildDependencies": lock,
+            "trivyDatabases": databases,
+            "approval": "separate-record-required",
+            "releaseNotes": "RELEASE_NOTES.md",
+        },
+    )
     bundle.write_sums(root)
     bundle.verify_sums(root)
     print("Verified", info["scope"], info["version"], "SHA256SUMS", bundle.sha(root / bundle.CHECKSUMS))

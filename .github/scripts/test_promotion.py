@@ -1,5 +1,5 @@
 """Fail closed on unknown baselines, failed canary probes and concurrent edits."""
-from pathlib import Path
+
 import sys
 import unittest
 from unittest.mock import Mock
@@ -9,8 +9,13 @@ from check_build_policy import DEFAULT_ROOT
 sys.path.insert(0, str(DEFAULT_ROOT / "lucidx-deploy/k8s"))
 import promote
 
-OLD, NEW = [{k: "registry.example.invalid/" + k + "@sha256:" + bit * 64
-             for k in ("lucidx-system", "lucidx-auth", "lucidx-bff", "lucidx-gateway", "frontend")} for bit in "ab"]
+OLD, NEW = [
+    {
+        k: "registry.example.invalid/" + k + "@sha256:" + bit * 64
+        for k in ("lucidx-system", "lucidx-auth", "lucidx-bff", "lucidx-gateway", "frontend")
+    }
+    for bit in "ab"
+]
 
 
 class Site:

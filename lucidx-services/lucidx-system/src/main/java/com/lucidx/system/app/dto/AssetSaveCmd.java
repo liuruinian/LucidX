@@ -14,6 +14,11 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 资产保存入参。
+ *
+ * <p>仅接受清单定义的字段；敏感字段通过 setter 记录提交语义，未知字段会被拒绝。</p>
+ */
 public class AssetSaveCmd {
 	@JsonIgnore
 	private final Set<String> provided = new HashSet<>();
@@ -50,10 +55,16 @@ public class AssetSaveCmd {
 		this.email = email;
 	}
 
+	/**
+	 * 返回本次请求实际提交的敏感字段权限标识。
+	 */
 	public Set<String> submitted() {
 		return Set.copyOf(this.provided);
 	}
 
+	/**
+	 * 拒绝未知字段，避免调用方拼写错误被静默忽略。
+	 */
 	@JsonAnySetter
 	public void rejectUnknown(String key, Object value) {
 		throw new IllegalArgumentException("不支持的资产请求字段");

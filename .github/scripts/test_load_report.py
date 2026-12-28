@@ -1,18 +1,29 @@
 """Regression checks for the local benchmark's evidence and acceptance logic."""
+
 import sys
 import unittest
 
 from check_build_policy import DEFAULT_ROOT
 
 sys.path.insert(0, str(DEFAULT_ROOT / "lucidx-deploy/perf"))
-from run_load import (measurements, compare, point_stats, command_counts, validate_target,
-                      verify_soak, scrape_values, verify_resources)
+from run_load import (
+    command_counts,
+    compare,
+    measurements,
+    point_stats,
+    scrape_values,
+    validate_target,
+    verify_resources,
+    verify_soak,
+)
 
 
 class LoadEvidenceTest(unittest.TestCase):
     def summary(self, p95=100, p99=200, failures=0):
-        metrics = {"business_failures": {"values": {"rate": failures, "passes": 0, "fails": 150}},
-                   "http_req_failed": {"values": {"rate": 0}}}
+        metrics = {
+            "business_failures": {"values": {"rate": failures, "passes": 0, "fails": 150}},
+            "http_req_failed": {"values": {"rate": 0}},
+        }
         for name in ("login", "session", "list", "permission", "audit", "audit_burst", "export"):
             metrics["lx_" + name] = {"values": {"p(95)": p95, "p(99)": p99, "count": 120}}
         return {"metrics": metrics}
@@ -41,9 +52,14 @@ class LoadEvidenceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(self.summary(failures=invalid))
 
-        points = [{"connections": 8, "elapsed": i * 30,
-                   "services": {n: {"threads": 50, "heapMiB": 160}
-                                for n in ("system", "auth", "gateway", "bff")}} for i in range(61)]
+        points = [
+            {
+                "connections": 8,
+                "elapsed": i * 30,
+                "services": {n: {"threads": 50, "heapMiB": 160} for n in ("system", "auth", "gateway", "bff")},
+            }
+            for i in range(61)
+        ]
         points[20]["elapsed"] = points[19]["elapsed"]
 
         self.assertTrue(verify_soak(points))
@@ -59,6 +75,7 @@ class LoadEvidenceTest(unittest.TestCase):
 
     def test_rate_probe_requires_exactly_eighteen_responses_and_both_outcomes(self):
         from run_load import verify_rate
+
         self.assertFalse(verify_rate({"rate_accepted": 3, "rate_limited": 15}))
         for ok, rejected in ((0, 18), (18, 0), (2, 15), (3, 16), (True, 17), (1.5, 16.5)):
             self.assertTrue(verify_rate({"rate_accepted": ok, "rate_limited": rejected}))
@@ -79,14 +96,14 @@ class LoadEvidenceTest(unittest.TestCase):
 
     def test_scraper_only_retains_selected_numeric_metrics(self):
         raw = (
-            '# TYPE hikaricp_connections gauge\n'
+            "# TYPE hikaricp_connections gauge\n"
             'hikaricp_connections{pool="untrusted"} 6.0\n'
             'hikaricp_connections_active{pool="untrusted"} 3\n'
             'hikaricp_connections_pending{pool="untrusted"} 0\n'
             'hikaricp_connections_max{pool="untrusted"} 10\n'
-            'lucidx_audit_dead 0\nlucidx_audit_pending 1.0\n'
-            'lucidx_audit_confirmed_total 40.0\nlucidx_audit_errors_total 0.0\n'
-            'jvm_threads_live_threads 49.0\n'
+            "lucidx_audit_dead 0\nlucidx_audit_pending 1.0\n"
+            "lucidx_audit_confirmed_total 40.0\nlucidx_audit_errors_total 0.0\n"
+            "jvm_threads_live_threads 49.0\n"
             'jvm_buffer_memory_used_bytes{id="direct"} 1024.0\n'
             'jvm_buffer_memory_used_bytes{id="mapped"} 4096.0\n'
             'unsafe_label{user="untrusted"} 1.0\n'
@@ -98,24 +115,35 @@ class LoadEvidenceTest(unittest.TestCase):
         self.assertEqual(1, values["lucidx_audit_pending"])
         self.assertEqual(1024, values["directBytes"])
         self.assertNotIn("untrusted", str(values))
-        for broken in (raw.replace('6.0', 'NaN'), raw.replace(' 49.0', ' -1'), raw + raw, ''):
+        for broken in (raw.replace("6.0", "NaN"), raw.replace(" 49.0", " -1"), raw + raw, ""):
             with self.assertRaises(ValueError):
                 scrape_values("system", broken)
 
     def test_missing_metrics_growth_saturation_and_dead_letters_fail_soak(self):
         values = {
-            "hikaricp_connections": 8, "hikaricp_connections_max": 10, "hikaricp_connections_pending": 0,
-            "hikaricp_connections_active": 3, "lucidx_audit_dead": 0, "lucidx_audit_pending": 1,
-            "lucidx_audit_errors_total": 0, "lucidx_audit_confirmed_total": 2, "directBytes": 2048,
+            "hikaricp_connections": 8,
+            "hikaricp_connections_max": 10,
+            "hikaricp_connections_pending": 0,
+            "hikaricp_connections_active": 3,
+            "lucidx_audit_dead": 0,
+            "lucidx_audit_pending": 1,
+            "lucidx_audit_errors_total": 0,
+            "lucidx_audit_confirmed_total": 2,
+            "directBytes": 2048,
             "jvm_threads_live_threads": 99,
         }
         services = {name: {**values} for name in ("system", "auth", "bff", "gateway")}
         points = [{"metrics": services, "redisClients": 14} for _ in range(61)]
         self.assertFalse(verify_resources(points))
 
-        for key, value in (("hikaricp_connections_pending", 1), ("hikaricp_connections", 11),
-                           ("lucidx_audit_dead", 1), ("lucidx_audit_pending", 800),
-                           ("directBytes", 160 * 1024**2), ("jvm_threads_live_threads", 180)):
+        for key, value in (
+            ("hikaricp_connections_pending", 1),
+            ("hikaricp_connections", 11),
+            ("lucidx_audit_dead", 1),
+            ("lucidx_audit_pending", 800),
+            ("directBytes", 160 * 1024**2),
+            ("jvm_threads_live_threads", 180),
+        ):
             changed = {**services, "system": {**values, key: value}}
             growth = points[:40] + [{"metrics": changed, "redisClients": 14} for _ in range(21)]
 
@@ -129,10 +157,17 @@ class LoadEvidenceTest(unittest.TestCase):
         counts = {"login": 11, "audit_burst": 60, "export": 20}
         scenarios = {name: {"count": count} for name, count in counts.items()}
         totals = {"system": 80, "auth": 33, "bff": 11}
-        confirmed = {name: {"confirmed": total, "pending": 0, "dead": 0, "errors": 0}
-                     for name, total in totals.items()}
-        db = {**totals, "credentials": 11, "logins": 11, "bursts": 60, "exports": 20,
-              "unmatched": 0, "outbox": 0, "duplicates": 0}
+        confirmed = {name: {"confirmed": total, "pending": 0, "dead": 0, "errors": 0} for name, total in totals.items()}
+        db = {
+            **totals,
+            "credentials": 11,
+            "logins": 11,
+            "bursts": 60,
+            "exports": 20,
+            "unmatched": 0,
+            "outbox": 0,
+            "duplicates": 0,
+        }
         self.assertEqual([], verify_audit(scenarios, db, confirmed))
         for field in db:
             with self.subTest(field=field):
@@ -144,11 +179,19 @@ class LoadEvidenceTest(unittest.TestCase):
                     self.assertTrue(verify_audit(scenarios, db, changed))
 
     def test_soak_requires_duration_and_non_growing_resources(self):
-        sample = {"connections": 12, "services": {name: {"heapMiB": 120, "threads": 42}
-                  for name in ("system", "auth", "bff", "gateway")}}
+        sample = {
+            "connections": 12,
+            "services": {name: {"heapMiB": 120, "threads": 42} for name in ("system", "auth", "bff", "gateway")},
+        }
         stable = [{**sample, "elapsed": i * 30} for i in range(61)]
         self.assertFalse(verify_soak(stable))
         self.assertTrue(verify_soak(stable[:30]))
         self.assertTrue(verify_soak([{**s, "connections": i} for i, s in enumerate(stable)]))
-        self.assertTrue(verify_soak([{**s, "services": {n: {**v, "threads": i * 2}
-                                    for n, v in sample["services"].items()}} for i, s in enumerate(stable)]))
+        self.assertTrue(
+            verify_soak(
+                [
+                    {**s, "services": {n: {**v, "threads": i * 2} for n, v in sample["services"].items()}}
+                    for i, s in enumerate(stable)
+                ]
+            )
+        )

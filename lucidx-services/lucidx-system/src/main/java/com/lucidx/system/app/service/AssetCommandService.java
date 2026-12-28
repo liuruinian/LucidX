@@ -15,6 +15,11 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 资产写用例。
+ *
+ * <p>创建和更新在同一事务内完成租户校验、字段写权限校验和持久化；删除执行租户校验和持久化。</p>
+ */
 @Service
 @ConditionalOnProperty(name = "lucidx.business.asset.enabled", havingValue = "true")
 public class AssetCommandService {
@@ -27,6 +32,11 @@ public class AssetCommandService {
 		this.fields = fields;
 	}
 
+	/**
+	 * 创建资产并返回新 ID。
+	 *
+	 * <p>平台租户不能通过当前租户上下文写入业务数据。</p>
+	 */
 	@Transactional
 	@Audited(operation = "system:asset:create", targetType = "ASSET", fromResult = true)
 	public long create(AssetSaveCmd command) {
@@ -38,6 +48,9 @@ public class AssetCommandService {
 		return id;
 	}
 
+	/**
+	 * 更新资产的已提交字段。
+	 */
 	@Transactional
 	@Audited(operation = "system:asset:update", targetType = "ASSET")
 	public void update(long id, AssetSaveCmd command) {
@@ -46,6 +59,9 @@ public class AssetCommandService {
 		this.gateway.update(entity(id, command), command.submitted());
 	}
 
+	/**
+	 * 删除资产。
+	 */
 	@Transactional
 	@Audited(operation = "system:asset:delete", targetType = "ASSET")
 	public void delete(long id) {

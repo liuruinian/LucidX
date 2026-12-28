@@ -20,6 +20,11 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 资产读用例。
+ *
+ * <p>查询结果在返回前应用字段权限投影；隐藏值不会进入 VO，序列化时由 {@code @JsonInclude} 排除空字段。</p>
+ */
 @Service
 @Transactional(readOnly = true)
 @ConditionalOnProperty(name = "lucidx.business.asset.enabled", havingValue = "true")
@@ -33,6 +38,9 @@ public class AssetQueryService {
 		this.fields = fields;
 	}
 
+	/**
+	 * 分页查询资产，并按字段权限投影响应。
+	 */
 	public PageResult<AssetVO> page(AssetPageQuery query) {
 		PageResult<Asset> page = this.gateway.page(query.getCode(), query.getPageNum(), query.getPageSize(),
 				query.getOrderBy(), query.getOrderDirection());
@@ -43,6 +51,9 @@ public class AssetQueryService {
 		return PageResult.of(records, page.total(), page.pageNum(), page.pageSize());
 	}
 
+	/**
+	 * 查询资产详情，记录不存在时返回业务错误。
+	 */
 	public AssetVO detail(long id) {
 		Asset row = this.gateway.find(id)
 			.orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND));

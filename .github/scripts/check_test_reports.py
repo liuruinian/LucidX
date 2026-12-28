@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import argparse
 import ast
-from collections import defaultdict
-from dataclasses import dataclass
 import hashlib
 import json
-from pathlib import Path
 import re
 import subprocess
 import xml.etree.ElementTree as ET
+from collections import defaultdict
+from dataclasses import dataclass
+from pathlib import Path
 
 from check_build_policy import DEFAULT_ROOT, read_modules
 
@@ -42,7 +42,9 @@ def parse_xml(path: Path, jacoco: bool = False) -> ET.Element:
         # JaCoCo 标准报告带外部 DTD；只移除标准声明，不加载外部资源。
         body = re.sub(
             r'<!DOCTYPE\s+report\s+PUBLIC\s+"-//JACOCO//DTD Report 1\.1//EN"\s+"report\.dtd"\s*>',
-            "", body, count=1,
+            "",
+            body,
+            count=1,
         )
     if re.search(r"<!DOCTYPE|<!ENTITY", body):
         raise ValueError(f"报告不允许 DTD 或实体声明：{path.name}")
@@ -64,8 +66,8 @@ def parse_junit(path: Path) -> list[Suite]:
             owner = node.get("name", "")
             own_cases = [case for case in cases if case.get("classname", owner) == owner]
             nested_only = owner and all(
-                case.get("classname", owner) == owner
-                or case.get("classname", "").startswith(owner + "$") for case in cases
+                case.get("classname", owner) == owner or case.get("classname", "").startswith(owner + "$")
+                for case in cases
             )
             if tests != len(own_cases) or not nested_only:
                 raise ValueError(f"报告 tests 与 testcase 数量不一致：{path.name}")
@@ -76,12 +78,15 @@ def parse_junit(path: Path) -> list[Suite]:
             names.add(case.get("classname", ""))
             for child in case:
                 counts[local_name(child.tag)] += 1
-        result.append(Suite(
-            names - {""}, tests,
-            max(number(node, "skipped"), counts["skipped"]),
-            max(number(node, "failures"), counts["failure"]),
-            max(number(node, "errors"), counts["error"]),
-        ))
+        result.append(
+            Suite(
+                names - {""},
+                tests,
+                max(number(node, "skipped"), counts["skipped"]),
+                max(number(node, "failures"), counts["failure"]),
+                max(number(node, "errors"), counts["error"]),
+            )
+        )
     if not result:
         raise ValueError(f"报告没有 testsuite：{path.name}")
     return result
@@ -125,6 +130,7 @@ def check_reports(root: Path, mode: str, config: dict, directory: str = "target"
 
 def write_evidence(destination: Path, root: Path, mode: str, directory: str, checked: list[Suite] | None) -> None:
     """只保留计数、报告相对路径和摘要，不复制 XML 中的属性、环境和标准输出。"""
+
     def reference(path):
         if path.resolve() != path:
             raise ValueError("测试报告不能引用外部文件")
@@ -157,16 +163,26 @@ def write_evidence(destination: Path, root: Path, mode: str, directory: str, che
             for row in parse_xml(jacoco, True).findall("counter"):
                 if row.get("type") not in {"INSTRUCTION", "BRANCH", "LINE", "COMPLEXITY", "METHOD", "CLASS"}:
                     raise ValueError("未知 JaCoCo 计数类型")
-                counters.append({"type": row.attrib["type"], "covered": str(number(row, "covered")),
-                                 "missed": str(number(row, "missed"))})
+                counters.append(
+                    {
+                        "type": row.attrib["type"],
+                        "covered": str(number(row, "covered")),
+                        "missed": str(number(row, "missed")),
+                    }
+                )
             if digest != reference(jacoco):
                 raise ValueError("归档时覆盖率报告已变更")
             item["coverage"] = {**digest, "counters": counters}
         modules.append(item)
     if checked is not None and (not observed or observed != checked):
         raise ValueError("归档与已校验用例不符")
-    data = {"mode": mode, "passed": checked is not None, "modules": modules,
-            "suites": reports, "totals": totals(observed)}
+    data = {
+        "mode": mode,
+        "passed": checked is not None,
+        "modules": modules,
+        "suites": reports,
+        "totals": totals(observed),
+    }
     with destination.open("x", encoding="utf-8", newline="\n") as stream:
         json.dump(data, stream, indent=2, ensure_ascii=False)
         stream.write("\n")
@@ -214,8 +230,7 @@ def read_coverage(root: Path, config: dict, directory: str = "target") -> dict[s
                     for line in source.findall("line")
                     if number(line, "ci") + number(line, "mi") > 0
                 }
-        check_ratio(module.artifact + " domain ", domain_covered, domain_missed,
-                    config["lineCoverage"]["domain"])
+        check_ratio(module.artifact + " domain ", domain_covered, domain_missed, config["lineCoverage"]["domain"])
     return source_lines
 
 
@@ -241,8 +256,15 @@ def parse_patch(body: str) -> dict[str, set[int]]:
 
 
 def git(root: Path, *arguments: str) -> str:
-    result = subprocess.run(["git", "-c", "core.quotepath=false", *arguments], cwd=root,
-                            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    result = subprocess.run(
+        ["git", "-c", "core.quotepath=false", *arguments],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
     if result.returncode:
         raise ValueError("Git 基线或差异读取失败")
     return result.stdout
@@ -252,13 +274,18 @@ def changed_lines(root: Path, base: str) -> dict[str, set[int]]:
     if base.startswith("-"):
         raise ValueError("非法 Git 基线")
     if base and set(base) == {"0"}:
-        result = subprocess.run(["git", "hash-object", "-t", "tree", "--stdin"], cwd=root,
-                                input="", capture_output=True, text=True, check=True)
+        result = subprocess.run(
+            ["git", "hash-object", "-t", "tree", "--stdin"],
+            cwd=root,
+            input="",
+            capture_output=True,
+            text=True,
+            check=True,
+        )
         base = result.stdout.strip()
     else:
         base = git(root, "rev-parse", "--verify", (base or "HEAD") + "^{commit}").strip()
-    result = parse_patch(git(root, "diff", "--no-ext-diff", "--unified=0", "--diff-filter=ACMR",
-                             base, "--", "*.java"))
+    result = parse_patch(git(root, "diff", "--no-ext-diff", "--unified=0", "--diff-filter=ACMR", base, "--", "*.java"))
     for file in git(root, "ls-files", "--others", "--exclude-standard", "--", "*.java").splitlines():
         if "/src/main/java/" in file:
             result[file] = set(range(1, len((root / file).read_text(encoding="utf-8").splitlines()) + 1))
@@ -286,8 +313,11 @@ def check_changed_coverage(changes: dict[str, set[int]], sources: dict[str, dict
 def load_config(path: Path) -> dict:
     config = json.loads(path.read_text(encoding="utf-8"))
     for key in ["requiredUnitSuites", "requiredIntegrationSuites"]:
-        if not isinstance(config.get(key), list) or not config[key] or not all(
-                isinstance(value, str) and value.strip() for value in config[key]):
+        if (
+            not isinstance(config.get(key), list)
+            or not config[key]
+            or not all(isinstance(value, str) and value.strip() for value in config[key])
+        ):
             raise ValueError(f"必需测试清单无效：{key}")
     for key in ["common", "domain", "changed"]:
         value = config.get("lineCoverage", {}).get(key)

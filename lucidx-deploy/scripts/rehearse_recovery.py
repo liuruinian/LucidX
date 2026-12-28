@@ -1,14 +1,13 @@
 """Local V10 to V15, application rollback, Nacos readback, Redis AOF and fresh-cluster recovery drill."""
+
 import argparse
 import hashlib
 import json
-import os
-from pathlib import Path
 import re
 import secrets
-import subprocess
-from tempfile import TemporaryDirectory
 import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import ops_nacos as nacos
 import pg_archive as pg
@@ -21,25 +20,51 @@ def require(condition, message):
 
 
 def sql(cid, db, statement):
-    return q.stack.run("docker", "exec", "-i", cid, "psql", "-qXAt", "-v", "ON_ERROR_STOP=1",
-                       "-U", "postgres", "-d", pg.database(db), input=statement, timeout=40)
+    return q.stack.run(
+        "docker",
+        "exec",
+        "-i",
+        cid,
+        "psql",
+        "-qXAt",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        pg.database(db),
+        input=statement,
+        timeout=40,
+    )
 
 
 def version(cid, db, expected):
-    rows = sql(cid, db, """SELECT version FROM flyway_schema_history WHERE version IS NOT NULL
-                           AND success ORDER BY installed_rank;""").splitlines()
+    rows = sql(
+        cid,
+        db,
+        """SELECT version FROM flyway_schema_history WHERE version IS NOT NULL
+                           AND success ORDER BY installed_rank;""",
+    ).splitlines()
     require(rows == list(map(str, range(1, expected + 1))), "Unexpected migration history")
-    require(sql(cid, db, "SELECT count(*) FROM flyway_schema_history WHERE NOT success;") == "0",
-            "A failed migration is present")
+    require(
+        sql(cid, db, "SELECT count(*) FROM flyway_schema_history WHERE NOT success;") == "0",
+        "A failed migration is present",
+    )
     print("Flyway history checked through V" + str(expected), flush=True)
 
 
 def fingerprint(cid, db):
     # Disposable fixtures only. SQL emits row counts and digests. No raw records leave PostgreSQL.
-    tables = sql(cid, db, """SELECT tablename FROM pg_tables WHERE schemaname='public'
-                            ORDER BY tablename;""").splitlines()
-    require({"lx_sys_tenant", "lx_sys_user", "lx_sys_audit_receipt", "flyway_schema_history"} <= set(tables),
-            "Missing core tables")
+    tables = sql(
+        cid,
+        db,
+        """SELECT tablename FROM pg_tables WHERE schemaname='public'
+                            ORDER BY tablename;""",
+    ).splitlines()
+    require(
+        {"lx_sys_tenant", "lx_sys_user", "lx_sys_audit_receipt", "flyway_schema_history"} <= set(tables),
+        "Missing core tables",
+    )
     statements = ["SET timezone TO 'UTC';"]
     for name in tables:
         require(bool(re.fullmatch(r"[a-z_][a-z0-9_]*", name)), "Unexpected relation")
@@ -54,8 +79,11 @@ def fingerprint(cid, db):
                          FROM (SELECT sequencename, last_value FROM pg_sequences WHERE schemaname='public') s;""")
     content = sql(cid, db, "\n".join(statements))
     require(len(content.splitlines()) == len(tables) + 1, "Incomplete table reconciliation")
-    return {"tables": len(tables), "sha256": hashlib.sha256(content.encode()).hexdigest(),
-            "rows": sum(int(row.split("|")[1]) for row in content.splitlines()[:-1])}
+    return {
+        "tables": len(tables),
+        "sha256": hashlib.sha256(content.encode()).hexdigest(),
+        "rows": sum(int(row.split("|")[1]) for row in content.splitlines()[:-1]),
+    }
 
 
 def image_id(image):
@@ -119,8 +147,11 @@ def drill(tag, legacy, directory):
     require(image_id(active) != image_id(old), "Distinct System images required")
     password = secrets.token_urlsafe(22)
     config, dump = directory / "nacos.json", directory / "lucidx.dump"
-    report = {"schema": 1, "scope": "isolated-local-postgresql-row", "images": {
-        key: image_id(value) for key, value in q.images(tag).items()}}
+    report = {
+        "schema": 1,
+        "scope": "isolated-local-postgresql-row",
+        "images": {key: image_id(value) for key, value in q.images(tag).items()},
+    }
     with q.isolated(tag) as source:
         source.infrastructure()
         source.configure()
@@ -143,8 +174,11 @@ def drill(tag, legacy, directory):
         report["fingerprint"] = fingerprint(cid, "lucidx")
         started = time.monotonic()
         checksum = pg.backup(pg.Postgres(local=cid), "lucidx", dump)
-        report["dump"] = {"sha256": checksum, "bytes": dump.stat().st_size,
-                          "seconds": round(time.monotonic() - started, 3)}
+        report["dump"] = {
+            "sha256": checksum,
+            "bytes": dump.stat().st_size,
+            "seconds": round(time.monotonic() - started, 3),
+        }
         print("Snapshot complete", report["fingerprint"], flush=True)
     # The first project's volumes have been removed. A separate empty instance has no shared state.
     started = time.monotonic()

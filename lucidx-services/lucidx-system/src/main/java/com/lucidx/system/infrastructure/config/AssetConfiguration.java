@@ -11,6 +11,9 @@ import com.lucidx.system.domain.model.entity.AssetFields;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * 资产资源与数据范围配置。
+ */
 @Configuration(proxyBeanMethods = false)
 public class AssetConfiguration implements BusinessResources {
 	@Override

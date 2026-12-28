@@ -7,6 +7,9 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 资产数据对象，仅用于持久化映射。
+ */
 @Getter
 @Setter
 @TableName("lx_demo_asset")

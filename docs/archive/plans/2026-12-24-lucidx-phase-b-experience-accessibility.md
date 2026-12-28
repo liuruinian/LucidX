@@ -34,11 +34,13 @@
 ### Task 1: Mobile navigation accessibility
 
 **Files:**
+
 - Modify: `lucidx-fe/src/layouts/BasicLayout.vue`
 - Modify: `lucidx-fe/src/layouts/BasicLayout.test.ts`
 - Create: `lucidx-fe/e2e/navigation-ui.spec.ts`
 
 **Interfaces:**
+
 - Produces: `openMobileNavigation()`, `closeMobileNavigation(restoreFocus = true)`, focus trap inside the sidebar.
 - Consumes: existing `mobileOpen`, `SidebarMenu`, `useRoute`, `useRouter`.
 
@@ -56,6 +58,7 @@
 ### Task 2: Motion and theme semantics
 
 **Files:**
+
 - Modify: `lucidx-fe/src/components/ui/LxButton.vue`
 - Modify: `lucidx-fe/src/components/data/LxDataTable.vue`
 - Modify: `lucidx-fe/src/layouts/BasicLayout.vue`
@@ -64,6 +67,7 @@
 - Modify: `lucidx-fe/src/styles/tokens.test.ts`
 
 **Interfaces:**
+
 - Produces: static reduced-motion loading feedback with screen-reader text; theme toggle exposes `aria-pressed`.
 
 - [x] **Step 1: Write failing tests**
@@ -80,6 +84,7 @@
 ### Task 3: Workspace information architecture and shortcuts
 
 **Files:**
+
 - Create: `lucidx-fe/src/stores/workspace.ts`
 - Create: `lucidx-fe/src/stores/workspace.test.ts`
 - Create: `lucidx-fe/src/views/WorkspaceView.test.ts`
@@ -87,6 +92,7 @@
 - Modify: `lucidx-fe/src/layouts/BasicLayout.vue`
 
 **Interfaces:**
+
 - Produces: `useWorkspaceStore().togglePin(resourceCode)`, `recordVisit(resourceCode)`, `pinned`, `recent`.
 - Consumes: existing auth profile, menu tree and role page API.
 
@@ -105,6 +111,7 @@
 ### Task 4: List URL state, scroll memory, empty states and action width
 
 **Files:**
+
 - Modify: `lucidx-fe/src/composables/useTable.ts`
 - Modify: `lucidx-fe/src/composables/useTable.test.ts`
 - Modify: `lucidx-fe/src/components/data/LxDataTable.vue`
@@ -114,6 +121,7 @@
 - Modify: corresponding list tests where behavior changes
 
 **Interfaces:**
+
 - Produces: `useTable({ urlKey, fetchData, ... })` initializes and syncs page/size/sort/filters through router query.
 - Produces: `LxDataTable` props `filtered?: boolean`, `scrollMemoryKey?: string`; `LxColumn.width` supports `'auto'`.
 - Consumes: existing `LxTableQuery`, router and sessionStorage.
@@ -134,10 +142,12 @@
 ### Task 5: Design system documentation
 
 **Files:**
+
 - Create: `DESIGN.md`
 - Modify: `lucidx-fe/src/views/DesignSystemView.vue`
 
 **Interfaces:**
+
 - Produces: documented color, type, spacing, density, focus, motion, table, form, dialog and mobile drawer rules.
 
 - [x] **Step 1: Draft `DESIGN.md` from existing tokens/components**
@@ -149,6 +159,7 @@
 ### Task 6: Phase B regression and independent review
 
 **Files:**
+
 - Modify: `docs/implementation/README.md` if a Phase B implementation note is needed
 - Modify: `.superpowers/sdd/2026-12-24-lucidx-phase-b-experience-accessibility/progress.md`
 

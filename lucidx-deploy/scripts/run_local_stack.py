@@ -6,13 +6,8 @@ No .env files, shared database, pre-existing containers or private registry cred
 
 import argparse
 import base64
-from contextlib import contextmanager, ExitStack
-from hashlib import sha256
-from http.client import HTTPConnection
-from http.cookies import SimpleCookie
 import json
 import os
-from pathlib import Path
 import re
 import secrets
 import shutil
@@ -20,10 +15,15 @@ import socket
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
+from contextlib import ExitStack, contextmanager
+from hashlib import sha256
+from http.client import HTTPConnection
+from http.cookies import SimpleCookie
+from pathlib import Path
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import urlopen
-import xml.etree.ElementTree as ET
 
 import yaml
 
@@ -36,8 +36,16 @@ LOOPBACK = "127.0.0.1"
 
 
 def run(*args, **kwargs):
-    return subprocess.run(args, check=True, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", timeout=kwargs.pop("timeout", 60), **kwargs).stdout.strip()
+    return subprocess.run(
+        args,
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=kwargs.pop("timeout", 60),
+        **kwargs,
+    ).stdout.strip()
 
 
 def free_ports(names):
@@ -90,8 +98,19 @@ def mapped_port(cid, internal):
 
 def container(stack, port, image, args=(), env=None):
     extra_env = [item for key in env or {} for item in ("--env", key)]
-    cid = run("docker", "run", "--rm", "-d", "-p", f"{LOOPBACK}::{port}", *extra_env,
-              image, *args, env={**os.environ, **(env or {})}, timeout=240)
+    cid = run(
+        "docker",
+        "run",
+        "--rm",
+        "-d",
+        "-p",
+        f"{LOOPBACK}::{port}",
+        *extra_env,
+        image,
+        *args,
+        env={**os.environ, **(env or {})},
+        timeout=240,
+    )
     stack.callback(subprocess.run, ["docker", "rm", "-f", cid], capture_output=True, timeout=30)
     return cid, mapped_port(cid, port)
 
@@ -116,21 +135,44 @@ def redis_settings(topology, port):
 def start_sentinel(stack, image, secret):
     # Sentinel has to advertise the same address to itself and to the application on the host.
     port = str(free_ports(("redis",))["redis"])
-    cid = run("docker", "run", "--rm", "-d", "-p", f"{LOOPBACK}:{port}:{port}",
-              "-p", f"{LOOPBACK}::26379", image, "redis-server", "--port", port,
-              "--appendonly", "yes", timeout=240)
-    stack.callback(subprocess.run, ["docker", "rm", "-f", cid], capture_output=True, timeout=30)
-    config = (
-        "port 26379\n"
-        f"requirepass {secret}\n"
-        f"sentinel monitor lucidx {LOOPBACK} {port} 1\n"
+    cid = run(
+        "docker",
+        "run",
+        "--rm",
+        "-d",
+        "-p",
+        f"{LOOPBACK}:{port}:{port}",
+        "-p",
+        f"{LOOPBACK}::26379",
+        image,
+        "redis-server",
+        "--port",
+        port,
+        "--appendonly",
+        "yes",
+        timeout=240,
     )
+    stack.callback(subprocess.run, ["docker", "rm", "-f", cid], capture_output=True, timeout=30)
+    config = f"port 26379\nrequirepass {secret}\nsentinel monitor lucidx {LOOPBACK} {port} 1\n"
     run("docker", "exec", "-i", cid, "sh", "-c", "umask 077 && cat > /tmp/sentinel.conf", input=config)
     run("docker", "exec", "-d", cid, "redis-server", "/tmp/sentinel.conf", "--sentinel")
 
     def discovered():
-        reply = run("docker", "exec", "--env", "REDISCLI_AUTH", cid, "redis-cli", "-e", "-p", "26379",
-                    "SENTINEL", "get-master-addr-by-name", "lucidx", env={**os.environ, "REDISCLI_AUTH": secret})
+        reply = run(
+            "docker",
+            "exec",
+            "--env",
+            "REDISCLI_AUTH",
+            cid,
+            "redis-cli",
+            "-e",
+            "-p",
+            "26379",
+            "SENTINEL",
+            "get-master-addr-by-name",
+            "lucidx",
+            env={**os.environ, "REDISCLI_AUTH": secret},
+        )
         return reply.splitlines() == [LOOPBACK, port]
 
     wait_for("Sentinel discovery", discovered, 20)
@@ -138,15 +180,20 @@ def start_sentinel(stack, image, secret):
 
 
 def start_infrastructure(stack, password, topology="cluster", sentinel_secret=None):
-    pg, pg_port = container(stack, 5432, os.getenv("LUCIDX_PG_IMAGE", "postgres:16-alpine"),
-                            env={"POSTGRES_PASSWORD": password, "POSTGRES_DB": "lucidx"})
+    pg, pg_port = container(
+        stack,
+        5432,
+        os.getenv("LUCIDX_PG_IMAGE", "postgres:16-alpine"),
+        env={"POSTGRES_PASSWORD": password, "POSTGRES_DB": "lucidx"},
+    )
     image = os.getenv("LUCIDX_REDIS_IMAGE", "redis:7.4-alpine")
     if topology == "sentinel" and sentinel_secret:
         redis, redis_port = start_sentinel(stack, image, sentinel_secret)
     elif topology in {"single", "cluster"}:
         enabled = "yes" if topology == "cluster" else "no"
-        redis, redis_port = container(stack, 6379, image, (
-            "redis-server", "--cluster-enabled", enabled, "--appendonly", "yes"))
+        redis, redis_port = container(
+            stack, 6379, image, ("redis-server", "--cluster-enabled", enabled, "--appendonly", "yes")
+        )
     else:
         raise ValueError("Unknown Redis topology or missing Sentinel credentials")
 
@@ -154,8 +201,13 @@ def start_infrastructure(stack, password, topology="cluster", sentinel_secret=No
         port = redis_port if topology == "sentinel" else "6379"
         return run("docker", "exec", redis, "redis-cli", "-e", "-p", port, *args)
 
-    wait_for("PostgreSQL", lambda: "accepting connections" in run(
-        "docker", "exec", pg, "pg_isready", "-h", LOOPBACK, "-U", "postgres", "-d", "lucidx"))
+    wait_for(
+        "PostgreSQL",
+        lambda: (
+            "accepting connections"
+            in run("docker", "exec", pg, "pg_isready", "-h", LOOPBACK, "-U", "postgres", "-d", "lucidx")
+        ),
+    )
     wait_for("Redis", lambda: cli("PING") == "PONG")
     if topology != "cluster":
         return pg, pg_port, redis, redis_port
@@ -179,41 +231,72 @@ def service_environment(name, ports, pg_port, redis_port, pg_password, internal,
     urls = {key: f"http://{LOOPBACK}:{port}" for key, port in ports.items()}
     imports = ("application-common", "shared-db" if name == "system" else "shared-redis", f"lucidx-{name}")
     properties = {
-        "server.address": LOOPBACK, "server.port": ports[name],
+        "server.address": LOOPBACK,
+        "server.port": ports[name],
         "spring.profiles.active": "dev",
         "spring.cloud.nacos.config.enabled": False,
         "spring.cloud.nacos.discovery.enabled": False,
         "spring.cloud.nacos.server-addr": f"{LOOPBACK}:1",
         "spring.config.additional-location": ",".join((CONFIG / f"{item}.yaml").as_uri() for item in imports),
-        "spring.cloud.discovery.client.simple.instances": {
-            f"lucidx-{key}": [{"uri": urls[key]}] for key in SERVICES
-        },
+        "spring.cloud.discovery.client.simple.instances": {f"lucidx-{key}": [{"uri": urls[key]}] for key in SERVICES},
         "lucidx.apikey.reconcile-enabled": False,
     }
-    env = {key: value for key, value in os.environ.items()
-           if key.upper() in {"PATH", "JAVA_HOME", "SYSTEMROOT", "WINDIR", "TEMP", "TMP",
-                              "USERPROFILE", "HOME", "LANG", "TZ", "LOCALAPPDATA"}}
-    env.update({
-        "SPRING_APPLICATION_JSON": json.dumps(properties), "NACOS_GROUP": "LUCIDX",
-        "INTERNAL_API_TOKEN": internal, "AUTH_ISSUER": urls["auth"],
-        "AUTH_JWKS_URI": urls["auth"] + "/oauth2/jwks", "JWT_JWK_SET_URI": urls["auth"] + "/oauth2/jwks",
-        "AUDIT_REDIS_DURABILITY_CONFIRMED": "true", "AUDIT_SYSTEM_BASE_URL": urls["system"],
-    })
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key.upper()
+        in {
+            "PATH",
+            "JAVA_HOME",
+            "SYSTEMROOT",
+            "WINDIR",
+            "TEMP",
+            "TMP",
+            "USERPROFILE",
+            "HOME",
+            "LANG",
+            "TZ",
+            "LOCALAPPDATA",
+        }
+    }
+    env.update(
+        {
+            "SPRING_APPLICATION_JSON": json.dumps(properties),
+            "NACOS_GROUP": "LUCIDX",
+            "INTERNAL_API_TOKEN": internal,
+            "AUTH_ISSUER": urls["auth"],
+            "AUTH_JWKS_URI": urls["auth"] + "/oauth2/jwks",
+            "JWT_JWK_SET_URI": urls["auth"] + "/oauth2/jwks",
+            "AUDIT_REDIS_DURABILITY_CONFIRMED": "true",
+            "AUDIT_SYSTEM_BASE_URL": urls["system"],
+        }
+    )
     if name == "system":
-        env.update(DB_HOST=LOOPBACK, DB_PORT=pg_port, DB_USERNAME="postgres", DB_PASSWORD=pg_password,
-                   DB_NAME="lucidx", LUCIDX_APIKEY_MASTER_KEY=base64.b64encode(secrets.token_bytes(32)).decode())
+        env.update(
+            DB_HOST=LOOPBACK,
+            DB_PORT=pg_port,
+            DB_USERNAME="postgres",
+            DB_PASSWORD=pg_password,
+            DB_NAME="lucidx",
+            LUCIDX_APIKEY_MASTER_KEY=base64.b64encode(secrets.token_bytes(32)).decode(),
+        )
     else:
         env["REDIS_NODES"] = f"{LOOPBACK}:{redis_port}"
     if name == "gateway":
         env["GATEWAY_ACCEPT_TRACEPARENT"] = "true"
     if name == "auth":
-        env.update(AUTH_WEB_CLIENT_SECRET=secrets.token_urlsafe(32),
-                   AUTH_SERVICE_CLIENT_SECRET=secrets.token_urlsafe(32))
+        env.update(
+            AUTH_WEB_CLIENT_SECRET=secrets.token_urlsafe(32), AUTH_SERVICE_CLIENT_SECRET=secrets.token_urlsafe(32)
+        )
     if name in ("auth", "bff"):
-        env.update(BFF_AUTH_CLIENT_SECRET=client_secret, BFF_ALLOWED_ORIGINS=urls["frontend"],
-                   BFF_AUTH_REDIRECT_URI=urls["frontend"] + "/bff/callback",
-                   BFF_AUTH_BASE_URL=urls["auth"], BFF_AUTH_JWKS_URI=env["AUTH_JWKS_URI"],
-                   BFF_GATEWAY_BASE_URL=urls["gateway"])
+        env.update(
+            BFF_AUTH_CLIENT_SECRET=client_secret,
+            BFF_ALLOWED_ORIGINS=urls["frontend"],
+            BFF_AUTH_REDIRECT_URI=urls["frontend"] + "/bff/callback",
+            BFF_AUTH_BASE_URL=urls["auth"],
+            BFF_AUTH_JWKS_URI=env["AUTH_JWKS_URI"],
+            BFF_GATEWAY_BASE_URL=urls["gateway"],
+        )
     return env
 
 
@@ -222,8 +305,7 @@ def launch_args(name, jar, extensions):
         return ["-jar", str(jar)]
     if name != "system" or not extensions.is_absolute() or "," in str(extensions):
         raise ValueError("Only System may load a single absolute extension directory")
-    return [f"-Dloader.path={extensions}", "-cp", str(jar),
-            "org.springframework.boot.loader.launch.PropertiesLauncher"]
+    return [f"-Dloader.path={extensions}", "-cp", str(jar), "org.springframework.boot.loader.launch.PropertiesLauncher"]
 
 
 def start_service(stack, name, log_dir, env, extensions=None):
@@ -231,9 +313,19 @@ def start_service(stack, name, log_dir, env, extensions=None):
     # The smoke stack keeps its own build snapshot. Windows locks opened JARs.
     jar = Path(shutil.copy2(jar_path(name), log_dir / f"{name}.jar"))
     stack.callback(jar.unlink, missing_ok=True)
-    process = subprocess.Popen(["java", "-XX:ActiveProcessorCount=2", "-Xmx512m", "-Dfile.encoding=UTF-8",
-                                *launch_args(name, jar, extensions)], env=env, cwd=log_dir,
-                               stdout=log, stderr=subprocess.STDOUT)
+    process = subprocess.Popen(
+        [
+            "java",
+            "-XX:ActiveProcessorCount=2",
+            "-Xmx512m",
+            "-Dfile.encoding=UTF-8",
+            *launch_args(name, jar, extensions),
+        ],
+        env=env,
+        cwd=log_dir,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+    )
     stack.callback(stop_process, process)
     return process
 
@@ -262,15 +354,39 @@ INSERT INTO lx_sys_role_resource (role_id, resource_id)
 SELECT 20002, resource_id FROM lx_sys_tenant_resource WHERE tenant_id=2;
 COMMIT;
 """
-    run("docker", "exec", "-i", "--env", "LX_DEV_ADMIN_PASSWORD", pg, "psql",
-        "-X", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "lucidx",
-        input=sql, env={**os.environ, "LX_DEV_ADMIN_PASSWORD": password})
+    run(
+        "docker",
+        "exec",
+        "-i",
+        "--env",
+        "LX_DEV_ADMIN_PASSWORD",
+        pg,
+        "psql",
+        "-X",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "lucidx",
+        input=sql,
+        env={**os.environ, "LX_DEV_ADMIN_PASSWORD": password},
+    )
 
 
 @contextmanager
-def local_stack(*, service_overrides=None, started=None, service_client=None, extensions=None,
-                bff_client=None, internal_token=None, metrics=None, structured_logs=False,
-                redis_topology="cluster"):
+def local_stack(
+    *,
+    service_overrides=None,
+    started=None,
+    service_client=None,
+    extensions=None,
+    bff_client=None,
+    internal_token=None,
+    metrics=None,
+    structured_logs=False,
+    redis_topology="cluster",
+):
     for name in SERVICES:
         jar_path(name)
     log_dir = ROOT / ".tmp/local-stack" / secrets.token_hex(5)
@@ -336,19 +452,35 @@ def authorization_probes(request, admin, ports, bff_client, internal_token):
         verifier = secrets.token_urlsafe(32)
         challenge = base64.urlsafe_b64encode(sha256(verifier.encode()).digest()).decode().rstrip("=")
         authorization = request(
-            "auth", "POST", "/internal/bff/authorize", code=0,
+            "auth",
+            "POST",
+            "/internal/bff/authorize",
+            code=0,
             headers={"Content-Type": "application/json", "X-Lx-Internal-Token": internal_token},
-            body=json.dumps({
-                "tenantCode": "fixture", "username": "observer", "password": admin,
-                "clientId": "lucidx-bff", "clientSecret": bff_client, "redirectUri": redirect,
-                "scope": "openid profile api", "state": secrets.token_urlsafe(32),
-                "nonce": secrets.token_urlsafe(32), "codeChallenge": challenge, "codeChallengeMethod": "S256",
-            }),
+            body=json.dumps(
+                {
+                    "tenantCode": "fixture",
+                    "username": "observer",
+                    "password": admin,
+                    "clientId": "lucidx-bff",
+                    "clientSecret": bff_client,
+                    "redirectUri": redirect,
+                    "scope": "openid profile api",
+                    "state": secrets.token_urlsafe(32),
+                    "nonce": secrets.token_urlsafe(32),
+                    "codeChallenge": challenge,
+                    "codeChallengeMethod": "S256",
+                }
+            ),
         )
-        return urlencode({
-            "grant_type": "authorization_code", "code": authorization["code"],
-            "redirect_uri": redirect, "code_verifier": verifier,
-        })
+        return urlencode(
+            {
+                "grant_type": "authorization_code",
+                "code": authorization["code"],
+                "redirect_uri": redirect,
+                "code_verifier": verifier,
+            }
+        )
 
     def exchange(form, expected=200):
         return request("auth", "POST", "/oauth2/token", headers=headers, body=form, expected=expected)
@@ -364,10 +496,18 @@ def authorization_probes(request, admin, ports, bff_client, internal_token):
     if not rotated.get("id_token") or active["refresh_token"] == rotated.get("refresh_token"):
         raise RuntimeError("OIDC token response did not rotate the refresh credential")
     refresh(active["refresh_token"], 400)
-    request("auth", "POST", "/oauth2/revoke", headers=headers,
-            body=urlencode({"token": rotated["refresh_token"], "token_type_hint": "refresh_token"}))
+    request(
+        "auth",
+        "POST",
+        "/oauth2/revoke",
+        headers=headers,
+        body=urlencode({"token": rotated["refresh_token"], "token_type_hint": "refresh_token"}),
+    )
     refresh(rotated["refresh_token"], 400)
-    print("Authorization probe passed: code single use, OIDC refresh, replaced and revoked credentials rejected.", flush=True)
+    print(
+        "Authorization probe passed: code single use, OIDC refresh, replaced and revoked credentials rejected.",
+        flush=True,
+    )
 
 
 def require_trace(value):
@@ -403,12 +543,28 @@ def verify_trace_flow(pg, logs, login, listing):
             wait_for(f"{name} tenant trace", lambda: has_trace(logs / f"{name}.log", listing, "fixture"), 12)
 
     def delivered():
-        count = run("docker", "exec", "-i", pg, "psql", "-X", "-At", "-v", "ON_ERROR_STOP=1",
-                    "-U", "postgres", "-d", "lucidx", "-v", f"trace={login}", input="""
+        count = run(
+            "docker",
+            "exec",
+            "-i",
+            pg,
+            "psql",
+            "-X",
+            "-At",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-U",
+            "postgres",
+            "-d",
+            "lucidx",
+            "-v",
+            f"trace={login}",
+            input="""
 SELECT count(DISTINCT source) FROM lx_sys_audit_event
 WHERE tenant_id = 2 AND source IN ('BFF', 'AUTH') AND outcome = 'SUCCESS'
   AND event_json ->> 'traceId' = :'trace';
-""")
+""",
+        )
         return count == "2"
 
     wait_for("Both Auth and BFF audit deliveries", delivered, 30)
@@ -456,12 +612,28 @@ def security_probes(ports, admin, pg, redis, service_client, bff_client, interna
 
     def token():
         basic = base64.b64encode(("lucidx-service:" + service_client).encode()).decode()
-        return request("auth", "POST", "/oauth2/token", headers={
-            "Content-Type": "application/x-www-form-urlencoded", "Authorization": "Basic " + basic
-        }, body="grant_type=client_credentials")["access_token"]
+        return request(
+            "auth",
+            "POST",
+            "/oauth2/token",
+            headers={"Content-Type": "application/x-www-form-urlencoded", "Authorization": "Basic " + basic},
+            body="grant_type=client_credentials",
+        )["access_token"]
 
     # Use this disposable database only. One role, one grant, no organization permissions.
-    run("docker", "exec", "-i", pg, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "lucidx",
+    run(
+        "docker",
+        "exec",
+        "-i",
+        pg,
+        "psql",
+        "-X",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "lucidx",
         input="""
 BEGIN;
 INSERT INTO lx_sys_user (id, tenant_id, username, password_hash)
@@ -471,13 +643,19 @@ VALUES (20003, 2, 'OBSERVER', '观察员', 'SELF');
 INSERT INTO lx_sys_user_role VALUES (10003, 20003);
 INSERT INTO lx_sys_role_resource VALUES (20003, 1300);
 COMMIT;
-""")
+""",
+    )
     authorization_probes(request, admin, ports, bff_client, internal_token)
     roles = "/bff/api/system/role/page?pageNum=1&pageSize=1"
     csrf = request("bff", "GET", "/bff/auth/csrf", code=0)
-    request("bff", "POST", "/bff/auth/login",
-            headers={"Content-Type": "application/json", "X-CSRF-Token": csrf["csrfToken"]},
-            body=json.dumps({"tenantCode": "fixture", "username": "observer", "password": admin}), code=0)
+    request(
+        "bff",
+        "POST",
+        "/bff/auth/login",
+        headers={"Content-Type": "application/json", "X-CSRF-Token": csrf["csrfToken"]},
+        body=json.dumps({"tenantCode": "fixture", "username": "observer", "password": admin}),
+        code=0,
+    )
     request("bff", "GET", roles, code=0)
     verify_trace_flow(pg, logs, traces[-2], traces[-1])
     request("bff", "GET", "/bff/api/system/organization/page?pageNum=1&pageSize=1", expected=403, code=403)
@@ -502,12 +680,30 @@ COMMIT;
     jar.clear()
 
     csrf = request("bff", "GET", "/bff/auth/csrf", code=0)
-    request("bff", "POST", "/bff/auth/login",
-            headers={"Content-Type": "application/json", "X-CSRF-Token": csrf["csrfToken"]},
-            body=json.dumps({"tenantCode": "fixture", "username": "admin", "password": admin}), code=0)
+    request(
+        "bff",
+        "POST",
+        "/bff/auth/login",
+        headers={"Content-Type": "application/json", "X-CSRF-Token": csrf["csrfToken"]},
+        body=json.dumps({"tenantCode": "fixture", "username": "admin", "password": admin}),
+        code=0,
+    )
     request("bff", "GET", roles, code=0, headers={"X-Tenant-ID": "1"})
-    run("docker", "exec", pg, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "lucidx",
-        "-c", "update lx_sys_tenant set session_version=session_version+1 where id=2")
+    run(
+        "docker",
+        "exec",
+        pg,
+        "psql",
+        "-X",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "lucidx",
+        "-c",
+        "update lx_sys_tenant set session_version=session_version+1 where id=2",
+    )
     request("bff", "GET", roles, code=1103)
     print("Session probe passed: unchanged token rejected after tenant version increment.", flush=True)
 
@@ -527,8 +723,7 @@ COMMIT;
 
 def seed_saas_fixture(pg):
     sql = (DEPLOY / "sql/dev/seed-saas-e2e.sql").read_text(encoding="utf-8")
-    run("docker", "exec", "-i", pg, "psql", "-X", "-v", "ON_ERROR_STOP=1",
-        "-U", "postgres", "-d", "lucidx", input=sql)
+    run("docker", "exec", "-i", pg, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "lucidx", input=sql)
 
 
 def browser_tests(mode, ports, admin, extra=None):
@@ -572,8 +767,11 @@ def main():
         }
 
     with local_stack(
-        service_client=service_client, service_overrides=overrides,
-        bff_client=bff_client, internal_token=internal_token, structured_logs=True,
+        service_client=service_client,
+        service_overrides=overrides,
+        bff_client=bff_client,
+        internal_token=internal_token,
+        structured_logs=True,
         redis_topology=args.redis,
     ) as (ports, admin, pg, redis, logs):
         if include_saas:

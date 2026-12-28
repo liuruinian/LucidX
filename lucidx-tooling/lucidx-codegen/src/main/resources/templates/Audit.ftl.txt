@@ -22,6 +22,11 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
+/**
+ * [=title]审计装配。
+ *
+ * <p>审计主体必须来自当前租户的已认证用户，审计写入与业务租户保持一致。</p>
+ */
 @Configuration(proxyBeanMethods = false)
 public class [=entity]Audit {
 	@Bean

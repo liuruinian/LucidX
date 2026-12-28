@@ -721,7 +721,7 @@ lucidx-fe/src/
 - [ ] 领域纯逻辑有单元测试；ArchUnit 自动守护已接入；新 Gateway/Mapper 有集成或迁移测试。
 - [ ] 新 Starter 能力补齐 ApplicationContextRunner 四件套；新 starter 自动装配类位于 `autoconfigure` 包且带 `enabled` 开关。
 - [ ] `mvn verify`（必要时 `-Dlucidx.testcontainers=true`）、前端 `test:unit`、`lint`、`type-check`、`format:check`、`build` 全绿。
-- [ ] 影响接口/权限/SQL/前端交互的变更同步更新 `docs/plans/` 进度或设计文档；运行编码扫描无异常。
+- [ ] 影响接口/权限/SQL/前端交互的变更同步更新 `docs/adr/`、`docs/implementation/` 或活跃计划；已完成计划归档到 `docs/archive/plans/`。
 
 ### Code Review 一票否决项
 

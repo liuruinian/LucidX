@@ -15,6 +15,11 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * [=title]写用例。
+ *
+ * <p>创建和更新在同一事务内完成租户校验、字段写权限校验和持久化；删除执行租户校验和持久化。</p>
+ */
 @Service
 @ConditionalOnProperty(name = "lucidx.business.[=domain].enabled", havingValue = "true")
 public class [=entity]CommandService {
@@ -27,6 +32,11 @@ public class [=entity]CommandService {
 		this.fields = fields;
 	}
 
+	/**
+	 * 创建[=title]并返回新 ID。
+	 *
+	 * <p>平台租户不能通过当前租户上下文写入业务数据。</p>
+	 */
 	@Transactional
 	@Audited(operation = "[=prefix]:create", targetType = "[=targetType]", fromResult = true)
 	public long create([=entity]SaveCmd command) {
@@ -38,6 +48,9 @@ public class [=entity]CommandService {
 		return id;
 	}
 
+	/**
+	 * 更新[=title]的已提交字段。
+	 */
 	@Transactional
 	@Audited(operation = "[=prefix]:update", targetType = "[=targetType]")
 	public void update(long id, [=entity]SaveCmd command) {
@@ -46,6 +59,9 @@ public class [=entity]CommandService {
 		this.gateway.update(entity(id, command), command.submitted());
 	}
 
+	/**
+	 * 删除[=title]。
+	 */
 	@Transactional
 	@Audited(operation = "[=prefix]:delete", targetType = "[=targetType]")
 	public void delete(long id) {

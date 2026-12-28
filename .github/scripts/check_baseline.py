@@ -1,11 +1,10 @@
 """Check version, module and Nacos contracts against the POMs and actual YAML documents."""
 
-from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import yaml
-
 from check_build_policy import DEFAULT_ROOT, read_modules, text
 from check_frontend_components import check_frontend_components
 
@@ -28,7 +27,7 @@ def check_baseline(root: Path) -> list[str]:
     problems = []
     for document in ["README.md", "docs/DDD-COLA架构编程规范.md"]:
         content = (root / document).read_text(encoding="utf-8")
-        expected = [f"{len(services)} 个服务", f"{len(starters)} 个 Starter", f"{len(modules)-1} 个模块"]
+        expected = [f"{len(services)} 个服务", f"{len(starters)} 个 Starter", f"{len(modules) - 1} 个模块"]
         for label, (model, key) in versions.items():
             version = text(model.getroot(), f"m:properties/m:{key}.version")
             if not version:
@@ -44,9 +43,12 @@ def check_baseline(root: Path) -> list[str]:
         spring = yaml.safe_load(app.read_text(encoding="utf-8"))["spring"]
         nacos = spring["cloud"]["nacos"]
         imports = spring["config"]["import"]
-        if (spring["application"]["name"] != service or nacos["config"]["group"] != group
-                or nacos["discovery"]["group"] != group
-                or not any(f":{service}.yaml?" in value for value in imports)):
+        if (
+            spring["application"]["name"] != service
+            or nacos["config"]["group"] != group
+            or nacos["discovery"]["group"] != group
+            or not any(f":{service}.yaml?" in value for value in imports)
+        ):
             problems.append(f"{service} 应用名、导入或 Nacos 分组不一致")
         for value in imports:
             if "nacos:" not in value:

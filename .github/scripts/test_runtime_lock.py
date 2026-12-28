@@ -1,9 +1,10 @@
 """Locked, signed runtime updates do not require network access during Docker RUN."""
+
 import json
-from pathlib import Path
 import sys
-from tempfile import TemporaryDirectory
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from check_build_policy import DEFAULT_ROOT
 

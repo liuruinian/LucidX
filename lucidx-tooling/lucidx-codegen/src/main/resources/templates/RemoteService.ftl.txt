@@ -9,6 +9,9 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 
+/**
+ * [=title]远程契约客户端。
+ */
 @FeignClient(
 	name = "lucidx-[=domain]",
 	contextId = "remote[=entity]Service",
@@ -16,6 +19,12 @@ import org.springframework.web.bind.annotation.RequestHeader;
 	fallbackFactory = Remote[=entity]ServiceFallbackFactory.class
 )
 public interface Remote[=entity]Service {
+	/**
+	 * 查询[=title]契约能力摘要。
+	 *
+	 * @param token 服务间内部令牌
+	 * @return 契约能力摘要
+	 */
 	@GetMapping("/capabilities")
 	R<[=entity]Summary> capabilities(@RequestHeader(LxConstants.HEADER_INTERNAL_TOKEN) String token);
 }

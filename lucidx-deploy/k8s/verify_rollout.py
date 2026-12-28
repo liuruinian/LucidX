@@ -1,24 +1,33 @@
 """Verify a real, disposable kind rollout and PodDisruptionBudget using live business traffic."""
+
 import argparse
-from collections import Counter
-from contextlib import contextmanager
-from http.client import HTTPConnection
 import json
-from pathlib import Path
 import secrets
 import subprocess
 import threading
 import time
+from collections import Counter
+from contextlib import contextmanager
+from http.client import HTTPConnection
+from pathlib import Path
 
-from kind_stack import Cluster, local_images, qs, render, require, stack
 import promote
+from kind_stack import Cluster, local_images, qs, render, require, stack
 from rehearse_recovery import sql
 
 
 @contextmanager
 def forward(cluster, ns, port, service="frontend", remote=8088):
-    command = [*cluster.cmd, "-n", ns, "port-forward", "--address", "127.0.0.1", "service/" + service,
-               f"{port}:{remote}"]
+    command = [
+        *cluster.cmd,
+        "-n",
+        ns,
+        "port-forward",
+        "--address",
+        "127.0.0.1",
+        "service/" + service,
+        f"{port}:{remote}",
+    ]
     proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def ready():
@@ -52,10 +61,17 @@ def complete(items, roles):
         status = deployment.get("status", {})
         replicas = deployment.get("spec", {}).get("replicas", 0)
         metrics = hpa.get("currentMetrics", [])
-        if (not 2 <= replicas <= render.MAX_REPLICAS or status.get("observedGeneration") != deployment["metadata"]["generation"]
-                or status.get("updatedReplicas") != replicas or status.get("availableReplicas") != replicas
-                or status.get("replicas") != replicas or status.get("terminatingReplicas", 0)
-                or not metrics or pdb.get("disruptionsAllowed", 0) < 1 or pdb.get("currentHealthy") != replicas):
+        if (
+            not 2 <= replicas <= render.MAX_REPLICAS
+            or status.get("observedGeneration") != deployment["metadata"]["generation"]
+            or status.get("updatedReplicas") != replicas
+            or status.get("availableReplicas") != replicas
+            or status.get("replicas") != replicas
+            or status.get("terminatingReplicas", 0)
+            or not metrics
+            or pdb.get("disruptionsAllowed", 0) < 1
+            or pdb.get("currentHealthy") != replicas
+        ):
             return False
     return True
 
@@ -74,19 +90,32 @@ def observe(cluster, ns, roles, pg, *, target=None, removed=None, timed=False, t
         result["peakDesired"] = max(result["peakDesired"], desired)
         system_pods = [name for name, pod in pods.items() if pod["metadata"]["labels"][render.NAME] == render.SYSTEM]
         result["maxSystemPods"] = max(result["maxSystemPods"], len(system_pods))
-        current = int(sql(pg, "lucidx", """SELECT count(*) FROM pg_stat_activity
-                                           WHERE datname IN ('lucidx','lxstock') AND pid<>pg_backend_pid();"""))
+        current = int(
+            sql(
+                pg,
+                "lucidx",
+                """SELECT count(*) FROM pg_stat_activity
+                                           WHERE datname IN ('lucidx','lxstock') AND pid<>pg_backend_pid();""",
+            )
+        )
         result["peakConnections"] = max(result["peakConnections"], current)
         require(desired <= render.MAX_REPLICAS and len(system_pods) <= 8 and current <= 80, "DB budget exceeded")
         if timed:
             require(ready >= 1, "No ready System replica")
         if any(s["restartCount"] >= 2 for pod in pods.values() for s in pod["status"].get("containerStatuses", [])):
             raise RuntimeError("Unexpected pod restart loop")
-        if complete(by_kind, roles) and (not removed or removed not in pods) and all(
-                "deletionTimestamp" not in p["metadata"] for p in pods.values()):
+        if (
+            complete(by_kind, roles)
+            and (not removed or removed not in pods)
+            and all("deletionTimestamp" not in p["metadata"] for p in pods.values())
+        ):
             if not target or all(pods[n]["spec"]["containers"][0]["image"] == target for n in system_pods):
-                result["hpa"] = {k: obj["status"]["currentReplicas"] for k, obj in by_kind["HorizontalPodAutoscaler"].items()}
-                result["pdb"] = {k: obj["status"]["disruptionsAllowed"] for k, obj in by_kind["PodDisruptionBudget"].items()}
+                result["hpa"] = {
+                    k: obj["status"]["currentReplicas"] for k, obj in by_kind["HorizontalPodAutoscaler"].items()
+                }
+                result["pdb"] = {
+                    k: obj["status"]["disruptionsAllowed"] for k, obj in by_kind["PodDisruptionBudget"].items()
+                }
                 result["nodes"] = len({pods[k]["spec"]["nodeName"] for k in system_pods})
                 require(result["nodes"] >= 2, "System was not spread across worker nodes")
                 return result
@@ -96,21 +125,36 @@ def observe(cluster, ns, roles, pg, *, target=None, removed=None, timed=False, t
 
 def probe_policy(cluster, ns):
     def request(role):
-        cmd = ["-n", ns, "exec", "deployment/frontend", "--", "wget", "-T", "3", "-O", "-",
-               f"http://{role}:{render.PORTS[role]}/actuator/health"]
+        cmd = [
+            "-n",
+            ns,
+            "exec",
+            "deployment/frontend",
+            "--",
+            "wget",
+            "-T",
+            "3",
+            "-O",
+            "-",
+            f"http://{role}:{render.PORTS[role]}/actuator/health",
+        ]
         return subprocess.run([*cluster.cmd, *cmd], capture_output=True, timeout=15)
 
     allowed = request(render.BFF)
     require(allowed.returncode == 0 and json.loads(allowed.stdout)["status"] == "UP", "Allowed BFF route failed")
     denied = request(render.SYSTEM)
-    require(denied.returncode and any(x in denied.stderr.lower() for x in (b"timed out", b"unreachable", b"refused")),
-            "Expected NetworkPolicy to deny frontend to System")
+    require(
+        denied.returncode and any(x in denied.stderr.lower() for x in (b"timed out", b"unreachable", b"refused")),
+        "Expected NetworkPolicy to deny frontend to System",
+    )
     print("Verified allowed frontend to BFF and denied frontend to System", flush=True)
 
 
 def evict(cluster, ns):
-    candidates = sorted(x["metadata"]["name"] for x in
-                        cluster.objects("-n", ns, "pods", "-l", render.NAME + "=" + render.SYSTEM)["items"])
+    candidates = sorted(
+        x["metadata"]["name"]
+        for x in cluster.objects("-n", ns, "pods", "-l", render.NAME + "=" + render.SYSTEM)["items"]
+    )
     require(len(candidates) >= 2, "Need a redundant system")
 
     def eviction(name, dry=False):
@@ -136,8 +180,9 @@ class Traffic:
         self.halt = threading.Event()
         self.client = qs.Browser(port)
         token = self.client.request("/bff/auth/csrf")["csrfToken"]
-        profile = self.client.request("/bff/auth/login", csrf=token, data={"tenantCode": "fixture",
-                                      "username": "admin", "password": password})
+        profile = self.client.request(
+            "/bff/auth/login", csrf=token, data={"tenantCode": "fixture", "username": "admin", "password": password}
+        )
         require(profile["profile"]["tenantCode"] == "fixture", "Wrong tenant")
         self.csrf = profile["csrfToken"]
         self.worker = threading.Thread(target=self.loop, name="kind-tenant-check", daemon=True)
@@ -150,7 +195,9 @@ class Traffic:
                 require(data.get("records"), "No tenant roles")
             except Exception as error:
                 label = type(error).__name__
-                if isinstance(error, RuntimeError) and str(error).startswith(("Smoke failed", "Rejected by application")):
+                if isinstance(error, RuntimeError) and str(error).startswith(
+                    ("Smoke failed", "Rejected by application")
+                ):
                     label = str(error)[:130]
                 self.errors[label] += 1
             self.halt.wait(0.5)
@@ -190,8 +237,13 @@ def rejection_drill(cluster, ns, box, password, images, alternate):
         else:
             raise RuntimeError("An intentionally rejected release advanced")
     print("Rejected canary and verified automatic recovery", flush=True)
-    return {"rejected": checked[0], "recovered": checked[1], "probes": len(checked), "reads": traffic.count,
-            "errors": sum(traffic.errors.values())}
+    return {
+        "rejected": checked[0],
+        "recovered": checked[1],
+        "probes": len(checked),
+        "reads": traffic.count,
+        "errors": sum(traffic.errors.values()),
+    }
 
 
 def scale_drill(cluster, ns, pg, images, port, password):
@@ -206,6 +258,7 @@ def scale_drill(cluster, ns, pg, images, port, password):
     with Traffic(port, password) as traffic:
         set_target(70, 1)
         try:
+
             def scaled():
                 doc = cluster.objects("-n", ns, "hpa", role)
                 require(doc["spec"]["maxReplicas"] == render.MAX_REPLICAS, "Unexpected HPA limit")
@@ -216,8 +269,7 @@ def scale_drill(cluster, ns, pg, images, port, password):
             require(result["hpa"][role] == render.MAX_REPLICAS, "Scale-out did not reach its cap")
         finally:
             set_target(1, 70)
-    result.update(reads=traffic.count, errors=sum(traffic.errors.values()), stimulusCpuPercent=1,
-                  restoredCpuPercent=70)
+    result.update(reads=traffic.count, errors=sum(traffic.errors.values()), stimulusCpuPercent=1, restoredCpuPercent=70)
     print("HPA reached maximum and the configured target was restored", result, flush=True)
     return result
 
@@ -233,8 +285,14 @@ def exercise(cluster, tag, alternate_tag, stock):
         probe_policy(cluster, ns)
         password = secrets.token_urlsafe(25)
         qs.stack.seed_admin(pg, password)
-        result = {"scope": "kind-local", "resources": len(resources), "images": images, "alternate": alternate,
-                  "network": {"frontendToBff": "allowed", "frontendToSystem": "denied"}, "initial": initial}
+        result = {
+            "scope": "kind-local",
+            "resources": len(resources),
+            "images": images,
+            "alternate": alternate,
+            "network": {"frontendToBff": "allowed", "frontendToSystem": "denied"},
+            "initial": initial,
+        }
         with forward(cluster, ns, box.port):
             qs.smoke(box.port, password, expire=lambda key: qs.expire_local(box, key))
             with Traffic(box.port, password) as traffic:

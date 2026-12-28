@@ -36,6 +36,7 @@
 ### Task 1: Enterprise identity SPI contracts
 
 **Files:**
+
 - Create: `lucidx-common/lucidx-identity-spi/pom.xml`
 - Create: `lucidx-common/lucidx-identity-spi/src/main/java/com/lucidx/common/identity/IdentityCapability.java`
 - Create: `lucidx-common/lucidx-identity-spi/src/main/java/com/lucidx/common/identity/IdentityProtocol.java`
@@ -59,6 +60,7 @@
 - Modify: `.github/test-gates.json`
 
 **Interfaces:**
+
 - Produces capability enum `TENANT_IDP`, `MFA`, `SCIM`, `LDAP`, `SAML`.
 - Produces protocol enum `OIDC`, `SAML`, `LDAP`.
 - Produces immutable tenant-scoped references, MFA challenge/proof, SCIM command/result, and identity events.
@@ -86,6 +88,7 @@
 ### Task 2: Metering and billing SPI contracts
 
 **Files:**
+
 - Create: `lucidx-common/lucidx-metering-spi/pom.xml`
 - Create: `lucidx-common/lucidx-metering-spi/src/main/java/com/lucidx/common/metering/UsageEvent.java`
 - Create: `lucidx-common/lucidx-metering-spi/src/main/java/com/lucidx/common/metering/UsageRecorder.java`
@@ -102,6 +105,7 @@
 - Modify: `.github/test-gates.json`
 
 **Interfaces:**
+
 - Produces `UsageEvent(String eventId, long tenantId, Instant occurredAt, String metricCode, BigDecimal quantity, String unit, String source, @Nullable String subjectId)`.
 - Produces `UsageRecorder.record(UsageEvent)`.
 - Produces quota definition/decision contracts and `QuotaCenter.evaluate(long tenantId, String metricCode, BigDecimal requested)`.
@@ -129,6 +133,7 @@
 ### Task 3: Fail-closed isolation strategy contracts and registry
 
 **Files:**
+
 - Modify: `lucidx-common/lucidx-tenant-spi/src/main/java/com/lucidx/common/tenant/TenantDescriptor.java`
 - Create: `lucidx-common/lucidx-tenant-spi/src/main/java/com/lucidx/common/tenant/IsolationStrategyRegistry.java`
 - Create: `lucidx-common/lucidx-tenant-spi/src/test/java/com/lucidx/common/tenant/TenantDescriptorTest.java`
@@ -138,6 +143,7 @@
 - Modify: `.github/test-gates.json`
 
 **Interfaces:**
+
 - Produces validated `TenantDescriptor` invariants: ROW has no physical location, SCHEMA requires a valid schema and no datasource key, DATASOURCE requires a valid key and no schema.
 - Produces `IsolationStrategyRegistry(List<IsolationStrategy>)` with immutable strategy storage, duplicate-mode rejection, `supportedModes()`, and `require(IsolationMode)`.
 - Produces an ORM auto-configured registry that always retains the default ROW strategy unless the `lxRowIsolationStrategy` bean is explicitly replaced.
@@ -163,6 +169,7 @@
 ### Task 4: ADRs, feature-flag matrices, and pilot acceptance package
 
 **Files:**
+
 - Create: `docs/adr/README.md`
 - Create: `docs/adr/ADR-0001-tenant-identity-provider-extension.md`
 - Create: `docs/adr/ADR-0002-mfa-extension.md`
@@ -176,6 +183,7 @@
 - Modify: `docs/implementation/README.md`
 
 **Interfaces:**
+
 - Produces six ADRs with status `Proposed`, context, decision, non-goals, dependency direction, feature flag, test matrix, rollout/rollback, observability, and exit criteria.
 - Produces reserved default-off flags for tenant IdP, MFA, SCIM, LDAP, SAML, metering, billing, SCHEMA isolation, and DATASOURCE isolation.
 - Produces a pilot acceptance checklist for 2–3 real customers or internal business systems covering provisioning, permissions, code generation, files, notifications, audit, upgrade, recovery, security review, license review, artifact traceability, and commercial Go/No-Go.
@@ -199,10 +207,12 @@
 ### Task 5: Full verification and independent review
 
 **Files:**
+
 - Modify: `docs/implementation/README.md`
 - Modify: `.superpowers/sdd/2026-12-28-lucidx-phase-d-enterprise-extension-pilot/progress.md`
 
 **Interfaces:**
+
 - Produces final evidence for focused tests, full backend build, coverage, Java quality, dependency policy, secret/baseline/diff checks, and one independent read-only review.
 - Produces a single implementer fix pass for Critical/Important findings and deferred Minor records.
 

@@ -1,13 +1,14 @@
 """Verify Docker exports and inventory runtime and build dependencies without exporting raw scanner output."""
-from collections import Counter
-from contextlib import ExitStack
+
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import tarfile
+from collections import Counter
+from contextlib import ExitStack
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from bundle import ROOT, relative, sha, write_json
@@ -15,8 +16,18 @@ from bundle import ROOT, relative, sha, write_json
 
 def needs_review(expression):
     # This is triage only. Even familiar licenses need attribution and a distribution review.
-    return expression not in {"Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "0BSD",
-                              "CC0-1.0", "Unlicense", "Zlib", "BlueOak-1.0.0"}
+    return expression not in {
+        "Apache-2.0",
+        "MIT",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "ISC",
+        "0BSD",
+        "CC0-1.0",
+        "Unlicense",
+        "Zlib",
+        "BlueOak-1.0.0",
+    }
 
 
 def validate_scans(grype, trivy):
@@ -24,10 +35,17 @@ def validate_scans(grype, trivy):
     database = meta.get("db", {})
     status = database.get("status", database)
     results = trivy.get("Results")
-    if (meta.get("name") != "grype" or not meta.get("version") or not status.get("built")
-            or status.get("valid", True) is not True or not isinstance(grype.get("matches"), list)
-            or trivy.get("SchemaVersion") != 2 or not isinstance(results, list) or not results
-            or not all(r.get("Target") for r in results)):
+    if (
+        meta.get("name") != "grype"
+        or not meta.get("version")
+        or not status.get("built")
+        or status.get("valid", True) is not True
+        or not isinstance(grype.get("matches"), list)
+        or trivy.get("SchemaVersion") != 2
+        or not isinstance(results, list)
+        or not results
+        or not all(r.get("Target") for r in results)
+    ):
         raise ValueError("Missing scanner or database evidence")
     counts = {"grype": Counter(), "trivy": Counter()}
     findings = set()
@@ -46,8 +64,13 @@ def validate_scans(grype, trivy):
             findings.add(("trivy", item["VulnerabilityID"], level, item["PkgName"], item["InstalledVersion"]))
     if any(c["HIGH"] or c["CRITICAL"] for c in counts.values()):
         raise ValueError("High or critical vulnerability detected")
-    return {"severity": counts, "grype": meta["version"], "grypeDb": status["built"],
-            "trivy": trivy.get("Trivy", {}).get("Version"), "findings": sorted(findings)}
+    return {
+        "severity": counts,
+        "grype": meta["version"],
+        "grypeDb": status["built"],
+        "trivy": trivy.get("Trivy", {}).get("Version"),
+        "findings": sorted(findings),
+    }
 
 
 def require_catalog(role, artifacts, results):
@@ -55,15 +78,19 @@ def require_catalog(role, artifacts, results):
     scanned = {r.get("Type") for r in results}
     if role == "frontend-lock":
         lock = json.loads((ROOT / "lucidx-fe/package-lock.json").read_text(encoding="utf-8"))
-        expected = {(v.get("name", k.split("node_modules/")[-1]), v["version"])
-                    for k, v in lock["packages"].items() if k}
-        packages = {(a["Name"], a["Version"]) for r in results if r.get("Type") == "npm"
-                    for a in r.get("Packages", [])}
+        expected = {
+            (v.get("name", k.split("node_modules/")[-1]), v["version"]) for k, v in lock["packages"].items() if k
+        }
+        packages = {(a["Name"], a["Version"]) for r in results if r.get("Type") == "npm" for a in r.get("Packages", [])}
         inventory = {(a.get("name"), a.get("version")) for a in artifacts if a["type"] == "npm"}
         if not expected or not expected <= packages or not expected <= inventory:
             raise ValueError("Incomplete npm inventory including development dependencies")
-    elif ("apk" not in types or "alpine" not in scanned
-          or role != "frontend" and ("java-archive" not in types or "jar" not in scanned)):
+    elif (
+        "apk" not in types
+        or "alpine" not in scanned
+        or role != "frontend"
+        and ("java-archive" not in types or "jar" not in scanned)
+    ):
         raise ValueError("Missing OS or application catalog")
 
 
@@ -79,7 +106,7 @@ def application(role):
         if "srv/lucidx/index.html" not in result:
             raise ValueError("Build the frontend first")
         return result
-    jar, = (ROOT / "lucidx-services" / role / "target").glob("*.jar")
+    (jar,) = (ROOT / "lucidx-services" / role / "target").glob("*.jar")
     return {"opt/lucidx/app.jar": sha(jar)}
 
 
@@ -113,8 +140,7 @@ def verify_oci(path, identifier, revision, payload=None):
                 raise ValueError("Invalid OCI digest")
             name = "blobs/" + item["digest"].replace(":", "/")
             entry = entries.get(name)
-            if (not entry or not entry.isfile() or entry.size != item["size"]
-                    or metadata and entry.size > 16 * 1024**2):
+            if not entry or not entry.isfile() or entry.size != item["size"] or metadata and entry.size > 16 * 1024**2:
                 raise ValueError("Missing or mis-sized blob")
             with archive.extractfile(entry) as stream:
                 if metadata:
@@ -135,9 +161,13 @@ def verify_oci(path, identifier, revision, payload=None):
             raise ValueError("Expected one linux/amd64 manifest")
         manifest = descriptor(manifests[0], metadata=True)
         config = descriptor(manifest["config"], metadata=True)
-        if (manifest["config"]["digest"] != identifier or config["architecture"] != "amd64"
-                or config["os"] != "linux" or not manifest["layers"]
-                or config["config"]["Labels"].get("org.opencontainers.image.revision") != revision):
+        if (
+            manifest["config"]["digest"] != identifier
+            or config["architecture"] != "amd64"
+            or config["os"] != "linux"
+            or not manifest["layers"]
+            or config["config"]["Labels"].get("org.opencontainers.image.revision") != revision
+        ):
             raise ValueError("Image, platform or revision mismatch")
         for layer in manifest["layers"]:
             descriptor(layer)
@@ -145,17 +175,28 @@ def verify_oci(path, identifier, revision, payload=None):
             # The two Dockerfiles end with one JAR copy, or the Nginx config and static assets.
             copies = 2 if "etc/nginx/nginx.conf" in payload else 1
             with ExitStack() as stack:
-                streams = [stack.enter_context(archive.extractfile("blobs/" + layer["digest"].replace(":", "/")))
-                           for layer in manifest["layers"][-copies:]]
+                streams = [
+                    stack.enter_context(archive.extractfile("blobs/" + layer["digest"].replace(":", "/")))
+                    for layer in manifest["layers"][-copies:]
+                ]
                 verify_payload(streams, payload)
         return manifests[0]["digest"]
 
 
 def run(*cmd, cwd=None, timeout=600):
-    env = dict(os.environ, SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES="true", GRYPE_DB_AUTO_UPDATE="false",
-               SYFT_CHECK_FOR_APP_UPDATE="false", GRYPE_CHECK_FOR_APP_UPDATE="false", TRIVY_SKIP_VERSION_CHECK="true")
-    return subprocess.run(cmd, cwd=cwd, env=env, check=True, timeout=timeout,
-                          stdout=subprocess.PIPE).stdout.decode("utf-8").strip()
+    env = dict(
+        os.environ,
+        SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES="true",
+        GRYPE_DB_AUTO_UPDATE="false",
+        SYFT_CHECK_FOR_APP_UPDATE="false",
+        GRYPE_CHECK_FOR_APP_UPDATE="false",
+        TRIVY_SKIP_VERSION_CHECK="true",
+    )
+    return (
+        subprocess.run(cmd, cwd=cwd, env=env, check=True, timeout=timeout, stdout=subprocess.PIPE)
+        .stdout.decode("utf-8")
+        .strip()
+    )
 
 
 def databases():
@@ -181,8 +222,21 @@ def catalog(role, root, reference=None, identifier=None):
                 (work / target / name).write_bytes((ROOT / "lucidx-fe" / name).read_bytes())
         run("syft", "scan", *source, "-o", "syft-json=report.json", "-o", "cyclonedx-json=bom.json", cwd=temp)
         run("grype", "sbom:report.json", "-o", "json", "--file", "grype.json", "--fail-on", "high", cwd=temp)
-        run("trivy", *scan, "--skip-db-update", "--offline-scan", "--no-progress", "--format", "json",
-            "--scanners", "vuln,secret", "--output", "trivy.json", target, cwd=temp)
+        run(
+            "trivy",
+            *scan,
+            "--skip-db-update",
+            "--offline-scan",
+            "--no-progress",
+            "--format",
+            "json",
+            "--scanners",
+            "vuln,secret",
+            "--output",
+            "trivy.json",
+            target,
+            cwd=temp,
+        )
 
         def read(name):
             return json.loads((work / (name + ".json")).read_text(encoding="utf-8"))
@@ -190,21 +244,40 @@ def catalog(role, root, reference=None, identifier=None):
         syft, grype, trivy, bom = (read(key) for key in ("report", "grype", "trivy", "bom"))
         report = validate_scans(grype, trivy)
         require_catalog(role, syft["artifacts"], trivy["Results"])
-        if reference and (syft["source"]["metadata"]["imageID"] != identifier
-                          or grype["source"]["target"]["imageID"] != identifier
-                          or trivy["Metadata"]["ImageID"] != identifier):
+        if reference and (
+            syft["source"]["metadata"]["imageID"] != identifier
+            or grype["source"]["target"]["imageID"] != identifier
+            or trivy["Metadata"]["ImageID"] != identifier
+        ):
             raise ValueError("Scanner image differs from delivered image")
-        if (bom["bomFormat"] != "CycloneDX" or not bom["components"] or not report["trivy"]
-                or str(work).replace("\\", "/") in json.dumps(bom).replace("\\\\", "/")):
+        if (
+            bom["bomFormat"] != "CycloneDX"
+            or not bom["components"]
+            or not report["trivy"]
+            or str(work).replace("\\", "/") in json.dumps(bom).replace("\\\\", "/")
+        ):
             raise ValueError("Missing or nonportable CycloneDX bill of materials")
         write_json(cdx, bom)
-        report.update({"syft": syft["descriptor"]["version"], "packages": len(syft["artifacts"]),
-                       "sbomSha256": sha(cdx), "secrets": 0})
+        report.update(
+            {
+                "syft": syft["descriptor"]["version"],
+                "packages": len(syft["artifacts"]),
+                "sbomSha256": sha(cdx),
+                "secrets": 0,
+            }
+        )
         licenses = []
         for item in syft["artifacts"]:
             entries = [x.get("spdxExpression") or x["value"] for x in item.get("licenses") or []]
-            licenses.append((item["name"], item["version"], item["type"], entries,
-                             not entries or any(needs_review(x) for x in entries)))
+            licenses.append(
+                (
+                    item["name"],
+                    item["version"],
+                    item["type"],
+                    entries,
+                    not entries or any(needs_review(x) for x in entries),
+                )
+            )
         return report, sorted(licenses)
 
 
@@ -218,5 +291,11 @@ def export(role, reference, revision, root, *, sample=None):
     digest = verify_oci(archive, identifier, revision, payload)
     print(role, "verified OCI digest", digest, flush=True)
     summary, licenses = catalog(role, root, reference, identifier)
-    return {"reference": reference, "ociDigest": digest, "imageID": identifier, "archiveSha256": sha(archive),
-            "payloadSha256": payload, "scan": summary}, licenses
+    return {
+        "reference": reference,
+        "ociDigest": digest,
+        "imageID": identifier,
+        "archiveSha256": sha(archive),
+        "payloadSha256": payload,
+        "scan": summary,
+    }, licenses

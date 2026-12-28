@@ -62,7 +62,12 @@ services:
       APISIX_ADMIN_URL: ${APISIX_ADMIN_URL:?required}
       APISIX_GATEWAY_URL: ${APISIX_GATEWAY_URL:?required}
       LUCIDX_APIKEY_RECONCILE_ENABLED: "true"
-    secrets: [NACOS_PASSWORD, INTERNAL_API_TOKEN, DB_PASSWORD, APISIX_ADMIN_KEY, LUCIDX_APIKEY_MASTER_KEY]
+    secrets:
+      - NACOS_PASSWORD
+      - INTERNAL_API_TOKEN
+      - DB_PASSWORD
+      - APISIX_ADMIN_KEY
+      - LUCIDX_APIKEY_MASTER_KEY
 
   lucidx-auth:
     <<: *java
@@ -84,7 +89,13 @@ services:
         read_only: true
         bind:
           create_host_path: false
-    secrets: [NACOS_PASSWORD, INTERNAL_API_TOKEN, REDIS_PASSWORD, AUTH_WEB_CLIENT_SECRET, AUTH_SERVICE_CLIENT_SECRET, BFF_AUTH_CLIENT_SECRET]
+    secrets:
+      - NACOS_PASSWORD
+      - INTERNAL_API_TOKEN
+      - REDIS_PASSWORD
+      - AUTH_WEB_CLIENT_SECRET
+      - AUTH_SERVICE_CLIENT_SECRET
+      - BFF_AUTH_CLIENT_SECRET
 
   lucidx-gateway:
     <<: *java

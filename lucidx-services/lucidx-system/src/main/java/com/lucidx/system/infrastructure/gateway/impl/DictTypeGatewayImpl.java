@@ -43,12 +43,20 @@ public class DictTypeGatewayImpl implements DictTypeGateway {
 			.last("limit 1"))).map(DictTypeConverter::toDomain);
 	}
 
+	/**
+	 * 使用排他行锁读取类型，锁持续到事务提交。
+	 *
+	 * <p>修订令牌校验和删除前置数量检查都必须在该锁保护下执行。</p>
+	 */
 	@Override
 	public Optional<DictType> findForUpdate(long id) {
 		return Optional.ofNullable(this.dictTypeMapper.selectOne(Wrappers.<DictTypeDO>lambdaQuery()
 			.eq(DictTypeDO::getId, id).last("FOR UPDATE"))).map(DictTypeConverter::toDomain);
 	}
 
+	/**
+	 * 使用共享行锁读取类型，与类型修改或删除的排他锁互斥。
+	 */
 	@Override
 	public List<DictType> lockForItems(Set<String> codes) {
 		if (codes.isEmpty()) {
@@ -89,6 +97,9 @@ public class DictTypeGatewayImpl implements DictTypeGateway {
 		}
 	}
 
+	/**
+	 * 显式更新名称、说明和状态，避免编码或系统内置标记被覆盖。
+	 */
 	@Override
 	public void update(DictType dictType) {
 		DictTypeDO patch = new DictTypeDO();

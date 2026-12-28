@@ -1,4 +1,5 @@
 """Check the offline add-on assembly without Maven, a registry or a running host."""
+
 import re
 import sys
 import tempfile
@@ -11,8 +12,9 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "lucidx-deploy/scripts"))
 
-import prepare_extensions as bundle
-import run_local_stack as local
+# Imports follow sys.path setup so the scripts can run from a clean checkout.
+import prepare_extensions as bundle  # noqa: E402
+import run_local_stack as local  # noqa: E402
 
 
 class AssemblyTests(unittest.TestCase):
@@ -47,11 +49,15 @@ class AssemblyTests(unittest.TestCase):
         self.assertEqual(core, ["-jar", str(system)])
 
         enabled = local.launch_args("system", system, self.out)
-        self.assertEqual(enabled, [
-            "-Dloader.path=" + str(self.out),
-            "-cp", str(system),
-            "org.springframework.boot.loader.launch.PropertiesLauncher",
-        ])
+        self.assertEqual(
+            enabled,
+            [
+                "-Dloader.path=" + str(self.out),
+                "-cp",
+                str(system),
+                "org.springframework.boot.loader.launch.PropertiesLauncher",
+            ],
+        )
         with self.assertRaises(ValueError):
             local.launch_args("auth", system, self.out)
 
@@ -81,10 +87,13 @@ class AssemblyTests(unittest.TestCase):
     def test_only_selected_features_and_single_support_jar(self):
         bundle.prepare(self.root, self.out, ["rule"])
 
-        self.assertEqual(sorted(path.name for path in self.out.iterdir()), [
-            "lucidx-extension-support-1.0.jar",
-            "lucidx-rule-1.0.jar",
-        ])
+        self.assertEqual(
+            sorted(path.name for path in self.out.iterdir()),
+            [
+                "lucidx-extension-support-1.0.jar",
+                "lucidx-rule-1.0.jar",
+            ],
+        )
         with self.assertRaises(FileExistsError):
             bundle.prepare(self.root, self.out, ["report"])
 

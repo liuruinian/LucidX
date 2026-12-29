@@ -83,6 +83,15 @@ class ProjectToolsTest(unittest.TestCase):
                     self.assertIn("spring-boot-starter-validation", names)
                     self.assertIn("spring-boot-starter-webflux-test", names)
 
+    def test_mybatis_version_excludes_vulnerable_ognl(self):
+        document = ET.parse(ROOT / "lucidx-dependencies/pom.xml").getroot()
+        self.assertEqual("3.5.20", document.findtext("{*}properties/{*}mybatis.version"))
+        managed = {
+            (node.findtext("{*}groupId"), node.findtext("{*}artifactId")): node.findtext("{*}version")
+            for node in document.findall("{*}dependencyManagement/{*}dependencies/{*}dependency")
+        }
+        self.assertEqual("${mybatis.version}", managed.get(("org.mybatis", "mybatis")))
+
     def test_developer_tools_are_pinned_and_wired(self):
         requirements = (ROOT / ".github/requirements.txt").read_text("utf-8")
         self.assertIn("ruff==0.17.8", requirements)

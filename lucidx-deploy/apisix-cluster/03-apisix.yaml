@@ -5,13 +5,14 @@
 #   本机只有 2 个可调度节点（control-plane 带 NoSchedule 污点），DaemonSet 只能出 2 个实例
 #   且实例数被节点数绑死；Deployment 可以稳定有 3 个数据面实例，也能随时 scale 做演练。
 apiVersion: v1
-kind: ConfigMap
+kind: Secret
 metadata:
   name: apisix-config
   namespace: apisix
   labels:
     app: apisix
-data:
+type: Opaque
+stringData:
   # 只声明与默认值不同的部分；未声明的键由镜像内的 config-default.yaml 兜底
   config.yaml: |
     apisix:
@@ -208,6 +209,14 @@ spec:
         app: apisix
     spec:
       terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -229,6 +238,11 @@ spec:
         - name: apisix
           image: apache/apisix:3.21.0-debian
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ "ALL" ]
           ports:
             - name: http
               containerPort: 9080
@@ -283,13 +297,18 @@ spec:
               readOnly: true
             - name: logs
               mountPath: /usr/local/apisix/logs
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: config
-          configMap:
-            name: apisix-config
+          secret:
+            secretName: apisix-config
         - name: logs
           emptyDir:
             sizeLimit: 1Gi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
 ---
 # 网关入口（集群内）
 apiVersion: v1

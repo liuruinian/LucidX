@@ -35,8 +35,15 @@ class RuntimeTest(unittest.TestCase):
             body = path.read_text(encoding="utf-8")
             self.assertIn("from=runtime_patches", body)
             self.assertIn("apk --no-network verify", body)
-            self.assertIn("apk --no-network add", body)
+            self.assertIn("apk --no-network add --no-cache", body)
             self.assertNotIn("--allow-untrusted", body)
+
+    def test_service_image_removes_build_only_vulnerable_packages(self):
+        packages = json.loads(runtime_lock.LOCK.read_text(encoding="utf-8"))
+        self.assertIn("libexpat-2.11.0-r0.apk", packages)
+        self.assertNotIn("sqlite-libs-3.54.1-r1.apk", packages)
+        body = (DEFAULT_ROOT / "lucidx-deploy/docker/Dockerfile.service").read_text(encoding="utf-8")
+        self.assertIn("apk del --no-network gnupg sqlite-libs coreutils", body)
 
 
 if __name__ == "__main__":

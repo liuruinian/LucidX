@@ -158,7 +158,11 @@ CI 使用实际合并基点或推送前基点；本地未提交改动使用 `HEA
 | 脚本 | Python 与 PowerShell 入口存在重复逻辑 | 已建立统一 CLI、薄包装和脚本清单门禁 |
 | Python | 全仓 Ruff 存量违规与格式债务 | 已全量修复，CI 改为全仓强制检查 |
 | 依赖锁定 | npm、Python、PowerShell Gallery 传递依赖未全量 lock/hash 固化 | 已建立 npm lock/integrity、Python 全量 SHA-256 与 PowerShell 文件哈希门禁 |
-| 供应链 | 本机未执行 Syft/Grype/Trivy 扫描，且无现成 distribution/evidence | 已建立静态预检与受保护交付接线；实际扫描、法律复核和制品证据待授权环境执行 |
+| 供应链扫描 | 初扫与修复复扫均已完成；无现成 distribution/evidence | 初扫与 remediation 证据分别保存；仍需受保护 Linux 执行器和制品级复核 |
+| 基础镜像 | 已移除 GnuPG/SQLite/coreutils，升级 libexpat 2.11.0-r0；四 JAR 五镜像 Grype 均为 0 | 已修复并复扫；后续随基础镜像和 APK 锁更新持续验证 |
+| System 依赖 | BOM 已显式管理 MyBatis 3.5.20；System 回归 528 项通过 | 已修复并复扫；禁止传递依赖回退到 3.5.19 |
+| IaC | Critical/High 已清零；剩余 9 Medium、5 Low | 独立复核 Secret 读取、仓库白名单、etcd TLS/HEALTHCHECK，不静默豁免 |
+| 许可证 | 修复后 96 个唯一条目待法律复核，79 个缺少 Syft 可识别声明 | 补齐许可证元数据、第三方通知和再分发义务，取得独立法律批准 |
 
 ## 7. 验收命令
 

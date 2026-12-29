@@ -26,6 +26,7 @@
         <springdoc.version>2.8.6</springdoc.version>
         <knife4j.version>4.5.0</knife4j.version>
         <mybatis-plus.version>3.5.17</mybatis-plus.version>
+        <mybatis.version>3.5.20</mybatis.version>
         <postgresql.version>42.7.12</postgresql.version>
         <redisson.version>3.52.0</redisson.version>
         <spring-authorization-server.version>7.1.3</spring-authorization-server.version>
@@ -195,6 +196,11 @@
                 <groupId>com.baomidou</groupId>
                 <artifactId>mybatis-plus-jsqlparser</artifactId>
                 <version>${mybatis-plus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mybatis</groupId>
+                <artifactId>mybatis</artifactId>
+                <version>${mybatis.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.postgresql</groupId>

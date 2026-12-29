@@ -54,8 +54,8 @@
 | `00-namespace.yaml`                     | 命名空间 `apisix`（删命名空间即回收全部资源与 PVC）                                                   |
 | `01-secret.yaml`                        | Admin API 与 Grafana Secret 模板                                                   |
 | `02-etcd.yaml`                          | etcd 3 节点 StatefulSet + headless/client Service + PVC + PDB                        |
-| `03-apisix.yaml`                        | `config.yaml` ConfigMap + APISIX Deployment(3) + 3 个 Service + PDB                 |
-| `04-dashboard.yaml`                     | Dashboard 配置 ConfigMap + Deployment + Service                                      |
+| `03-apisix.yaml`                        | `config.yaml` Secret + APISIX Deployment(3) + 3 个 Service + PDB                    |
+| `04-dashboard.yaml`                     | Dashboard 配置 Secret + Deployment + Service                                         |
 | `05-ingress-controller.yaml`            | SA/RBAC + 配置 ConfigMap + Deployment(2, leader-elect) + GatewayProxy + IngressClass |
 | `06-nodeport.yaml`                      | 可选：NodePort（31080/31443/31180/31900）                                               |
 | `07-demo.yaml`                          | 演示后端 http-echo + 一条 Ingress + 一条 ApisixRoute                                       |

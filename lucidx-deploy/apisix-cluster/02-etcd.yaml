@@ -63,6 +63,14 @@ spec:
         app: etcd
     spec:
       terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       affinity:
         podAntiAffinity:
           # 只有 2 个可调度节点，用 preferred 避免第 3 个副本 Pending
@@ -77,6 +85,11 @@ spec:
         - name: etcd
           image: bitnamilegacy/etcd:3.5.21
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ "ALL" ]
           # 跳过 bitnami 的 setup 脚本，直接起 etcd
           command: [ "/opt/bitnami/etcd/bin/etcd" ]
           args:
@@ -135,6 +148,12 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /opt/bitnami/etcd/data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
   volumeClaimTemplates:
     - metadata:
         name: data

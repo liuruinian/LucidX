@@ -69,8 +69,14 @@ class ApisixTest(unittest.TestCase):
         env = deployment["spec"]["template"]["spec"]["containers"][0]["env"]
         key = next(item for item in env if item["name"] == "APISIX_ADMIN_KEY")
         self.assertEqual({"name": "apisix-admin", "key": "admin-key"}, key["valueFrom"]["secretKeyRef"])
-        config = next(item for item in api if item["kind"] == "ConfigMap")["data"]["config.yaml"]
+        config = next(item for item in api if item["kind"] == "Secret" and item["metadata"]["name"] == "apisix-config")[
+            "stringData"
+        ]["config.yaml"]
         self.assertIn("${{APISIX_ADMIN_KEY", config)
+        config_volume = next(
+            item for item in deployment["spec"]["template"]["spec"]["volumes"] if item["name"] == "config"
+        )
+        self.assertEqual("apisix-config", config_volume["secret"]["secretName"])
 
     def test_failed_apply_does_not_disclose_server_response(self):
         with patch.object(self.inject.subprocess, "run") as run:
@@ -79,3 +85,57 @@ class ApisixTest(unittest.TestCase):
             with self.assertRaises(RuntimeError) as error:
                 self.inject.apply(self.values)
             self.assertTrue(all(value not in str(error.exception) for value in self.values.values()))
+
+    def test_apisix_workloads_use_restricted_security_context(self):
+        for name in (
+            "02-etcd.yaml",
+            "03-apisix.yaml",
+            "04-dashboard.yaml",
+            "05-ingress-controller.yaml",
+            "07-demo.yaml",
+            "08-observability.yaml",
+        ):
+            for item in yaml.safe_load_all((CLUSTER / name).read_text(encoding="utf-8")):
+                if item.get("kind") not in {"Deployment", "StatefulSet"}:
+                    continue
+                pod = item["spec"]["template"]["spec"]
+                context = pod["securityContext"]
+                self.assertTrue(context["runAsNonRoot"])
+                self.assertGreater(context["runAsUser"], 10000)
+                self.assertGreater(context["runAsGroup"], 10000)
+                self.assertEqual({"type": "RuntimeDefault"}, context["seccompProfile"])
+                for container in pod["containers"]:
+                    security = container["securityContext"]
+                    self.assertFalse(security["allowPrivilegeEscalation"])
+                    self.assertTrue(security["readOnlyRootFilesystem"])
+                    self.assertEqual(["ALL"], security["capabilities"]["drop"])
+
+    def test_ingress_secret_access_is_namespaced_and_explicit(self):
+        items = list(yaml.safe_load_all((CLUSTER / "05-ingress-controller.yaml").read_text(encoding="utf-8")))
+        cluster_role = next(item for item in items if item["kind"] == "ClusterRole")
+        for rule in cluster_role["rules"]:
+            self.assertNotIn("secrets", rule.get("resources", []))
+        role = next(
+            item
+            for item in items
+            if item["kind"] == "Role" and item["metadata"]["name"] == "apisix-ingress-secret-reader"
+        )
+        self.assertEqual("apisix", role["metadata"]["namespace"])
+        self.assertIn({"apiGroups": [""], "resources": ["secrets"], "verbs": ["get", "list", "watch"]}, role["rules"])
+        binding = next(
+            item
+            for item in items
+            if item["kind"] == "RoleBinding" and item["metadata"]["name"] == "apisix-ingress-secret-reader"
+        )
+        self.assertEqual("apisix", binding["metadata"]["namespace"])
+        self.assertEqual("apisix-ingress-secret-reader", binding["roleRef"]["name"])
+        self.assertIn(
+            {"kind": "ServiceAccount", "name": "apisix-ingress-controller", "namespace": "apisix"}, binding["subjects"]
+        )
+        leader = next(
+            item
+            for item in items
+            if item["kind"] == "Role" and item["metadata"]["name"] == "apisix-ingress-leader-election-role"
+        )
+        for rule in leader["rules"]:
+            self.assertNotIn("configmaps", rule.get("resources", []))

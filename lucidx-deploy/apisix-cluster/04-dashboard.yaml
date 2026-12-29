@@ -15,10 +15,23 @@ spec:
       labels:
         app: apisix-dashboard
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: apisix-dashboard
           image: apache/apisix-dashboard:3.0.1-alpine
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ "ALL" ]
           ports:
             - name: http
               containerPort: 9000
@@ -48,10 +61,15 @@ spec:
               mountPath: /usr/local/apisix-dashboard/conf/conf.yaml
               subPath: conf.yaml
               readOnly: true
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: conf
           secret:
             secretName: apisix-dashboard-conf
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi
 ---
 apiVersion: v1
 kind: Service

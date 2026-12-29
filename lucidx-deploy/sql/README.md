@@ -96,7 +96,7 @@ psql -h <host> -U postgres -d lucidx -f lucidx-deploy/sql/dev/seed-platform-admi
 
 Flyway 执行顺序：`V*` 版本迁移按版本号升序执行，随后执行 `R__*` 可重复种子。
 
-System 只打包上述两级目录中的直属脚本。扩展目录独立打包，启用方式、迁移历史表和回退条件见 [可选模块操作说明](../../docs/ops/EXTENSIONS.md)。V11 的 PostgreSQL 语句级触发器维护权限修订号，导入和恢复不得在业务流量中绕过触发器。V12、V14 分别补齐审计隔离、游标与 API-Key 对账索引。
+System 只打包上述两级目录中的直属脚本。扩展目录独立打包，启用方式、迁移历史表和回退条件见 [可选模块操作说明](../../lucidx-extensions/README.md)。V11 的 PostgreSQL 语句级触发器维护权限修订号，导入和恢复不得在业务流量中绕过触发器。V12、V14 分别补齐审计隔离、游标与 API-Key 对账索引。
 
 ## 审计大表月度维护
 
@@ -115,6 +115,6 @@ ORDER BY relid;
 - 按 [PostgreSQL 分区约束](https://www.postgresql.org/docs/16/ddl-partitioning.html)，父表唯一约束含 `occurred_at`。全局事件 ID 的去重依赖 `lx_sys_audit_receipt` 主键及同一事务内的批量写入。禁止绕开收据直接插入或删除正文。应用回退时保留分区和收据。已写入新事件后不能仅将默认分区改回原表。
 
 V15 在现有 API-Key 绑定上追加操作、租约和联动标记，默认只同步标签。旧版对账器无法识别待删除和待写凭证的记录。
-升级、回退和故障补偿先按[同步操作说明](../../docs/implementation/security.md)排空旧写入并检查待办。
+升级、回退和故障补偿先排空旧写入并检查待办。
 
-V16 的用户级撤销、资源乐观并发和文件事务边界升级/回退步骤见[生产安全说明](../../docs/implementation/security.md#阶段-a用户级撤销资源版本与文件事务边界)。
+V16 的用户级撤销、资源乐观并发和文件事务边界升级/回退步骤必须按变更评审执行。

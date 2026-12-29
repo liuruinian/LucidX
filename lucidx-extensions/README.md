@@ -31,21 +31,21 @@ java "-Dloader.path=$plugins" "-Dlucidx.extensions.workflow.enabled=true" `
 
 ## 阶段 D 企业扩展契约（默认关闭）
 
-阶段 D 只交付纯 Java SPI、ADR、功能开关矩阵和试点验收清单，不实现 MFA、SCIM、LDAP/SAML、计量账单或 SCHEMA/DATASOURCE 适配器，也不新增 Flyway 迁移。
+阶段 D 只交付纯 Java SPI 和功能开关矩阵，不实现 MFA、SCIM、LDAP/SAML、计量账单或 SCHEMA/DATASOURCE 适配器，也不新增 Flyway 迁移。ADR 编号仅作历史标识，试点验收要求以受控记录为准。
 
 | 能力 | SPI / 契约 | 保留开关 | 默认值 | ADR |
 | --- | --- | --- | --- | --- |
-| 租户 IdP | `lucidx-identity-spi` | `lucidx.extensions.identity.tenant-idp.enabled` | `false` | [ADR-0001](../adr/ADR-0001-tenant-identity-provider-extension.md) |
-| MFA | `lucidx-identity-spi` | `lucidx.extensions.identity.mfa.enabled` | `false` | [ADR-0002](../adr/ADR-0002-mfa-extension.md) |
-| SCIM | `lucidx-identity-spi` | `lucidx.extensions.identity.scim.enabled` | `false` | [ADR-0003](../adr/ADR-0003-scim-extension.md) |
-| LDAP | `lucidx-identity-spi` | `lucidx.extensions.identity.ldap.enabled` | `false` | [ADR-0004](../adr/ADR-0004-ldap-saml-federation-extension.md) |
-| SAML | `lucidx-identity-spi` | `lucidx.extensions.identity.saml.enabled` | `false` | [ADR-0004](../adr/ADR-0004-ldap-saml-federation-extension.md) |
-| 计量 | `lucidx-metering-spi` | `lucidx.extensions.metering.enabled` | `false` | [ADR-0005](../adr/ADR-0005-metering-billing-boundary.md) |
-| 账单只读 | `lucidx-metering-spi` | `lucidx.extensions.billing.enabled` | `false` | [ADR-0005](../adr/ADR-0005-metering-billing-boundary.md) |
-| SCHEMA 隔离 | `TenantDescriptor` / `IsolationStrategyRegistry` | `lucidx.tenant.isolation.schema.enabled` | `false` | [ADR-0006](../adr/ADR-0006-isolation-strategy-extension.md) |
-| DATASOURCE 隔离 | `TenantDescriptor` / `IsolationStrategyRegistry` | `lucidx.tenant.isolation.datasource.enabled` | `false` | [ADR-0006](../adr/ADR-0006-isolation-strategy-extension.md) |
+| 租户 IdP | `lucidx-identity-spi` | `lucidx.extensions.identity.tenant-idp.enabled` | `false` | ADR-0001 |
+| MFA | `lucidx-identity-spi` | `lucidx.extensions.identity.mfa.enabled` | `false` | ADR-0002 |
+| SCIM | `lucidx-identity-spi` | `lucidx.extensions.identity.scim.enabled` | `false` | ADR-0003 |
+| LDAP | `lucidx-identity-spi` | `lucidx.extensions.identity.ldap.enabled` | `false` | ADR-0004 |
+| SAML | `lucidx-identity-spi` | `lucidx.extensions.identity.saml.enabled` | `false` | ADR-0004 |
+| 计量 | `lucidx-metering-spi` | `lucidx.extensions.metering.enabled` | `false` | ADR-0005 |
+| 账单只读 | `lucidx-metering-spi` | `lucidx.extensions.billing.enabled` | `false` | ADR-0005 |
+| SCHEMA 隔离 | `TenantDescriptor` / `IsolationStrategyRegistry` | `lucidx.tenant.isolation.schema.enabled` | `false` | ADR-0006 |
+| DATASOURCE 隔离 | `TenantDescriptor` / `IsolationStrategyRegistry` | `lucidx.tenant.isolation.datasource.enabled` | `false` | ADR-0006 |
 
-这些开关名称当前仅作为后续扩展的保留契约，没有运行装配。适配器未实现或配置不完整时，开启对应开关必须失败关闭。真实试点选择、验收矩阵、安全/许可证审查和 Go/No-Go 标准见 [试点验收清单](PILOT_ACCEPTANCE.md)。
+这些开关名称当前仅作为后续扩展的保留契约，没有运行装配。适配器未实现或配置不完整时，开启对应开关必须失败关闭。真实试点选择、验收矩阵、安全/许可证审查和 Go/No-Go 标准由受控验收记录定义。
 
 种子仅注册目录、菜单、按钮和 API，不给既有角色授权。平台审核产品包和企业权限池，再在企业内授权角色，刷新会话。角色的菜单展开会带入部分下级权限，分配前核对最终权限集。停用模块后 System 保留资源及历史授权，过滤新签发的快照和旧令牌请求的导航。重新启用前重新审核留存授权并使旧会话失效。不要把一个已有模块的目录、菜单 ID 或权限前缀挪作他用。
 
@@ -73,7 +73,7 @@ pass RETURN 放行
 
 ### Flowable 8 表审查清单
 
-使用 Flowable 8.0.0 的 PostgreSQL common、engine、history 脚本。原始 LF 文件摘要见 V110000_1 的头注释。许可遵循 Apache-2.0。引擎关闭自动建表、异步执行、IDM 和事件注册。模型、任务、历史的访问见 [ApprovalEngine](../../lucidx-extensions/lucidx-workflow/src/main/java/com/lucidx/workflow/infrastructure/ApprovalEngine.java)。Flowable 使用宿主事务，见 [Spring 集成](https://www.flowable.com/open-source/docs/bpmn/ch05-Spring) 与 [多租户说明](https://www.flowable.com/open-source/docs/bpmn/ch18-Advanced)。
+使用 Flowable 8.0.0 的 PostgreSQL common、engine、history 脚本。原始 LF 文件摘要见 V110000_1 的头注释。许可遵循 Apache-2.0。引擎关闭自动建表、异步执行、IDM 和事件注册。模型、任务、历史的访问见 [ApprovalEngine](lucidx-workflow/src/main/java/com/lucidx/workflow/infrastructure/ApprovalEngine.java)。Flowable 使用宿主事务，见 [Spring 集成](https://www.flowable.com/open-source/docs/bpmn/ch05-Spring) 与 [多租户说明](https://www.flowable.com/open-source/docs/bpmn/ch18-Advanced)。
 
 以下 32 张表属于引擎私有结构。部分存在直接租户列，部分通过所属流程、部署、任务或历史实例关联。只有版本和引擎级元数据可跨租户共享。不得将这些表用于业务 Mapper、租户忽略名单或普通报表源。禁用通用引擎 REST，先按租户和主体解析对象，再按唯一 ID 执行受控操作。任何引擎升级须复核下列关联和引擎 DDL。
 
@@ -101,7 +101,7 @@ V140000_1 扩展 V9 的投递渠道检查约束。先部署能按本实例可用
 
 启用开放入口时只允许 APISIX 所在网络访问 System 专用 TLS 服务，不能对外发布 Java 端口。按环境提供宿主 TLS、内部 DNS 和可信 CA。在真正提供 TLS 的实例上启用 `lucidx.extensions.integration.open=true`，由 Secret 注入 `lucidx.extensions.integration.edge-token`。APISIX 工作进程须通过 `nginx_config.envs` 和容器 Secret 获取同一个 `LUCIDX_EDGE_TOKEN`。此值独立于内部调用、短信和 APISIX Admin 凭据，不得向客户端返回或进入日志。禁止给普通路由管理者 APISIX Admin 写权限。
 
-仅平台运维审核并下发 [专用路由](../../lucidx-deploy/apisix-cluster/extensions/status.yaml)，Admin API 目标为 `PUT /apisix/admin/routes/lx_ext_key_status_v1`，正文为该 YAML 转成的 JSON。核对受信任的固定上游地址、端口和证书主机名。模板假设使用专用的 `lucidx-system.lucidx.svc.cluster.local:8443`，并要求 APISIX 验证上游证书。默认安装不创建该 TLS 监听器。路由独立于可由业务管理员注册的动态路由，不允许把跳间凭据转发给自选地址。回读比对后，再对单个企业的专用 Key 授权。
+仅平台运维审核并下发 [专用路由](../lucidx-deploy/apisix-cluster/extensions/status.yaml)，Admin API 目标为 `PUT /apisix/admin/routes/lx_ext_key_status_v1`，正文为该 YAML 转成的 JSON。核对受信任的固定上游地址、端口和证书主机名。模板假设使用专用的 `lucidx-system.lucidx.svc.cluster.local:8443`，并要求 APISIX 验证上游证书。默认安装不创建该 TLS 监听器。路由独立于可由业务管理员注册的动态路由，不允许把跳间凭据转发给自选地址。回读比对后，再对单个企业的专用 Key 授权。
 
 - 客户端只签名 `GET /open/lucidx/v1/status` 和 GMT Date，HMAC-SHA256 有效时钟偏差最多 60 秒。APISIX 校验后清除签名，覆盖 Consumer 名称，按受管标签限制，再覆盖跳间令牌。System 逐次读取绑定、版本、账号及租户状态并检查专用授权，只返回授权标识、标签和状态。该接口拒绝查询字符串、Cookie 及透传的 Authorization。配置见 [HMAC](https://apisix.apache.org/docs/apisix/plugins/hmac-auth/)、[ACL](https://apisix.apache.org/docs/apisix/plugins/acl/)、[请求头重写](https://apisix.apache.org/docs/apisix/plugins/proxy-rewrite/)。
 - 令牌用 [APISIX Secret 环境引用](https://apisix.apache.org/docs/apisix/terminology/secret/) 解析，上游用 [Admin API TLS 配置](https://apisix.apache.org/docs/apisix/admin-api/) 校验证书。独立安全链只匹配该 GET 路径，其余请求继续使用宿主安全链，详见 [Spring Security 多安全链](https://docs.spring.io/spring-security/reference/servlet/configuration/java.html)。

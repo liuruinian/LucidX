@@ -1,7 +1,7 @@
 # LucidX 后端 DDD / COLA 架构编程规范
 
 > 适用范围：LucidX 仓库全部后端 Java 模块（`lucidx-common`、`lucidx-api`、`lucidx-starters`、`lucidx-services`、`lucidx-tooling`），以及配套的 SQL、配置、前端速查约定。
-> 事实来源为根聚合 POM、父 POM、BOM、服务配置与自动化测试。实施进度见 [执行记录](implementation/README.md)。
+> 事实来源为根聚合 POM、父 POM、BOM、服务配置与自动化测试。
 > JDK 21 / Maven ≥ 3.8.2 / Spring Boot 4.1.3 / Spring Cloud 2025.1.5 / Spring Cloud Alibaba 2025.1.0.0 / SAS 7.1.3 / Nacos 3.2.4 / PostgreSQL 16 / Redis Cluster / MyBatis-Plus 3.5.17 / Vue 3 + Vite 8。
 
 ---
@@ -405,7 +405,7 @@ public record LxTenant(
 - `platformWide` 必须由「租户类型 + 角色」联合判定，不能只看角色；`LxTenant.allowsWrite()` 在平台全租户视图返回 `false`。
 - `TenantContextHolder` 使用普通 `ThreadLocal`，**禁止 `InheritableThreadLocal`**（线程池复用会串租户）；异步/线程池任务必须显式用 `callWith` / `runWith` / `wrap` 传递并恢复上下文。
 - `TenantContextHolder.require()` 在无上下文时抛 `TENANT_REQUIRED`；过滤器在 `finally` 中清理 ThreadLocal 与 MDC。
-- 隔离模式枚举预留 `SCHEMA`/`DATASOURCE` 与 `IsolationStrategy` SPI，当前只实现 `ROW`。`TenantDescriptor` 在构造时校验模式与物理落点，`IsolationStrategyRegistry` 拒绝重复模式并对未实现模式失败关闭；ORM Starter 默认保留 ROW 策略，新增实现不改变业务调用方。阶段 D 只交付契约和注册表，不实现 schema 切换、动态数据源或按租户 DDL，详见 [ADR-0006](adr/ADR-0006-isolation-strategy-extension.md)。
+- 隔离模式枚举预留 `SCHEMA`/`DATASOURCE` 与 `IsolationStrategy` SPI，当前只实现 `ROW`。`TenantDescriptor` 在构造时校验模式与物理落点，`IsolationStrategyRegistry` 拒绝重复模式并对未实现模式失败关闭；ORM Starter 默认保留 ROW 策略，新增实现不改变业务调用方。阶段 D 只交付契约和注册表，不实现 schema 切换、动态数据源或按租户 DDL。
 
 ### 7.2 过滤器链与安全入口
 
@@ -443,7 +443,7 @@ public record LxTenant(
 
 - **统一资源树** `lx_sys_resource`：`DIR / MENU / BUTTON / API` 共一棵树；`scope=P` 平台专属、`scope=T` 租户可用；`BUTTON` 与 `API` 共用 `perms`，结构上避免“有按钮无接口权限”。
 - **权限池** `lx_sys_tenant_resource`：企业可用资源上限，按来源分 `PACKAGE`（产品包闭包）与 `MANUAL`（手工补充），有效池为并集；平台租户不受池限制；产品包绑定/更新自动同步 `PACKAGE` 行并清理超权角色授权；池授权只允许 `T` 类资源并写时展开闭包。
-- **角色授权快照**支持两种提交方式。只传 `resourceIds` 时，服务端保留写时展开自身与全部子孙的旧契约。同时传入 `expectedResourceIds` 时，服务端核对原授权，再按精确勾选保存。两条路径的预览与保存共用 `RoleGrantPolicy`，检查资源存在性、企业权限池与 2000 项上限。目标集合不变时不递增会话版本。详见[角色管理与授权校验](implementation/role-management.md)。
+- **角色授权快照**支持两种提交方式。只传 `resourceIds` 时，服务端保留写时展开自身与全部子孙的旧契约。同时传入 `expectedResourceIds` 时，服务端核对原授权，再按精确勾选保存。两条路径的预览与保存共用 `RoleGrantPolicy`，检查资源存在性、企业权限池与 2000 项上限。目标集合不变时不递增会话版本。
 - **导航查询** `/system/menu/nav`：只返回 `DIR + MENU`；过滤条件为 `active`、`visible=true`、权限 `perms`（为 null 或 authorities 命中）、企业租户还需在权限池且 `scope=T`；平台租户是管理者不受池限制；祖先目录沿 `parentId` 补全但同样要求 `active && visible`（隐藏目录连同其下菜单一起隐藏）；无权限返回空数组而不是整棵树。
 - **管理接口权限**：资源/租户/用户/角色/字典/API-Key 的每个接口都配 `@PreAuthorize`；权限点命名 `system:{domain}:{action}`（如 `system:tenant:list/create/update/delete`、`system:menu:list/create/update/delete`、`system:dict:list/create/update/delete`、`system:apikey:list/create/update/delete/authorize/sync/debug`）。
 
@@ -520,7 +520,7 @@ public record LxTenant(
 
 - 服务通过 `spring.config.import` 显式导入 Nacos Data ID（`optional:nacos:...`），关闭 SCA 重复校验（`spring.cloud.nacos.config.import-check.enabled=false`）。
 - `SystemBootstrapConfigTest` 必须守护：Nacos 导入项、permit-all 清单、ignore-tables 全量、内部令牌/JWT 地址来自环境变量、下划线转驼峰开启。新增配置文件或结构性项要同步该测试。
-- Nacos 配置发布使用 ASCII 入口 `lucidx-deploy/nacos/Publish-NacosConfig.ps1`。它调用 `scripts/ops_nacos.py`，经 HTTPS 发送 UTF-8 内容，校验业务状态并逐项回读比对。更新前留存快照，按[配置操作手册](ops/README.md#nacos-配置)串行发布。
+- Nacos 配置发布使用 ASCII 入口 `lucidx-deploy/nacos/Publish-NacosConfig.ps1`。它调用 `scripts/ops_nacos.py`，经 HTTPS 发送 UTF-8 内容，校验业务状态并逐项回读比对。更新前留存快照并串行发布。
 
 ### 8.4 日志与 JSON 口径
 
@@ -721,7 +721,7 @@ lucidx-fe/src/
 - [ ] 领域纯逻辑有单元测试；ArchUnit 自动守护已接入；新 Gateway/Mapper 有集成或迁移测试。
 - [ ] 新 Starter 能力补齐 ApplicationContextRunner 四件套；新 starter 自动装配类位于 `autoconfigure` 包且带 `enabled` 开关。
 - [ ] `mvn verify`（必要时 `-Dlucidx.testcontainers=true`）、前端 `test:unit`、`lint`、`type-check`、`format:check`、`build` 全绿。
-- [ ] 影响接口/权限/SQL/前端交互的变更同步更新 `docs/adr/`、`docs/implementation/` 或活跃计划；已完成计划归档到 `docs/archive/plans/`。
+- [ ] 影响接口/权限/SQL/前端交互的变更同步更新相关测试、配置和架构规范，并在变更说明中记录。
 
 ### Code Review 一票否决项
 

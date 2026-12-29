@@ -36,7 +36,7 @@ class CodegenCliTest {
 		Files.createDirectories(this.root.resolve("lucidx-deploy/sql/migration"));
 		Files.createDirectories(this.root.resolve("lucidx-deploy/sql/seed"));
 		this.manifest = this.root.resolve("spec.json");
-		this.original = Files.readString(Path.of("../../docs/codegen/asset.json"));
+		this.original = Files.readString(Path.of("src/test/resources/asset.json"));
 		Files.writeString(this.manifest, this.original);
 	}
 

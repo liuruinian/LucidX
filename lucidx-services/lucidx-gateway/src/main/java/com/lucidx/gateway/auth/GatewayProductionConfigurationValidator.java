@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 public final class GatewayProductionConfigurationValidator implements InitializingBean {
 	private static final Set<String> PUBLIC_PATHS = Set.of("/oauth2/**", "/login", "/connect/**",
-		"/bff/**", "/actuator/health/**", "/actuator/info", "/error");
+		"/bff/**", "/ai-public/**", "/actuator/health/**", "/actuator/info", "/error");
 	private final LxGatewayAuthProperties properties;
 	private final Environment environment;
 

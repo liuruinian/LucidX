@@ -32,6 +32,12 @@ const router = createRouter({
           component: () => import('@/views/DesignSystemView.vue'),
           meta: { title: '设计系统' },
         },
+        {
+          path: 'ai',
+          name: 'ai-dashboard',
+          component: () => import('@/views/ai/AiDashboardView.vue'),
+          meta: { title: 'AI 工作台', perm: 'ai:supplier:list' },
+        },
       ],
     },
     {
@@ -45,6 +51,12 @@ const router = createRouter({
       name: 'developer',
       component: () => import('@/views/developer/DeveloperPortalView.vue'),
       meta: { public: true, title: 'OpenAPI 开发者门户' },
+    },
+    {
+      path: '/ai/chat/:uuid',
+      name: 'ai-public-chat',
+      component: () => import('@/views/ai/PublicChatView.vue'),
+      meta: { public: true, title: 'AI 对话' },
     },
     {
       path: '/:pathMatch(.*)*',

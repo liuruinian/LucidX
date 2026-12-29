@@ -53,5 +53,6 @@
         <module>lucidx-services/lucidx-auth</module>
         <module>lucidx-services/lucidx-bff</module>
         <module>lucidx-services/lucidx-gateway</module>
+        <module>lucidx-services/lucidx-ai</module>
     </modules>
 </project>

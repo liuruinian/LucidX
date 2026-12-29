@@ -1,0 +1,63 @@
+server:
+  port: 8084
+  shutdown: graceful
+
+spring:
+  application:
+    name: lucidx-ai
+  datasource:
+    url: ${AI_DB_URL:jdbc:postgresql://127.0.0.1:5432/lucidx}
+    username: ${AI_DB_USERNAME:lucidx}
+    password: ${AI_DB_PASSWORD:}
+  flyway:
+    enabled: ${LUCIDX_AI_FLYWAY_ENABLED:true}
+    table: flyway_history_ai
+    locations: classpath:db/extensions/ai
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      username: ${NACOS_USERNAME:}
+      password: ${NACOS_PASSWORD:}
+      config:
+        namespace: ${NACOS_CONFIG_NAMESPACE:}
+        group: ${NACOS_GROUP:LUCIDX}
+        import-check:
+          enabled: false
+      discovery:
+        namespace: ${NACOS_DISCOVERY_NAMESPACE:${NACOS_CONFIG_NAMESPACE:}}
+        group: ${NACOS_GROUP:LUCIDX}
+  config:
+    import:
+      - optional:nacos:application-common.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+      - optional:nacos:shared-db.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+      - optional:nacos:shared-redis.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+      - optional:nacos:lucidx-ai.yaml?group=${NACOS_GROUP:LUCIDX}&refreshEnabled=true
+
+lucidx:
+  ai:
+    enabled: ${LUCIDX_AI_ENABLED:false}
+    public-chat-enabled: ${LUCIDX_AI_PUBLIC_CHAT_ENABLED:false}
+    rag-enabled: ${LUCIDX_AI_RAG_ENABLED:false}
+    tools:
+      file-terminal-enabled: ${LUCIDX_AI_FILE_TERMINAL_ENABLED:false}
+      stdio-enabled: ${LUCIDX_AI_STDIO_ENABLED:false}
+    secrets-master-key: ${LUCIDX_AI_SECRETS_MASTER_KEY:}
+    public-token-secret: ${LUCIDX_AI_PUBLIC_TOKEN_SECRET:}
+    stream:
+      max-duration-ms: ${LUCIDX_AI_STREAM_MAX_DURATION_MS:300000}
+      heartbeat-ms: ${LUCIDX_AI_STREAM_HEARTBEAT_MS:15000}
+    quota:
+      max-runs-per-minute: ${LUCIDX_AI_MAX_RUNS_PER_MINUTE:60}
+      max-tokens-per-run: ${LUCIDX_AI_MAX_TOKENS_PER_RUN:16000}
+    worker:
+      enabled: ${LUCIDX_AI_WORKER_ENABLED:false}
+      group: ${LUCIDX_AI_WORKER_GROUP:ai-workers}
+      consumer: ${LUCIDX_AI_WORKER_CONSUMER:${HOSTNAME:ai-worker}}
+      poll-ms: ${LUCIDX_AI_WORKER_POLL_MS:500}
+      stale-after-ms: ${LUCIDX_AI_WORKER_STALE_AFTER_MS:60000}
+      batch-size: ${LUCIDX_AI_WORKER_BATCH_SIZE:10}
+  security:
+    permit-all:
+      - /actuator/health/**
+      - /actuator/info
+      - /error

@@ -4,6 +4,7 @@ package com.lucidx.common.resilience;
 public enum Target {
 	AUTH,
 	GATEWAY,
+	AI_GATEWAY,
 	JWKS,
 	AUDIT
 }

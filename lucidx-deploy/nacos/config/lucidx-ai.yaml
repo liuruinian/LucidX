@@ -1,0 +1,23 @@
+server:
+  port: 8084
+spring:
+  application:
+    name: lucidx-ai
+lucidx:
+  smoke:
+    marker: lucidx-ai.yaml@${NACOS_GROUP:LUCIDX}
+  ai:
+    enabled: ${LUCIDX_AI_ENABLED:false}
+    public-chat-enabled: ${LUCIDX_AI_PUBLIC_CHAT_ENABLED:false}
+    rag-enabled: ${LUCIDX_AI_RAG_ENABLED:false}
+    tools:
+      file-terminal-enabled: ${LUCIDX_AI_FILE_TERMINAL_ENABLED:false}
+      stdio-enabled: ${LUCIDX_AI_STDIO_ENABLED:false}
+    secrets-master-key: ${LUCIDX_AI_SECRETS_MASTER_KEY:}
+    public-token-secret: ${LUCIDX_AI_PUBLIC_TOKEN_SECRET:}
+    stream:
+      max-duration-ms: ${LUCIDX_AI_STREAM_MAX_DURATION_MS:300000}
+      heartbeat-ms: ${LUCIDX_AI_STREAM_HEARTBEAT_MS:15000}
+    quota:
+      max-runs-per-minute: ${LUCIDX_AI_MAX_RUNS_PER_MINUTE:60}
+      max-tokens-per-run: ${LUCIDX_AI_MAX_TOKENS_PER_RUN:16000}

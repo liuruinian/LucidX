@@ -22,7 +22,8 @@ public class LxGatewayAuthProperties {
 	 * 免鉴权路径（Ant 风格）：登录/换令牌/健康检查
 	 */
 	private List<@Pattern(regexp = "/(?![*]{1,2}$).*") String> publicPaths = List.of(
-		"/oauth2/**", "/login", "/connect/**", "/bff/**", "/actuator/health/**", "/actuator/info", "/error");
+		"/oauth2/**", "/login", "/connect/**", "/bff/**", "/ai-public/**", "/actuator/health/**",
+		"/actuator/info", "/error");
 
 	/**
 	 * auth 的 JWKS 地址（内网直连，避免验签走网关造成回环）

@@ -49,6 +49,24 @@ spring:
                 lx-concurrency: 128
               predicates:
                 - Path=/system/**
+            - id: lucidx-ai
+              uri: lb://lucidx-ai
+              metadata:
+                lx-rate: 30
+                lx-burst: 60
+                lx-concurrency: 64
+                lx-timeout-ms: 600000
+              predicates:
+                - Path=/ai/**
+            - id: lucidx-ai-public
+              uri: lb://lucidx-ai
+              metadata:
+                lx-rate: 10
+                lx-burst: 20
+                lx-concurrency: 32
+                lx-timeout-ms: 600000
+              predicates:
+                - Path=/ai-public/**
 
 lucidx:
   smoke:

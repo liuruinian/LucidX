@@ -11,6 +11,7 @@ import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.web.reactive.function.client.ClientResponse;
 
@@ -42,6 +43,11 @@ final class BffResponseWriter {
 		}
 
 		Flux<DataBuffer> body = source.bodyToFlux(DataBuffer.class);
+		if (MediaType.TEXT_EVENT_STREAM.isCompatibleWith(source.headers().contentType().orElse(null))) {
+			headers.remove(HttpHeaders.CONTENT_LENGTH);
+			prepare(target, source, headers, -1);
+			return target.writeWith(body.doOnDiscard(DataBuffer.class, DataBufferUtils::release));
+		}
 		if (error || (declared >= 0 && declared <= BUFFER_LIMIT)) {
 			return DataBufferUtils.join(body, BUFFER_LIMIT)
 				.map(this::readAndRelease)

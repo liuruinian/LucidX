@@ -70,6 +70,11 @@ final class RouteAdmissionFilter implements GlobalFilter, Ordered, MeterBinder {
 		}
 	}
 
+	private static Duration timeout(Route route, Duration fallback) {
+		int value = limit(route, "lx-timeout-ms");
+		return value == 0 ? fallback : Duration.ofMillis(value);
+	}
+
 	@Override
 	public void bindTo(MeterRegistry registry) {
 		Map<String, LongAdder> decisions = Map.of("accepted", this.allowed, "limited", this.refused,
@@ -133,7 +138,7 @@ final class RouteAdmissionFilter implements GlobalFilter, Ordered, MeterBinder {
 					}
 					this.allowed.increment();
 					return chain.filter(exchange)
-						.timeout(this.timeout, Mono.defer(() -> deadline(exchange)));
+						.timeout(timeout(route, this.timeout), Mono.defer(() -> deadline(exchange)));
 				})
 				.doFinally(signal -> this.active.computeIfPresent(id,
 					(ignored, count) -> count == 1 ? null : count - 1));

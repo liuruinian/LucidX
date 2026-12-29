@@ -43,6 +43,10 @@
         <commons-csv.version>1.14.1</commons-csv.version>
         <flowable.version>8.0.0</flowable.version>
         <pdfbox.version>3.0.8</pdfbox.version>
+        <spring-ai.version>2.0.4</spring-ai.version>
+        <milvus.version>3.0.15</milvus.version>
+        <tika.version>4.3.0</tika.version>
+        <mcp-sdk.version>2.2.1</mcp-sdk.version>
     </properties>
 
     <dependencyManagement>
@@ -97,6 +101,28 @@
                 <version>${spring-cloud.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.milvus</groupId>
+                <artifactId>milvus-sdk-java</artifactId>
+                <version>${milvus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.tika</groupId>
+                <artifactId>tika-core</artifactId>
+                <version>${tika.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.modelcontextprotocol.sdk</groupId>
+                <artifactId>mcp-core</artifactId>
+                <version>${mcp-sdk.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.alibaba.cloud</groupId>

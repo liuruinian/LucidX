@@ -36,6 +36,10 @@ export default defineConfig({
         target: `http://127.0.0.1:${Number(process.env.LUCIDX_SYSTEM_PORT || 8082)}`,
         changeOrigin: true,
       },
+      '/ai-public': {
+        target: `http://127.0.0.1:${Number(process.env.LUCIDX_GATEWAY_PORT || 8080)}`,
+        changeOrigin: true,
+      },
     },
   },
   test: {

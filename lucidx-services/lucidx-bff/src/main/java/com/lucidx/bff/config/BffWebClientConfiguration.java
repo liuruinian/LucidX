@@ -51,6 +51,18 @@ public class BffWebClientConfiguration {
 	}
 
 	@Bean
+	WebClient aiGatewayWebClient(
+		@Qualifier("webClientBuilder") WebClient.Builder plain,
+		@Qualifier("loadBalancedWebClientBuilder") WebClient.Builder loadBalanced,
+		LxBffProperties properties,
+		BoundedWebClients clients
+	) {
+		String url = properties.getGateway().getBaseUrl();
+		WebClient.Builder builder = url.startsWith("lb://") ? loadBalanced : plain;
+		return clients.build(Target.AI_GATEWAY, builder.clone().baseUrl(url));
+	}
+
+	@Bean
 	ReactiveJwtDecoder bffJwtDecoder(LxBffProperties properties, BoundedWebClients clients) {
 		NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder
 			.withJwkSetUri(properties.getAuth().getJwksUri())

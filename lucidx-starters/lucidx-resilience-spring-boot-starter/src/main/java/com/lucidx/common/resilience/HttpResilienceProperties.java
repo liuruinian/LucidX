@@ -17,6 +17,7 @@ public record HttpResilienceProperties(
 	@DefaultValue("30000") int streamTimeoutMs,
 	@DefaultValue("15000") int totalTimeoutMs,
 	@DefaultValue("120000") int streamTotalTimeoutMs,
+	@DefaultValue("600000") int aiStreamTotalTimeoutMs,
 	@DefaultValue("500") int acquireTimeoutMs,
 	@DefaultValue("64") int maxConnections,
 	@DefaultValue("32") int maxPending,
@@ -30,7 +31,8 @@ public record HttpResilienceProperties(
 		if (connectTimeoutMs < 1 || connectTimeoutMs > 60000 || acquireTimeoutMs < 1 || acquireTimeoutMs > 60000 ||
 			responseTimeoutMs < 1 || responseTimeoutMs > 300000 || streamTimeoutMs < 1 || streamTimeoutMs > 600000 ||
 			totalTimeoutMs < 1 || totalTimeoutMs > 600000 ||
-			streamTotalTimeoutMs < 1 || streamTotalTimeoutMs > 3600000) {
+			streamTotalTimeoutMs < 1 || streamTotalTimeoutMs > 3600000 || aiStreamTotalTimeoutMs < 1
+				|| aiStreamTotalTimeoutMs > 3600000) {
 			throw new IllegalArgumentException("出站 HTTP 超时无效");
 		}
 		if (maxConnections < 1 || maxConnections > 1024 || maxPending < 1 || maxPending > 2048 ||
@@ -44,7 +46,8 @@ public record HttpResilienceProperties(
 	}
 
 	public Duration totalTimeout(Target target) {
-		int millis = target == Target.GATEWAY ? this.streamTotalTimeoutMs : this.totalTimeoutMs;
+		int millis = target == Target.GATEWAY ? this.streamTotalTimeoutMs
+			: target == Target.AI_GATEWAY ? this.aiStreamTotalTimeoutMs : this.totalTimeoutMs;
 		return Duration.ofMillis(millis);
 	}
 

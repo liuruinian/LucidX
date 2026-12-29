@@ -63,7 +63,7 @@ public final class BoundedWebClients implements AutoCloseable {
 			.maxLifeTime(Duration.ofMinutes(5))
 			.evictInBackground(Duration.ofSeconds(30))
 			.build();
-		int timeout = target == Target.GATEWAY ? this.properties.streamTimeoutMs() :
+		int timeout = target == Target.GATEWAY || target == Target.AI_GATEWAY ? this.properties.streamTimeoutMs() :
 			this.properties.responseTimeoutMs();
 		HttpClient http = HttpClient.create(pool)
 			.option(ChannelOption.CONNECT_TIMEOUT_MILLIS, this.properties.connectTimeoutMs())

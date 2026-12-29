@@ -24,6 +24,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.reactive.function.client.ClientResponse;
@@ -44,6 +46,8 @@ public class BffProxyController {
 
 	private final WebClient gatewayWebClient;
 
+	private final WebClient aiGatewayWebClient;
+
 	private final LxBffProperties properties;
 
 	private final ObjectMapper objectMapper;
@@ -58,10 +62,24 @@ public class BffProxyController {
 		LxBffProperties properties,
 		ObjectMapper objectMapper
 	) {
+		this(authService, sessionService, requestService, gatewayWebClient, gatewayWebClient, properties, objectMapper);
+	}
+
+	@Autowired
+	public BffProxyController(
+		BffAuthService authService,
+		BffSessionService sessionService,
+		BffRequestService requestService,
+		@Qualifier("gatewayWebClient") WebClient gatewayWebClient,
+		@Qualifier("aiGatewayWebClient") WebClient aiGatewayWebClient,
+		LxBffProperties properties,
+		ObjectMapper objectMapper
+	) {
 		this.authService = authService;
 		this.sessionService = sessionService;
 		this.requestService = requestService;
 		this.gatewayWebClient = gatewayWebClient;
+		this.aiGatewayWebClient = aiGatewayWebClient;
 		this.properties = properties;
 		this.objectMapper = objectMapper;
 		this.responses = new BffResponseWriter(this.properties.getGateway().getMaxResponseBytes());
@@ -102,7 +120,8 @@ public class BffProxyController {
 		String upstreamBase = this.properties.getGateway().getBaseUrl().replaceAll("/+$", "");
 		URI target = URI.create(upstreamBase + path + (query == null ? "" : "?" + query));
 		HttpHeaders headers = ProxyHeaders.copy(incoming.getHeaders());
-		WebClient.RequestBodySpec request = this.gatewayWebClient.method(method)
+		WebClient client = path.startsWith("/ai/") ? this.aiGatewayWebClient : this.gatewayWebClient;
+		WebClient.RequestBodySpec request = client.method(method)
 			.uri(target)
 			.headers(outgoing -> outgoing.addAll(headers))
 			.header(HttpHeaders.AUTHORIZATION, "Bearer " + handle.session().getAccessToken());
@@ -163,7 +182,7 @@ public class BffProxyController {
 	private String resolveUpstreamPath(ServerWebExchange exchange) {
 		String path = exchange.getRequest().getPath().pathWithinApplication().value();
 		String upstream = path.substring("/bff/api".length());
-		if (!upstream.startsWith("/system/") && !upstream.startsWith("/api/")) {
+		if (!upstream.startsWith("/system/") && !upstream.startsWith("/api/") && !upstream.startsWith("/ai/")) {
 			throw new BffException(HttpStatus.NOT_FOUND, 1002, "接口不存在");
 		}
 		return upstream;

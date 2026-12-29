@@ -57,10 +57,10 @@ class HttpResilienceAutoConfigurationTest {
 				MeterRegistry metrics = context.getBean(io.micrometer.core.instrument.MeterRegistry.class);
 				Collection<Gauge> permits = metrics.get("lucidx.http.permits").gauges();
 
-				assertThat(permits).hasSize(4);
+				assertThat(permits).hasSize(5);
 				for (Gauge permit : permits) {
 					assertThat(permit.getId().getTags()).hasSize(1);
-					assertThat(permit.getId().getTag("target")).isIn("AUTH", "JWKS", "GATEWAY", "AUDIT");
+					assertThat(permit.getId().getTag("target")).isIn("AUTH", "JWKS", "GATEWAY", "AI_GATEWAY", "AUDIT");
 				}
 			});
 	}

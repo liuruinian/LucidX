@@ -46,6 +46,7 @@ lucidx:
     total-timeout-ms: ${LX_HTTP_TOTAL_TIMEOUT_MS:15000}
     # 单次流式 HTTP 调用总超时，应覆盖允许的最长流式时长。
     stream-total-timeout-ms: ${LX_HTTP_STREAM_TOTAL_TIMEOUT_MS:120000}
+    ai-stream-total-timeout-ms: ${LX_HTTP_AI_STREAM_TOTAL_TIMEOUT_MS:600000}
     # 获取并发许可的最长等待时间；超时立即失败，不无限排队。
     acquire-timeout-ms: ${LX_HTTP_ACQUIRE_TIMEOUT_MS:500}
     # 每个下游连接池最大连接数。

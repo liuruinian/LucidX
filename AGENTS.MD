@@ -4,7 +4,7 @@
 
 > 模板版本：1.0；项目应记录实际采纳版本。
 
-项目特定内容应放在 `AGENTS.PROJECT.md` 或 `docs/standards/project-supplement.md`，不得直接降低公司级要求。
+项目特定内容应放在 `AGENTS.PROJECT.md`，不得直接降低公司级要求。
 
 ## 1. 优先级
 

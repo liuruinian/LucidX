@@ -31,8 +31,7 @@ public class RunOutboxRelay {
 		for (OutboxRow row : rows) {
 			this.queue.enqueue(row.runId().toString(), row.payload());
 			this.jdbcTemplate.update("""
-				UPDATE lx_ai_run_outbox SET status = 'SENT', attempts = attempts + 1,
-					updated_at = CURRENT_TIMESTAMP WHERE id = ?
+				UPDATE lx_ai_run_outbox SET status = 'SENT', updated_at = CURRENT_TIMESTAMP WHERE id = ?
 				""", row.id());
 		}
 		return rows.size();

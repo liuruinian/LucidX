@@ -72,14 +72,20 @@ public class AiRunWorker {
 		}
 		catch (RuntimeException failure) {
 			log.warn("AI worker failed runId={} exception={}", task.runId(), failure.toString());
-			this.jdbcTemplate.update("UPDATE lx_ai_session_message SET status = 'FAILED' WHERE run_id = ? "
-				+ "AND role = 'ASSISTANT'", UUID.fromString(task.runId()));
 			this.jdbcTemplate.update("""
 				UPDATE lx_ai_run_outbox SET attempts = attempts + 1,
-					status = CASE WHEN attempts + 1 >= 3 THEN 'DEAD' ELSE 'FAILED' END,
+					status = CASE WHEN attempts + 1 >= 3 THEN 'DEAD' ELSE 'PENDING' END,
+					next_attempt_at = CASE WHEN attempts + 1 >= 3 THEN CURRENT_TIMESTAMP
+						ELSE CURRENT_TIMESTAMP + ((POWER(2, attempts))::int * INTERVAL '1 second') END,
 					dead_letter_reason = CASE WHEN attempts + 1 >= 3 THEN ? ELSE NULL END,
 					updated_at = CURRENT_TIMESTAMP WHERE run_id = ?
 				""", failure.getClass().getSimpleName(), UUID.fromString(task.runId()));
+			this.jdbcTemplate.update("""
+				UPDATE lx_ai_session_message SET status = CASE WHEN EXISTS (
+					SELECT 1 FROM lx_ai_run_outbox WHERE run_id = ? AND status = 'DEAD'
+				) THEN 'FAILED' ELSE 'PENDING' END
+				WHERE run_id = ? AND role = 'ASSISTANT'
+				""", UUID.fromString(task.runId()), UUID.fromString(task.runId()));
 		}
 		finally {
 			this.queue.acknowledge(group, task.taskId());

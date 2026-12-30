@@ -33,4 +33,21 @@ public class ModelCommandServiceImpl implements ModelCommandService {
 			""", id, tenantId, supplierId, modelName, modelType, contextWindow);
 		return new ModelResult(id, tenantId, supplierId, modelName, modelType, contextWindow, true);
 	}
+
+	@Override
+	@Transactional
+	public ModelResult update(Long tenantId, UUID id, UUID supplierId, String modelName, String modelType,
+		Integer contextWindow) {
+		ModelDefinition.validate(modelName, modelType);
+		this.jdbcTemplate.update("UPDATE lx_ai_supplier_model SET supplier_id = ?, model_name = ?, model_type = ?, "
+			+ "context_window = ?, updated_at = CURRENT_TIMESTAMP WHERE tenant_id = ? AND id = ?",
+			supplierId, modelName, modelType, contextWindow, tenantId, id);
+		return new ModelResult(id, tenantId, supplierId, modelName, modelType, contextWindow, true);
+	}
+
+	@Override
+	@Transactional
+	public void delete(Long tenantId, UUID id) {
+		this.jdbcTemplate.update("DELETE FROM lx_ai_supplier_model WHERE tenant_id = ? AND id = ?", tenantId, id);
+	}
 }

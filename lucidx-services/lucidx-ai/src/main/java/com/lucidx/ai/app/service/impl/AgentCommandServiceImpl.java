@@ -61,6 +61,32 @@ public class AgentCommandServiceImpl implements AgentCommandService {
 			agent.draftRevision(), publicUuid, agent.memoryEnabled(), true);
 	}
 
+	@Override
+	@Transactional
+	public AgentResult update(Long tenantId, UUID id, String name, String slug, String systemPrompt,
+		boolean memoryEnabled) {
+		AgentRow agent = this.jdbcTemplate.queryForObject("SELECT id, tenant_id, name, slug, draft_revision, "
+			+ "published_revision, public_uuid, memory_enabled, enabled FROM lx_ai_agent WHERE tenant_id = ? AND id = ?",
+			(result, rowNumber) -> new AgentRow(result.getObject("id", UUID.class), result.getLong("tenant_id"),
+				result.getString("name"), result.getString("slug"), result.getInt("draft_revision"),
+				(Integer) result.getObject("published_revision"), (UUID) result.getObject("public_uuid"),
+				result.getBoolean("memory_enabled"), result.getBoolean("enabled")), tenantId, id);
+		int revision = agent.draftRevision() + 1;
+		this.jdbcTemplate.update("UPDATE lx_ai_agent SET name = ?, slug = ?, memory_enabled = ?, draft_revision = ?, "
+			+ "updated_at = CURRENT_TIMESTAMP WHERE tenant_id = ? AND id = ?", name, slug, memoryEnabled, revision,
+			tenantId, id);
+		this.jdbcTemplate.update("INSERT INTO lx_ai_agent_revision(id, tenant_id, agent_id, revision, system_prompt) "
+			+ "VALUES (?, ?, ?, ?, ?)", UUID.randomUUID(), tenantId, id, revision, systemPrompt);
+		return new AgentResult(id, tenantId, name, slug, revision, agent.publishedRevision(), agent.publicUuid(),
+			memoryEnabled, agent.enabled());
+	}
+
+	@Override
+	@Transactional
+	public void delete(Long tenantId, UUID id) {
+		this.jdbcTemplate.update("DELETE FROM lx_ai_agent WHERE tenant_id = ? AND id = ?", tenantId, id);
+	}
+
 	private record AgentRow(UUID id, Long tenantId, String name, String slug, int draftRevision,
 		Integer publishedRevision, UUID publicUuid, boolean memoryEnabled, boolean enabled) { }
 }

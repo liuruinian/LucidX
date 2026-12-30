@@ -39,6 +39,24 @@ public class KnowledgeCommandServiceImpl implements KnowledgeCommandService {
 
 	@Override
 	@Transactional
+	public KnowledgeBaseResult updateBase(Long tenantId, UUID id, String name) {
+		if (name == null || name.isBlank() || name.length() > 120) throw new IllegalArgumentException("知识库名称不合法");
+		this.jdbcTemplate.update("UPDATE lx_ai_knowledge_base SET name = ?, updated_at = CURRENT_TIMESTAMP "
+			+ "WHERE tenant_id = ? AND id = ?", name, tenantId, id);
+		return this.jdbcTemplate.queryForObject("SELECT id, tenant_id, name, collection_name, enabled "
+			+ "FROM lx_ai_knowledge_base WHERE tenant_id = ? AND id = ?", (result, rowNumber) ->
+			new KnowledgeBaseResult(result.getObject("id", UUID.class), result.getLong("tenant_id"),
+				result.getString("name"), result.getString("collection_name"), result.getBoolean("enabled")), tenantId, id);
+	}
+
+	@Override
+	@Transactional
+	public void deleteBase(Long tenantId, UUID id) {
+		this.jdbcTemplate.update("DELETE FROM lx_ai_knowledge_base WHERE tenant_id = ? AND id = ?", tenantId, id);
+	}
+
+	@Override
+	@Transactional
 	public UUID ingestText(Long tenantId, UUID baseId, String fileName, String contentType, String content) {
 		if (fileName == null || fileName.isBlank() || content == null || content.isBlank()
 				|| content.getBytes(StandardCharsets.UTF_8).length > 4 * 1024 * 1024) {

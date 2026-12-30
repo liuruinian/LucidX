@@ -16,6 +16,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -43,6 +46,20 @@ public class ModelController {
 	public R<ModelResult> create(@Valid @RequestBody CreateModelRequest request) {
 		return R.ok(this.commandService.create(TenantContextHolder.require().tenantId(), request.supplierId(),
 			request.modelName(), request.modelType(), request.contextWindow()));
+	}
+
+	@PutMapping("/{id}")
+	@PreAuthorize("hasAuthority('ai:model:update')")
+	public R<ModelResult> update(@PathVariable UUID id, @Valid @RequestBody CreateModelRequest request) {
+		return R.ok(this.commandService.update(TenantContextHolder.require().tenantId(), id, request.supplierId(),
+			request.modelName(), request.modelType(), request.contextWindow()));
+	}
+
+	@DeleteMapping("/{id}")
+	@PreAuthorize("hasAuthority('ai:model:delete')")
+	public R<Void> delete(@PathVariable UUID id) {
+		this.commandService.delete(TenantContextHolder.require().tenantId(), id);
+		return R.ok();
 	}
 
 	public record CreateModelRequest(

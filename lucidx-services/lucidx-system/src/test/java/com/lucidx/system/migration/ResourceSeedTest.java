@@ -59,9 +59,9 @@ class ResourceSeedTest {
 			.mapToLong(slice -> slice.fields().size())
 			.sum();
 		assertThat(countByType("DIR")).isEqualTo(2L);
-		assertThat(countByType("MENU")).isEqualTo(14L + catalog.size());
-		assertThat(countByType("BUTTON")).isEqualTo(52L + 3L * catalog.size() + 3L * fieldCount);
-		assertThat(countByType("API")).isEqualTo(105L + 5L * catalog.size());
+		assertThat(countByType("MENU")).isEqualTo(14L + catalog.size() + 4L);
+		assertThat(countByType("BUTTON")).isEqualTo(52L + 3L * catalog.size() + 3L * fieldCount + 14L);
+		assertThat(countByType("API")).isEqualTo(105L + 5L * catalog.size() + 19L);
 
 		for (BusinessResources slice : catalog) {
 			int additional = "system:asset".equals(slice.prefix()) ? 4 : 0;
